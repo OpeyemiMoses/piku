@@ -1,0 +1,521 @@
+import {
+  ITEM_CATALOGUE,
+  type CompanionEvent,
+  type DestinationId,
+  type MemoryRecord,
+  type PreferenceRecord,
+  type SimulationJob,
+} from '@piku/shared';
+import {
+  executeSimulationCycle,
+  loadConnectorConfigFromEnv,
+  type CycleInput,
+  type CycleOutput,
+} from '@piku/sprite-runtime';
+import { generateId, signSpriteToken, type DbClient } from '@piku/db';
+import { getCompanionSnapshot } from './companionService.js';
+import { createSharedEncounter, getVisibleCompanions } from './socialService.js';
+import { provisionCompanionSprite, wakeFlySpriteForJob } from '../spritesClient.js';
+
+export async function enqueueAndRunSimulation(
+  db: DbClient,
+  companionId: string,
+  options: {
+    simulatedElapsedMinutes?: number;
+    forceDiary?: boolean;
+    idempotencyKey?: string;
+    authSecret: string;
+    apiBaseUrl: string;
+  },
+): Promise<{ job: SimulationJob; output?: CycleOutput }> {
+  const snap = await getCompanionSnapshot(db, companionId);
+  if (!snap) throw new Error('Companion not found');
+
+  const assignment = snap.runtime ?? (await provisionCompanionSprite(db, companionId));
+  const idempotencyKey = options.idempotencyKey ?? generateId('simkey');
+
+  // Idempotent duplicate job check
+  const existingJob = await db.query<Record<string, unknown>>(
+    'SELECT * FROM simulation_jobs WHERE idempotency_key = $1',
+    [idempotencyKey],
+  );
+  if (existingJob.rows.length > 0) {
+    return { job: mapJobRow(existingJob.rows[0]) };
+  }
+
+  const elapsedMin = options.simulatedElapsedMinutes ?? 90;
+  const windowStart = snap.lastSimulatedAt;
+  const windowEnd = new Date(new Date(windowStart).getTime() + elapsedMin * 60_000).toISOString();
+  const jobId = generateId('job');
+  const now = new Date().toISOString();
+
+  await db.query(
+    `INSERT INTO simulation_jobs (id, companion_id, sprite_id, window_start, window_end, idempotency_key, attempt_count, status, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6, 0, 'QUEUED', $7)`,
+    [jobId, companionId, assignment.spriteId, windowStart, windowEnd, idempotencyKey, now],
+  );
+
+  // If this companion is backed by a real Fly.io Sprite, dispatch to it via Sprites exec API
+  if (assignment.mode === 'fly_sprite' && process.env.SPRITES_TOKEN) {
+    const spriteToken = signSpriteToken({ companionId, spriteId: assignment.spriteId }, options.authSecret, 600);
+    const wake = await wakeFlySpriteForJob({
+      assignment,
+      jobId,
+      spriteToken,
+      apiBaseUrl: options.apiBaseUrl,
+    });
+    if (wake.dispatched) {
+      const updated = await db.query<Record<string, unknown>>('SELECT * FROM simulation_jobs WHERE id = $1', [jobId]);
+      return { job: mapJobRow(updated.rows[0]) };
+    }
+    // Log Fly wake failure and fall through to safe recovery execution if desired
+    await db.query(
+      'UPDATE companion_runtime_assignments SET last_error = $1, updated_at = NOW() WHERE companion_id = $2',
+      [wake.error ?? 'Fly Sprite wake failed', companionId],
+    );
+  }
+
+  // Execute via the exact same claim -> executeSimulationCycle -> commit lease pipeline
+  const started = Date.now();
+  const context = await claimSimulationJob(db, jobId, assignment.spriteId, Boolean(options.forceDiary));
+  try {
+    const output = await executeSimulationCycle({
+      ...context,
+      connectorConfig: loadConnectorConfigFromEnv(),
+    });
+    const job = await commitSimulationJob(db, jobId, assignment.spriteId, output, Date.now() - started);
+    return { job, output };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    await db.query(
+      `UPDATE simulation_jobs SET status = 'FAILED', error_message = $1, completed_at = NOW() WHERE id = $2`,
+      [msg, jobId],
+    );
+    await db.query('DELETE FROM simulation_leases WHERE job_id = $1', [jobId]);
+    throw err;
+  }
+}
+
+export async function claimSimulationJob(
+  db: DbClient,
+  jobId: string,
+  spriteId: string,
+  forceDiary = false,
+): Promise<Omit<CycleInput, 'connectorConfig'>> {
+  const jobRes = await db.query<Record<string, unknown>>('SELECT * FROM simulation_jobs WHERE id = $1', [jobId]);
+  if (jobRes.rows.length === 0) throw new Error('Simulation job not found');
+  const job = jobRes.rows[0];
+  const companionId = String(job.companion_id);
+
+  const now = new Date();
+  const leaseExpires = new Date(now.getTime() + 120_000).toISOString();
+
+  await db.transaction(async (tx) => {
+    // Clear any expired lease before acquiring
+    await tx.query('DELETE FROM simulation_leases WHERE companion_id = $1 AND expires_at < NOW()', [companionId]);
+
+    const existingLease = await tx.query('SELECT job_id FROM simulation_leases WHERE companion_id = $1', [companionId]);
+    if (existingLease.rows.length > 0 && String(existingLease.rows[0].job_id) !== jobId) {
+      throw new Error('LEASE_CONFLICT: Another simulation job currently holds the lease for this companion.');
+    }
+
+    await tx.query(
+      `INSERT INTO simulation_leases (companion_id, job_id, holder_sprite_id, acquired_at, expires_at)
+       VALUES ($1, $2, $3, NOW(), $4)
+       ON CONFLICT (companion_id) DO UPDATE SET job_id = EXCLUDED.job_id, holder_sprite_id = EXCLUDED.holder_sprite_id, expires_at = EXCLUDED.expires_at`,
+      [companionId, jobId, spriteId, leaseExpires],
+    );
+
+    await tx.query(
+      `UPDATE simulation_jobs SET status = 'RUNNING', attempt_count = attempt_count + 1 WHERE id = $1`,
+      [jobId],
+    );
+
+    await tx.query(
+      `UPDATE companion_runtime_assignments SET status = 'running', last_woken_at = NOW(), updated_at = NOW() WHERE companion_id = $1`,
+      [companionId],
+    );
+  });
+
+  const snap = await getCompanionSnapshot(db, companionId);
+  if (!snap) throw new Error('Companion snapshot missing');
+
+  const [prefRes, evRes, memRes, nearby] = await Promise.all([
+    db.query<Record<string, unknown>>('SELECT * FROM companion_preferences WHERE companion_id = $1', [companionId]),
+    db.query<Record<string, unknown>>(
+      'SELECT * FROM companion_events WHERE companion_id = $1 ORDER BY occurred_at DESC LIMIT 30',
+      [companionId],
+    ),
+    db.query<Record<string, unknown>>(
+      'SELECT * FROM companion_memories WHERE companion_id = $1 ORDER BY importance DESC, occurred_at DESC LIMIT 12',
+      [companionId],
+    ),
+    getVisibleCompanions(db, snap.profile.ownerUserId, companionId),
+  ]);
+
+  const preferences: PreferenceRecord[] = prefRes.rows.map((p) => ({
+    id: String(p.id),
+    companionId,
+    domain: p.domain as PreferenceRecord['domain'],
+    targetId: String(p.target_id),
+    score: Number(p.score),
+    confidence: Number(p.confidence),
+    evidenceCount: Number(p.evidence_count),
+    lastReinforcedAt: new Date(String(p.last_reinforced_at)).toISOString(),
+  }));
+
+  const recentEvents: CompanionEvent[] = evRes.rows.map((e) => ({
+    id: String(e.id),
+    companionId,
+    type: e.type as CompanionEvent['type'],
+    actor: e.actor as CompanionEvent['actor'],
+    destinationId: e.destination_id as DestinationId,
+    activityId: e.activity_id ? String(e.activity_id) : null,
+    summary: String(e.summary),
+    facts: (e.facts_json as Record<string, unknown>) ?? {},
+    emotionImpact: (e.emotion_impact as CompanionEvent['emotionImpact']) ?? null,
+    importanceHint: Number(e.importance_hint),
+    idempotencyKey: e.idempotency_key ? String(e.idempotency_key) : null,
+    occurredAt: new Date(String(e.occurred_at)).toISOString(),
+    simulationTime: new Date(String(e.simulation_time)).toISOString(),
+    createdAt: new Date(String(e.created_at)).toISOString(),
+  }));
+
+  const recentMemories: MemoryRecord[] = memRes.rows.map((m) => ({
+    id: String(m.id),
+    companionId,
+    category: m.category as MemoryRecord['category'],
+    sourceEventIds: (m.source_event_ids as string[]) ?? [],
+    occurredAt: new Date(String(m.occurred_at)).toISOString(),
+    participants: (m.participants as string[]) ?? [],
+    destinationId: m.destination_id ? (String(m.destination_id) as DestinationId) : null,
+    summary: String(m.summary),
+    emotionalContext: m.emotional_context as MemoryRecord['emotionalContext'],
+    importance: Number(m.importance),
+    confidence: Number(m.confidence),
+    tags: (m.tags as string[]) ?? [],
+    privacyScope: m.privacy_scope as MemoryRecord['privacyScope'],
+    retentionClass: m.retention_class as MemoryRecord['retentionClass'],
+    createdAt: new Date(String(m.created_at)).toISOString(),
+  }));
+
+  return {
+    jobId,
+    spriteId,
+    profile: snap.profile,
+    version: snap.version,
+    needs: snap.needs,
+    personality: snap.personality,
+    traits: snap.traits,
+    emotion: snap.emotion,
+    preferences,
+    currentDestination: snap.currentDestination,
+    activeAdventure: snap.activeAdventure,
+    recentEvents,
+    recentMemories,
+    lastSimulatedAt: new Date(String(job.window_start)).toISOString(),
+    targetSimulationTime: new Date(String(job.window_end)).toISOString(),
+    nearbyCompanionCount: nearby.length,
+    forceDiary,
+  };
+}
+
+export async function commitSimulationJob(
+  db: DbClient,
+  jobId: string,
+  spriteId: string,
+  output: CycleOutput,
+  durationMs: number,
+): Promise<SimulationJob> {
+  const jobRes = await db.query<Record<string, unknown>>('SELECT * FROM simulation_jobs WHERE id = $1', [jobId]);
+  if (jobRes.rows.length === 0) throw new Error('Simulation job not found');
+  const companionId = String(jobRes.rows[0].companion_id);
+  const compOwnerRes = await db.query<{ owner_user_id: string }>('SELECT owner_user_id FROM companions WHERE id = $1', [
+    companionId,
+  ]);
+  const ownerUserId = compOwnerRes.rows[0]?.owner_user_id;
+
+  await db.transaction(async (tx) => {
+    await tx.query(`UPDATE simulation_jobs SET status = 'COMMITTING' WHERE id = $1`, [jobId]);
+
+    // 1. Persist immutable events idempotently
+    for (const ev of output.newEvents) {
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, idempotency_key, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
+         ON CONFLICT (companion_id, idempotency_key) DO NOTHING`,
+        [
+          ev.id,
+          companionId,
+          ev.type,
+          ev.actor,
+          ev.destinationId,
+          ev.activityId,
+          ev.summary,
+          JSON.stringify(ev.facts),
+          ev.emotionImpact,
+          ev.importanceHint,
+          ev.idempotencyKey,
+          ev.occurredAt,
+          ev.simulationTime,
+          ev.createdAt,
+        ],
+      );
+    }
+
+    // 2. Persist decision traces
+    for (const tr of output.newTraces) {
+      await tx.query(
+        `INSERT INTO decision_traces (id, companion_id, job_id, rule_version, candidates_json, selected_activity_id, selected_destination_id, outcome_event_id, created_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          tr.id,
+          companionId,
+          jobId,
+          tr.ruleVersion,
+          JSON.stringify(tr.candidates),
+          tr.selectedActivityId,
+          tr.selectedDestinationId,
+          tr.outcomeEventId,
+          tr.createdAt,
+        ],
+      );
+    }
+
+    // 3. Persist memories
+    for (const mem of output.newMemories) {
+      await tx.query(
+        `INSERT INTO companion_memories
+          (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          mem.id,
+          companionId,
+          mem.category,
+          JSON.stringify(mem.sourceEventIds),
+          mem.occurredAt,
+          JSON.stringify(mem.participants),
+          mem.destinationId,
+          mem.summary,
+          mem.emotionalContext,
+          mem.importance,
+          mem.confidence,
+          JSON.stringify(mem.tags),
+          mem.privacyScope,
+          mem.retentionClass,
+          mem.createdAt,
+        ],
+      );
+    }
+
+    // 4. Upsert traits & preferences
+    for (const t of output.traits) {
+      await tx.query(
+        `INSERT INTO companion_traits (companion_id, trait_id, strength, confidence, evidence_count, source_event_ids, acquired_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)
+         ON CONFLICT (companion_id, trait_id)
+         DO UPDATE SET strength = EXCLUDED.strength, confidence = EXCLUDED.confidence, evidence_count = EXCLUDED.evidence_count, source_event_ids = EXCLUDED.source_event_ids, updated_at = EXCLUDED.updated_at`,
+        [
+          companionId,
+          t.traitId,
+          t.strength,
+          t.confidence,
+          t.evidenceCount,
+          JSON.stringify(t.sourceEventIds),
+          t.acquiredAt,
+          t.updatedAt,
+        ],
+      );
+    }
+
+    for (const p of output.preferences) {
+      await tx.query(
+        `INSERT INTO companion_preferences (id, companion_id, domain, target_id, score, confidence, evidence_count, last_reinforced_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (companion_id, domain, target_id)
+         DO UPDATE SET score = EXCLUDED.score, confidence = EXCLUDED.confidence, evidence_count = EXCLUDED.evidence_count, last_reinforced_at = EXCLUDED.last_reinforced_at`,
+        [p.id, companionId, p.domain, p.targetId, p.score, p.confidence, p.evidenceCount, p.lastReinforcedAt],
+      );
+    }
+
+    // 5. Grant discovered collectibles (idempotently by stacking)
+    for (const itemDefId of output.discoveredItemIds) {
+      const def = ITEM_CATALOGUE[itemDefId];
+      if (!def) continue;
+      const existing = await tx.query<{ instance_id: string }>(
+        'SELECT instance_id FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
+        [companionId, itemDefId],
+      );
+      if (existing.rows.length > 0 && def.stackable) {
+        await tx.query('UPDATE inventory_items SET quantity = quantity + 1 WHERE instance_id = $1', [
+          existing.rows[0].instance_id,
+        ]);
+      } else {
+        await tx.query(
+          `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
+           VALUES ($1, $2, $3, 1, 'adventure_discovery', NOW())`,
+          [generateId('inv'), companionId, itemDefId],
+        );
+      }
+    }
+
+    // 6. Update adventure if present
+    if (output.updatedAdventure) {
+      const a = output.updatedAdventure;
+      await tx.query(
+        `UPDATE adventures
+         SET status = $1, activities_attempted = $2::jsonb, discoveries = $3::jsonb,
+             rewards = $4::jsonb, event_ids = $5::jsonb, completed_at = $6
+         WHERE id = $7`,
+        [
+          a.status,
+          JSON.stringify(a.activitiesAttempted),
+          JSON.stringify(a.discoveries),
+          JSON.stringify(a.rewards),
+          JSON.stringify(a.eventIds),
+          a.completedAt,
+          a.id,
+        ],
+      );
+    }
+
+    // 7. Persist diary entry
+    if (output.diaryEntry) {
+      const d = output.diaryEntry;
+      await tx.query(
+        `INSERT INTO diary_entries
+          (id, companion_id, entry_type, title, body, source_event_ids, verified_claims, validation_status, connector_used, period_start, period_end, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $10, $11, $12)`,
+        [
+          d.id,
+          companionId,
+          d.entryType,
+          d.title,
+          d.body,
+          JSON.stringify(d.sourceEventIds),
+          JSON.stringify(d.verifiedClaims),
+          d.validationStatus,
+          d.connectorUsed,
+          d.periodStart,
+          d.periodEnd,
+          d.createdAt,
+        ],
+      );
+      if (ownerUserId) {
+        await tx.query(
+          `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
+           VALUES ($1, $2, $3, 'new_diary', $4, $5, NOW())`,
+          [generateId('notif'), ownerUserId, companionId, 'New Diary Entry', d.title],
+        );
+      }
+    }
+
+    // 8. Persist connector call records
+    for (const rec of output.connectorRecords) {
+      await tx.query(
+        `INSERT INTO connector_call_records
+          (id, companion_id, sprite_id, provider, connection_id, task_type, gateway_url, model, status, latency_ms, token_usage_json, error_message, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12, $13)`,
+        [
+          rec.id,
+          companionId,
+          spriteId,
+          rec.provider,
+          rec.connectionId,
+          rec.taskType,
+          rec.gatewayUrl,
+          rec.model,
+          rec.status,
+          rec.latencyMs,
+          rec.tokenUsage ? JSON.stringify(rec.tokenUsage) : null,
+          rec.errorMessage,
+          rec.createdAt,
+        ],
+      );
+    }
+
+    // 9. Update authoritative snapshot & presence
+    await tx.query(
+      `UPDATE companion_state_snapshots
+       SET version = $1,
+           needs_json = $2::jsonb,
+           personality_json = $3::jsonb,
+           emotion_json = $4::jsonb,
+           current_destination = $5,
+           current_activity_id = $6,
+           last_simulated_at = $7,
+           simulation_time = $7,
+           updated_at = NOW()
+       WHERE companion_id = $8`,
+      [
+        output.nextVersion,
+        JSON.stringify(output.needs),
+        JSON.stringify(output.personality),
+        JSON.stringify(output.emotion),
+        output.currentDestination,
+        output.currentActivityId,
+        output.nextSimulationTime,
+        companionId,
+      ],
+    );
+
+    await tx.query(
+      `UPDATE companion_presence SET destination_id = $1, activity_id = $2, updated_at = NOW() WHERE companion_id = $3`,
+      [output.currentDestination, output.currentActivityId, companionId],
+    );
+
+    // 10. Complete job, release lease, mark Sprite sleeping
+    await tx.query(
+      `UPDATE simulation_jobs
+       SET status = 'COMPLETED', events_created = $1, diary_entry_id = $2, duration_ms = $3, completed_at = NOW()
+       WHERE id = $4`,
+      [output.newEvents.length, output.diaryEntry?.id ?? null, durationMs, jobId],
+    );
+    await tx.query('DELETE FROM simulation_leases WHERE job_id = $1', [jobId]);
+    await tx.query(
+      `UPDATE companion_runtime_assignments SET status = 'sleeping', last_success_at = NOW(), last_error = NULL, updated_at = NOW() WHERE companion_id = $1`,
+      [companionId],
+    );
+  });
+
+  // Coordinate an eligible shared-world encounter if the companion visited a public destination
+  if (output.shouldAttemptSocialEncounter && output.socialEncounterDestination && ownerUserId) {
+    const visible = await getVisibleCompanions(db, ownerUserId, companionId);
+    if (visible.length > 0) {
+      try {
+        await createSharedEncounter(db, {
+          companionOneId: companionId,
+          companionTwoId: visible[0].companionId,
+          destinationId: output.socialEncounterDestination,
+        });
+      } catch {
+        // Encounter skipped gracefully if blocked or private
+      }
+    }
+  }
+
+  const finalRes = await db.query<Record<string, unknown>>('SELECT * FROM simulation_jobs WHERE id = $1', [jobId]);
+  return mapJobRow(finalRes.rows[0]);
+}
+
+export function mapJobRow(r: Record<string, unknown>): SimulationJob {
+  return {
+    id: String(r.id),
+    companionId: String(r.companion_id),
+    spriteId: String(r.sprite_id),
+    windowStart: new Date(String(r.window_start)).toISOString(),
+    windowEnd: new Date(String(r.window_end)).toISOString(),
+    idempotencyKey: String(r.idempotency_key),
+    attemptCount: Number(r.attempt_count),
+    status: r.status as SimulationJob['status'],
+    errorMessage: r.error_message ? String(r.error_message) : null,
+    eventsCreated: Number(r.events_created),
+    diaryEntryId: r.diary_entry_id ? String(r.diary_entry_id) : null,
+    durationMs: r.duration_ms !== null && r.duration_ms !== undefined ? Number(r.duration_ms) : null,
+    createdAt: new Date(String(r.created_at)).toISOString(),
+    completedAt: r.completed_at ? new Date(String(r.completed_at)).toISOString() : null,
+  };
+}

@@ -1,0 +1,211 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDbClient, runMigrations, type DbClient } from '@piku/db';
+import { createApp } from './app.js';
+
+describe('@piku/api end-to-end & reliability tests', () => {
+  let db: DbClient;
+  let app: ReturnType<typeof createApp>;
+
+  beforeAll(async () => {
+    // Ensure connector ID is empty during offline unit tests so we test deterministic verified fallback
+    process.env.SPRITES_TOKEN = '';
+    process.env.SPRITES_CONNECTOR_CONNECTION_ID = '';
+    process.env.PIKU_LIVE_SPRITE_NAME = '';
+    db = await createDbClient({ inMemory: true });
+    await runMigrations(db);
+    app = createApp(db, {
+      authSecret: 'test-secret-key-32-bytes-minimum!',
+      apiBaseUrl: 'http://localhost:4000',
+      webOrigin: 'http://localhost:5173',
+      adminApiKey: 'test-admin-key',
+    });
+  });
+
+  afterAll(async () => {
+    await db.close();
+  });
+
+  async function req(path: string, options: { method?: string; token?: string; body?: unknown } = {}) {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (options.token) headers.Authorization = `Bearer ${options.token}`;
+    const res = await app.request(path, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const json = (await res.json()) as any;
+    return { status: res.status, json };
+  }
+
+  it('runs the full PIKU lifecycle: account -> egg -> hatch -> care -> kit adventure -> offline Sprite cycle -> diary -> conversation -> shared social world', async () => {
+    // 1. Register User A & receive egg
+    const regA = await req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: 'alice@piku.test',
+        password: 'password123',
+        displayName: 'Alice',
+        acceptedPrivacyTerms: true,
+      },
+    });
+    expect(regA.status).toBe(201);
+    const tokenA = regA.json.token as string;
+    expect(regA.json.egg.status).toBe('INCUBATING');
+
+    // 2. Interact with egg until ready to hatch
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      const r = await req('/api/egg/interact', { method: 'POST', token: tokenA, body: { action } });
+      expect(r.status).toBe(200);
+    }
+
+    // 3. Hatch companion & verify one-companion invariant on duplicate hatch
+    const hatch1 = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokenA,
+      body: { companionName: 'Mochi' },
+    });
+    expect(hatch1.status).toBe(201);
+    const mochiId = hatch1.json.companion.profile.id as string;
+    expect(hatch1.json.companion.runtime.spriteName).toMatch(/^piku-/);
+
+    const hatchDup = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokenA,
+      body: { companionName: 'DuplicateMochi' },
+    });
+    expect(hatchDup.json.companion.profile.id).toBe(mochiId);
+
+    // 4. Feed & play updates state, personality, preferences, memories
+    const feedRes = await req('/api/companion/interact', {
+      method: 'POST',
+      token: tokenA,
+      body: { type: 'feed' },
+    });
+    expect(feedRes.status).toBe(200);
+
+    const playRes = await req('/api/companion/interact', {
+      method: 'POST',
+      token: tokenA,
+      body: { type: 'play' },
+    });
+    expect(playRes.status).toBe(200);
+    expect(playRes.json.snapshot.version).toBeGreaterThan(1);
+
+    // 5. Inventory: equip explorer hat & place furniture at home
+    const invRes = await req('/api/inventory', { token: tokenA });
+    const items = invRes.json.items as Array<{ instance_id: string; item_definition_id: string }>;
+    const hat = items.find((i) => i.item_definition_id === 'item_explorer_hat')!;
+    const lamp = items.find((i) => i.item_definition_id === 'item_warm_lamp')!;
+
+    const equipRes = await req('/api/inventory/equip', {
+      method: 'POST',
+      token: tokenA,
+      body: { itemInstanceId: hat.instance_id, equip: true },
+    });
+    expect(equipRes.status).toBe(200);
+
+    const placeRes = await req('/api/home/placements', {
+      method: 'POST',
+      token: tokenA,
+      body: { itemInstanceId: lamp.instance_id, position: { x: 1.5, y: 0, z: -1 } },
+    });
+    expect(placeRes.status).toBe(201);
+
+    // 6. Start adventure with compatible kit (and reject incompatible kit)
+    const badAdv = await req('/api/adventures', {
+      method: 'POST',
+      token: tokenA,
+      body: { destinationId: 'arcade', kitId: 'kit_beach_day' },
+    });
+    expect(badAdv.status).toBe(400);
+
+    const goodAdv = await req('/api/adventures', {
+      method: 'POST',
+      token: tokenA,
+      body: { destinationId: 'forest', kitId: 'kit_forest_explorer', objective: 'Find mossy curiosities' },
+    });
+    expect(goodAdv.status).toBe(201);
+
+    // 7. Trigger offline Sprite simulation cycle & verify idempotency on duplicate key
+    const sim1 = await req('/api/ops/simulate', {
+      method: 'POST',
+      token: tokenA,
+      body: { simulatedElapsedMinutes: 120, forceDiary: true, idempotencyKey: 'sim_run_001' },
+    });
+    expect(sim1.status).toBe(200);
+    expect(sim1.json.job.status).toBe('COMPLETED');
+    expect(sim1.json.job.eventsCreated).toBeGreaterThan(0);
+
+    const simDup = await req('/api/ops/simulate', {
+      method: 'POST',
+      token: tokenA,
+      body: { simulatedElapsedMinutes: 120, forceDiary: true, idempotencyKey: 'sim_run_001' },
+    });
+    expect(simDup.json.job.id).toBe(sim1.json.job.id);
+
+    // 8. Verify diary entry, decision traces, and conversation memory retrieval
+    const diaryRes = await req('/api/diary', { token: tokenA });
+    expect(diaryRes.json.entries.length).toBeGreaterThanOrEqual(1);
+    expect(diaryRes.json.entries[0].source_event_ids.length).toBeGreaterThan(0);
+
+    const traceRes = await req('/api/companion/traces', { token: tokenA });
+    expect(traceRes.json.traces.length).toBeGreaterThanOrEqual(1);
+
+    const chatRes = await req('/api/conversation', {
+      method: 'POST',
+      token: tokenA,
+      body: { message: 'How was your forest adventure today?' },
+    });
+    expect(chatRes.status).toBe(200);
+    expect(chatRes.json.reply.length).toBeGreaterThan(10);
+    expect(chatRes.json.referencedMemories.length).toBeGreaterThan(0);
+
+    // 9. Second player + companion -> shared-world encounter + relationship + block safety
+    const regB = await req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: 'bob@piku.test',
+        password: 'password123',
+        displayName: 'Bob',
+        acceptedPrivacyTerms: true,
+      },
+    });
+    const tokenB = regB.json.token as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: tokenB, body: { action } });
+    }
+    const hatchB = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokenB,
+      body: { companionName: 'Pip' },
+    });
+    const pipId = hatchB.json.companion.profile.id as string;
+
+    const encRes = await req('/api/social/interact', {
+      method: 'POST',
+      token: tokenA,
+      body: { targetCompanionId: pipId, destinationId: 'park' },
+    });
+    expect(encRes.status).toBe(201);
+    expect(encRes.json.relationship.stage).toBe('acquaintance');
+
+    // Verify both companions have the relationship persisted
+    const relB = await req('/api/social/relationships', { token: tokenB });
+    expect(relB.json.relationships.length).toBe(1);
+    expect(relB.json.relationships[0].otherCompanionId).toBe(mochiId);
+
+    // Block user B and verify further encounters are forbidden
+    await req('/api/social/block', {
+      method: 'POST',
+      token: tokenA,
+      body: { targetCompanionId: pipId, reason: 'Testing block enforcement' },
+    });
+    const blockedEnc = await req('/api/social/interact', {
+      method: 'POST',
+      token: tokenA,
+      body: { targetCompanionId: pipId, destinationId: 'park' },
+    });
+    expect(blockedEnc.status).toBe(403);
+  });
+});
