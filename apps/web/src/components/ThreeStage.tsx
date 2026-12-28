@@ -2058,9 +2058,26 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           else if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.65;
           desiredY = baseY;
         } else if (phase === 'hopping') {
-          switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.16);
+          switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.14);
           yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
-          if (phaseTimerRef.current > 2.6) {
+          // True vertical parabolic jump: crouch anticipation -> +0.42m airborne arc -> cushioned squash landing!
+          const cycle = (phaseTimerRef.current % 0.92) / 0.92;
+          if (cycle < 0.16) {
+            const c = Math.sin((cycle / 0.16) * Math.PI);
+            desiredY = baseY;
+            desiredScale.set(1 + 0.08 * c, 1 - 0.11 * c, 1 + 0.08 * c);
+          } else if (cycle < 0.80) {
+            const a = (cycle - 0.16) / 0.64;
+            const arc = 4 * a * (1 - a); // true parabolic gravity arc 0 -> 1 -> 0
+            desiredY = baseY + arc * 0.42;
+            const stretch = Math.sin(a * Math.PI);
+            desiredScale.set(1 - 0.055 * stretch, 1 + 0.095 * stretch, 1 - 0.055 * stretch);
+          } else {
+            const l = Math.sin(((cycle - 0.80) / 0.20) * Math.PI);
+            desiredY = baseY;
+            desiredScale.set(1 + 0.09 * l, 1 - 0.12 * l, 1 + 0.09 * l);
+          }
+          if (phaseTimerRef.current > 1.88) {
             phaseRef.current = 'idle_center';
             phaseTimerRef.current = 0;
             switchClip('idle', 0.26);
@@ -2567,10 +2584,26 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               switchClip('idle', 0.25);
             }
           } else if (phaseRef.current === 'hopping') {
-            switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.16);
-            desiredY = groundY;
-            if (phaseTimerRef.current > 2.2) {
+            switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.14);
+            const cycle = (phaseTimerRef.current % 0.92) / 0.92;
+            if (cycle < 0.16) {
+              const c = Math.sin((cycle / 0.16) * Math.PI);
+              desiredY = groundY;
+              desiredScale.set(1 + 0.08 * c, 1 - 0.11 * c, 1 + 0.08 * c);
+            } else if (cycle < 0.80) {
+              const a = (cycle - 0.16) / 0.64;
+              const arc = 4 * a * (1 - a);
+              desiredY = groundY + arc * 0.44;
+              const stretch = Math.sin(a * Math.PI);
+              desiredScale.set(1 - 0.055 * stretch, 1 + 0.095 * stretch, 1 - 0.055 * stretch);
+            } else {
+              const l = Math.sin(((cycle - 0.80) / 0.20) * Math.PI);
+              desiredY = groundY;
+              desiredScale.set(1 + 0.09 * l, 1 - 0.12 * l, 1 + 0.09 * l);
+            }
+            if (phaseTimerRef.current > 1.88) {
               phaseRef.current = 'idle_center';
+              phaseTimerRef.current = 0;
               switchClip('idle', 0.25);
             }
           } else if (phaseRef.current === 'stretching') {
