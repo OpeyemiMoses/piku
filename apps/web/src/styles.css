@@ -2447,13 +2447,13 @@ select {
   pointer-events: auto;
 }
 
-.stage-card:not(.is-fullscreen) .explore-actions-right {
+.stage-card:not(.fullscreen) .explore-actions-right {
   bottom: 66px;
 }
 
-.stage-card.is-fullscreen .adventure-kit-dock-wrap {
-  bottom: 72px;
-  max-width: calc(100% - 260px);
+.stage-card.fullscreen .adventure-kit-dock-wrap {
+  bottom: 86px;
+  max-width: calc(100% - 280px);
 }
 
 .adventure-kit-dock {
@@ -2986,8 +2986,8 @@ select {
 }
 
 @media (max-width: 640px) {
-  .stage-card.is-fullscreen .adventure-kit-dock-wrap {
-    bottom: 8px;
+  .stage-card.fullscreen .adventure-kit-dock-wrap {
+    bottom: 78px;
     max-width: calc(100% - 140px);
   }
   .kit-bag-slot,

@@ -3322,6 +3322,87 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               phaseRef.current = 'idle_center';
               switchClip('idle', 0.25);
             }
+          } else if (phaseRef.current === 'running_loop') {
+            switchClip(actionsRef.current.run ? 'run' : 'walk', 0.14);
+            if (actionsRef.current.run) actionsRef.current.run.timeScale = 1.15;
+            desiredY = groundY;
+            stepVfxTimerRef.current += dt;
+            if (stepVfxTimerRef.current >= 0.24) {
+              stepVfxTimerRef.current = 0;
+              spawnVfx('dust', new THREE.Vector3(posRef.current.x, groundY + 0.05, posRef.current.z), 1);
+            }
+            if (phaseTimerRef.current > 2.6) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.25);
+            }
+          } else if (phaseRef.current === 'rolling') {
+            switchClip(actionsRef.current.roll ? 'roll' : 'happy_bounce', 0.14);
+            const rBounce = Math.abs(Math.sin(phaseTimerRef.current * 4.5));
+            desiredY = groundY + rBounce * 0.14;
+            stepVfxTimerRef.current += dt;
+            if (stepVfxTimerRef.current >= 0.30) {
+              stepVfxTimerRef.current = 0;
+              spawnVfx('dust', new THREE.Vector3(posRef.current.x, groundY + 0.05, posRef.current.z), 1);
+            }
+            if (phaseTimerRef.current > 2.2) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'shaking') {
+            switchClip(actionsRef.current.shake ? 'shake' : 'wave', 0.14);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.0) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'digging') {
+            switchClip(actionsRef.current.dig ? 'dig' : 'eat', 0.14);
+            desiredY = groundY;
+            stepVfxTimerRef.current += dt;
+            if (stepVfxTimerRef.current >= 0.22) {
+              stepVfxTimerRef.current = 0;
+              spawnVfx('dust', new THREE.Vector3(posRef.current.x, groundY + 0.06, posRef.current.z), 1);
+            }
+            if (phaseTimerRef.current > 2.4) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'swimming') {
+            switchClip(actionsRef.current.swim ? 'swim' : 'walk', 0.16);
+            desiredY = groundY + 0.08 + Math.sin(phaseTimerRef.current * 4.0) * 0.05;
+            if (phaseTimerRef.current > 2.4) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'gliding') {
+            switchClip(actionsRef.current.glide ? 'glide' : 'happy_bounce', 0.18);
+            const lift = Math.min(1, phaseTimerRef.current / 0.35) * Math.min(1, Math.max(0, (2.6 - phaseTimerRef.current) / 0.35));
+            desiredY = groundY + lift * (0.34 + Math.sin(phaseTimerRef.current * 4.2) * 0.08);
+            if (phaseTimerRef.current > 2.6) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'sad_react') {
+            switchClip(actionsRef.current.sad ? 'sad' : 'idle', 0.20);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.4) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'shy_react') {
+            switchClip(actionsRef.current.shy ? 'shy' : 'idle', 0.18);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.4) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'angry_react') {
+            switchClip(actionsRef.current.angry ? 'angry' : 'wave', 0.14);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.2) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
           } else if (phaseRef.current === 'walking_loop') {
             phaseRef.current = 'idle_center';
             switchClip('idle', 0.22);
