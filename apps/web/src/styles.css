@@ -46,7 +46,7 @@ select {
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 100;
+  z-index: 240;
   background: #14131a;
   color: #ffffff;
   padding: 10px 18px;
@@ -315,13 +315,47 @@ select {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 220;
   background: rgba(17, 17, 22, 0.38);
   backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+}
+
+/* Fullscreen stage modals & toast stay inside stageCardRef Top Layer (desktop native fullscreen & mobile landscape) */
+.stage-card.fullscreen .modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 220;
+  padding: 14px;
+}
+
+.stage-card.fullscreen .stage-fs-toast {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 260;
+}
+
+.fs-interactive-modal {
+  width: min(500px, 94%);
+  max-height: 86%;
+  overflow-y: auto;
+  background: #fffdf8;
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(17, 17, 24, 0.34);
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  animation: sheetPop 0.22s cubic-bezier(0.2, 1.25, 0.4, 1);
+}
+
+.stage-card.fullscreen.mobile-landscape .fs-interactive-modal {
+  width: min(520px, 86%);
+  max-height: 88%;
+  padding: 14px 16px;
 }
 
 .modal-sheet {
@@ -646,6 +680,12 @@ select {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.stage-card.fullscreen .stage-fs-controls {
+  flex-wrap: wrap;
+  max-width: calc(100% - 102px);
+  gap: 6px;
 }
 
 .stage-fs-right {

@@ -269,6 +269,10 @@ export function App() {
   const [cameraFlashKey, setCameraFlashKey] = useState(0);
   const [postcardDataUrl, setPostcardDataUrl] = useState<string | null>(null);
   const [shelfShowcaseOpen, setShelfShowcaseOpen] = useState(false);
+  const [closetModalOpen, setClosetModalOpen] = useState(false);
+  const [bookshelfModalOpen, setBookshelfModalOpen] = useState(false);
+  const [exploreModalOpen, setExploreModalOpen] = useState(false);
+  const [chatModalOpen, setChatModalOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -1253,7 +1257,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      {notice && (
+      {notice && !stageFullscreen && (
         <div className={`dynamic-toast ${notice.error ? 'error' : ''}`}>
           <span className="dot" />
           <span>{notice.text}</span>
@@ -1273,78 +1277,6 @@ export function App() {
             setTab('diary');
           }}
         />
-      )}
-
-      {unpackModalItems && unpackModalItems.length > 0 && (
-        <AdventureUnpackModal
-          loadout={activeKitLoadout}
-          companionName={companion.profile.name}
-          items={unpackModalItems}
-          onDone={() => {
-            setUnpackModalItems(null);
-            setTab('closet');
-            showNotice(`✨ Emptied ${unpackModalItems.length} adventure treasures into Inventory & Trophy Shelf!`);
-          }}
-        />
-      )}
-
-      {postcardDataUrl && (
-        <PhotoPostcardModal
-          dataUrl={postcardDataUrl}
-          companionName={companion.profile.name}
-          destinationLabel={destInfo.label}
-          onClose={() => setPostcardDataUrl(null)}
-        />
-      )}
-
-      {shelfShowcaseOpen && (
-        <div className="modal-backdrop" onClick={() => setShelfShowcaseOpen(false)}>
-          <div className="modal-card unpack-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div style={{ textAlign: 'left' }}>
-                <div className="section-kicker">Home Trophy Shelf & Inventory</div>
-                <h2 className="section-heading">
-                  {companion.profile.name}&apos;s Treasures ({savedWorldTreasures.length})
-                </h2>
-              </div>
-              <button
-                type="button"
-                className="icon-circle"
-                onClick={() => setShelfShowcaseOpen(false)}
-                aria-label="Close trophy showcase"
-              >
-                ✕
-              </button>
-            </div>
-            {savedWorldTreasures.length === 0 ? (
-              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '12px 0 16px' }}>
-                Your oak Trophy Shelf is ready! Explore open worlds and dig up buried X-mounds to fill all 10 3D display slots!
-              </p>
-            ) : (
-              <div className="unpack-spilled-grid" style={{ maxHeight: 280 }}>
-                {savedWorldTreasures.map((it: any) => {
-                  const defId = String(it.item_definition_id || '');
-                  const rawId = resolveTrophy3dSlug(defId) ?? 'diamond';
-                  const def = inventory.catalogue?.[defId];
-                  return (
-                    <div key={it.instance_id} className="unpack-item-card">
-                      <img src={`/item-icons/${rawId}.png`} alt={def?.name ?? rawId} className="unpack-item-img" />
-                      <div className="unpack-item-name">{def?.name ?? rawId}</div>
-                      <div className="unpack-item-coins">×{it.quantity}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-            <div className="unpack-summary-bar" style={{ marginTop: 8, marginBottom: 10 }}>
-              <span>🪙 {starCoins} Star Coins</span>
-              <span>🎒 {inventory.items.length} Total Inventory Entries</span>
-            </div>
-            <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setShelfShowcaseOpen(false)}>
-              Back to {homeRoomCfg.roomName}
-            </button>
-          </div>
-        </div>
       )}
 
       {settingsOpen && (
@@ -1563,6 +1495,50 @@ export function App() {
                 >
                   <span>🎥</span>
                   <span>{cameraPreset === 'scenic' ? 'Wide' : cameraPreset === 'explorer' ? 'Follow' : 'Close'}</span>
+                </button>
+                <button
+                  className="stage-glass-btn"
+                  title="Open Wardrobe, Outfits, Room Style & Shop"
+                  onClick={() => setClosetModalOpen(true)}
+                >
+                  <span>🚪</span>
+                  <span>Closet</span>
+                </button>
+                {activeStageDest === 'home' && (
+                  <>
+                    <button
+                      className="stage-glass-btn"
+                      title="Open Trophy Shelf & Inventory"
+                      onClick={() => setShelfShowcaseOpen(true)}
+                    >
+                      <span>🏆</span>
+                      <span>Shelf</span>
+                    </button>
+                    <button
+                      className="stage-glass-btn"
+                      title="Open Storybook Diary & Memories"
+                      onClick={() => setBookshelfModalOpen(true)}
+                    >
+                      <span>📖</span>
+                      <span>Diary</span>
+                    </button>
+                    <button
+                      className="stage-glass-btn"
+                      title="Explore Open Worlds"
+                      onClick={() => setExploreModalOpen(true)}
+                    >
+                      <span>🗺️</span>
+                      <span>Explore</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  className="stage-glass-btn"
+                  title={`Talk with ${companion.profile.name}`}
+                  onClick={() => setChatModalOpen(true)}
+                >
+                  <span>💬</span>
+                  <span>Chat</span>
                 </button>
                 {isExploring && (
                   <button
@@ -1851,7 +1827,7 @@ export function App() {
                 setShelfShowcaseOpen(true);
                 showNotice(`🏆 Trophy Shelf: ${count} saved treasure${count === 1 ? '' : 's'} displayed!`);
               } else if (kind === 'ball') {
-                setSpeechOverride('Ooh!! Kick it again—I got it!!');
+                setSpeechOverride('Ooh!! Kick it again, I got it!!');
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4200);
                 showNotice(`🏐 ${companion.profile.name} bounded after the bouncy ball!`);
@@ -1888,9 +1864,11 @@ export function App() {
                 setSpeechOverride('So many cozy adventure stories on my bookshelf!');
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4200);
-                showNotice('📚 Inspected the storybook oak bookcase!');
+                setBookshelfModalOpen(true);
+                showNotice('📚 Opened Storybook Diary & Memories!');
               } else if (kind === 'wardrobe') {
-                setTab('closet');
+                setClosetModalOpen(true);
+                if (!stageFullscreen) setTab('closet');
                 showNotice('🚪 Opened your Cottage Wardrobe & Closet!');
               } else if (kind === 'clock') {
                 showNotice('🕰️ Ding-dong! The pendulum cottage clock chimed softly.');
@@ -2115,6 +2093,356 @@ export function App() {
                   <span>{nearbyTarget.label}</span>
                 </button>
             </div>
+          )}
+
+          {/* Fullscreen-Safe Toast (renders in Top Layer during native Fullscreen & Mobile Landscape!) */}
+          {stageFullscreen && notice && (
+            <div className={`dynamic-toast stage-fs-toast ${notice.error ? 'error' : ''}`}>
+              <span className="dot" />
+              <span>{notice.text}</span>
+            </div>
+          )}
+
+          {/* Fullscreen-Safe Interactive Modals (rendered inside stageCardRef so native Fullscreen & Mobile Landscape ALWAYS show them on top!) */}
+          {exploreModalOpen && (
+            <div className="modal-backdrop" onClick={() => setExploreModalOpen(false)}>
+              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div>
+                    <div className="section-kicker">Fantasy World Outings</div>
+                    <h2 className="section-heading">Where should {companion.profile.name} explore?</h2>
+                  </div>
+                  <button type="button" className="icon-circle" onClick={() => setExploreModalOpen(false)} aria-label="Close explore picker">
+                    ✕
+                  </button>
+                </div>
+                <div className="dest-stack" style={{ maxHeight: 320, overflowY: 'auto', paddingRight: 2 }}>
+                  {destinations
+                    .filter((d) => d.id !== 'home')
+                    .map((d) => {
+                      const theme = DEST_THEME[d.id] ?? DEST_THEME.park;
+                      const hereNow = presence.filter((p) => p.destinationId === d.id);
+                      return (
+                        <div
+                          key={d.id}
+                          className={`dest-stack-card ${advDest === d.id ? 'selected' : ''}`}
+                          style={{ background: theme.cardBg, color: theme.cardText }}
+                          onClick={() => {
+                            enterExploreDestination(d.id);
+                            triggerChoreo('wave', `Ooh! Off to ${theme.label}!`);
+                            setExploreModalOpen(false);
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: 14.5, fontWeight: 900 }}>
+                                {theme.emoji} {d.name}
+                              </span>
+                              {hereNow.length > 0 && (
+                                <span
+                                  style={{
+                                    fontSize: 10.5,
+                                    fontWeight: 800,
+                                    padding: '2px 8px',
+                                    borderRadius: 999,
+                                    background: 'rgba(255,255,255,0.22)',
+                                  }}
+                                >
+                                  🐾 {hereNow.map((p) => p.companionName).join(', ')} here
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ fontSize: 12, opacity: 0.88, marginTop: 2 }}>{d.description}</div>
+                          </div>
+                          <span style={{ fontSize: 16, fontWeight: 900 }}>→</span>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {chatModalOpen && (
+            <div className="modal-backdrop" onClick={() => setChatModalOpen(false)}>
+              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div>
+                    <div className="section-kicker">Direct Companion Chat</div>
+                    <h2 className="section-heading">Talk with {companion.profile.name}</h2>
+                  </div>
+                  <button type="button" className="icon-circle" onClick={() => setChatModalOpen(false)} aria-label="Close chat">
+                    ✕
+                  </button>
+                </div>
+                <div className="chat-feed" style={{ maxHeight: 240, minHeight: 140, marginBottom: 10 }}>
+                  {messages.length === 0 && (
+                    <div className="chat-bubble companion">
+                      Hi!! Say hello or ask me about my day, my outfit, or where I want to explore next!
+                    </div>
+                  )}
+                  {messages.slice(-8).map((m) => (
+                    <div key={m.id} className={`chat-bubble ${m.role}`}>
+                      <div>{m.content}</div>
+                    </div>
+                  ))}
+                </div>
+                <form
+                  className="chat-composer"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!chatInput.trim()) return;
+                    const msg = chatInput.trim();
+                    setChatInput('');
+                    triggerChoreo('wave');
+                    runAction(
+                      () => apiFetch('/api/conversation', { method: 'POST', body: { message: msg } }),
+                      undefined,
+                      `${companion.profile.name} is thinking...`,
+                    );
+                  }}
+                >
+                  <input
+                    placeholder={`Message ${companion.profile.name}...`}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                  />
+                  <button className="chat-send-btn" disabled={busy} type="submit" aria-label="Send">
+                    ↑
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {closetModalOpen && (
+            <div className="modal-backdrop" onClick={() => setClosetModalOpen(false)}>
+              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div>
+                    <div className="section-kicker">Cottage Wardrobe & Room Style</div>
+                    <h2 className="section-heading">Dress {companion.profile.name}</h2>
+                  </div>
+                  <button type="button" className="icon-circle" onClick={() => setClosetModalOpen(false)} aria-label="Close closet">
+                    ✕
+                  </button>
+                </div>
+
+                <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  {speciesInfo.outfitThemeName ?? 'Outfits'}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 14 }}>
+                  {speciesInfo.outfitStates.map((opt) => {
+                    const active = outfitState === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={active ? 'btn-black' : 'btn-mist'}
+                        style={{ padding: '8px 13px', fontSize: 12.5 }}
+                        onClick={() => selectOutfitState(opt.id)}
+                      >
+                        {opt.shortLabel} {active ? '✓' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Home Wallpaper & Floor Style
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                  {HOME_DECOR_THEMES.map((theme) => {
+                    const active = homeDecorThemeId === theme.id;
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => {
+                          setHomeDecorThemeId(theme.id);
+                          try {
+                            localStorage.setItem('piku_home_decor_theme_v1', theme.id);
+                          } catch {
+                            // ignore
+                          }
+                          pikuSfx.tap();
+                          showNotice(`🎨 Room Style: ${theme.label}`);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          padding: '6px 11px',
+                          borderRadius: 999,
+                          border: active ? '2px solid #111114' : '1.5px solid rgba(17,17,20,0.12)',
+                          background: active ? '#111114' : '#f4f5f7',
+                          color: active ? '#ffffff' : '#111114',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 14,
+                            height: 14,
+                            borderRadius: '50%',
+                            background: theme.swatch,
+                            border: '1px solid rgba(0,0,0,0.18)',
+                          }}
+                        />
+                        {theme.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {shopItems.length > 0 && (
+                  <>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                        Star Coin Shop
+                      </div>
+                      <span className="star-coins-pill">🪙 {starCoins}</span>
+                    </div>
+                    <div className="shop-grid" style={{ maxHeight: 190, overflowY: 'auto', paddingBottom: 4 }}>
+                      {shopItems.slice(0, 8).map((entry: any) => {
+                        const def = entry.definition;
+                        const canAfford = starCoins >= entry.priceCoins;
+                        return (
+                          <div key={entry.itemDefinitionId} className="shop-card">
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                              <span style={{ fontSize: 18 }}>{entry.emoji}</span>
+                              <span className="shop-tag">{entry.tag}</span>
+                            </div>
+                            <div style={{ fontSize: 12, fontWeight: 900, marginTop: 2 }}>{def?.name ?? entry.itemDefinitionId}</div>
+                            <button
+                              type="button"
+                              className={canAfford ? 'btn-black' : 'btn-mist'}
+                              disabled={busy || !canAfford}
+                              style={{ marginTop: 6, padding: '6px 8px', fontSize: 11.5 }}
+                              onClick={() => void handleBuyShopItem(entry.itemDefinitionId)}
+                            >
+                              {canAfford ? `Buy · ${entry.priceCoins} 🪙` : `Need ${entry.priceCoins} 🪙`}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                <button type="button" className="btn-black" style={{ width: '100%', marginTop: 14 }} onClick={() => setClosetModalOpen(false)}>
+                  Done Dressing
+                </button>
+              </div>
+            </div>
+          )}
+
+          {bookshelfModalOpen && (
+            <div className="modal-backdrop" onClick={() => setBookshelfModalOpen(false)}>
+              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div>
+                    <div className="section-kicker">Storybook Bookcase</div>
+                    <h2 className="section-heading">{companion.profile.name}&apos;s Diary & Memories</h2>
+                  </div>
+                  <button type="button" className="icon-circle" onClick={() => setBookshelfModalOpen(false)} aria-label="Close storybook">
+                    ✕
+                  </button>
+                </div>
+                {diaries.length === 0 ? (
+                  <p style={{ fontSize: 13, color: 'var(--muted)' }}>
+                    {companion.profile.name} will write first-person journal pages here on their own when resting or out exploring!
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 300, overflowY: 'auto' }}>
+                    {diaries.slice(0, 6).map((d: any) => (
+                      <div key={d.id} className="settings-block" style={{ marginBottom: 0 }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 900, marginBottom: 4 }}>{d.title}</div>
+                        <div style={{ fontSize: 12.5, lineHeight: 1.48, color: 'var(--ink)' }}>{d.body}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button type="button" className="btn-black" style={{ width: '100%', marginTop: 12 }} onClick={() => setBookshelfModalOpen(false)}>
+                  Close Storybook
+                </button>
+              </div>
+            </div>
+          )}
+
+          {shelfShowcaseOpen && (
+            <div className="modal-backdrop" onClick={() => setShelfShowcaseOpen(false)}>
+              <div className="modal-card unpack-modal-card" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ textAlign: 'left' }}>
+                    <div className="section-kicker">Home Trophy Shelf & Inventory</div>
+                    <h2 className="section-heading">
+                      {companion.profile.name}&apos;s Treasures ({savedWorldTreasures.length})
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="icon-circle"
+                    onClick={() => setShelfShowcaseOpen(false)}
+                    aria-label="Close trophy showcase"
+                  >
+                    ✕
+                  </button>
+                </div>
+                {savedWorldTreasures.length === 0 ? (
+                  <p style={{ fontSize: 13, color: 'var(--muted)', margin: '12px 0 16px' }}>
+                    Your oak Trophy Shelf is ready! Explore open worlds and dig up buried X-mounds to fill all 10 3D display slots!
+                  </p>
+                ) : (
+                  <div className="unpack-spilled-grid" style={{ maxHeight: 260 }}>
+                    {savedWorldTreasures.map((it: any) => {
+                      const defId = String(it.item_definition_id || '');
+                      const rawId = resolveTrophy3dSlug(defId) ?? 'diamond';
+                      const def = inventory.catalogue?.[defId];
+                      return (
+                        <div key={it.instance_id} className="unpack-item-card">
+                          <img src={`/item-icons/${rawId}.png`} alt={def?.name ?? rawId} className="unpack-item-img" />
+                          <div className="unpack-item-name">{def?.name ?? rawId}</div>
+                          <div className="unpack-item-coins">×{it.quantity}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="unpack-summary-bar" style={{ marginTop: 8, marginBottom: 10 }}>
+                  <span>🪙 {starCoins} Star Coins</span>
+                  <span>🎒 {inventory.items.length} Total Inventory Entries</span>
+                </div>
+                <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setShelfShowcaseOpen(false)}>
+                  Back to {homeRoomCfg.roomName}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {unpackModalItems && unpackModalItems.length > 0 && (
+            <AdventureUnpackModal
+              loadout={activeKitLoadout}
+              companionName={companion.profile.name}
+              items={unpackModalItems}
+              onDone={() => {
+                setUnpackModalItems(null);
+                if (!stageFullscreen) setTab('closet');
+                else setShelfShowcaseOpen(true);
+                showNotice(`✨ Emptied ${unpackModalItems.length} adventure treasures into Inventory & Trophy Shelf!`);
+              }}
+            />
+          )}
+
+          {postcardDataUrl && (
+            <PhotoPostcardModal
+              dataUrl={postcardDataUrl}
+              companionName={companion.profile.name}
+              destinationLabel={destInfo.label}
+              onClose={() => setPostcardDataUrl(null)}
+            />
           )}
           </div>
         </div>
