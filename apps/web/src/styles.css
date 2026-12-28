@@ -2435,38 +2435,38 @@ select {
 
 /* ==================== ON-SCREEN ADVENTURE KIT DOCK & UNPACK ANIMATION ==================== */
 .adventure-kit-dock-wrap {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
   z-index: 26;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
   pointer-events: auto;
-  margin: 8px auto 0;
-  width: 100%;
+}
+
+.stage-card:not(.is-fullscreen) .explore-actions-right {
+  bottom: 66px;
 }
 
 .stage-card.is-fullscreen .adventure-kit-dock-wrap {
-  position: absolute;
-  left: 50%;
   bottom: 72px;
-  transform: translateX(-50%);
-  margin: 0;
-  width: auto;
   max-width: calc(100% - 260px);
 }
 
 .adventure-kit-dock {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 6px;
-  border-radius: 18px;
-  background: rgba(255, 252, 246, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1.5px solid rgba(107, 164, 119, 0.55);
-  box-shadow: 0 8px 22px rgba(24, 24, 30, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 16px;
+  background: rgba(20, 24, 30, 0.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(255, 255, 255, 0.36) !important;
+  box-shadow: 0 8px 20px rgba(15, 18, 24, 0.22);
 }
 
 .kit-bag-slot,
@@ -2477,25 +2477,26 @@ select {
   align-items: center;
   justify-content: center;
   gap: 1px;
-  width: 48px;
-  height: 46px;
-  padding: 3px;
-  border-radius: 13px;
-  border: 1.5px solid rgba(17, 17, 20, 0.08);
-  background: rgba(255, 255, 255, 0.94);
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.18) !important;
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease;
 }
 
 .kit-bag-slot {
-  width: 52px;
-  border-color: rgba(17, 17, 20, 0.14);
+  width: 48px;
+  border-color: rgba(255, 255, 255, 0.52);
+  background: rgba(255, 255, 255, 0.26) !important;
 }
 
 .kit-bag-slot:hover,
 .kit-tool-slot:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 6px 14px rgba(17, 17, 20, 0.12);
+  transform: translateY(-2px) scale(1.06);
+  background: rgba(255, 255, 255, 0.34) !important;
 }
 
 .kit-bag-slot:active,
@@ -2504,7 +2505,7 @@ select {
 }
 
 .kit-bag-slot.is-open {
-  box-shadow: 0 0 0 2px #111114;
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
 .kit-bag-slot.is-pulsing {
@@ -2512,28 +2513,29 @@ select {
 }
 
 .kit-tool-slot.is-lit {
-  background: linear-gradient(135deg, #fff8dd, #ffe69a);
-  border-color: #e09c2b;
-  box-shadow: 0 0 14px rgba(255, 200, 74, 0.55);
+  background: rgba(255, 224, 118, 0.42) !important;
+  border-color: #ffd05a;
+  box-shadow: 0 0 14px rgba(255, 200, 74, 0.6);
 }
 
 .kit-slot-img {
   width: 26px;
   height: 26px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(24, 20, 14, 0.2));
+  filter: drop-shadow(0 2px 4px rgba(10, 12, 16, 0.38));
   pointer-events: none;
 }
 
 .kit-slot-img.bag-img {
-  width: 29px;
-  height: 29px;
+  width: 28px;
+  height: 28px;
 }
 
 .kit-slot-label {
-  font-size: 8.2px;
+  font-size: 8px;
   font-weight: 900;
-  color: #1f222a;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.68);
   line-height: 1;
   white-space: nowrap;
 }
@@ -2546,15 +2548,15 @@ select {
   height: 18px;
   padding: 0 4px;
   border-radius: 999px;
-  background: #d9dde5;
-  color: #3d424e;
+  background: rgba(30, 34, 42, 0.78);
+  color: #ffffff;
   font-size: 10px;
   font-weight: 900;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  border: 1.5px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
 }
 
 .kit-bag-count.has-items {
@@ -2603,9 +2605,9 @@ select {
 }
 
 .kit-dock-divider {
-  width: 1.5px;
-  height: 30px;
-  background: rgba(17, 17, 20, 0.1);
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.34);
   border-radius: 2px;
 }
 
@@ -2636,9 +2638,9 @@ select {
   width: 24px;
   height: 36px;
   border-radius: 10px;
-  border: 1.5px solid rgba(17, 17, 20, 0.1);
-  background: rgba(255, 255, 255, 0.88);
-  color: #252832;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
   font-size: 12px;
   font-weight: 900;
   cursor: pointer;

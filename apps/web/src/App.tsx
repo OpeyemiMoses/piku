@@ -1926,6 +1926,29 @@ export function App() {
           {/* Camera Shutter Flash FX */}
           {cameraFlashKey > 0 && <div key={cameraFlashKey} className="camera-shutter-flash" aria-hidden="true" />}
 
+          {/* On-Screen Interactive 2.5D Adventure Kit Dock (Floating translucent right inside the 3D viewport — zero white background strip!) */}
+          {activeStageDest !== 'home' && advKit && (
+            <AdventureKitDock
+              loadout={activeKitLoadout}
+              bagItems={outingBag}
+              lastAddedItem={lastBagAdded}
+              lanternActive={kitLanternActive}
+              deployedCount={kitDeployedCount}
+              onUseTool={handleUseKitTool}
+              onSwitchKit={(nextKitId) => {
+                setAdvKit(nextKitId);
+                setKitLanternActive(false);
+                showNotice(`🎒 Switched to ${getAdventureKitLoadout(nextKitId).name}!`);
+              }}
+              onRequestUnpack={() => {
+                if (outingBag.length === 0) return;
+                setUnpackModalItems(outingBag.slice());
+                setOutingBag([]);
+                setLastBagAdded(null);
+              }}
+            />
+          )}
+
           {activeStageDest !== 'home' && (
             <div className="explore-actions-right">
                 {companion.activeAdventure && (
@@ -1949,29 +1972,6 @@ export function App() {
             </div>
           )}
           </div>
-
-          {/* On-Screen Interactive 2.5D Adventure Kit Dock (Docked cleanly below viewport in card view, floating bottom-center in Fullscreen!) */}
-          {activeStageDest !== 'home' && advKit && (
-            <AdventureKitDock
-              loadout={activeKitLoadout}
-              bagItems={outingBag}
-              lastAddedItem={lastBagAdded}
-              lanternActive={kitLanternActive}
-              deployedCount={kitDeployedCount}
-              onUseTool={handleUseKitTool}
-              onSwitchKit={(nextKitId) => {
-                setAdvKit(nextKitId);
-                setKitLanternActive(false);
-                showNotice(`🎒 Switched to ${getAdventureKitLoadout(nextKitId).name}!`);
-              }}
-              onRequestUnpack={() => {
-                if (outingBag.length === 0) return;
-                setUnpackModalItems(outingBag.slice());
-                setOutingBag([]);
-                setLastBagAdded(null);
-              }}
-            />
-          )}
 
           <div className="anim-bar">
             {activeStageDest === 'home' && (
