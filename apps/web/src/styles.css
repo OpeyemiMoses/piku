@@ -2452,8 +2452,23 @@ select {
 }
 
 .stage-card.fullscreen .adventure-kit-dock-wrap {
-  bottom: 86px;
+  bottom: 18px;
   max-width: calc(100% - 280px);
+}
+
+.stage-card.fullscreen.mobile-landscape .adventure-kit-dock-wrap {
+  bottom: 12px;
+  max-width: calc(100dvh - 240px);
+}
+
+.stage-card.fullscreen.mobile-landscape .explore-joystick-slot {
+  left: 16px;
+  bottom: 14px;
+}
+
+.stage-card.fullscreen.mobile-landscape .explore-actions-right {
+  right: 16px;
+  bottom: 16px;
 }
 
 .adventure-kit-dock {
@@ -2986,28 +3001,61 @@ select {
 }
 
 @media (max-width: 640px) {
+  /* Mobile portrait card view: keep top pills crisp single-line & tuck compact Kit Dock cleanly right above Track Nearest (20px clear of Joystick, 100% clear of top bar & speech bubble!) */
+  .stage-card:not(.fullscreen) .stage-fs-controls {
+    gap: 5px;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+  .stage-card:not(.fullscreen) .stage-fs-controls .fs-pill {
+    padding: 6px 9px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .stage-card:not(.fullscreen) .adventure-kit-dock-wrap {
+    top: auto;
+    left: auto;
+    right: 10px;
+    bottom: 58px;
+    transform: none;
+    max-width: calc(100% - 122px);
+  }
+  .stage-card:not(.fullscreen) .explore-actions-right {
+    bottom: 12px;
+    right: 10px;
+  }
   .stage-card.fullscreen .adventure-kit-dock-wrap {
-    bottom: 78px;
-    max-width: calc(100% - 140px);
+    top: auto;
+    left: 50%;
+    right: auto;
+    bottom: 14px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 190px);
   }
   .kit-bag-slot,
   .kit-tool-slot {
-    width: 42px;
-    height: 42px;
-    border-radius: 11px;
+    width: 37px;
+    height: 37px;
+    border-radius: 10px;
   }
   .kit-bag-slot {
-    width: 46px;
+    width: 41px;
   }
   .kit-slot-img {
+    width: 20px;
+    height: 20px;
+  }
+  .kit-slot-img.bag-img {
     width: 22px;
     height: 22px;
   }
-  .kit-slot-img.bag-img {
-    width: 24px;
-    height: 24px;
-  }
   .kit-slot-label {
-    font-size: 7.5px;
+    font-size: 7px;
+  }
+  .kit-switch-btn {
+    width: 20px;
+    height: 30px;
+    font-size: 10.5px;
   }
 }

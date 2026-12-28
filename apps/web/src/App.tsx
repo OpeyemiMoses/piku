@@ -251,6 +251,7 @@ export function App() {
     emoji: '🧭',
   });
   const stageCardRef = useRef<HTMLDivElement | null>(null);
+  const petTapIdxRef = useRef<Record<string, number>>({});
   const [advKit, setAdvKit] = useState('kit_forest_explorer');
   const [advObjective, setAdvObjective] = useState('Follow the mossy trail and see what turns up');
   const [outingBag, setOutingBag] = useState<OutingBagItem[]>([]);
@@ -1680,8 +1681,78 @@ export function App() {
               }
             }}
             onTapModel={() => {
-              triggerChoreo('comfort', 'Hehe, hi there!');
-              showNotice(`${companion.profile.name} waved warmly!`);
+              const cycles: Record<string, Array<{ choreo: SanctuaryChoreography; line: string }>> = {
+                home: [
+                  { choreo: 'wave', line: 'Hehe, hi there!' },
+                  { choreo: 'hop', line: 'Boing!! Watch my jump!' },
+                  { choreo: 'stretch', line: 'Biiig cozy stretch~' },
+                  { choreo: 'celebrate', line: 'Yay!! So happy at home!' },
+                  { choreo: 'roll', line: 'Wheee! Tumble roll!' },
+                  { choreo: 'shake', line: 'Brbrbr! Fluffing my fur!' },
+                  { choreo: 'glide', line: 'Look, I am floating!' },
+                  { choreo: 'shy', line: 'Aww, you are making me blush~' },
+                  { choreo: 'surprised', line: 'Whoa! You tickled me!' },
+                ],
+                beach: [
+                  { choreo: 'wave', line: 'The ocean breeze feels amazing!' },
+                  { choreo: 'hop', line: 'Hopping across the warm sand!' },
+                  { choreo: 'swim', line: 'Splish splash! Beach paddle!' },
+                  { choreo: 'celebrate', line: 'Best beach day ever!' },
+                  { choreo: 'shake', line: 'Shaking the sand off my paws!' },
+                  { choreo: 'roll', line: 'Rolling in the sunny sand!' },
+                  { choreo: 'glide', line: 'Gliding on the ocean breeze!' },
+                ],
+                forest: [
+                  { choreo: 'wave', line: 'Listen to the whispering pines!' },
+                  { choreo: 'hop', line: 'Leaping over mossy roots!' },
+                  { choreo: 'glide', line: 'Gliding through the forest mist!' },
+                  { choreo: 'celebrate', line: 'I love exploring these woods!' },
+                  { choreo: 'shake', line: 'Shaking off pine needles!' },
+                  { choreo: 'surprised', line: 'Ooh! Did a firefly just zip by?' },
+                  { choreo: 'shy', line: 'Peek-a-boo behind the ferns~' },
+                ],
+                park: [
+                  { choreo: 'wave', line: 'Such a sunny meadow day!' },
+                  { choreo: 'hop', line: 'Boing! High meadow jump!' },
+                  { choreo: 'roll', line: 'Tumbling on the soft grass!' },
+                  { choreo: 'celebrate', line: 'Hooray for Sunbeam Park!' },
+                  { choreo: 'glide', line: 'Catching a sunny park breeze!' },
+                  { choreo: 'stretch', line: 'Stretching under the warm sun~' },
+                ],
+                cafe: [
+                  { choreo: 'wave', line: 'Smells like warm pastries here!' },
+                  { choreo: 'stretch', line: 'Relaxing at Whisker Cafe~' },
+                  { choreo: 'shy', line: 'Hehe, cozy cafe vibes~' },
+                  { choreo: 'celebrate', line: 'Yum! Best cafe in town!' },
+                  { choreo: 'hop', line: 'Happy little espresso hop!' },
+                ],
+                arcade: [
+                  { choreo: 'celebrate', line: 'High-score energy!!' },
+                  { choreo: 'hop', line: 'Power-up jump!!' },
+                  { choreo: 'wave', line: 'Ready for the next cabinet!' },
+                  { choreo: 'roll', line: 'Barrel roll!!' },
+                  { choreo: 'surprised', line: 'Whoa! Neon combo!!' },
+                ],
+                city: [
+                  { choreo: 'wave', line: 'Hi everyone in Lantern Plaza!' },
+                  { choreo: 'celebrate', line: 'So many lanterns and music!' },
+                  { choreo: 'hop', line: 'Skipping across the cobblestones!' },
+                  { choreo: 'shy', line: 'Everyone is so friendly here~' },
+                  { choreo: 'surprised', line: 'Ooh, look at that shiny stall!' },
+                ],
+                marketplace: [
+                  { choreo: 'wave', line: 'So many cozy stalls to browse!' },
+                  { choreo: 'celebrate', line: 'Look at all the handmade crafts!' },
+                  { choreo: 'hop', line: 'Happy market hop!' },
+                  { choreo: 'shy', line: 'Ooh, I wonder what is at that stall~' },
+                  { choreo: 'surprised', line: 'Smells like fresh market croissants!' },
+                ],
+              };
+              const list = cycles[activeStageDest] ?? cycles.home;
+              const curIdx = petTapIdxRef.current[activeStageDest] ?? 0;
+              const pick = list[curIdx % list.length];
+              petTapIdxRef.current[activeStageDest] = (curIdx + 1) % list.length;
+              triggerChoreo(pick.choreo, pick.line);
             }}
             onHomeObjectTap={(kind: HomeInteractKind, meta) => {
               if (kind === 'bed') {
@@ -1971,56 +2042,6 @@ export function App() {
                 </button>
             </div>
           )}
-          </div>
-
-          <div className="anim-bar">
-            {activeStageDest === 'home' && (
-              <button
-                className="anim-chip"
-                onClick={() => void handleTossBall()}
-                title="Toss the 3D Bouncy Ball for your companion to fetch!"
-              >
-                🏐 Toss Ball
-              </button>
-            )}
-            {(activeStageDest === 'home'
-              ? ([
-                  ['idle', 'Breathe'],
-                  ['wave', 'Wave'],
-                  ['hop', 'Jump'],
-                  ['stretch', 'Stretch'],
-                  ['celebrate', 'Celebrate'],
-                  ['roll', 'Roll'],
-                  ['shake', 'Shake'],
-                  ['dig', 'Dig'],
-                  ['glide', 'Glide'],
-                  ['shy', 'Shy'],
-                  ['sad', 'Sad'],
-                  ['angry', 'Pout'],
-                  ['surprised', 'Gasp'],
-                  ['eat', 'Eat Snack'],
-                  ['nap', 'Go to Bed'],
-                ] as const)
-              : ([
-                  ['idle', 'Breathe'],
-                  ['wave', 'Wave'],
-                  ['run', 'Sprint'],
-                  ['hop', 'Jump'],
-                  ['celebrate', 'Celebrate'],
-                  ['dig', 'Dig'],
-                  ['glide', 'Glide'],
-                  ['roll', 'Roll'],
-                  ['shy', 'Shy'],
-                ] as const)
-            ).map(([actionKey, label]) => (
-              <button
-                key={actionKey}
-                className={`anim-chip ${choreo === actionKey ? 'active' : ''}`}
-                onClick={() => triggerChoreo(actionKey)}
-              >
-                {label}
-              </button>
-            ))}
           </div>
         </div>
 

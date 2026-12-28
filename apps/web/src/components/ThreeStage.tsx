@@ -1001,6 +1001,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     settleTimer: 0,
   });
   const homeSpotTargetRef = useRef(CENTER_POS.clone());
+  const homeSpotArrivePhaseRef = useRef<ChoreoPhase>('idle_center');
+  const homeSpotArriveVfxRef = useRef<{ kind: VfxKind; pos: THREE.Vector3; count: number } | null>(null);
   const homePathQueueRef = useRef<THREE.Vector3[]>([]);
   const homePathKeyRef = useRef<string>('');
   const homeMoveSpeedRef = useRef(0);
@@ -1861,9 +1863,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
 
-          // 4. Tapped self -> affectionate wave
+          // 4. Tapped self -> cycle location-aware companion reactions!
           const selfHits = raycaster.intersectObject(holder, true);
           if (selfHits.length > 0) {
+            clearWorldInteraction();
+            pikuSfx.petHeart();
+            spawnVfx('heart', new THREE.Vector3(posRef.current.x, posRef.current.y + 0.92, posRef.current.z), 4);
             wobbleEnergyRef.current = 1.0;
             onTapRef.current?.();
           } else {
@@ -1945,14 +1950,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               spawnVfx('sparkle', bs.pos.clone().add(new THREE.Vector3(0, 0.14, 0)), 6);
               onHomeObjectTapRef.current?.('ball');
             } else {
-              // 3. Clicked the Collectible Trophy Shelf -> inspect & sparkle!
+              // 3. Clicked the Collectible Trophy Shelf -> walk over, admire & sparkle!
               const shelfHits =
                 trophyShelfGroupRef.current && trophyShelfGroupRef.current.visible
                   ? raycaster.intersectObject(trophyShelfGroupRef.current, true)
                   : [];
               if (shelfHits.length > 0) {
                 pikuSfx.sparkle();
-                spawnVfx('sparkle', new THREE.Vector3(4.65, 1.05, -4.45), 10);
+                homeSpotTargetRef.current.set(3.25, 0, -3.35);
+                homeSpotArrivePhaseRef.current = 'celebrating';
+                homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(3.75, 1.05, -4.35), count: 10 };
+                homePathKeyRef.current = '';
+                phaseRef.current = 'walk_to_spot';
+                phaseTimerRef.current = 0;
                 onHomeObjectTapRef.current?.('trophy_shelf');
               } else {
                 // 4. Clicked the Feeding Bowl -> walk to bowl & snack!
@@ -1991,27 +2001,36 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   } else if (furnKind === 'cushion') {
                     pikuSfx.tap();
                     homeSpotTargetRef.current.set(-1.85, 0, -2.15);
+                    homeSpotArrivePhaseRef.current = 'stretching';
+                    homeSpotArriveVfxRef.current = null;
+                    homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('cushion');
                   } else if (furnKind === 'teddy') {
                     pikuSfx.petHeart();
-                    spawnVfx('heart', new THREE.Vector3(-4.95, 0.72, 2.15), 7);
-                    homeSpotTargetRef.current.set(-4.15, 0, 2.15);
+                    homeSpotTargetRef.current.set(-3.15, 0, 1.45);
+                    homeSpotArrivePhaseRef.current = 'celebrating';
+                    homeSpotArriveVfxRef.current = { kind: 'heart', pos: new THREE.Vector3(-3.35, 0.72, 1.95), count: 7 };
+                    homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('teddy');
                   } else if (furnKind === 'bubble_wand') {
                     pikuSfx.sparkle();
-                    spawnVfx('bubble', new THREE.Vector3(-3.15, 0.65, 2.65), 16);
-                    homeSpotTargetRef.current.set(-2.55, 0, 2.45);
+                    homeSpotTargetRef.current.set(-2.25, 0, 2.35);
+                    homeSpotArrivePhaseRef.current = 'celebrating';
+                    homeSpotArriveVfxRef.current = { kind: 'bubble', pos: new THREE.Vector3(-2.85, 0.65, 2.65), count: 16 };
+                    homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('bubble_wand');
                   } else if (furnKind === 'drum') {
                     pikuSfx.ballToss();
-                    spawnVfx('sparkle', new THREE.Vector3(-4.75, 0.52, 3.55), 10);
-                    homeSpotTargetRef.current.set(-3.95, 0, 3.45);
+                    homeSpotTargetRef.current.set(-3.55, 0, 3.15);
+                    homeSpotArrivePhaseRef.current = 'playing_jump';
+                    homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(-4.25, 0.52, 3.45), count: 10 };
+                    homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('drum');
@@ -2022,8 +2041,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     onHomeObjectTapRef.current?.('armchair');
                   } else if (furnKind === 'bookshelf') {
                     pikuSfx.sparkle();
-                    spawnVfx('sparkle', new THREE.Vector3(0.0, 1.35, -4.65), 8);
                     homeSpotTargetRef.current.set(0.0, 0, -3.75);
+                    homeSpotArrivePhaseRef.current = 'stretching';
+                    homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(0.0, 1.35, -4.65), count: 8 };
+                    homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('bookshelf');
@@ -2036,8 +2057,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     onHomeObjectTapRef.current?.('clock');
                   } else if (furnKind === 'hero_prop') {
                     pikuSfx.sparkle();
-                    spawnVfx('sparkle', new THREE.Vector3(5.35, 1.15, -2.45), 10);
                     homeSpotTargetRef.current.set(4.15, 0, -2.05);
+                    homeSpotArrivePhaseRef.current = 'celebrating';
+                    homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(5.35, 1.15, -2.45), count: 10 };
                     homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
@@ -2076,6 +2098,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                         pt.z = THREE.MathUtils.clamp(pt.z, HOME_Z_MIN, HOME_Z_MAX);
                         pt.y = 0;
                         homeSpotTargetRef.current.copy(pt);
+                        homeSpotArrivePhaseRef.current = 'idle_center';
+                        homeSpotArriveVfxRef.current = null;
+                        homePathKeyRef.current = '';
                         phaseRef.current = 'walk_to_spot';
                         phaseTimerRef.current = 0;
                         pikuSfx.tap();
@@ -2515,7 +2540,23 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           yawRef.current += shortestAngleDelta(yawRef.current, -0.55) * Math.min(1, dt * 6);
           desiredY = 0.44;
         } else if (phase === 'walk_to_spot') {
-          walkToward(homeSpotTargetRef.current, 'idle_center', 'idle');
+          const nextPhase = homeSpotArrivePhaseRef.current;
+          const arriveClip: AnimationClipName =
+            nextPhase === 'celebrating'
+              ? (actionsRef.current.celebrate ? 'celebrate' : 'happy_bounce')
+              : nextPhase === 'playing_jump'
+                ? 'happy_bounce'
+                : nextPhase === 'stretching'
+                  ? (actionsRef.current.stretch ? 'stretch' : 'idle')
+                  : 'idle';
+          const prevPhase = phaseRef.current;
+          walkToward(homeSpotTargetRef.current, nextPhase, arriveClip);
+          if (phaseRef.current !== prevPhase && homeSpotArriveVfxRef.current) {
+            const vfx = homeSpotArriveVfxRef.current;
+            spawnVfx(vfx.kind, vfx.pos, vfx.count);
+            homeSpotArriveVfxRef.current = null;
+            homeSpotArrivePhaseRef.current = 'idle_center';
+          }
           stepVfxTimerRef.current += dt;
           if (stepVfxTimerRef.current >= 0.28) {
             stepVfxTimerRef.current = 0;
