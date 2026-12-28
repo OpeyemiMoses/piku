@@ -115,7 +115,8 @@ interface ThreeStageProps {
 
 const BED_POS = new THREE.Vector3(-4.4, 0.0, -3.4);
 const BOWL_REST_POS = new THREE.Vector3(2.35, 0.01, 1.85);
-const BOWL_STAND_POS = new THREE.Vector3(1.88, 0.0, 1.85);
+const BOWL_STAND_POS = new THREE.Vector3(1.72, 0.0, 1.85);
+const DINING_EAT_POS = new THREE.Vector3(2.25, 0.0, 2.65);
 const CENTER_POS = new THREE.Vector3(0.0, 0.0, 0.4);
 const BALL_HOME_REST_POS = new THREE.Vector3(-1.65, 0.175, 2.25);
 const EXPLORE_WALK_LIMIT = 100.0;
@@ -123,16 +124,36 @@ const HOME_X_LIMIT = 6.05;
 const HOME_Z_MIN = -4.65;
 const HOME_Z_MAX = 4.65;
 
-const HOME_COLLIDERS: WorldColliderSpec[] = [
-  { kind: 'circle', cx: -4.4, cz: -3.4, r: 0.95 }, // Pet Bed
-  { kind: 'circle', cx: -5.9, cz: -4.4, r: 0.45 }, // Warm Lamp
-  { kind: 'box', cx: -6.05, cz: -0.4, hx: 0.65, hz: 0.85, yaw: 0 }, // Cottage Wardrobe
-  { kind: 'box', cx: 0.0, cz: -4.85, hx: 0.85, hz: 0.48, yaw: 0 }, // Storybook Bookshelf
-  { kind: 'circle', cx: 1.95, cz: -3.15, r: 0.72 }, // Cozy Reading Armchair
-  { kind: 'box', cx: 3.75, cz: -4.45, hx: 0.92, hz: 0.55, yaw: -0.28 }, // Trophy Shelf
-  { kind: 'circle', cx: 5.85, cz: -4.45, r: 0.52 }, // Potted Fern
-  { kind: 'box', cx: 3.85, cz: 1.45, hx: 1.38, hz: 0.98, yaw: 0 }, // Carved Oak Dining Table
+const HOME_COLLIDERS: Array<WorldColliderSpec & { tag?: string }> = [
+  { tag: 'bed', kind: 'circle', cx: -4.4, cz: -3.4, r: 0.98 }, // Pet Bed
+  { tag: 'lamp', kind: 'circle', cx: -5.9, cz: -4.4, r: 0.48 }, // Warm Lamp
+  { tag: 'wardrobe', kind: 'box', cx: -6.05, cz: -0.4, hx: 0.68, hz: 0.92, yaw: 0 }, // Cottage Wardrobe
+  { tag: 'bookshelf', kind: 'box', cx: 0.0, cz: -4.85, hx: 0.88, hz: 0.52, yaw: 0 }, // Storybook Bookshelf
+  { tag: 'armchair', kind: 'circle', cx: 1.95, cz: -3.15, r: 0.78 }, // Cozy Reading Armchair
+  { tag: 'trophy_shelf', kind: 'box', cx: 3.75, cz: -4.45, hx: 0.95, hz: 0.58, yaw: -0.28 }, // Trophy Shelf
+  { tag: 'fern', kind: 'circle', cx: 5.85, cz: -4.45, r: 0.54 }, // Potted Fern
+  { tag: 'dining_table', kind: 'box', cx: 3.85, cz: 1.45, hx: 1.45, hz: 1.04, yaw: 0 }, // Carved Oak Dining Table
+  { tag: 'bowl', kind: 'circle', cx: 2.35, cz: 1.85, r: 0.34 }, // Berry Feed Bowl
+  { tag: 'cushion', kind: 'circle', cx: -1.85, cz: -2.55, r: 0.54 }, // Floor Cushion
+  { tag: 'teddy', kind: 'circle', cx: -3.35, cz: 1.95, r: 0.46 }, // Plush Teddy
+  { tag: 'bubble_wand', kind: 'circle', cx: -2.45, cz: 2.75, r: 0.34 }, // Bubble Wand
+  { tag: 'drum', kind: 'circle', cx: -3.85, cz: 3.15, r: 0.52 }, // Wooden Drum
 ];
+
+function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: string): boolean {
+  let hit = false;
+  for (let pass = 0; pass < 4; pass++) {
+    for (const col of HOME_COLLIDERS) {
+      if (exemptTag && col.tag === exemptTag) continue;
+      if (pushOutOfCollider(pos, col, radius)) hit = true;
+    }
+    if (pos.x < -HOME_X_LIMIT) { pos.x = -HOME_X_LIMIT; hit = true; }
+    if (pos.x > HOME_X_LIMIT) { pos.x = HOME_X_LIMIT; hit = true; }
+    if (pos.z < HOME_Z_MIN) { pos.z = HOME_Z_MIN; hit = true; }
+    if (pos.z > HOME_Z_MAX) { pos.z = HOME_Z_MAX; hit = true; }
+  }
+  return hit;
+}
 
 const HOME_ALWAYS_SHOWCASE_IDS = [
   'item_warm_lamp',
@@ -934,6 +955,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
   const bowlFoodGroupRef = useRef<THREE.Group | null>(null);
   const loadedBowlFoodUrlRef = useRef<string>('');
+  const activeFoodAssetUrlRef = useRef<string | null>(activeFoodAssetUrl);
+  activeFoodAssetUrlRef.current = activeFoodAssetUrl;
   const trophyKey = trophyItemIds.slice(0, 6).join(',');
 
   const dpadRef = useRef(dpadVector);
@@ -2206,22 +2229,42 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (hKeys.has('d') || hKeys.has('arrowright')) hInX += 1;
         const hasHomeManual = Math.abs(hInX) > 0.05 || Math.abs(hInZ) > 0.05;
 
-        const walkToward = (target: THREE.Vector3, arrivePhase: ChoreoPhase, arriveClip: AnimationClipName) => {
+        const walkToward = (
+          target: THREE.Vector3,
+          arrivePhase: ChoreoPhase,
+          arriveClip: AnimationClipName,
+          exemptTag?: string,
+        ) => {
           switchClip('walk', 0.16);
           const dx = target.x - posRef.current.x;
           const dz = target.z - posRef.current.z;
           const dist = Math.hypot(dx, dz);
-          if (dist < 0.08) {
+          if (dist < 0.14) {
             posRef.current.x = target.x;
             posRef.current.z = target.z;
             phaseRef.current = arrivePhase;
             phaseTimerRef.current = 0;
             switchClip(arriveClip, 0.22);
           } else {
+            const beforeX = posRef.current.x;
+            const beforeZ = posRef.current.z;
             const step = Math.min(dist, walkSpeed * dt);
             posRef.current.x += (dx / dist) * step;
             posRef.current.z += (dz / dist) * step;
-            const moveYaw = Math.atan2(dx, dz);
+            const allowExempt = exemptTag && dist < 1.35 ? exemptTag : undefined;
+            const hit = resolveHomeCollisions(posRef.current, 0.36, allowExempt);
+            if (hit) {
+              // Smoothly steer sideways around furniture so companion never gets stuck or clips through!
+              const sideX = (-dz / dist) * steerBiasRef.current;
+              const sideZ = (dx / dist) * steerBiasRef.current;
+              posRef.current.x += sideX * walkSpeed * dt * 0.9;
+              posRef.current.z += sideZ * walkSpeed * dt * 0.9;
+              resolveHomeCollisions(posRef.current, 0.36, allowExempt);
+              if (Math.hypot(posRef.current.x - beforeX, posRef.current.z - beforeZ) < 0.005) {
+                steerBiasRef.current = -steerBiasRef.current;
+              }
+            }
+            const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
             yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
             if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
             desiredY = baseY;
@@ -2242,14 +2285,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const spd = 2.45 * mag;
           posRef.current.x += (vx / len) * spd * dt;
           posRef.current.z += (vz / len) * spd * dt;
-          // Resolve solid Home furniture & wall boundaries!
-          for (let pass = 0; pass < 3; pass++) {
-            for (const col of HOME_COLLIDERS) {
-              pushOutOfCollider(posRef.current, col, 0.36);
-            }
-          }
-          posRef.current.x = THREE.MathUtils.clamp(posRef.current.x, -HOME_X_LIMIT, HOME_X_LIMIT);
-          posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, HOME_Z_MIN, HOME_Z_MAX);
+          resolveHomeCollisions(posRef.current, 0.36);
           const moveYaw = Math.atan2(vx, vz);
           const turnDelta = shortestAngleDelta(yawRef.current, moveYaw);
           yawRef.current += turnDelta * Math.min(1, dt * 10.5);
@@ -2257,7 +2293,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           switchClip(sprinting ? 'run' : 'walk', 0.16);
           if (sprinting && actionsRef.current.run) actionsRef.current.run.timeScale = 1.15;
           else if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
-          leanPitchRef.current += (0.06 * mag - leanPitchRef.current) * Math.min(1, dt * 10);
+          leanPitchRef.current += (0.04 * mag - leanPitchRef.current) * Math.min(1, dt * 10);
           leanRollRef.current += (THREE.MathUtils.clamp(-turnDelta * 0.15, -0.1, 0.1) - leanRollRef.current) * Math.min(1, dt * 10);
           stepVfxTimerRef.current += dt;
           if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.32)) {
@@ -2265,7 +2301,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.05, posRef.current.z), 1);
           }
         } else if (phase === 'walk_to_bed') {
-          walkToward(BED_POS, 'sleeping_in_bed', 'sleep');
+          walkToward(BED_POS, 'sleeping_in_bed', 'sleep', 'bed');
         } else if (phase === 'sleeping_in_bed') {
           switchClip('sleep', 0.25);
           yawRef.current += shortestAngleDelta(yawRef.current, 0.52) * Math.min(1, dt * 5);
@@ -2276,7 +2312,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             spawnVfx('zzz', new THREE.Vector3(posRef.current.x + 0.08, 0.78, posRef.current.z + 0.04), 1);
           }
         } else if (phase === 'walk_to_armchair') {
-          walkToward(ARMCHAIR_SEAT_POS, 'sitting_armchair', 'sit');
+          walkToward(ARMCHAIR_SEAT_POS, 'sitting_armchair', 'sit', 'armchair');
         } else if (phase === 'sitting_armchair') {
           switchClip(actionsRef.current.sit ? 'sit' : 'idle', 0.22);
           yawRef.current += shortestAngleDelta(yawRef.current, -0.55) * Math.min(1, dt * 6);
@@ -2289,11 +2325,14 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.06, posRef.current.z), 1);
           }
         } else if (phase === 'walk_to_bowl') {
-          walkToward(BOWL_STAND_POS, 'eating_bowl', 'eat');
+          const eatTarget = activeFoodAssetUrlRef.current ? DINING_EAT_POS : BOWL_STAND_POS;
+          walkToward(eatTarget, 'eating_bowl', 'eat');
         } else if (phase === 'eating_bowl') {
           switchClip('eat', 0.2);
           yawRef.current += shortestAngleDelta(yawRef.current, 0.56) * Math.min(1, dt * 6);
-          desiredBowlLift = 1;
+          // ONLY lift the Berry Feed Bowl when eating default berries (activeFoodAssetUrl === null)!
+          // When eating a specific meal (Pancakes, Ramen, Berry Pie, Cupcake, etc.), carry ONLY that meal!
+          desiredBowlLift = activeFoodAssetUrlRef.current ? 0 : 1;
           if (phaseTimerRef.current > 7.5) {
             nextAfterCenterRef.current = 'idle_center';
             phaseRef.current = 'walk_to_center';
@@ -2471,17 +2510,22 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             switchClip('idle', 0.26);
           }
         } else if (phase === 'chase_ball') {
-          // Smooth, playful acceleration + eager sprint clip + bouncy trot toward the ball!
+          // Smooth, playful acceleration + fixed Sprint clip + obstacle-aware chase!
           const bs = ballStateRef.current;
-          const useRunClip = Boolean(actionsRef.current.run) && homeMoveSpeedRef.current > 0.95;
+          const useRunClip = Boolean(actionsRef.current.run) && homeMoveSpeedRef.current > 1.05;
           switchClip(useRunClip ? 'run' : 'walk', 0.16);
           const dx = bs.pos.x - posRef.current.x;
           const dz = bs.pos.z - posRef.current.z;
           const dist = Math.hypot(dx, dz);
-          const targetSpd = dist < 0.45 ? Math.max(0.45, dist * 2.4) : 1.52;
+          const targetSpd = dist < 0.55 ? Math.max(0.55, dist * 2.4) : 2.15;
           homeMoveSpeedRef.current += (targetSpd - homeMoveSpeedRef.current) * Math.min(1, dt * 7.5);
 
-          if (dist < 0.27 && bs.pos.y < 0.30) {
+          if (phaseTimerRef.current > 6.0) {
+            bs.carried = false;
+            bs.settleTimer = 2.0;
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+          } else if (dist < 0.45 && bs.pos.y < 0.36) {
             homeMoveSpeedRef.current = 0;
             phaseRef.current = 'catch_ball';
             phaseTimerRef.current = 0;
@@ -2489,18 +2533,30 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             pikuSfx.sparkle();
             spawnVfx('sparkle', bs.pos.clone().add(new THREE.Vector3(0, 0.18, 0)), 6);
           } else {
+            const beforeX = posRef.current.x;
+            const beforeZ = posRef.current.z;
             const step = Math.min(dist, homeMoveSpeedRef.current * dt);
             if (dist > 1e-4) {
               posRef.current.x += (dx / dist) * step;
               posRef.current.z += (dz / dist) * step;
-              const moveYaw = Math.atan2(dx, dz);
+              if (resolveHomeCollisions(posRef.current, 0.36)) {
+                const sideX = (-dz / dist) * steerBiasRef.current;
+                const sideZ = (dx / dist) * steerBiasRef.current;
+                posRef.current.x += sideX * homeMoveSpeedRef.current * dt * 0.9;
+                posRef.current.z += sideZ * homeMoveSpeedRef.current * dt * 0.9;
+                resolveHomeCollisions(posRef.current, 0.36);
+                if (Math.hypot(posRef.current.x - beforeX, posRef.current.z - beforeZ) < 0.005) {
+                  steerBiasRef.current = -steerBiasRef.current;
+                }
+              }
+              const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
               const yawDelta = shortestAngleDelta(yawRef.current, moveYaw);
               yawRef.current += yawDelta * Math.min(1, dt * 10);
-              leanRollRef.current += (THREE.MathUtils.clamp(-yawDelta * 0.28, -0.14, 0.14) - leanRollRef.current) * Math.min(1, dt * 10);
-              leanPitchRef.current += (0.09 - leanPitchRef.current) * Math.min(1, dt * 9);
+              leanRollRef.current += (THREE.MathUtils.clamp(-yawDelta * 0.24, -0.12, 0.12) - leanRollRef.current) * Math.min(1, dt * 10);
+              leanPitchRef.current += (0.04 - leanPitchRef.current) * Math.min(1, dt * 9);
             }
-            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.15 + homeMoveSpeedRef.current * 0.32;
-            desiredY = baseY + Math.abs(Math.sin(t * 11.5)) * 0.035;
+            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.15 + homeMoveSpeedRef.current * 0.25;
+            desiredY = baseY;
             stepVfxTimerRef.current += dt;
             if (stepVfxTimerRef.current >= 0.24) {
               stepVfxTimerRef.current = 0;
@@ -2508,65 +2564,73 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
         } else if (phase === 'catch_ball') {
-          // Cute smooth scoop-and-pounce pickup (ZERO teleport snap!)
+          // Cute smooth scoop-and-pounce pickup cleanly in front of paws (ZERO belly clipping!)
           const bs = ballStateRef.current;
           const u = Math.min(1, phaseTimerRef.current / 0.42);
           const stoop = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0;
           const hop = u >= 0.45 ? Math.sin(((u - 0.45) / 0.55) * Math.PI) : 0;
           desiredY = baseY + hop * 0.14;
           desiredScale.set(1 + stoop * 0.07 - hop * 0.04, 1 - stoop * 0.09 + hop * 0.06, 1 + stoop * 0.07 - hop * 0.04);
-          leanPitchRef.current += ((stoop * 0.18 - hop * 0.06) - leanPitchRef.current) * Math.min(1, dt * 14);
+          leanPitchRef.current += ((stoop * 0.16 - hop * 0.06) - leanPitchRef.current) * Math.min(1, dt * 14);
           leanRollRef.current *= 0.85;
           const face = yawRef.current;
           const pawTarget = new THREE.Vector3(
-            posRef.current.x + Math.sin(face) * 0.25,
-            desiredY + 0.20 + hop * 0.06,
-            posRef.current.z + Math.cos(face) * 0.25,
+            posRef.current.x + Math.sin(face) * 0.42,
+            desiredY + 0.24 + hop * 0.06,
+            posRef.current.z + Math.cos(face) * 0.42,
           );
           bs.pos.lerp(pawTarget, Math.min(1, dt * 14));
           bs.vel.set(0, 0, 0);
           bs.carried = u >= 0.45;
           if (u >= 1) {
             bs.carried = true;
-            homeMoveSpeedRef.current = 0.2;
+            homeMoveSpeedRef.current = 0.35;
             phaseRef.current = 'return_ball';
             phaseTimerRef.current = 0;
           }
         } else if (phase === 'return_ball') {
-          // Joyful bouncy trot back to center, then gently roll the ball to your feet!
+          // Joyful trot back to center around furniture, then gently roll the ball well in front of the pet!
           const bs = ballStateRef.current;
           switchClip('walk', 0.16);
           const dx = CENTER_POS.x - posRef.current.x;
           const dz = CENTER_POS.z - posRef.current.z;
           const dist = Math.hypot(dx, dz);
-          const targetSpd = dist < 0.32 ? Math.max(0.35, dist * 2.2) : 1.08;
+          const targetSpd = dist < 0.4 ? Math.max(0.45, dist * 2.2) : 1.55;
           homeMoveSpeedRef.current += (targetSpd - homeMoveSpeedRef.current) * Math.min(1, dt * 7);
 
-          if (dist < 0.09) {
-            posRef.current.x = CENTER_POS.x;
-            posRef.current.z = CENTER_POS.z;
+          if (dist < 0.18 || phaseTimerRef.current > 6.0) {
             homeMoveSpeedRef.current = 0;
             bs.carried = false;
-            bs.pos.set(CENTER_POS.x + 0.14, 0.16, CENTER_POS.z + 0.26);
-            bs.vel.set(0.14, 1.05, 0.56);
+            const face = yawRef.current;
+            bs.pos.set(posRef.current.x + Math.sin(face) * 0.56, 0.22, posRef.current.z + Math.cos(face) * 0.56);
+            bs.vel.set(Math.sin(face) * 0.85, 1.15, Math.cos(face) * 0.85);
             bs.squash = 0.16;
-            bs.settleTimer = 4.8;
+            bs.settleTimer = 4.2;
             pikuSfx.ballBounce(0.7);
             spawnVfx('heart', new THREE.Vector3(posRef.current.x, 0.90, posRef.current.z), 3);
             phaseRef.current = 'waving';
             phaseTimerRef.current = 0;
             switchClip('wave', 0.20);
           } else {
+            const beforeX = posRef.current.x;
+            const beforeZ = posRef.current.z;
             const step = Math.min(dist, homeMoveSpeedRef.current * dt);
             posRef.current.x += (dx / dist) * step;
             posRef.current.z += (dz / dist) * step;
-            const moveYaw = Math.atan2(dx, dz);
+            if (resolveHomeCollisions(posRef.current, 0.36)) {
+              const sideX = (-dz / dist) * steerBiasRef.current;
+              const sideZ = (dx / dist) * steerBiasRef.current;
+              posRef.current.x += sideX * homeMoveSpeedRef.current * dt * 0.9;
+              posRef.current.z += sideZ * homeMoveSpeedRef.current * dt * 0.9;
+              resolveHomeCollisions(posRef.current, 0.36);
+            }
+            const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
             const yawDelta = shortestAngleDelta(yawRef.current, moveYaw);
             yawRef.current += yawDelta * Math.min(1, dt * 9);
-            leanRollRef.current += (THREE.MathUtils.clamp(-yawDelta * 0.22, -0.10, 0.10) - leanRollRef.current) * Math.min(1, dt * 9);
-            leanPitchRef.current += (0.04 - leanPitchRef.current) * Math.min(1, dt * 8);
+            leanRollRef.current += (THREE.MathUtils.clamp(-yawDelta * 0.20, -0.10, 0.10) - leanRollRef.current) * Math.min(1, dt * 9);
+            leanPitchRef.current += (0.03 - leanPitchRef.current) * Math.min(1, dt * 8);
             if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.25;
-            desiredY = baseY + Math.abs(Math.sin(t * 10.0)) * 0.028;
+            desiredY = baseY;
           }
         } else {
           switchClip('idle', 0.25);
@@ -2580,8 +2644,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           tn.rotation.y += dt * 0.55;
         }
 
-        // Update 3D Bouncy Ball physics, spring squash-and-stretch & resting visibility on the Play Mat!
+        // Update 3D Bouncy Ball physics, spring squash-and-stretch & IRONCLAD auto-detach if pet changes action!
         const bs = ballStateRef.current;
+        const currentPhaseNow = phaseRef.current;
+        if (bs.carried && currentPhaseNow !== 'catch_ball' && currentPhaseNow !== 'return_ball') {
+          // Never allow the ball to stay attached to the pet's body when walking manually or switching actions!
+          bs.carried = false;
+          const face = yawRef.current;
+          bs.pos.set(posRef.current.x + Math.sin(face) * 0.52, 0.24, posRef.current.z + Math.cos(face) * 0.52);
+          bs.vel.set(Math.sin(face) * 0.9, 1.0, Math.cos(face) * 0.9);
+          bs.settleTimer = 3.5;
+        }
         if (ballGroupRef.current) {
           ballGroupRef.current.visible = true;
           if (bs.active) {
@@ -2589,16 +2662,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             if (bs.carried) {
               const face = yawRef.current;
               const targetCarry = new THREE.Vector3(
-                posRef.current.x + Math.sin(face) * 0.28,
-                desiredY + 0.24 + Math.abs(Math.sin(t * 10.0)) * 0.025,
-                posRef.current.z + Math.cos(face) * 0.28,
+                posRef.current.x + Math.sin(face) * 0.42,
+                desiredY + 0.25 + Math.abs(Math.sin(t * 10.0)) * 0.025,
+                posRef.current.z + Math.cos(face) * 0.42,
               );
               bs.pos.lerp(targetCarry, Math.min(1, dt * 16));
               ballGroupRef.current.position.copy(bs.pos);
               ballGroupRef.current.rotation.y += dt * 1.6;
-              ballGroupRef.current.scale.setScalar(1.35);
+              ballGroupRef.current.scale.setScalar(1.15);
             } else {
-              if (phase !== 'catch_ball') {
+              if (currentPhaseNow !== 'catch_ball') {
                 bs.vel.y -= 9.2 * dt;
                 bs.pos.addScaledVector(bs.vel, dt);
                 if (bs.pos.y < 0.175) {
@@ -2618,6 +2691,15 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 if (bs.pos.x > 5.5) { bs.pos.x = 5.5; bs.vel.x = -Math.abs(bs.vel.x) * 0.72; }
                 if (bs.pos.z < -4.2) { bs.pos.z = -4.2; bs.vel.z = Math.abs(bs.vel.z) * 0.72; }
                 if (bs.pos.z > 4.2) { bs.pos.z = 4.2; bs.vel.z = -Math.abs(bs.vel.z) * 0.72; }
+                // Bounce ball cleanly outside solid Home furniture colliders!
+                const bx0 = bs.pos.x;
+                const bz0 = bs.pos.z;
+                if (resolveHomeCollisions(bs.pos, 0.24)) {
+                  const nx = bs.pos.x - bx0;
+                  const nz = bs.pos.z - bz0;
+                  if (Math.abs(nx) > Math.abs(nz)) bs.vel.x = Math.sign(nx || 1) * Math.max(0.4, Math.abs(bs.vel.x) * 0.65);
+                  else bs.vel.z = Math.sign(nz || 1) * Math.max(0.4, Math.abs(bs.vel.z) * 0.65);
+                }
               }
               ballGroupRef.current.position.copy(bs.pos);
               ballGroupRef.current.rotation.x += bs.vel.z * dt * 5.2;
@@ -2644,17 +2726,22 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
 
-        // Gently shrink & lift active 3D snack right inside the bowl while companion eats!
-        if (bowlFoodGroupRef.current && bowlRef.current) {
-          const eatingScale =
-            phase === 'eating_bowl' ? Math.max(0.18, 1 - Math.max(0, phaseTimerRef.current - 1.2) / 6.0) : 1.0;
-          bowlFoodGroupRef.current.visible = phase === 'walk_to_bowl' || phase === 'eating_bowl';
-          bowlFoodGroupRef.current.position.set(
-            bowlRef.current.position.x,
-            bowlRef.current.position.y + 0.11,
-            bowlRef.current.position.z,
-          );
-          bowlFoodGroupRef.current.scale.setScalar(eatingScale * 1.25);
+        // Carry ONLY the actual 3D Meal/Treat in paws when eating a specific dish (NOT inside the Berry Bowl!)
+        const hasSpecificMeal = Boolean(activeFoodAssetUrlRef.current);
+        if (bowlFoodGroupRef.current) {
+          const eatingSpecific = hasSpecificMeal && phase === 'eating_bowl';
+          bowlFoodGroupRef.current.visible = eatingSpecific;
+          if (eatingSpecific) {
+            const eatingScale = Math.max(0.28, 1.0 - Math.max(0, phaseTimerRef.current - 1.2) / 6.2);
+            const facing = holder.rotation.y;
+            bowlFoodGroupRef.current.position.set(
+              holder.position.x + Math.sin(facing) * 0.29,
+              holder.position.y + 0.37 + Math.sin(t * 7.0) * 0.015,
+              holder.position.z + Math.cos(facing) * 0.29,
+            );
+            bowlFoodGroupRef.current.rotation.y = facing;
+            bowlFoodGroupRef.current.scale.setScalar(eatingScale * 1.45);
+          }
         }
 
         holder.position.x = posRef.current.x;
@@ -2669,9 +2756,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const lift = bowlLiftRef.current;
           const facing = holder.rotation.y;
           const heldPos = new THREE.Vector3(
-            holder.position.x + Math.sin(facing) * 0.25,
+            holder.position.x + Math.sin(facing) * 0.27,
             holder.position.y + 0.36 + Math.sin(t * 7.0) * 0.014,
-            holder.position.z + Math.cos(facing) * 0.25,
+            holder.position.z + Math.cos(facing) * 0.27,
           );
           bowlRef.current.position.lerpVectors(BOWL_REST_POS, heldPos, lift);
           bowlRef.current.rotation.y = 0.35 + lift * (facing - 0.35);
@@ -4657,10 +4744,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     pikuSfx.ballToss();
   }, [ballTossTriggerKey, mode, destinationId]);
 
-  // 11. Load individual 3D Food Prop into the feeding bowl when feeding a bought snack!
+  // 11. Load individual 3D Meal/Treat Prop when feeding a specific dish (null = default Berry Bowl!)
   useEffect(() => {
     if (mode !== 'companion' || destinationId !== 'home' || !bowlFoodGroupRef.current) return;
-    const targetUrl = activeFoodAssetUrl || '/models/PIKU_FOOD_HONEY_APPLE_V01.glb';
+    if (!activeFoodAssetUrl) {
+      loadedBowlFoodUrlRef.current = '';
+      while (bowlFoodGroupRef.current.children.length > 0) {
+        bowlFoodGroupRef.current.remove(bowlFoodGroupRef.current.children[0]);
+      }
+      return;
+    }
+    const targetUrl = activeFoodAssetUrl;
     if (loadedBowlFoodUrlRef.current === targetUrl) return;
     loadedBowlFoodUrlRef.current = targetUrl;
 
@@ -4683,7 +4777,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       const ctr = new THREE.Vector3();
       box.getSize(sz);
       box.getCenter(ctr);
-      const s = 0.17 / Math.max(sz.x, sz.y, sz.z, 0.001);
+      const s = 0.22 / Math.max(sz.x, sz.y, sz.z, 0.001);
       food.scale.setScalar(s);
       food.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
       group.add(food);

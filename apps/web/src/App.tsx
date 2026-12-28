@@ -1069,7 +1069,8 @@ export function App() {
     return def?.category === 'consumable' && Number(i.quantity) > 0;
   });
   const handleFeedSnack = async (itemInstanceId?: string, snackName?: string, assetId?: string) => {
-    const assetUrl = assetId ? `/models/${assetId}.glb` : '/models/PIKU_FOOD_HONEY_APPLE_V01.glb';
+    // Only set activeFoodAssetUrl for specific 3D meals/treats; null uses the classic Berry Feed Bowl!
+    const assetUrl = assetId ? `/models/${assetId}.glb` : null;
     setActiveFoodAssetUrl(assetUrl);
     setBusy(true);
     try {
@@ -1088,7 +1089,7 @@ export function App() {
         triggerChoreo('eat', snackName ? `Yum!! My favorite ${snackName}!` : speciesInfo.defaultLines.feed);
         showNotice(
           snackName
-            ? `${companion.profile.name} walked to the bowl and enjoyed ${snackName}!`
+            ? `${companion.profile.name} walked to the dining table and enjoyed ${snackName}!`
             : `${companion.profile.name} walked to the bowl and munched honey berries!`,
         );
       }
@@ -1543,10 +1544,11 @@ export function App() {
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
                 showNotice(`🌙 ${companion.profile.name} headed to bed for a cozy nap!`);
               } else if (kind === 'bowl') {
+                setActiveFoodAssetUrl(null);
                 setSpeechOverride(speciesInfo.defaultLines.feed);
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
-                showNotice(`🍓 ${companion.profile.name} walked over to the feeding bowl!`);
+                showNotice(`🍓 ${companion.profile.name} walked over to the berry bowl!`);
               } else if (kind === 'trophy_shelf') {
                 const count = savedWorldTreasures.length;
                 setSpeechOverride(
