@@ -268,6 +268,7 @@ export function App() {
   const [kitDeployedCount, setKitDeployedCount] = useState(0);
   const [cameraFlashKey, setCameraFlashKey] = useState(0);
   const [postcardDataUrl, setPostcardDataUrl] = useState<string | null>(null);
+  const [shelfShowcaseOpen, setShelfShowcaseOpen] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -1109,12 +1110,34 @@ export function App() {
   const starCoins = Number(
     inventory.items.find((i) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
   );
-  const savedWorldTreasures = inventory.items.filter(
-    (i) => String(i.item_definition_id || '').startsWith('world_') && Number(i.quantity) > 0,
-  );
+  // Map EVERY collectible/keepsake in inventory (both open-world `world_*` finds AND offline adventure `item_*` collectibles!) to real 3D Trophy Shelf models!
+  const LEGACY_COLLECTIBLE_TO_3D: Record<string, string> = {
+    item_sea_glass: 'diamond',
+    item_spiral_shell: 'seashell',
+    item_pressed_clover: 'bell',
+    item_striped_feather: 'fountain_pen',
+    item_cafe_coaster: 'mug',
+    item_pinecone_charm: 'lantern',
+    item_glow_pebble: 'potion',
+    item_brass_button: 'gold_coin',
+    item_star_token: 'mini_crown',
+    item_ribbon_spool: 'gift_box',
+    item_trail_pack: 'backpack',
+    item_berry_tart: 'croissant',
+  };
+  const resolveTrophy3dSlug = (defId: string): string | null => {
+    if (defId.startsWith('world_')) return defId.replace(/^world_/, '');
+    return LEGACY_COLLECTIBLE_TO_3D[defId] ?? null;
+  };
+  const savedWorldTreasures = inventory.items.filter((i) => {
+    const defId = String(i.item_definition_id || '');
+    if (defId === 'currency_star_coin' || Number(i.quantity) <= 0) return false;
+    return Boolean(resolveTrophy3dSlug(defId));
+  });
   const trophyItemIds = savedWorldTreasures
-    .slice(0, 6)
-    .map((i) => String(i.item_definition_id).replace(/^world_/, ''));
+    .slice(0, 10)
+    .map((i) => resolveTrophy3dSlug(String(i.item_definition_id))!)
+    .filter(Boolean);
   const ownedSnacks = inventory.items.filter((i) => {
     const def = inventory.catalogue?.[i.item_definition_id];
     return def?.category === 'consumable' && Number(i.quantity) > 0;
@@ -1272,6 +1295,56 @@ export function App() {
           destinationLabel={destInfo.label}
           onClose={() => setPostcardDataUrl(null)}
         />
+      )}
+
+      {shelfShowcaseOpen && (
+        <div className="modal-backdrop" onClick={() => setShelfShowcaseOpen(false)}>
+          <div className="modal-card unpack-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <div style={{ textAlign: 'left' }}>
+                <div className="section-kicker">Home Trophy Shelf & Inventory</div>
+                <h2 className="section-heading">
+                  {companion.profile.name}&apos;s Treasures ({savedWorldTreasures.length})
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="icon-circle"
+                onClick={() => setShelfShowcaseOpen(false)}
+                aria-label="Close trophy showcase"
+              >
+                ✕
+              </button>
+            </div>
+            {savedWorldTreasures.length === 0 ? (
+              <p style={{ fontSize: 13, color: 'var(--muted)', margin: '12px 0 16px' }}>
+                Your oak Trophy Shelf is ready! Explore open worlds and dig up buried X-mounds to fill all 10 3D display slots!
+              </p>
+            ) : (
+              <div className="unpack-spilled-grid" style={{ maxHeight: 280 }}>
+                {savedWorldTreasures.map((it: any) => {
+                  const defId = String(it.item_definition_id || '');
+                  const rawId = resolveTrophy3dSlug(defId) ?? 'diamond';
+                  const def = inventory.catalogue?.[defId];
+                  return (
+                    <div key={it.instance_id} className="unpack-item-card">
+                      <img src={`/item-icons/${rawId}.png`} alt={def?.name ?? rawId} className="unpack-item-img" />
+                      <div className="unpack-item-name">{def?.name ?? rawId}</div>
+                      <div className="unpack-item-coins">×{it.quantity}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="unpack-summary-bar" style={{ marginTop: 8, marginBottom: 10 }}>
+              <span>🪙 {starCoins} Star Coins</span>
+              <span>🎒 {inventory.items.length} Total Inventory Entries</span>
+            </div>
+            <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setShelfShowcaseOpen(false)}>
+              Back to {homeRoomCfg.roomName}
+            </button>
+          </div>
+        </div>
       )}
 
       {settingsOpen && (
@@ -1775,7 +1848,8 @@ export function App() {
                 );
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
-                showNotice(`🏆 Trophy Shelf — ${count} saved treasure${count === 1 ? '' : 's'} displayed!`);
+                setShelfShowcaseOpen(true);
+                showNotice(`🏆 Trophy Shelf: ${count} saved treasure${count === 1 ? '' : 's'} displayed!`);
               } else if (kind === 'ball') {
                 setSpeechOverride('Ooh!! Kick it again—I got it!!');
                 window.clearTimeout((window as any).__pikuSpeech);
@@ -2733,8 +2807,9 @@ export function App() {
                 ) : (
                   <div className="treasure-bag-grid">
                     {savedWorldTreasures.map((it: any) => {
-                      const rawId = String(it.item_definition_id).replace(/^world_/, '');
-                      const def = inventory.catalogue?.[it.item_definition_id];
+                      const defId = String(it.item_definition_id || '');
+                      const rawId = resolveTrophy3dSlug(defId) ?? 'diamond';
+                      const def = inventory.catalogue?.[defId];
                       return (
                         <div key={it.instance_id} className="treasure-bag-tile" title={def?.description ?? rawId}>
                           <img src={`/item-icons/${rawId}.png`} alt={def?.name ?? rawId} className="treasure-bag-img" />

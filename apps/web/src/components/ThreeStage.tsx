@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   DEST_THEME,
   HOME_DECOR_THEMES,
+  REAL_WORLD_ITEMS,
   getHomeRoomConfig,
   getSpecies,
   type AnimationClipName,
@@ -143,7 +144,7 @@ const HOME_COLLIDERS: Array<WorldColliderSpec & { tag?: string }> = [
   { tag: 'wardrobe', kind: 'box', cx: -5.95, cz: -0.4, hx: 0.68, hz: 0.92, yaw: 0 }, // Species Wardrobe
   { tag: 'bookshelf', kind: 'box', cx: 0.0, cz: -4.85, hx: 0.88, hz: 0.52, yaw: 0 }, // Species Bookcase
   { tag: 'armchair', kind: 'circle', cx: 1.95, cz: -3.15, r: 0.78 }, // Species Seat
-  { tag: 'trophy_shelf', kind: 'box', cx: 3.75, cz: -4.45, hx: 0.95, hz: 0.58, yaw: -0.28 }, // Trophy Shelf
+  { tag: 'trophy_shelf', kind: 'box', cx: 3.65, cz: -4.25, hx: 0.95, hz: 0.58, yaw: -0.32 }, // Trophy Shelf
   { tag: 'hero_prop', kind: 'circle', cx: 5.35, cz: -2.45, r: 0.78 }, // Species Hero Centerpiece
   { tag: 'fern', kind: 'circle', cx: 5.85, cz: -4.45, r: 0.52 }, // Potted Fern
   { tag: 'dining_table', kind: 'box', cx: 3.85, cz: 1.45, hx: 1.42, hz: 1.00, yaw: 0 }, // Species Dining Table
@@ -1080,7 +1081,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const loadedBowlFoodUrlRef = useRef<string>('');
   const activeFoodAssetUrlRef = useRef<string | null>(activeFoodAssetUrl);
   activeFoodAssetUrlRef.current = activeFoodAssetUrl;
-  const trophyKey = trophyItemIds.slice(0, 6).join(',');
+  const trophyKey = trophyItemIds.slice(0, 10).join(',');
 
   const dpadRef = useRef(dpadVector);
   dpadRef.current = dpadVector;
@@ -1622,9 +1623,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     // Home Collectible Trophy Shelf (back-right gallery) + 3D Bouncy Ball (Play Mat) + 3D Bowl Food Prop
     const trophyShelfGroup = new THREE.Group();
-    trophyShelfGroup.position.set(3.75, 0, -4.45);
-    trophyShelfGroup.rotation.y = -0.28;
-    trophyShelfGroup.scale.setScalar(1.45);
+    trophyShelfGroup.position.set(3.65, 0, -4.25);
+    trophyShelfGroup.rotation.y = -0.32;
+    trophyShelfGroup.scale.setScalar(1.62);
     trophyShelfGroup.visible = false;
     trophyShelfGroupRef.current = trophyShelfGroup;
     scene.add(trophyShelfGroup);
@@ -5173,7 +5174,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     };
   }, [mode, hatchCompanionModelUrl, eggProgress, hatchSequence]);
 
-  // 9. Home Collectible Trophy Shelf — physically displays up to 6 real 3D open-world treasures!
+  // 9. Home Collectible Trophy Shelf — physically displays up to 10 real 3D open-world treasures!
   useEffect(() => {
     const inRoom = mode === 'companion' && destinationId === 'home';
     const shelfGroup = trophyShelfGroupRef.current;
@@ -5187,11 +5188,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     let cancelled = false;
     const loader = new GLTFLoader();
 
-    if (!trophyShelfLoadedRef.current) {
-      trophyShelfLoadedRef.current = true;
+    // Load the carved-oak Trophy Shelf mesh safely under React StrictMode (set flag ONLY inside callback!)
+    if (!trophyShelfLoadedRef.current && !shelfGroup.getObjectByName('trophy_shelf_mesh')) {
       loader.load('/models/PIKU_FURN_TROPHY_SHELF_V01.glb', (gltf) => {
-        if (cancelled) return;
+        if (cancelled || shelfGroup.getObjectByName('trophy_shelf_mesh')) return;
         const obj = gltf.scene;
+        obj.name = 'trophy_shelf_mesh';
         obj.traverse((n) => {
           if ((n as THREE.Mesh).isMesh) {
             n.castShadow = true;
@@ -5199,51 +5201,79 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         });
         shelfGroup.add(obj);
+        trophyShelfLoadedRef.current = true;
       });
     }
 
-    if (trophyLoadedKeyRef.current !== trophyKey) {
-      trophyLoadedKeyRef.current = trophyKey;
+    // Load up to 10 real 3D collected treasures onto the shelf tiers (StrictMode-safe!)
+    const needsItemsLoad =
+      trophyLoadedKeyRef.current !== trophyKey ||
+      (trophyItemIds.length > 0 && itemsHolder.children.length === 0);
+
+    if (needsItemsLoad) {
       while (itemsHolder.children.length > 0) itemsHolder.remove(itemsHolder.children[0]);
       trophySpinNodesRef.current = [];
+      if (trophyItemIds.length === 0) {
+        trophyLoadedKeyRef.current = trophyKey;
+      } else {
+        const slots: Array<[number, number, number]> = [
+          // Top tier aligned directly onto the 3 pink velvet pads (+ 4th tucked cleanly)
+          [-0.30, 0.77, 0.04],
+          [0.0, 0.77, 0.04],
+          [0.30, 0.77, 0.04],
+          // Lower tier aligned directly onto the 3 pink velvet pads
+          [-0.30, 0.43, 0.04],
+          [0.0, 0.43, 0.04],
+          [0.30, 0.43, 0.04],
+          // Top crown rail trophies (slots 7-10)
+          [-0.34, 1.09, 0.02],
+          [-0.14, 1.09, 0.02],
+          [0.14, 1.09, 0.02],
+          [0.34, 1.09, 0.02],
+        ];
 
-      const slots: Array<[number, number, number]> = [
-        [-0.30, 0.76, 0.02],
-        [0.0, 0.76, 0.02],
-        [0.30, 0.76, 0.02],
-        [-0.30, 0.42, 0.02],
-        [0.0, 0.42, 0.02],
-        [0.30, 0.42, 0.02],
-      ];
+        const itemUrlMap = new Map(REAL_WORLD_ITEMS.map((it) => [it.itemId, it.modelUrl]));
+        let loadedCount = 0;
+        const targets = trophyItemIds.slice(0, 10);
 
-      trophyItemIds.slice(0, 6).forEach((rawId, idx) => {
-        const slot = slots[idx];
-        const url = `/models/PIKU_ITEM_${rawId.toUpperCase()}_V01.glb`;
-        loader.load(url, (gltf) => {
-          if (cancelled) return;
-          const wrap = new THREE.Group();
-          wrap.position.set(slot[0], slot[1], slot[2]);
-          const item = gltf.scene;
-          item.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
-          });
-          const box = new THREE.Box3().setFromObject(item);
-          const sz = new THREE.Vector3();
-          const ctr = new THREE.Vector3();
-          box.getSize(sz);
-          box.getCenter(ctr);
-          const maxDim = Math.max(sz.x, sz.y, sz.z, 0.001);
-          const s = 0.175 / maxDim;
-          item.scale.setScalar(s);
-          item.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
-          wrap.add(item);
-          itemsHolder.add(wrap);
-          trophySpinNodesRef.current.push(wrap);
+        targets.forEach((rawId, idx) => {
+          const slot = slots[idx];
+          const url = itemUrlMap.get(rawId) ?? `/models/PIKU_ITEM_${rawId.toUpperCase()}_V01.glb`;
+          loader.load(
+            url,
+            (gltf) => {
+              if (cancelled) return;
+              const wrap = new THREE.Group();
+              wrap.position.set(slot[0], slot[1], slot[2]);
+              const item = gltf.scene;
+              item.traverse((n) => {
+                if ((n as THREE.Mesh).isMesh) {
+                  n.castShadow = true;
+                  n.receiveShadow = true;
+                }
+              });
+              const box = new THREE.Box3().setFromObject(item);
+              const sz = new THREE.Vector3();
+              const ctr = new THREE.Vector3();
+              box.getSize(sz);
+              box.getCenter(ctr);
+              const maxDim = Math.max(sz.x, sz.y, sz.z, 0.001);
+              const s = 0.20 / maxDim;
+              item.scale.setScalar(s);
+              item.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+              wrap.add(item);
+              itemsHolder.add(wrap);
+              trophySpinNodesRef.current.push(wrap);
+              loadedCount += 1;
+              if (loadedCount >= targets.length) {
+                trophyLoadedKeyRef.current = trophyKey;
+              }
+            },
+            undefined,
+            (err) => console.warn('Failed to load trophy item GLB:', url, err),
+          );
         });
-      });
+      }
     }
 
     return () => {
