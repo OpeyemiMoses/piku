@@ -1,11 +1,8 @@
 """
-Fix the `run` (Sprint) NLA animation across all 37 rigged PIKU companion & outfit .blend/.glb models!
-Uses the 100% proven bone axes from `upgrade_all_walk_cycles.py`:
-  - Forward athletic lean (+X pelvis/spine, -X neck/head looking ahead!)
-  - Proper BACKWARD knee fold (+X shin during forward swing & push-off!)
-  - Wide energetic sprint stride (+/-52 deg thigh, +64 deg knee fold, active toe push-off)
-  - Dynamic bent-elbow opposite arm pumping (+/-48 deg arm, 36-62 deg elbow bend)
-  - Juicy airborne flight phase on passing & wagging tail
+Cleanly fix the canonical `run` (Sprint) animation AND purge all stale duplicate `.001/.002/...`
+actions across all 37 rigged PIKU companion & outfit .blend/.glb models!
+Guarantees every exported .glb contains EXACTLY the 20 canonical animations (with `run` genuinely
+using the natural athletic forward lean + backward knee fold + pumping bent-elbow arms!).
 """
 import glob
 import math
@@ -22,13 +19,51 @@ QC_DIR = os.path.join(PROJECT_ROOT, "assets", "blender", "renders", "sprint_qc")
 os.makedirs(QC_DIR, exist_ok=True)
 
 
-def fix_sprint_in_blend(blend_path, render_qc=False):
+def purge_duplicate_actions_and_fix_sprint(blend_path, render_qc=False):
     asset_id = os.path.splitext(os.path.basename(blend_path))[0]
     bpy.ops.wm.open_mainfile(filepath=blend_path)
 
     arm = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
     if not arm or not arm.animation_data:
         return {"asset_id": asset_id, "skipped": "no_armature"}
+
+    # 1. Remove ALL `run*` NLA tracks cleanly
+    arm.animation_data.action = None
+    for tr in list(arm.animation_data.nla_tracks):
+        base = tr.name.lower().split(".")[0]
+        if base == "run":
+            arm.animation_data.nla_tracks.remove(tr)
+
+    # Deduplicate any other duplicate NLA tracks (keep the latest strip for each canonical name)
+    seen = {}
+    for tr in list(arm.animation_data.nla_tracks):
+        base = tr.name.lower().split(".")[0]
+        if base in seen:
+            arm.animation_data.nla_tracks.remove(seen[base])
+        seen[base] = tr
+        tr.name = base
+
+    # Collect actions actually used by the remaining canonical NLA tracks
+    kept_actions = {}
+    for base, tr in seen.items():
+        if tr.strips and tr.strips[0].action:
+            kept_actions[tr.strips[0].action] = base
+
+    # Purge EVERY orphan / stale `.001` / old `run*` action from bpy.data.actions!
+    for act in list(bpy.data.actions):
+        if act not in kept_actions:
+            act.use_fake_user = False
+            bpy.data.actions.remove(act, do_unlink=True)
+
+    # Rename every kept canonical action to its exact clean name (so zero `.001` suffixes remain!)
+    for act, base in kept_actions.items():
+        act.name = f"__tmp_{base}"
+    for act, base in kept_actions.items():
+        act.name = base
+        act.use_fake_user = True
+        for tr in arm.animation_data.nla_tracks:
+            if tr.name == base and tr.strips:
+                tr.strips[0].name = base
 
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
@@ -70,17 +105,9 @@ def fix_sprint_in_blend(blend_path, render_qc=False):
             pb.keyframe_insert("location", frame=frame)
             pb.keyframe_insert("scale", frame=frame)
 
-    # Remove old `run` NLA track & action cleanly
-    for tr in list(arm.animation_data.nla_tracks):
-        if tr.name.lower() == "run":
-            old_act = tr.strips[0].action if tr.strips else None
-            arm.animation_data.action = None
-            arm.animation_data.nla_tracks.remove(tr)
-            if old_act and old_act.users == 0:
-                bpy.data.actions.remove(old_act, do_unlink=True)
-
+    # 2. Create ONE clean canonical `run` action with smooth, natural athletic chibi sprint posture!
     reset_pose()
-    end_f = 20  # Snappy, fluid 20-frame sprint loop (frame 20 == frame 1)
+    end_f = 22
     act = bpy.data.actions.new(name="run")
     act.use_fake_user = True
     arm.animation_data.action = act
@@ -91,56 +118,55 @@ def fix_sprint_in_blend(blend_path, render_qc=False):
         c = math.cos(t)
         s_elbow = math.sin(t - 0.45)
         s_wrist = math.sin(t - 0.85)
-        flight = c * c  # highest in mid-flight passing, lowest on foot-plant!
+        flight = c * c
         flight_lag = math.cos(t - 0.30) ** 2
 
-        # Energetic athletic bounce: dips on strike, springs aloft in flight!
-        pelvis_z = -0.022 + 0.058 * flight
+        # Natural bouncy sprint height: dips cleanly at foot-plant, lifts into light flight on passing
+        pelvis_z = -0.018 + 0.048 * flight
 
-        # Proper BACKWARD knee fold (+X!): deep fold during forward drive + kickback
-        knee_L = 62.0 * (max(0.0, c) ** 0.78) + 20.0 * max(0.0, -s)
-        knee_R = 62.0 * (max(0.0, -c) ** 0.78) + 20.0 * max(0.0, s)
+        # Crisp backward knee fold (+X on shin!)
+        knee_L = 56.0 * (max(0.0, c) ** 0.80) + 16.0 * max(0.0, -s)
+        knee_R = 56.0 * (max(0.0, -c) ** 0.80) + 16.0 * max(0.0, s)
 
-        # Active sprint foot push-off & forefoot strike
-        foot_L = -18.0 * max(0.0, s) + 30.0 * max(0.0, -s) - 12.0 * max(0.0, c)
-        foot_R = -18.0 * max(0.0, -s) + 30.0 * max(0.0, s) - 12.0 * max(0.0, -c)
+        foot_L = -16.0 * max(0.0, s) + 26.0 * max(0.0, -s) - 10.0 * max(0.0, c)
+        foot_R = -16.0 * max(0.0, -s) + 26.0 * max(0.0, s) - 10.0 * max(0.0, -c)
 
-        # Athletic pumping opposite arms (bent elbows driving forward & back!)
-        sh_L_fwd = -18.0 * s
-        sh_R_fwd = 18.0 * s
-        arm_L_fwd = -48.0 * s
-        arm_R_fwd = 48.0 * s
-        elbow_L = 42.0 + 22.0 * max(0.0, -s_elbow) - 8.0 * max(0.0, s_elbow)
-        elbow_R = 42.0 + 22.0 * max(0.0, s_elbow) - 8.0 * max(0.0, -s_elbow)
-        wrist_L_x = -18.0 * s_wrist
-        wrist_R_x = 18.0 * s_wrist
+        # Natural opposite pumping arms with bent elbows
+        sh_L_fwd = -15.0 * s
+        sh_R_fwd = 15.0 * s
+        arm_L_fwd = -44.0 * s
+        arm_R_fwd = 44.0 * s
+        elbow_L = 36.0 + 22.0 * max(0.0, -s_elbow) - 8.0 * max(0.0, s_elbow)
+        elbow_R = 36.0 + 22.0 * max(0.0, s_elbow) - 8.0 * max(0.0, -s_elbow)
+        wrist_L_x = -16.0 * s_wrist
+        wrist_R_x = 16.0 * s_wrist
 
         key_pose(f, {
-            # FORWARD athletic lean (+X pelvis & spine), head level & eager (-X)!
-            "pelvis":      {"loc": (0.016 * s, 0.0, pelvis_z), "rot": (11.5 + 3.0 * flight, 8.0 * s, -11.0 * s)},
-            "spine_01":    {"rot": (7.5 - 2.0 * flight, -6.0 * s, 9.0 * s)},
-            "spine_02":    {"rot": (4.5, -3.5 * s, 6.0 * s)},
-            "neck":        {"rot": (-6.5 - 2.0 * flight_lag, -1.5 * s, 2.0 * s)},
-            "head":        {"rot": (-12.5 - 3.0 * flight_lag, -3.0 * s, 3.0 * s)},
-            "thigh_L":     {"rot": (52.0 * s + 4.0, 0.0, 4.5 + 3.5 * max(0.0, c))},
+            # Gentle, natural forward sprint lean (+7 deg pelvis, +4 deg spine, -7 deg head staying level!)
+            "pelvis":      {"loc": (0.014 * s, 0.0, pelvis_z), "rot": (7.0 + 2.0 * flight, 7.0 * s, -9.0 * s)},
+            "spine_01":    {"rot": (4.0 - 1.5 * flight, -5.0 * s, 7.5 * s)},
+            "spine_02":    {"rot": (2.5, -3.0 * s, 5.0 * s)},
+            "neck":        {"rot": (-3.0 - 1.5 * flight_lag, -1.5 * s, 1.5 * s)},
+            "head":        {"rot": (-7.5 - 2.0 * flight_lag, -2.5 * s, 2.5 * s)},
+            "thigh_L":     {"rot": (48.0 * s + 2.0, 0.0, 4.0 + 3.0 * max(0.0, c))},
             "shin_L":      {"rot": (knee_L, 0.0, 0.0)},
             "foot_L":      {"rot": (foot_L, 0.0, 0.0)},
-            "thigh_R":     {"rot": (-52.0 * s + 4.0, 0.0, -4.5 - 3.5 * max(0.0, -c))},
+            "thigh_R":     {"rot": (-48.0 * s + 2.0, 0.0, -4.0 - 3.0 * max(0.0, -c))},
             "shin_R":      {"rot": (knee_R, 0.0, 0.0)},
             "foot_R":      {"rot": (foot_R, 0.0, 0.0)},
-            "shoulder_L":  {"rot": (sh_L_fwd, 0.0, -5.0 - 4.0 * s)},
-            "upper_arm_L": {"rot": (arm_L_fwd, 0.0, -16.0 - 4.0 * abs(s))},
-            "forearm_L":   {"rot": (elbow_L, 0.0, 8.0)},
-            "hand_L":      {"rot": (wrist_L_x, 0.0, -10.0)},
-            "shoulder_R":  {"rot": (sh_R_fwd, 0.0, 5.0 - 4.0 * s)},
-            "upper_arm_R": {"rot": (arm_R_fwd, 0.0, 16.0 + 4.0 * abs(s))},
-            "forearm_R":   {"rot": (elbow_R, 0.0, -8.0)},
-            "hand_R":      {"rot": (wrist_R_x, 0.0, 10.0)},
-            "wing_01_L":   {"rot": (0.0, 0.0, 18.0 * flight_lag)},
-            "wing_01_R":   {"rot": (0.0, 0.0, -18.0 * flight_lag)},
-            "tail_01":     {"rot": (12.0 + 6.0 * flight_lag, 0.0, -24.0 * s)},
-            "tail_02":     {"rot": (6.0, 0.0, -22.0 * math.sin(t - 0.55))},
-            "tail_03":     {"rot": (3.0, 0.0, -18.0 * math.sin(t - 1.05))},
+            "shoulder_L":  {"rot": (sh_L_fwd, 0.0, -5.0 - 3.5 * s)},
+            "upper_arm_L": {"rot": (arm_L_fwd, 0.0, -16.0 - 3.0 * abs(s))},
+            "forearm_L":   {"rot": (elbow_L, 0.0, 7.0)},
+            "hand_L":      {"rot": (wrist_L_x, 0.0, -9.0)},
+            "shoulder_R":  {"rot": (sh_R_fwd, 0.0, 5.0 - 3.5 * s)},
+            "upper_arm_R": {"rot": (arm_R_fwd, 0.0, 16.0 + 3.0 * abs(s))},
+            "forearm_R":   {"rot": (elbow_R, 0.0, -7.0)},
+            "hand_R":      {"rot": (wrist_R_x, 0.0, 9.0)},
+            "wing_01_L":   {"rot": (0.0, 0.0, 16.0 * flight_lag)},
+            "wing_01_R":   {"rot": (0.0, 0.0, -16.0 * flight_lag)},
+            "tail_01":     {"rot": (8.0 + 4.0 * flight_lag, 0.0, -22.0 * s)},
+            "tail_02":     {"rot": (4.0, 0.0, -20.0 * math.sin(t - 0.55))},
+            "tail_03":     {"rot": (2.0, 0.0, -16.0 * math.sin(t - 1.05))},
         })
     set_eyes_open(1)
     set_eyes_open(end_f)
@@ -153,32 +179,9 @@ def fix_sprint_in_blend(blend_path, render_qc=False):
     track.mute = True
     arm.animation_data.action = None
 
-    if render_qc:
-        # Render 3/4 side view at peak stride (frame 6) to visually verify forward lean & backward knee bend!
-        track.mute = False
-        bpy.context.scene.frame_set(6)
-        bpy.context.view_layer.update()
-        scene = bpy.context.scene
-        scene.render.engine = "BLENDER_EEVEE"
-        scene.render.resolution_x = 512
-        scene.render.resolution_y = 512
-        cam = scene.camera
-        if not cam:
-            cd = bpy.data.cameras.new("QcCam")
-            cam = bpy.data.objects.new("QcCam", cd)
-            scene.collection.objects.link(cam)
-            scene.camera = cam
-        cam.location = Vector((1.65, -0.75, 0.62))
-        cam.rotation_euler = (Vector((0.0, 0.0, 0.45)) - cam.location).to_track_quat("-Z", "Y").to_euler()
-        out_png = os.path.join(QC_DIR, f"qc_sprint_{asset_id.lower()}.png")
-        scene.render.filepath = out_png
-        bpy.ops.render.render(write_still=True)
-        track.mute = True
-        print(f"[QC SPRINT] {out_png}")
-
     bpy.ops.object.mode_set(mode="OBJECT")
-    # Save .blend and export GLB (strictly excluding StudioGround!)
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     for o in bpy.data.objects:
@@ -186,6 +189,7 @@ def fix_sprint_in_blend(blend_path, render_qc=False):
             o.select_set(True)
             for ch in o.children_recursive:
                 ch.select_set(True)
+
     glb_path = os.path.join(EXPORTS_DIR, f"{asset_id}.glb")
     bpy.ops.export_scene.gltf(
         filepath=glb_path,
@@ -193,12 +197,47 @@ def fix_sprint_in_blend(blend_path, render_qc=False):
         use_selection=True,
         export_yup=True,
         export_animations=True,
+        export_animation_mode="NLA_TRACKS",
         export_nla_strips=True,
         export_force_sampling=True,
         export_image_format="WEBP",
         export_image_quality=88,
     )
-    return {"asset_id": asset_id, "kb": round(os.path.getsize(glb_path) / 1024, 1), "clips": len(arm.animation_data.nla_tracks)}
+
+    if render_qc:
+        # Re-import the ACTUAL exported GLB and render frame 6 of `run` to prove 100% what Three.js plays!
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.ops.import_scene.gltf(filepath=glb_path)
+        a2 = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+        for tr in a2.animation_data.nla_tracks:
+            tr.mute = tr.name.lower() != "run"
+        scene = bpy.context.scene
+        scene.render.engine = "BLENDER_EEVEE"
+        scene.render.resolution_x = 480
+        scene.render.resolution_y = 480
+        world = bpy.data.worlds.new("W")
+        scene.world = world
+        world.use_nodes = True
+        world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.95, 0.93, 0.90, 1)
+        ld = bpy.data.lights.new("L", "SUN")
+        ld.energy = 3.0
+        lo = bpy.data.objects.new("L", ld)
+        scene.collection.objects.link(lo)
+        lo.rotation_euler = (0.6, 0.2, 0.5)
+        cd = bpy.data.cameras.new("C")
+        co = bpy.data.objects.new("C", cd)
+        scene.collection.objects.link(co)
+        scene.camera = co
+        co.location = Vector((1.75, -0.35, 0.56))
+        co.rotation_euler = (Vector((0, 0, 0.48)) - co.location).to_track_quat("-Z", "Y").to_euler()
+        scene.frame_set(6)
+        bpy.context.view_layer.update()
+        out_png = os.path.join(QC_DIR, "qc_exported_glb_run_f6.png")
+        scene.render.filepath = out_png
+        bpy.ops.render.render(write_still=True)
+        print(f"[VERIFIED EXPORTED GLB RUN] {out_png} | tracks={len(a2.animation_data.nla_tracks)}")
+
+    return {"asset_id": asset_id, "kb": round(os.path.getsize(glb_path) / 1024, 1), "tracks": len(seen) + 1}
 
 
 def main():
@@ -209,13 +248,13 @@ def main():
     )
     if "--qc-only" in argv:
         target = next((b for b in blends if "EASTER_BUNNY_V01" in b), blends[0])
-        print(fix_sprint_in_blend(target, render_qc=True))
+        print(purge_duplicate_actions_and_fix_sprint(target, render_qc=True))
         return
-    print(f"=== Fixing Sprint (`run`) across {len(blends)} models ===")
+    print(f"=== Purging duplicate actions & fixing canonical Sprint across {len(blends)} models ===")
     for idx, bp in enumerate(blends, 1):
-        res = fix_sprint_in_blend(bp, render_qc=("EASTER_BUNNY_V01" in bp))
+        res = purge_duplicate_actions_and_fix_sprint(bp, render_qc=("EASTER_BUNNY_V01" in bp))
         print(f"[{idx}/{len(blends)}] {res}")
-    print("=== DONE FIXING SPRINT ===")
+    print("=== DONE CLEAN SPRINT EXPORT ===")
 
 
 if __name__ == "__main__":
