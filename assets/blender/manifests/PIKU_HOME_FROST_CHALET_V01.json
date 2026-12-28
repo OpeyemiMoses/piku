@@ -1,0 +1,35 @@
+{
+  "asset_id": "PIKU_HOME_FROST_CHALET_V01",
+  "asset_name": "Frost Crystal Chalet",
+  "category": "HOME_ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_HOME_FROST_CHALET_V01.blend",
+  "runtime_export": "PIKU_HOME_FROST_CHALET_V01.glb",
+  "runtime_export_bytes": 207316,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 4.2,
+    "y": 4.2,
+    "z": 2.665
+  },
+  "geometry": {
+    "vertices": 3422,
+    "triangles": 6688
+  },
+  "materials": [
+    "Prop_ice_crystals",
+    "diamond_fox_Art",
+    "diamond_fox_Curtain",
+    "diamond_fox_Floor",
+    "diamond_fox_Gold",
+    "diamond_fox_Trim",
+    "diamond_fox_Wainscot",
+    "diamond_fox_Wall",
+    "diamond_fox_WinOrb",
+    "diamond_fox_WinSky"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 36,
+  "intended_use": "Bespoke 2.5D Companion Home Room for diamond_fox: Frost Crystal Chalet.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_home_frost_chalet_v01_preview.png"
+}

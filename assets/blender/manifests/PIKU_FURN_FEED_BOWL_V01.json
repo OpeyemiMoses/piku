@@ -1,0 +1,31 @@
+{
+  "asset_id": "PIKU_FURN_FEED_BOWL_V01",
+  "asset_name": "Sanctuary Honey-Berry Bowl",
+  "category": "FEEDING",
+  "version": "V01",
+  "blender_source": "PIKU_FURN_FEED_BOWL_V01.blend",
+  "runtime_export": "PIKU_FURN_FEED_BOWL_V01.glb",
+  "runtime_export_bytes": 131836,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.362,
+    "y": 0.362,
+    "z": 0.177
+  },
+  "geometry": {
+    "vertices": 2522,
+    "triangles": 4992
+  },
+  "materials": [
+    "Berry_CrimsonRed",
+    "Berry_HoneyGold",
+    "Berry_Leaf",
+    "Bowl_CreamCeramic",
+    "Bowl_HoneyOakStand",
+    "Bowl_SageRim"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 15,
+  "intended_use": "Raised honey-oak & glazed cream ceramic food bowl filled with honey-berries for interactive feeding.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_furn_feed_bowl_v01_preview.png"
+}

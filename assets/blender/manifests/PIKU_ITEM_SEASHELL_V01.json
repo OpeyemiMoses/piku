@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_ITEM_SEASHELL_V01",
+  "asset_name": "Pearl Seashell",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_SEASHELL_V01.blend",
+  "runtime_export": "PIKU_ITEM_SEASHELL_V01.glb",
+  "runtime_export_bytes": 23944,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.383,
+    "y": 0.246,
+    "z": 0.168
+  },
+  "geometry": {
+    "vertices": 268,
+    "triangles": 504
+  },
+  "materials": [
+    "Shell_Pearl",
+    "Shell_PinkPearl"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 8,
+  "intended_use": "Real-time 3D collectible world item: Pearl Seashell.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_seashell_v01_preview.png"
+}

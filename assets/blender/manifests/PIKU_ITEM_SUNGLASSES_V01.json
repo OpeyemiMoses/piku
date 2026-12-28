@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_ITEM_SUNGLASSES_V01",
+  "asset_name": "Retro Sunglasses",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_SUNGLASSES_V01.blend",
+  "runtime_export": "PIKU_ITEM_SUNGLASSES_V01.glb",
+  "runtime_export_bytes": 30052,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.354,
+    "y": 0.274,
+    "z": 0.164
+  },
+  "geometry": {
+    "vertices": 416,
+    "triangles": 812
+  },
+  "materials": [
+    "Sun_DarkLens",
+    "Sun_Tortoise"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 7,
+  "intended_use": "Real-time 3D collectible world item: Retro Sunglasses.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_sunglasses_v01_preview.png"
+}

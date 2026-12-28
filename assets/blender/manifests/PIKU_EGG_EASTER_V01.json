@@ -1,0 +1,55 @@
+{
+  "assetId": "PIKU_EGG_EASTER_V01",
+  "assetName": "Easter Egg",
+  "category": "Eggs, Hatching and Incubation",
+  "version": "1.0.0",
+  "blenderSource": "sources/PIKU_EGG_EASTER_V01.blend",
+  "runtimeExport": "exports/PIKU_EGG_EASTER_V01.glb",
+  "units": "meters",
+  "dimensionsMeters": {
+    "width": 0.276,
+    "depth": 0.276,
+    "height": 0.36
+  },
+  "geometry": {
+    "vertices": 8722,
+    "polygons": 8864,
+    "modularParts": [
+      "Egg_Shell",
+      "Gift_Ribbon_Horizontal",
+      "Gift_Ribbon_Vertical",
+      "Gift_Bow_Knot",
+      "Gift_Bow_Loop_L",
+      "Gift_Bow_Loop_R",
+      "Gift_Bow_Tail_L",
+      "Gift_Bow_Tail_R",
+      "PIKU_EGG_EASTER_V01_ROOT"
+    ]
+  },
+  "materials": [
+    "MAT_PIKU_Easter_Shell",
+    "MAT_PIKU_Easter_Satin_Ribbon"
+  ],
+  "textures": [
+    "textures/piku_egg_easter_shell_albedo_2k.png",
+    "textures/piku_egg_easter_shell_bump_2k.png",
+    "textures/piku_egg_easter_shell_roughness_2k.png",
+    "textures/piku_egg_easter_ribbon_albedo_1k.png",
+    "textures/piku_egg_easter_ribbon_bump_1k.png"
+  ],
+  "previews": {
+    "three_quarter": "previews/piku_egg_easter_v01_render_three_quarter.png",
+    "front": "previews/piku_egg_easter_v01_render_front.png",
+    "side": "previews/piku_egg_easter_v01_render_side.png",
+    "back": "previews/piku_egg_easter_v01_render_back.png"
+  },
+  "rigging": null,
+  "attachmentPoints": [
+    "PIKU_EGG_EASTER_V01_ROOT (origin at bottom center 0,0,0)"
+  ],
+  "validation": {
+    "glbReimportSuccess": true,
+    "importedObjectCount": 9,
+    "glbSizeBytes": 1276640
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_ITEM_RUBY_RING_V01",
+  "asset_name": "Ruby Gold Ring",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_RUBY_RING_V01.blend",
+  "runtime_export": "PIKU_ITEM_RUBY_RING_V01.glb",
+  "runtime_export_bytes": 17196,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.264,
+    "y": 0.099,
+    "z": 0.319
+  },
+  "geometry": {
+    "vertices": 272,
+    "triangles": 540
+  },
+  "materials": [
+    "Ring_Gold",
+    "Ring_Ruby"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 2,
+  "intended_use": "Real-time 3D collectible world item: Ruby Gold Ring.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_ruby_ring_v01_preview.png"
+}

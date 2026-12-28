@@ -1,0 +1,35 @@
+{
+  "asset_id": "PIKU_HOME_GLACIER_CABIN_V01",
+  "asset_name": "Glacier Cabin",
+  "category": "HOME_ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_HOME_GLACIER_CABIN_V01.blend",
+  "runtime_export": "PIKU_HOME_GLACIER_CABIN_V01.glb",
+  "runtime_export_bytes": 212172,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 4.2,
+    "y": 4.2,
+    "z": 2.665
+  },
+  "geometry": {
+    "vertices": 3422,
+    "triangles": 6688
+  },
+  "materials": [
+    "Prop_ice_crystals",
+    "yeti_snow_Art",
+    "yeti_snow_Curtain",
+    "yeti_snow_Floor",
+    "yeti_snow_Gold",
+    "yeti_snow_Trim",
+    "yeti_snow_Wainscot",
+    "yeti_snow_Wall",
+    "yeti_snow_WinOrb",
+    "yeti_snow_WinSky"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 36,
+  "intended_use": "Bespoke 2.5D Companion Home Room for yeti_snow: Glacier Cabin.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_home_glacier_cabin_v01_preview.png"
+}

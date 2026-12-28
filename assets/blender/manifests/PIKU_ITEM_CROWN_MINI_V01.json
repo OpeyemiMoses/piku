@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_ITEM_CROWN_MINI_V01",
+  "asset_name": "Golden Mini Crown",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_CROWN_MINI_V01.blend",
+  "runtime_export": "PIKU_ITEM_CROWN_MINI_V01.glb",
+  "runtime_export_bytes": 77748,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.321,
+    "y": 0.328,
+    "z": 0.19
+  },
+  "geometry": {
+    "vertices": 680,
+    "triangles": 1320
+  },
+  "materials": [
+    "Crown_Gold",
+    "Crown_Sapphire"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 11,
+  "intended_use": "Real-time 3D collectible world item: Golden Mini Crown.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_crown_mini_v01_preview.png"
+}

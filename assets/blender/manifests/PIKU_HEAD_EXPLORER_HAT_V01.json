@@ -1,0 +1,19 @@
+{
+  "asset_id": "PIKU_HEAD_EXPLORER_HAT_V01",
+  "asset_name": "Sun-Brimmed Explorer Hat",
+  "category": "HEADWEAR",
+  "slot": "head",
+  "attachment_socket": "socket_head",
+  "version": "V01",
+  "blender_source": "PIKU_HEAD_EXPLORER_HAT_V01.blend",
+  "runtime_export": "PIKU_HEAD_EXPLORER_HAT_V01.glb",
+  "runtime_export_bytes": 816096,
+  "triangles": 17972,
+  "dimensions_m": {
+    "x": 0.4,
+    "y": 0.338,
+    "z": 0.193
+  },
+  "reimport_ok": true,
+  "preview": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/headwear/piku_head_explorer_hat_v01_preview.png"
+}

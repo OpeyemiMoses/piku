@@ -1,0 +1,30 @@
+{
+  "asset_id": "PIKU_ITEM_CAMERA_V01",
+  "asset_name": "Retro Pocket Camera",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_CAMERA_V01.blend",
+  "runtime_export": "PIKU_ITEM_CAMERA_V01.glb",
+  "runtime_export_bytes": 25400,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.3,
+    "y": 0.212,
+    "z": 0.233
+  },
+  "geometry": {
+    "vertices": 268,
+    "triangles": 512
+  },
+  "materials": [
+    "Cam_LensGlass",
+    "Cam_LensRing",
+    "Cam_Shutter",
+    "Cam_Silver",
+    "Cam_Teal"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 6,
+  "intended_use": "Real-time 3D collectible world item: Retro Pocket Camera.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_camera_v01_preview.png"
+}

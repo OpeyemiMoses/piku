@@ -1,0 +1,28 @@
+{
+  "asset_id": "PIKU_ITEM_HEADPHONES_V01",
+  "asset_name": "Studio Headphones",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_HEADPHONES_V01.blend",
+  "runtime_export": "PIKU_ITEM_HEADPHONES_V01.glb",
+  "runtime_export_bytes": 35972,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.338,
+    "y": 0.15,
+    "z": 0.303
+  },
+  "geometry": {
+    "vertices": 660,
+    "triangles": 1288
+  },
+  "materials": [
+    "HP_Coral",
+    "HP_Cushion",
+    "HP_Silver"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 5,
+  "intended_use": "Real-time 3D collectible world item: Studio Headphones.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_headphones_v01_preview.png"
+}

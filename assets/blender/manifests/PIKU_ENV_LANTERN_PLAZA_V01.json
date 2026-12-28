@@ -1,0 +1,45 @@
+{
+  "asset_id": "PIKU_ENV_LANTERN_PLAZA_V01",
+  "asset_name": "Lantern Plaza",
+  "category": "ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_ENV_LANTERN_PLAZA_V01.blend",
+  "runtime_export": "PIKU_ENV_LANTERN_PLAZA_V01.glb",
+  "runtime_export_bytes": 5329604,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 220.0,
+    "y": 220.0,
+    "z": 11.288
+  },
+  "geometry": {
+    "vertices": 43509,
+    "triangles": 81312
+  },
+  "materials": [
+    "Ground_Plaza",
+    "Sty_BarkOak",
+    "Sty_Brass",
+    "Sty_Cloud",
+    "Sty_FlagRed",
+    "Sty_Iron",
+    "Sty_LanternGlow",
+    "Sty_LeafEm",
+    "Sty_LeafSun",
+    "Sty_PawEmblem",
+    "Sty_RoofCoral",
+    "Sty_RoofTeal",
+    "Sty_StoneMasonry",
+    "Sty_StoneWarm",
+    "Sty_Stucco",
+    "Sty_Water",
+    "Sty_WindowGlow",
+    "Sty_WoodDark",
+    "Sty_WoodHoney",
+    "Sty_WoodWarm"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 1223,
+  "intended_use": "Massive 90m x 90m distinct interactive hand-painted 2.5D destination: Lantern Plaza.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_env_lantern_plaza_v01_preview.png"
+}

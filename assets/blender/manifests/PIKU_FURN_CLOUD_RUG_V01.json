@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_FURN_CLOUD_RUG_V01",
+  "asset_name": "Skycloud Loft Rug",
+  "category": "FURNITURE",
+  "version": "V01",
+  "blender_source": "PIKU_FURN_CLOUD_RUG_V01.blend",
+  "runtime_export": "PIKU_FURN_CLOUD_RUG_V01.glb",
+  "runtime_export_bytes": 119660,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 1.894,
+    "y": 1.894,
+    "z": 0.026
+  },
+  "geometry": {
+    "vertices": 1624,
+    "triangles": 3132
+  },
+  "materials": [
+    "cloud_pup_Fringe",
+    "cloud_pup_Rug"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 29,
+  "intended_use": "Custom woven rug for cloud_pup in Skycloud Loft.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_furn_cloud_rug_v01_preview.png"
+}

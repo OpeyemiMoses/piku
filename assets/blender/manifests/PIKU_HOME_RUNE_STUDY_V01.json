@@ -1,0 +1,36 @@
+{
+  "asset_id": "PIKU_HOME_RUNE_STUDY_V01",
+  "asset_name": "Ancient Rune Study",
+  "category": "HOME_ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_HOME_RUNE_STUDY_V01.blend",
+  "runtime_export": "PIKU_HOME_RUNE_STUDY_V01.glb",
+  "runtime_export_bytes": 218144,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 4.2,
+    "y": 4.2,
+    "z": 2.665
+  },
+  "geometry": {
+    "vertices": 3528,
+    "triangles": 6904
+  },
+  "materials": [
+    "Prop_RuneGlow",
+    "Prop_Sandstone",
+    "ancient_griffin_Art",
+    "ancient_griffin_Curtain",
+    "ancient_griffin_Floor",
+    "ancient_griffin_Gold",
+    "ancient_griffin_Trim",
+    "ancient_griffin_Wainscot",
+    "ancient_griffin_Wall",
+    "ancient_griffin_WinOrb",
+    "ancient_griffin_WinSky"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 35,
+  "intended_use": "Bespoke 2.5D Companion Home Room for ancient_griffin: Ancient Rune Study.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_home_rune_study_v01_preview.png"
+}

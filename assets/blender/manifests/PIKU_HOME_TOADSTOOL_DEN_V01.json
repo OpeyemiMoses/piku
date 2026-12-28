@@ -1,0 +1,36 @@
+{
+  "asset_id": "PIKU_HOME_TOADSTOOL_DEN_V01",
+  "asset_name": "Toadstool Den",
+  "category": "HOME_ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_HOME_TOADSTOOL_DEN_V01.blend",
+  "runtime_export": "PIKU_HOME_TOADSTOOL_DEN_V01.glb",
+  "runtime_export_bytes": 226312,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 4.2,
+    "y": 4.2,
+    "z": 2.665
+  },
+  "geometry": {
+    "vertices": 3734,
+    "triangles": 7308
+  },
+  "materials": [
+    "Prop_ToadCap",
+    "Prop_ToadStem",
+    "moss_bear_Art",
+    "moss_bear_Curtain",
+    "moss_bear_Floor",
+    "moss_bear_Gold",
+    "moss_bear_Trim",
+    "moss_bear_Wainscot",
+    "moss_bear_Wall",
+    "moss_bear_WinOrb",
+    "moss_bear_WinSky"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 37,
+  "intended_use": "Bespoke 2.5D Companion Home Room for moss_bear: Toadstool Den.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_home_toadstool_den_v01_preview.png"
+}

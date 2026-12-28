@@ -1,0 +1,47 @@
+{
+  "asset_id": "PIKU_ENV_STARLIGHT_ARCADE_V01",
+  "asset_name": "Starlight Arcade",
+  "category": "ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_ENV_STARLIGHT_ARCADE_V01.blend",
+  "runtime_export": "PIKU_ENV_STARLIGHT_ARCADE_V01.glb",
+  "runtime_export_bytes": 3167956,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 220.0,
+    "y": 220.0,
+    "z": 4.25
+  },
+  "geometry": {
+    "vertices": 25433,
+    "triangles": 47600
+  },
+  "materials": [
+    "Ground_Arcade",
+    "Sty_ArcCabBlu",
+    "Sty_ArcCabPur",
+    "Sty_ArcCabRed",
+    "Sty_ArcScreen",
+    "Sty_AwningTeal",
+    "Sty_Brass",
+    "Sty_Cloud",
+    "Sty_FlowerGold",
+    "Sty_FlowerPink",
+    "Sty_FlowerPurp",
+    "Sty_Iron",
+    "Sty_LanternGlow",
+    "Sty_MushCapRed",
+    "Sty_NeonCyan",
+    "Sty_NeonGold",
+    "Sty_NeonPink",
+    "Sty_StoneWarm",
+    "Sty_Stucco",
+    "Sty_Water",
+    "Sty_WoodDark",
+    "Sty_WoodHoney"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 757,
+  "intended_use": "Massive 90m x 90m distinct interactive hand-painted 2.5D destination: Starlight Arcade.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_env_starlight_arcade_v01_preview.png"
+}

@@ -1,0 +1,29 @@
+{
+  "asset_id": "PIKU_FURN_HONEY_BED_V01",
+  "asset_name": "Honeycomb Bakery Loft Pet Bed",
+  "category": "FURNITURE",
+  "version": "V01",
+  "blender_source": "PIKU_FURN_HONEY_BED_V01.blend",
+  "runtime_export": "PIKU_FURN_HONEY_BED_V01.glb",
+  "runtime_export_bytes": 97316,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 1.293,
+    "y": 1.003,
+    "z": 0.274
+  },
+  "geometry": {
+    "vertices": 1936,
+    "triangles": 3864
+  },
+  "materials": [
+    "honey_panda_BedInner",
+    "honey_panda_BedMini",
+    "honey_panda_BedPiping",
+    "honey_panda_BedRim"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 4,
+  "intended_use": "Custom pet bed for honey_panda in Honeycomb Bakery Loft.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_furn_honey_bed_v01_preview.png"
+}

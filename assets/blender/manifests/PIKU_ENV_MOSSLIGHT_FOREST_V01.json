@@ -1,0 +1,50 @@
+{
+  "asset_id": "PIKU_ENV_MOSSLIGHT_FOREST_V01",
+  "asset_name": "Mosslight Forest",
+  "category": "ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_ENV_MOSSLIGHT_FOREST_V01.blend",
+  "runtime_export": "PIKU_ENV_MOSSLIGHT_FOREST_V01.glb",
+  "runtime_export_bytes": 4842580,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 220.0,
+    "y": 220.0,
+    "z": 12.558
+  },
+  "geometry": {
+    "vertices": 43983,
+    "triangles": 82800
+  },
+  "materials": [
+    "Ground_Forest",
+    "Sty_BarkOak",
+    "Sty_Cloud",
+    "Sty_FlowerGold",
+    "Sty_FlowerPink",
+    "Sty_FlowerPurp",
+    "Sty_Iron",
+    "Sty_LanternGlow",
+    "Sty_LeafEm",
+    "Sty_LeafPine",
+    "Sty_LeafSun",
+    "Sty_MushCapRed",
+    "Sty_MushStem",
+    "Sty_PawEmblem",
+    "Sty_RoofCoral",
+    "Sty_RoofTeal",
+    "Sty_StoneCliff",
+    "Sty_StoneMasonry",
+    "Sty_StoneWarm",
+    "Sty_Stucco",
+    "Sty_Waterfall",
+    "Sty_WindowGlow",
+    "Sty_WoodDark",
+    "Sty_WoodHoney",
+    "Sty_WoodWarm"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 878,
+  "intended_use": "Massive 90m x 90m distinct interactive hand-painted 2.5D destination: Mosslight Forest.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_env_mosslight_forest_v01_preview.png"
+}

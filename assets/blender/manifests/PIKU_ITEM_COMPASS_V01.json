@@ -1,0 +1,29 @@
+{
+  "asset_id": "PIKU_ITEM_COMPASS_V01",
+  "asset_name": "Brass Explorer Compass",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_COMPASS_V01.blend",
+  "runtime_export": "PIKU_ITEM_COMPASS_V01.glb",
+  "runtime_export_bytes": 41684,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.32,
+    "y": 0.402,
+    "z": 0.113
+  },
+  "geometry": {
+    "vertices": 376,
+    "triangles": 736
+  },
+  "materials": [
+    "Comp_Brass",
+    "Comp_Face",
+    "Comp_North",
+    "Comp_South"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 5,
+  "intended_use": "Real-time 3D collectible world item: Brass Explorer Compass.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_compass_v01_preview.png"
+}

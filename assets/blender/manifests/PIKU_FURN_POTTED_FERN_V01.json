@@ -1,0 +1,31 @@
+{
+  "asset_id": "PIKU_FURN_POTTED_FERN_V01",
+  "asset_name": "Potted Mosslight Fern",
+  "category": "DECORATION",
+  "version": "V01",
+  "blender_source": "PIKU_FURN_POTTED_FERN_V01.blend",
+  "runtime_export": "PIKU_FURN_POTTED_FERN_V01.glb",
+  "runtime_export_bytes": 243360,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.863,
+    "y": 0.876,
+    "z": 0.614
+  },
+  "geometry": {
+    "vertices": 5316,
+    "triangles": 10552
+  },
+  "materials": [
+    "Fern_CreamRim",
+    "Fern_DeepEmerald",
+    "Fern_GlazedPot",
+    "Fern_MosslightBud",
+    "Fern_RichSoil",
+    "Fern_SunlitSage"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 21,
+  "intended_use": "Maps to item_potted_fern \u2014 glazed ceramic planter with layered 2.5D arching fern fronds and glowing Mosslight buds.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_furn_potted_fern_v01_preview.png"
+}

@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_ITEM_MUG_V01",
+  "asset_name": "Warm Latte Mug",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_MUG_V01.blend",
+  "runtime_export": "PIKU_ITEM_MUG_V01.glb",
+  "runtime_export_bytes": 22128,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.32,
+    "y": 0.23,
+    "z": 0.224
+  },
+  "geometry": {
+    "vertices": 316,
+    "triangles": 624
+  },
+  "materials": [
+    "Mug_CoralCeramic",
+    "Mug_LatteFoam"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 3,
+  "intended_use": "Real-time 3D collectible world item: Warm Latte Mug.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_mug_v01_preview.png"
+}

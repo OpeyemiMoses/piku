@@ -1,0 +1,55 @@
+{
+  "assetId": "PIKU_EGG_DIAMOND_V01",
+  "assetName": "Diamond Egg",
+  "category": "Eggs, Hatching and Incubation",
+  "version": "1.0.0",
+  "blenderSource": "sources/PIKU_EGG_DIAMOND_V01.blend",
+  "runtimeExport": "exports/PIKU_EGG_DIAMOND_V01.glb",
+  "units": "meters",
+  "dimensionsMeters": {
+    "width": 0.276,
+    "depth": 0.276,
+    "height": 0.36
+  },
+  "geometry": {
+    "vertices": 5084,
+    "polygons": 5472,
+    "modularParts": [
+      "Egg_Diamond_Shell",
+      "Egg_Crystal_Inner_Core",
+      "Gift_Ribbon_Horizontal",
+      "Gift_Ribbon_Vertical",
+      "Gift_Bow_Knot",
+      "Gift_Bow_Loop_L",
+      "Gift_Bow_Loop_R",
+      "Gift_Bow_Tail_L",
+      "Gift_Bow_Tail_R",
+      "PIKU_EGG_DIAMOND_V01_ROOT"
+    ]
+  },
+  "materials": [
+    "MAT_PIKU_Diamond_Crystal",
+    "MAT_PIKU_Diamond_Inner_Core",
+    "MAT_PIKU_Diamond_Sapphire_Ribbon"
+  ],
+  "textures": [
+    "textures/piku_egg_diamond_crystal_albedo_1k.png",
+    "textures/piku_egg_diamond_ribbon_albedo_1k.png",
+    "textures/piku_egg_diamond_ribbon_bump_1k.png"
+  ],
+  "previews": {
+    "three_quarter": "previews/piku_egg_diamond_v01_render_three_quarter.png",
+    "front": "previews/piku_egg_diamond_v01_render_front.png",
+    "side": "previews/piku_egg_diamond_v01_render_side.png",
+    "back": "previews/piku_egg_diamond_v01_render_back.png"
+  },
+  "rigging": null,
+  "attachmentPoints": [
+    "PIKU_EGG_DIAMOND_V01_ROOT (origin at bottom center 0,0,0)"
+  ],
+  "validation": {
+    "glbReimportSuccess": true,
+    "importedObjectCount": 10,
+    "glbSizeBytes": 623392
+  }
+}

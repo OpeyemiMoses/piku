@@ -1,0 +1,28 @@
+{
+  "asset_id": "PIKU_ITEM_BACKPACK_V01",
+  "asset_name": "Explorer Mini Backpack",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_BACKPACK_V01.blend",
+  "runtime_export": "PIKU_ITEM_BACKPACK_V01.glb",
+  "runtime_export_bytes": 16216,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.22,
+    "y": 0.168,
+    "z": 0.26
+  },
+  "geometry": {
+    "vertices": 184,
+    "triangles": 344
+  },
+  "materials": [
+    "Pack_Buckle",
+    "Pack_ForestCanvas",
+    "Pack_Leather"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 6,
+  "intended_use": "Real-time 3D collectible world item: Explorer Mini Backpack.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_backpack_v01_preview.png"
+}

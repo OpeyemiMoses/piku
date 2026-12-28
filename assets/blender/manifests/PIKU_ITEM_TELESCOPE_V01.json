@@ -1,0 +1,28 @@
+{
+  "asset_id": "PIKU_ITEM_TELESCOPE_V01",
+  "asset_name": "Brass Pocket Spyglass",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_TELESCOPE_V01.blend",
+  "runtime_export": "PIKU_ITEM_TELESCOPE_V01.glb",
+  "runtime_export_bytes": 15916,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.389,
+    "y": 0.142,
+    "z": 0.202
+  },
+  "geometry": {
+    "vertices": 144,
+    "triangles": 272
+  },
+  "materials": [
+    "Spy_Brass",
+    "Spy_Glass",
+    "Spy_Leather"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 4,
+  "intended_use": "Real-time 3D collectible world item: Brass Pocket Spyglass.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_telescope_v01_preview.png"
+}

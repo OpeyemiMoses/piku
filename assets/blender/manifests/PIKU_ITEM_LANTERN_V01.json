@@ -1,0 +1,27 @@
+{
+  "asset_id": "PIKU_ITEM_LANTERN_V01",
+  "asset_name": "Brass Trail Lantern",
+  "category": "COLLECTIBLE_ITEM",
+  "version": "V01",
+  "blender_source": "PIKU_ITEM_LANTERN_V01.blend",
+  "runtime_export": "PIKU_ITEM_LANTERN_V01.glb",
+  "runtime_export_bytes": 34696,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.217,
+    "y": 0.25,
+    "z": 0.355
+  },
+  "geometry": {
+    "vertices": 228,
+    "triangles": 428
+  },
+  "materials": [
+    "Lan_Amber",
+    "Lan_Brass"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 8,
+  "intended_use": "Real-time 3D collectible world item: Brass Trail Lantern.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_item_lantern_v01_preview.png"
+}

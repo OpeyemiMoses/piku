@@ -1,0 +1,47 @@
+{
+  "asset_id": "PIKU_ENV_TIDEGLASS_BEACH_V01",
+  "asset_name": "Tideglass Beach",
+  "category": "ENVIRONMENT",
+  "version": "V01",
+  "blender_source": "PIKU_ENV_TIDEGLASS_BEACH_V01.blend",
+  "runtime_export": "PIKU_ENV_TIDEGLASS_BEACH_V01.glb",
+  "runtime_export_bytes": 3695292,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 220.0,
+    "y": 220.0,
+    "z": 11.608
+  },
+  "geometry": {
+    "vertices": 31453,
+    "triangles": 56804
+  },
+  "materials": [
+    "Ground_Beach",
+    "Sty_AwningRed",
+    "Sty_BarkPalm",
+    "Sty_Cloud",
+    "Sty_FlagRed",
+    "Sty_Iron",
+    "Sty_LanternGlow",
+    "Sty_LeafPalm",
+    "Sty_LeafSun",
+    "Sty_PawEmblem",
+    "Sty_RoofCoral",
+    "Sty_RoofTeal",
+    "Sty_RoofThatch",
+    "Sty_SandGold",
+    "Sty_StoneCliff",
+    "Sty_StoneMasonry",
+    "Sty_StoneWarm",
+    "Sty_Stucco",
+    "Sty_WindowGlow",
+    "Sty_WoodDark",
+    "Sty_WoodHoney",
+    "Sty_WoodWarm"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 697,
+  "intended_use": "Massive 90m x 90m distinct interactive hand-painted 2.5D destination: Tideglass Beach.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_env_tideglass_beach_v01_preview.png"
+}

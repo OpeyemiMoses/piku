@@ -1,0 +1,19 @@
+{
+  "asset_id": "PIKU_HEAD_COZY_BEANIE_V01",
+  "asset_name": "Cozy Pom-Pom Beanie",
+  "category": "HEADWEAR",
+  "slot": "head",
+  "attachment_socket": "socket_head",
+  "version": "V01",
+  "blender_source": "PIKU_HEAD_COZY_BEANIE_V01.blend",
+  "runtime_export": "PIKU_HEAD_COZY_BEANIE_V01.glb",
+  "runtime_export_bytes": 1516196,
+  "triangles": 17940,
+  "dimensions_m": {
+    "x": 0.3,
+    "y": 0.316,
+    "z": 0.317
+  },
+  "reimport_ok": true,
+  "preview": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/headwear/piku_head_cozy_beanie_v01_preview.png"
+}

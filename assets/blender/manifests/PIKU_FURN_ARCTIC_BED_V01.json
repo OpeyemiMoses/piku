@@ -1,0 +1,29 @@
+{
+  "asset_id": "PIKU_FURN_ARCTIC_BED_V01",
+  "asset_name": "Glacier Cabin Pet Bed",
+  "category": "FURNITURE",
+  "version": "V01",
+  "blender_source": "PIKU_FURN_ARCTIC_BED_V01.blend",
+  "runtime_export": "PIKU_FURN_ARCTIC_BED_V01.glb",
+  "runtime_export_bytes": 97312,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 1.293,
+    "y": 1.003,
+    "z": 0.274
+  },
+  "geometry": {
+    "vertices": 1936,
+    "triangles": 3864
+  },
+  "materials": [
+    "yeti_snow_BedInner",
+    "yeti_snow_BedMini",
+    "yeti_snow_BedPiping",
+    "yeti_snow_BedRim"
+  ],
+  "reimport_verified_roots": 1,
+  "reimport_verified_meshes": 4,
+  "intended_use": "Custom pet bed for yeti_snow in Glacier Cabin.",
+  "preview_render": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/home_sanctuary/piku_furn_arctic_bed_v01_preview.png"
+}

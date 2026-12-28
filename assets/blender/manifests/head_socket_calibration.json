@@ -1,0 +1,110 @@
+{
+  "PIKU_COMP_EASTER_BUNNY_V01": {
+    "pos": [
+      0.0,
+      0.051,
+      0.748
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.06
+  },
+  "PIKU_COMP_DIAMOND_FOX_V01": {
+    "pos": [
+      -0.058,
+      -0.034,
+      0.778
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.12
+  },
+  "PIKU_COMP_DRAGON_LAVA_V01": {
+    "pos": [
+      -0.001,
+      -0.031,
+      0.846
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_ELF_FAWN_V01": {
+    "pos": [
+      0.0,
+      -0.017,
+      0.894
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_YETI_SNOW_V01": {
+    "pos": [
+      -0.001,
+      -0.072,
+      0.881
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_GALAXY_CAT_V01": {
+    "pos": [
+      0.042,
+      -0.029,
+      0.825
+    ],
+    "pitch_deg": -10.0,
+    "scale": 1.02
+  },
+  "PIKU_COMP_CLOUD_PUP_V01": {
+    "pos": [
+      0.001,
+      -0.013,
+      0.882
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_MOSS_BEAR_V01": {
+    "pos": [
+      0.001,
+      -0.085,
+      0.899
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_OCEAN_OTTER_V01": {
+    "pos": [
+      0.021,
+      -0.028,
+      0.883
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_HONEY_PANDA_V01": {
+    "pos": [
+      0.02,
+      -0.023,
+      0.899
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_ANCIENT_GRIFFIN_V01": {
+    "pos": [
+      0.029,
+      -0.057,
+      0.919
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  },
+  "PIKU_COMP_MYTHICAL_UNICORN_V01": {
+    "pos": [
+      0.031,
+      -0.069,
+      0.95
+    ],
+    "pitch_deg": -8.0,
+    "scale": 1.16
+  }
+}

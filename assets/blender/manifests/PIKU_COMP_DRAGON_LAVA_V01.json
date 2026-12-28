@@ -1,0 +1,152 @@
+{
+  "asset_id": "PIKU_COMP_DRAGON_LAVA_V01",
+  "asset_name": "Fluffy Lava Dragon",
+  "category": "COMPANION",
+  "parent_egg": "PIKU_EGG_DRAGON_V01",
+  "version": "V01",
+  "blender_source": "PIKU_COMP_DRAGON_LAVA_V01.blend",
+  "runtime_export": "PIKU_COMP_DRAGON_LAVA_V01.glb",
+  "runtime_export_bytes": 2441196,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.693,
+    "y": 0.885,
+    "z": 1.0
+  },
+  "origin": "ground_center_between_feet_Z0",
+  "forward_axis": "-Y (Blender) / +Z (glTF)",
+  "geometry": {
+    "vertices_before_weld": 28754,
+    "vertices_after_weld": 19988,
+    "triangles": 39966,
+    "non_manifold_edges_after_weld": 1,
+    "unweighted_vertices_repaired": 4
+  },
+  "rig": {
+    "armature_name": "PIKU_COMP_DRAGON_LAVA_V01_Rig",
+    "bone_count": 29,
+    "bones": [
+      "root",
+      "pelvis",
+      "spine_01",
+      "spine_02",
+      "neck",
+      "head",
+      "shoulder_L",
+      "upper_arm_L",
+      "forearm_L",
+      "hand_L",
+      "shoulder_R",
+      "upper_arm_R",
+      "forearm_R",
+      "hand_R",
+      "wing_01_L",
+      "wing_02_L",
+      "wing_01_R",
+      "wing_02_R",
+      "thigh_L",
+      "shin_L",
+      "foot_L",
+      "thigh_R",
+      "shin_R",
+      "foot_R",
+      "tail_01",
+      "tail_02",
+      "tail_03"
+    ],
+    "actions": [
+      {
+        "name": "idle",
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "walk",
+        "frames": 32,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "happy_bounce",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "wave",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "sleep",
+        "frames": 90,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "eat",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      }
+    ]
+  },
+  "attachment_sockets": [
+    "socket_head",
+    "socket_eyes",
+    "socket_neck",
+    "socket_chest",
+    "socket_back",
+    "socket_hand_L",
+    "socket_hand_R",
+    "socket_foot_L",
+    "socket_foot_R",
+    "socket_tail"
+  ],
+  "reimport_verification": {
+    "armatures": [
+      "PIKU_COMP_DRAGON_LAVA_V01_Rig.001"
+    ],
+    "meshes": [
+      "Icosphere",
+      "PIKU_COMP_DRAGON_LAVA_V01_Mesh.001"
+    ],
+    "socket_count": 10,
+    "sockets": [
+      "socket_back.001",
+      "socket_chest.001",
+      "socket_eyes.001",
+      "socket_foot_L.001",
+      "socket_foot_R.001",
+      "socket_hand_L.001",
+      "socket_hand_R.001",
+      "socket_head.001",
+      "socket_neck.001",
+      "socket_tail.001"
+    ],
+    "exported_actions": [
+      "happy_bounce.003",
+      "idle.003",
+      "sleep.003",
+      "walk.003",
+      "wave.003"
+    ]
+  },
+  "preview_renders": {
+    "rest_front": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_comp_dragon_lava_v01/piku_comp_dragon_lava_v01_rest_front.png",
+    "pose_wave": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_comp_dragon_lava_v01/piku_comp_dragon_lava_v01_pose_wave.png",
+    "pose_happy_jump": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_comp_dragon_lava_v01/piku_comp_dragon_lava_v01_pose_happy_jump.png",
+    "pose_walk_stride": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_comp_dragon_lava_v01/piku_comp_dragon_lava_v01_pose_walk_stride.png",
+    "pose_sleep": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_comp_dragon_lava_v01/piku_comp_dragon_lava_v01_pose_sleep.png"
+  },
+  "facial_rig": {
+    "eyelid_bones": [
+      "eyelid_L",
+      "eyelid_R"
+    ],
+    "blinking_idle": true,
+    "closed_eyes_sleep": true
+  }
+}
