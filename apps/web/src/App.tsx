@@ -21,7 +21,6 @@ import {
 import { isSfxEnabled, pikuSfx, setSfxEnabled } from './lib/sfx.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
-  ADVENTURE_KIT_LOADOUTS,
   DEST_THEME,
   HOME_DECOR_THEMES,
   SPECIES_CATALOGUE,
@@ -29,9 +28,11 @@ import {
   getAdventureKitLoadout,
   getHomeRoomConfig,
   getOutfitOption,
+  getRecommendedKitForDestination,
   getSpecies,
   type AdventureKitToolSpec,
   type OutfitStateId,
+  type WorldDigSpotSpec,
   type WorldNpcSpec,
   type WorldPickupSpec,
 } from './lib/models.ts';
@@ -235,7 +236,7 @@ export function App() {
   const [stageFullscreen, setStageFullscreen] = useState(false);
   const [mobileLandscapeFallback, setMobileLandscapeFallback] = useState(false);
   const [worldSessions, setWorldSessions] = useState<
-    Record<string, { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[] }>
+    Record<string, { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[]; digSpots: WorldDigSpotSpec[] }>
   >({});
   const [foundPickups, setFoundPickups] = useState<Array<WorldPickupSpec & { destId: string }>>([]);
   const [metFriends, setMetFriends] = useState<Array<WorldNpcSpec & { destId: string }>>([]);
@@ -1045,8 +1046,7 @@ export function App() {
   const worldMetFriends = metFriends.filter((f) => f.destId === activeStageDest);
   const homeRoomCfg = getHomeRoomConfig(selectedSpecies);
 
-  // Enter an explore destination: ONLY spawn companions actually at that location right now + 8 random far-scattered real 3D items!
-  // Auto-Explore stays OFF unless the player explicitly sent their pet out on an active outing!
+  // Enter an explore destination: auto-equip the exact right kit for that destination + spawn live companions, 12 pickups & 5 buried dig mounds!
   const enterExploreDestination = (destId: string) => {
     setAdvDest(destId);
     setStageDestOverride(destId);
@@ -1054,12 +1054,7 @@ export function App() {
     setDpadVec({ x: 0, y: 0 });
     setKitLanternActive(false);
     setKitDeployedCount(0);
-    // Ensure a great matching adventure kit is equipped on screen!
-    const currentLoadout = ADVENTURE_KIT_LOADOUTS.find((k) => k.kitId === advKit);
-    if (!currentLoadout || !currentLoadout.recommendedDestinations.includes(destId)) {
-      const rec = ADVENTURE_KIT_LOADOUTS.find((k) => k.recommendedDestinations.includes(destId));
-      if (rec) setAdvKit(rec.kitId);
-    }
+    setAdvKit(getRecommendedKitForDestination(destId));
     const presentHere = presence.filter((p) => p.destinationId === destId);
     setWorldSessions((prev) => ({
       ...prev,
@@ -1068,7 +1063,9 @@ export function App() {
   };
   const roomDisplayTitle =
     activeStageDest === 'home' ? `🏡 ${homeRoomCfg.roomName}` : `${destInfo.emoji} ${destInfo.label}`;
-  const activeKitLoadout = getAdventureKitLoadout(companion.activeAdventure?.kitId || advKit);
+  const activeKitLoadout = getAdventureKitLoadout(
+    advKit || companion.activeAdventure?.kitId || getRecommendedKitForDestination(activeStageDest),
+  );
 
   const handleUseKitTool = (tool: AdventureKitToolSpec) => {
     if (tool.actionType === 'field_camera') {
@@ -1600,6 +1597,7 @@ export function App() {
             roomPlacements={placements}
             worldNpcs={activeSession?.npcs ?? []}
             worldPickups={activeSession?.pickups ?? []}
+            worldDigSpots={activeSession?.digSpots ?? []}
             collectedPickupIds={foundPickups.map((p) => p.id)}
             dpadVector={dpadVec}
             autoExplore={autoExplore}
@@ -1626,6 +1624,9 @@ export function App() {
 
               if (res.bonusPickup) {
                 const bp = res.bonusPickup;
+                setFoundPickups((prev) =>
+                  prev.some((p) => p.id === bp.id) ? prev : [...prev, { ...bp, destId: activeStageDest }],
+                );
                 const bagEntry: OutingBagItem = {
                   id: bp.id,
                   itemId: bp.itemId,
@@ -2606,19 +2607,6 @@ export function App() {
                           style={{ background: theme.cardBg, color: theme.cardText }}
                           onClick={() => {
                             enterExploreDestination(d.id);
-                            const currentKit = kits.find((k) => k.id === advKit);
-                            const currentCompatible =
-                              !currentKit ||
-                              !Array.isArray(currentKit.compatibleDestinations) ||
-                              currentKit.compatibleDestinations.includes(d.id);
-                            if (!currentCompatible) {
-                              const match = kits.find(
-                                (k) =>
-                                  !Array.isArray(k.compatibleDestinations) ||
-                                  k.compatibleDestinations.includes(d.id),
-                              );
-                              setAdvKit(match ? match.id : '');
-                            }
                             triggerChoreo('wave', `Ooh! Look at ${theme.label}!`);
                           }}
                         >

@@ -963,11 +963,21 @@ function resolveSpeciesForPresence(entry: LivePresenceEntry): SpeciesEntry {
   return SPECIES_CATALOGUE[h % SPECIES_CATALOGUE.length];
 }
 
+export interface WorldDigSpotSpec {
+  id: string;
+  itemId: string;
+  name: string;
+  emoji: string;
+  color: string;
+  modelUrl: string;
+  pos: [number, number];
+}
+
 export function generateRandomWorldSession(
   destinationId: string,
   _excludeSpeciesSlug: string,
   livePresenceAtDest: LivePresenceEntry[] = [],
-): { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[] } {
+): { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[]; digSpots: WorldDigSpotSpec[] } {
   // 1. ONLY show companions who are ACTUALLY at this destination at this particular time!
   const npcSpots = shuffleArray(FAR_NPC_SPOTS);
   const greetings = shuffleArray(LIVE_GREETINGS);
@@ -998,7 +1008,44 @@ export function generateRandomWorldSession(
     pos: spots[i],
   }));
 
-  return { npcs, pickups };
+  // 3. Dedicated buried treasure mounds (strictly limited to 5 real buried spots on dry sand/soil!)
+  const digEligibleDests = new Set(['beach', 'forest', 'park']);
+  const buriedPool = shuffleArray([
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'seashell')!,
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'gold_coin')!,
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'diamond')!,
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'gold_key')!,
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'ruby_ring')!,
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'scroll')!,
+    REAL_WORLD_ITEMS.find((x) => x.itemId === 'mini_crown')!,
+  ].filter(Boolean));
+
+  const digSpots: WorldDigSpotSpec[] = [];
+  if (digEligibleDests.has(destinationId)) {
+    // 1 nearby spot (9-14m on dry ground) so players can find their first buried X-mound naturally, + 4 scattered across the 220m map!
+    const firstAng = destinationId === 'beach' ? 0.55 + Math.random() * 1.9 : Math.random() * Math.PI * 2;
+    const firstRad = 9.5 + Math.random() * 4.5;
+    const firstSpot: [number, number] = [
+      Math.round(Math.cos(firstAng) * firstRad * 10) / 10,
+      Math.round(Math.sin(firstAng) * firstRad * 10) / 10,
+    ];
+    const farDigs = pickFarScatteredSpots(4, 24.0, destinationId);
+    const allDigCoords = [firstSpot, ...farDigs];
+    allDigCoords.forEach((pos, idx) => {
+      const it = buriedPool[idx % buriedPool.length];
+      digSpots.push({
+        id: `digspot_${destinationId}_${idx}_${Math.floor(Math.random() * 10000)}`,
+        itemId: it.itemId,
+        name: it.name,
+        emoji: it.emoji,
+        color: it.color,
+        modelUrl: it.modelUrl,
+        pos,
+      });
+    });
+  }
+
+  return { npcs, pickups, digSpots };
 }
 
 export type AdventureToolActionType =
@@ -1218,6 +1265,23 @@ export const ADVENTURE_KIT_LOADOUTS: AdventureKitLoadout[] = [
     ],
   },
 ];
+
+export const PRIMARY_KIT_BY_DESTINATION: Record<string, string> = {
+  forest: 'kit_forest_explorer',
+  beach: 'kit_beach_day',
+  park: 'kit_cozy_picnic',
+  marketplace: 'kit_cozy_picnic',
+  cafe: 'kit_sketch_studio',
+  city: 'kit_sketch_studio',
+  arcade: 'kit_sketch_studio',
+};
+
+export function getRecommendedKitForDestination(destinationId?: string | null): string {
+  if (destinationId && PRIMARY_KIT_BY_DESTINATION[destinationId]) {
+    return PRIMARY_KIT_BY_DESTINATION[destinationId];
+  }
+  return 'kit_forest_explorer';
+}
 
 export function getAdventureKitLoadout(kitId?: string | null): AdventureKitLoadout {
   return (

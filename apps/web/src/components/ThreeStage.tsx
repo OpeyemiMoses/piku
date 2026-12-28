@@ -7,6 +7,7 @@ import {
   getHomeRoomConfig,
   getSpecies,
   type AnimationClipName,
+  type WorldDigSpotSpec,
   type WorldNpcSpec,
   type WorldPickupSpec,
 } from '../lib/models.ts';
@@ -71,7 +72,7 @@ export type SanctuaryChoreography =
 export type ExploreCameraPreset = 'explorer' | 'closeup' | 'scenic';
 
 export interface NearbyWorldTarget {
-  kind: 'pickup' | 'npc' | 'landmark' | 'stand_up' | null;
+  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | null;
   id?: string;
   landmarkKind?: WorldInteractableSpec['kind'];
   label: string;
@@ -97,6 +98,7 @@ interface ThreeStageProps {
   roomPlacements?: RoomPlacementItem[];
   worldNpcs?: WorldNpcSpec[];
   worldPickups?: WorldPickupSpec[];
+  worldDigSpots?: WorldDigSpotSpec[];
   collectedPickupIds?: string[];
   dpadVector?: { x: number; y: number };
   autoExplore?: boolean;
@@ -891,6 +893,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   roomPlacements = [],
   worldNpcs = [],
   worldPickups = [],
+  worldDigSpots = [],
   collectedPickupIds = [],
   dpadVector = { x: 0, y: 0 },
   autoExplore = false,
@@ -1090,11 +1093,21 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   collectedSetRef.current = new Set(collectedPickupIds);
   const collectedKey = collectedPickupIds.slice().sort().join(',');
 
-  const worldSessionKey = `${destinationId}|${worldNpcs.map((n) => n.id).join(',')}|${worldPickups.map((p) => p.id).join(',')}`;
+  const worldSessionKey = `${destinationId}|${worldNpcs.map((n) => n.id).join(',')}|${worldPickups.map((p) => p.id).join(',')}|${worldDigSpots.map((d) => d.id).join(',')}`;
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const digSpotsGroupRef = useRef<THREE.Group | null>(null);
+  const digSpotsRuntimeRef = useRef<
+    Array<{
+      spec: WorldDigSpotSpec;
+      mound: THREE.Group;
+      hole: THREE.Group;
+      ring: THREE.Mesh;
+      dug: boolean;
+    }>
+  >([]);
   const deployedKitGroupRef = useRef<THREE.Group | null>(null);
   const deployedPopAnimsRef = useRef<Array<{ obj: THREE.Object3D; age: number; targetScale: number }>>([]);
   const kitLanternLightRef = useRef<THREE.PointLight | null>(null);
@@ -1455,6 +1468,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     pickupGroup.visible = false;
     pickupGroupRef.current = pickupGroup;
     scene.add(pickupGroup);
+
+    // Real 3D X-marked Buried Treasure Mounds (strictly limited per world; flip into dug pits once unearthed!)
+    const digSpotsGroup = new THREE.Group();
+    digSpotsGroup.visible = false;
+    digSpotsGroupRef.current = digSpotsGroup;
+    scene.add(digSpotsGroup);
 
     // Deployed 3D Adventure Kit World Props (Camping Tent, Striped Beach Umbrella, Quilted Picnic Blanket)
     const deployedKitGroup = new THREE.Group();
@@ -3503,6 +3522,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           });
 
+          // Animate pulsing golden sparkle rings on undug 3D X-marked Buried Treasure Mounds!
+          for (const ds of digSpotsRuntimeRef.current) {
+            if (ds.dug) continue;
+            const ps = 0.92 + Math.sin(t * 4.2 + ds.spec.pos[0]) * 0.14;
+            ds.ring.scale.set(ps, ps, 1);
+            (ds.ring.material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(t * 4.2 + ds.spec.pos[1]) * 0.25;
+            const d = Math.hypot(posRef.current.x - ds.spec.pos[0], posRef.current.z - ds.spec.pos[1]);
+            if (d < closestFarDist) closestFarDist = d;
+            if (d <= 2.85 && d < nearestDist) {
+              nearestDist = d;
+              nearestTarget = { kind: 'dig_spot', id: ds.spec.id, label: 'Dig Buried Spot', emoji: '⛏️' };
+            }
+          }
+
           // Check nearby interactive world landmarks (Coffee Shops, Benches/Tables/Loungers, Locked Houses, Giant Mushrooms, Trees, Signposts!)
           for (const lmSpec of interactables) {
             const d = Math.hypot(posRef.current.x - lmSpec.pos[0], posRef.current.z - lmSpec.pos[1]);
@@ -3768,6 +3801,27 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       return;
     }
 
+    // 1b. If standing right beside an undug 3D X-marked Buried Treasure Mound (<= 2.85m), dig it up!
+    const nearDig = digSpotsRuntimeRef.current.find(
+      (ds) => !ds.dug && Math.hypot(posRef.current.x - ds.spec.pos[0], posRef.current.z - ds.spec.pos[1]) <= 2.85,
+    );
+    if (nearDig) {
+      nearDig.dug = true;
+      nearDig.mound.visible = false;
+      nearDig.ring.visible = false;
+      nearDig.hole.visible = true;
+      kitDigTimerRef.current = 2.0;
+      pikuSfx.ballToss();
+      spawnVfx('dust', new THREE.Vector3(nearDig.spec.pos[0], 0.14, nearDig.spec.pos[1]), 12);
+      spawnVfx('sparkle', new THREE.Vector3(nearDig.spec.pos[0], 0.58, nearDig.spec.pos[1]), 14);
+      onKitToolResultRef.current?.({
+        toolId: 'beach_shovel',
+        bonusPickup: nearDig.spec,
+        message: `Dug up a buried ${nearDig.spec.emoji} ${nearDig.spec.name} from the X-marked mound!`,
+      });
+      return;
+    }
+
     // 2. If close to an interactive world landmark (Coffee Shop, Bench/Table/Lounger, Locked House, Mushroom, Tree, Signpost!), interact!
     const lm = WORLD_LANDMARKS[destinationId];
     let bestLm: WorldInteractableSpec | null = null;
@@ -3926,6 +3980,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (baristaGroupRef.current) baristaGroupRef.current.visible = inDest;
     if (fountainFxGroupRef.current) fountainFxGroupRef.current.visible = inDest;
     if (pickupGroupRef.current) pickupGroupRef.current.visible = inDest;
+    if (digSpotsGroupRef.current) digSpotsGroupRef.current.visible = inDest;
     if (deployedKitGroupRef.current) {
       while (deployedKitGroupRef.current.children.length > 0) {
         deployedKitGroupRef.current.remove(deployedKitGroupRef.current.children[0]);
@@ -4210,6 +4265,95 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           undefined,
           (err) => console.warn('Failed to load real item GLB:', pSpec.modelUrl, err),
         );
+      }
+
+      // Build 3D X-marked Buried Treasure Mounds on dry ground (each can only be dug ONCE!)
+      if (digSpotsGroupRef.current) {
+        const dGrp = digSpotsGroupRef.current;
+        while (dGrp.children.length > 0) dGrp.remove(dGrp.children[0]);
+        digSpotsRuntimeRef.current = [];
+
+        const isBeach = destinationId === 'beach';
+        const moundMat = new THREE.MeshStandardMaterial({
+          color: isBeach ? '#E8C589' : '#8C623D',
+          roughness: 0.92,
+        });
+        const crackMat = new THREE.MeshStandardMaterial({
+          color: isBeach ? '#7B5628' : '#3C2412',
+          roughness: 0.95,
+        });
+        const holeDarkMat = new THREE.MeshStandardMaterial({
+          color: isBeach ? '#5E421E' : '#2C1A0C',
+          roughness: 0.96,
+        });
+
+        for (const dSpec of worldDigSpots) {
+          const root = new THREE.Group();
+          root.position.set(dSpec.pos[0], 0.01, dSpec.pos[1]);
+
+          // Undug mound with crisp criss-cross X star crack on top!
+          const mound = new THREE.Group();
+          const hill = new THREE.Mesh(new THREE.SphereGeometry(0.56, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), moundMat);
+          hill.scale.set(1.0, 0.34, 1.0);
+          hill.receiveShadow = true;
+          hill.castShadow = true;
+          mound.add(hill);
+
+          const xBar1 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.055, 0.085), crackMat);
+          xBar1.position.set(0, 0.175, 0);
+          xBar1.rotation.y = Math.PI / 4;
+          mound.add(xBar1);
+
+          const xBar2 = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.055, 0.085), crackMat);
+          xBar2.position.set(0, 0.175, 0);
+          xBar2.rotation.y = -Math.PI / 4;
+          mound.add(xBar2);
+
+          // Tiny glinting buried treasure corner peeking out!
+          const glint = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.08, 0),
+            new THREE.MeshStandardMaterial({ color: '#FFD859', emissive: '#D49212', emissiveIntensity: 0.55, roughness: 0.25 }),
+          );
+          glint.position.set(0.06, 0.22, -0.05);
+          mound.add(glint);
+          root.add(mound);
+
+          // Soft golden ground shimmer ring so players can spot buried spots while exploring
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.58, 0.72, 24),
+            new THREE.MeshBasicMaterial({ color: '#FFE066', side: THREE.DoubleSide, transparent: true, opacity: 0.65 }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = 0.03;
+          root.add(ring);
+
+          // Dug-out hollow pit + kicked-up dirt rim (hidden until dug!)
+          const hole = new THREE.Group();
+          hole.visible = false;
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.11, 10, 20), moundMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.y = 0.05;
+          hole.add(rim);
+          const pit = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), holeDarkMat);
+          pit.rotation.x = -Math.PI / 2;
+          pit.position.y = 0.035;
+          hole.add(pit);
+          root.add(hole);
+
+          dGrp.add(root);
+          digSpotsRuntimeRef.current.push({
+            spec: dSpec,
+            mound,
+            hole,
+            ring,
+            dug: collectedSetRef.current.has(dSpec.id),
+          });
+          if (collectedSetRef.current.has(dSpec.id)) {
+            mound.visible = false;
+            ring.visible = false;
+            hole.visible = true;
+          }
+        }
       }
 
       // Load random roaming 3D PIKU companions!
@@ -5158,32 +5302,60 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
 
     if (actionType === 'shovel') {
+      // Strictly check for an undug 3D X-marked Buried Treasure Mound within 2.85m!
+      let nearestUndug: (typeof digSpotsRuntimeRef.current)[number] | null = null;
+      let nearestDist = Infinity;
+      for (const ds of digSpotsRuntimeRef.current) {
+        if (ds.dug) continue;
+        const d = Math.hypot(ds.spec.pos[0] - petPos.x, ds.spec.pos[1] - petPos.z);
+        if (d < nearestDist) {
+          nearestDist = d;
+          nearestUndug = ds;
+        }
+      }
+
+      if (!nearestUndug) {
+        pikuSfx.tap();
+        onKitToolResultRef.current?.({
+          toolId,
+          message:
+            digSpotsRuntimeRef.current.length === 0
+              ? 'There are no buried sand or soil mounds in this area. Try Tideglass Beach, Mosslight Forest, or Sunbeam Park!'
+              : 'You already dug up every buried treasure mound here! Great digging!',
+        });
+        return;
+      }
+
+      if (nearestDist > 2.85) {
+        // Not standing on a buried spot: point golden radar arrow to the closest X-marked mound instead of spawning free loot!
+        pikuSfx.tap();
+        kitRadarTargetRef.current = new THREE.Vector3(nearestUndug.spec.pos[0], 0, nearestUndug.spec.pos[1]);
+        kitRadarTimerRef.current = 8;
+        const dx = nearestUndug.spec.pos[0] - petPos.x;
+        const dz = nearestUndug.spec.pos[1] - petPos.z;
+        const dirNS = dz < -3 ? 'North' : dz > 3 ? 'South' : '';
+        const dirEW = dx > 3 ? 'East' : dx < -3 ? 'West' : '';
+        const cardinal = `${dirNS}${dirNS && dirEW ? '-' : ''}${dirEW}` || 'nearby';
+        onKitToolResultRef.current?.({
+          toolId,
+          message: `Nothing buried right here! Walk to an X-marked treasure mound (${Math.round(nearestDist)}m ${cardinal}) to dig!`,
+        });
+        return;
+      }
+
+      // Standing right on an undug X-marked buried mound: unearth its real treasure ONCE!
+      nearestUndug.dug = true;
+      nearestUndug.mound.visible = false;
+      nearestUndug.ring.visible = false;
+      nearestUndug.hole.visible = true;
       kitDigTimerRef.current = 2.0;
       pikuSfx.ballToss();
-      spawnVfx('dust', petPos.clone().add(new THREE.Vector3(0, 0.12, 0)), 10);
-      spawnVfx('sparkle', petPos.clone().add(new THREE.Vector3(0, 0.55, 0)), 12);
-      const buriedPool: Array<{ itemId: string; name: string; emoji: string; color: string }> = [
-        { itemId: 'seashell', name: 'Pearl Seashell', emoji: '🐚', color: '#FF9EC4' },
-        { itemId: 'gold_coin', name: 'Embossed Gold Coin', emoji: '🪙', color: '#FFD24C' },
-        { itemId: 'diamond', name: 'Brilliant Diamond', emoji: '💎', color: '#7AE2FF' },
-        { itemId: 'gold_key', name: 'Ornate Gold Key', emoji: '🗝️', color: '#F5C443' },
-        { itemId: 'ruby_ring', name: 'Ruby Gold Ring', emoji: '💍', color: '#FF5E7E' },
-        { itemId: 'scroll', name: 'Wax-Sealed Scroll', emoji: '📜', color: '#E8C88A' },
-      ];
-      const pick = buriedPool[Math.floor(Math.random() * buriedPool.length)];
-      const bonusPickup: WorldPickupSpec = {
-        id: `dig_${destinationId}_${pick.itemId}_${Date.now()}`,
-        itemId: pick.itemId,
-        name: pick.name,
-        emoji: pick.emoji,
-        color: pick.color,
-        modelUrl: `/models/PIKU_ITEM_${pick.itemId.toUpperCase()}_V01.glb`,
-        pos: [petPos.x, petPos.z],
-      };
+      spawnVfx('dust', new THREE.Vector3(nearestUndug.spec.pos[0], 0.14, nearestUndug.spec.pos[1]), 12);
+      spawnVfx('sparkle', new THREE.Vector3(nearestUndug.spec.pos[0], 0.58, nearestUndug.spec.pos[1]), 14);
       onKitToolResultRef.current?.({
         toolId,
-        bonusPickup,
-        message: `Dug up a buried ${pick.emoji} ${pick.name}! Tucked straight into your basket!`,
+        bonusPickup: nearestUndug.spec,
+        message: `Dug up a buried ${nearestUndug.spec.emoji} ${nearestUndug.spec.name}! Tucked straight into your basket!`,
       });
       return;
     }
