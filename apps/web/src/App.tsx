@@ -16,6 +16,7 @@ import { isSfxEnabled, pikuSfx, setSfxEnabled } from './lib/sfx.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
   DEST_THEME,
+  HOME_DECOR_THEMES,
   SPECIES_CATALOGUE,
   generateRandomWorldSession,
   getHomeRoomConfig,
@@ -135,6 +136,13 @@ export function App() {
   const [shopItems, setShopItems] = useState<any[]>([]);
   const [ballTossKey, setBallTossKey] = useState(0);
   const [activeFoodAssetUrl, setActiveFoodAssetUrl] = useState<string | null>(null);
+  const [homeDecorThemeId, setHomeDecorThemeId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('piku_home_decor_theme_v1') || 'default';
+    } catch {
+      return 'default';
+    }
+  });
   const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string }>({
@@ -1515,6 +1523,7 @@ export function App() {
             trophyItemIds={trophyItemIds}
             ballTossTriggerKey={ballTossKey}
             activeFoodAssetUrl={activeFoodAssetUrl}
+            homeDecorThemeId={homeDecorThemeId}
             roomPlacements={placements}
             worldNpcs={activeSession?.npcs ?? []}
             worldPickups={activeSession?.pickups ?? []}
@@ -1565,6 +1574,36 @@ export function App() {
                 showNotice('🪴 Rustled the sunlit potted fern!');
               } else if (kind === 'cushion') {
                 showNotice(`🛋️ ${companion.profile.name} trotted over to the floor cushion!`);
+              } else if (kind === 'teddy') {
+                setSpeechOverride('Hehe, my soft plush teddy bear!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4000);
+                showNotice(`🧸 ${companion.profile.name} cuddled the plush teddy!`);
+              } else if (kind === 'bubble_wand') {
+                setSpeechOverride('Ooh!! Look at all the shiny soap bubbles floating up!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4200);
+                showNotice('🫧 Blew iridescent soap bubbles across the sanctuary!');
+              } else if (kind === 'drum') {
+                setSpeechOverride('Boom-bap-ba-da!! Listen to my drumbeat!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4200);
+                showNotice(`🥁 ${companion.profile.name} tapped a cheerful rhythm on the toy drum!`);
+              } else if (kind === 'armchair') {
+                setSpeechOverride('Ooh, my cozy reading armchair~');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4200);
+                showNotice(`🪑 ${companion.profile.name} walked over and sat in the cozy armchair!`);
+              } else if (kind === 'bookshelf') {
+                setSpeechOverride('So many cozy adventure stories on my bookshelf!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4200);
+                showNotice('📚 Inspected the storybook oak bookcase!');
+              } else if (kind === 'wardrobe') {
+                setTab('closet');
+                showNotice('🚪 Opened your Cottage Wardrobe & Closet!');
+              } else if (kind === 'clock') {
+                showNotice('🕰️ Ding-dong! The pendulum cottage clock chimed softly.');
               }
             }}
             onManualMove={() => setAutoExplore(false)}
@@ -1748,6 +1787,13 @@ export function App() {
                   ['hop', 'Jump'],
                   ['stretch', 'Stretch'],
                   ['celebrate', 'Celebrate'],
+                  ['roll', 'Roll'],
+                  ['shake', 'Shake'],
+                  ['dig', 'Dig'],
+                  ['glide', 'Glide'],
+                  ['shy', 'Shy'],
+                  ['sad', 'Sad'],
+                  ['angry', 'Pout'],
                   ['surprised', 'Gasp'],
                   ['eat', 'Eat Snack'],
                   ['nap', 'Go to Bed'],
@@ -1758,6 +1804,10 @@ export function App() {
                   ['run', 'Sprint'],
                   ['hop', 'Jump'],
                   ['celebrate', 'Celebrate'],
+                  ['dig', 'Dig'],
+                  ['glide', 'Glide'],
+                  ['roll', 'Roll'],
+                  ['shy', 'Shy'],
                 ] as const)
             ).map(([actionKey, label]) => (
               <button
@@ -1902,7 +1952,13 @@ export function App() {
                             ? '🍩'
                             : sn.item_definition_id === 'food_berry_smoothie'
                               ? '🥤'
-                              : '🍎';
+                              : sn.item_definition_id === 'food_pancake_stack'
+                                ? '🥞'
+                                : sn.item_definition_id === 'food_ramen_bowl'
+                                  ? '🍜'
+                                  : sn.item_definition_id === 'food_berry_pie'
+                                    ? '🥧'
+                                    : '🍎';
                       return (
                         <button
                           key={sn.instance_id}
@@ -2058,6 +2114,46 @@ export function App() {
                       Take it off (Natural Fur)
                     </button>
                   )}
+                </div>
+              </div>
+
+              {/* Swappable Home Wallpaper & Floor Finish Palette */}
+              <div className="clean-card">
+                <div className="section-kicker">Room Customisation</div>
+                <h2 className="section-heading" style={{ marginBottom: 10 }}>
+                  Wallpaper & Floor Style
+                </h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
+                  {HOME_DECOR_THEMES.map((th) => (
+                    <button
+                      key={th.id}
+                      type="button"
+                      className={`outfit-tile ${homeDecorThemeId === th.id ? 'active' : ''}`}
+                      style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '9px 10px', gap: 8 }}
+                      onClick={() => {
+                        setHomeDecorThemeId(th.id);
+                        try {
+                          localStorage.setItem('piku_home_decor_theme_v1', th.id);
+                        } catch {
+                          // ignore
+                        }
+                        pikuSfx.tap();
+                        showNotice(`🎨 Switched room style to ${th.label}!`);
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          background: th.swatch,
+                          border: '1.5px solid rgba(0,0,0,0.12)',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ fontSize: 11.5, fontWeight: 800, textAlign: 'left' }}>{th.label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 

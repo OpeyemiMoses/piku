@@ -7,11 +7,36 @@ export type AnimationClipName =
   | 'stretch'
   | 'celebrate'
   | 'surprised'
+  | 'roll'
+  | 'shake'
+  | 'dig'
+  | 'swim'
+  | 'glide'
+  | 'sad'
+  | 'shy'
+  | 'angry'
   | 'happy_bounce'
   | 'wave'
   | 'sleep'
   | 'eat'
   | 'sit';
+
+export interface HomeDecorTheme {
+  id: string;
+  label: string;
+  wallTint: string;
+  floorTint: string;
+  swatch: string;
+}
+
+export const HOME_DECOR_THEMES: HomeDecorTheme[] = [
+  { id: 'default', label: 'Original Species', wallTint: '#FFFFFF', floorTint: '#FFFFFF', swatch: 'linear-gradient(135deg,#F8EFE2,#D4AE80)' },
+  { id: 'meadow_sage', label: 'Meadow Sage', wallTint: '#DCF0DD', floorTint: '#DFC5A0', swatch: 'linear-gradient(135deg,#CDE8CE,#B98D5C)' },
+  { id: 'starlight_lilac', label: 'Starlight Lilac', wallTint: '#E8E0FA', floorTint: '#E9DCCB', swatch: 'linear-gradient(135deg,#DDD0F8,#C9B4A2)' },
+  { id: 'sunset_peach', label: 'Sunset Peach', wallTint: '#FDE4D4', floorTint: '#D8A484', swatch: 'linear-gradient(135deg,#FBD3BA,#BA7954)' },
+  { id: 'sky_cloud', label: 'Sky Blue Birch', wallTint: '#D8EEFF', floorTint: '#F0E3CC', swatch: 'linear-gradient(135deg,#C4E4FF,#DFC89E)' },
+  { id: 'cozy_cocoa', label: 'Cozy Cocoa', wallTint: '#EFE0CE', floorTint: '#B48864', swatch: 'linear-gradient(135deg,#E6D0B8,#8F6240)' },
+];
 
 export interface HomeRoomConfig {
   roomName: string;

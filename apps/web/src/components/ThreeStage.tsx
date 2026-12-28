@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   DEST_THEME,
+  HOME_DECOR_THEMES,
   getHomeRoomConfig,
   getSpecies,
   type AnimationClipName,
@@ -19,7 +20,22 @@ import {
 } from '../lib/worldLandmarks.ts';
 import { pikuSfx } from '../lib/sfx.ts';
 
-export type HomeInteractKind = 'bed' | 'bowl' | 'trophy_shelf' | 'ball' | 'lamp' | 'fern' | 'cushion' | 'floor';
+export type HomeInteractKind =
+  | 'bed'
+  | 'bowl'
+  | 'trophy_shelf'
+  | 'ball'
+  | 'lamp'
+  | 'fern'
+  | 'cushion'
+  | 'teddy'
+  | 'bubble_wand'
+  | 'drum'
+  | 'armchair'
+  | 'bookshelf'
+  | 'wardrobe'
+  | 'clock'
+  | 'floor';
 
 export interface RoomPlacementItem {
   id: string;
@@ -38,7 +54,15 @@ export type SanctuaryChoreography =
   | 'hop'
   | 'stretch'
   | 'celebrate'
-  | 'surprised';
+  | 'surprised'
+  | 'roll'
+  | 'shake'
+  | 'dig'
+  | 'swim'
+  | 'glide'
+  | 'sad'
+  | 'shy'
+  | 'angry';
 export type ExploreCameraPreset = 'explorer' | 'closeup' | 'scenic';
 
 export interface NearbyWorldTarget {
@@ -64,6 +88,7 @@ interface ThreeStageProps {
   trophyItemIds?: string[];
   ballTossTriggerKey?: number;
   activeFoodAssetUrl?: string | null;
+  homeDecorThemeId?: string;
   roomPlacements?: RoomPlacementItem[];
   worldNpcs?: WorldNpcSpec[];
   worldPickups?: WorldPickupSpec[];
@@ -107,30 +132,78 @@ const EGG_SHELL_TINT_BY_SPECIES: Record<string, string> = {
 
 const FURNITURE_MODEL_MAP: Record<
   string,
-  { url: string; pos: [number, number, number]; rotY: number; isLamp?: boolean }
+  { url: string; pos: [number, number, number]; rotY: number; isLamp?: boolean; interact: HomeInteractKind }
 > = {
   item_warm_lamp: {
     url: '/models/PIKU_FURN_WARM_LAMP_V01.glb',
     pos: [-1.32, 0.0, -1.32],
     rotY: 0.4,
     isLamp: true,
+    interact: 'lamp',
   },
   item_woven_rug: {
     url: '/models/PIKU_FURN_WOVEN_RUG_V01.glb',
     pos: [0.0, 0.002, 0.05],
     rotY: 0,
+    interact: 'floor',
   },
   item_potted_fern: {
     url: '/models/PIKU_FURN_POTTED_FERN_V01.glb',
     pos: [1.22, 0.0, -1.18],
     rotY: -0.45,
+    interact: 'fern',
   },
   item_floor_cushion: {
     url: '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb',
-    pos: [1.05, 0.0, -0.15],
+    pos: [1.05, 0.0, -0.45],
     rotY: 0.25,
+    interact: 'cushion',
+  },
+  toy_plush_teddy: {
+    url: '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb',
+    pos: [0.54, 0.0, -0.84],
+    rotY: -0.35,
+    interact: 'teddy',
+  },
+  toy_bubble_wand: {
+    url: '/models/PIKU_TOY_BUBBLE_WAND_V01.glb',
+    pos: [-0.46, 0.0, -1.12],
+    rotY: 0.25,
+    interact: 'bubble_wand',
+  },
+  toy_wooden_drum: {
+    url: '/models/PIKU_TOY_WOODEN_DRUM_V01.glb',
+    pos: [-1.06, 0.0, 0.14],
+    rotY: 0.45,
+    interact: 'drum',
+  },
+  item_cozy_armchair: {
+    url: '/models/PIKU_FURN_COZY_ARMCHAIR_V01.glb',
+    pos: [1.04, 0.0, 0.18],
+    rotY: -1.12,
+    interact: 'armchair',
+  },
+  item_bookshelf: {
+    url: '/models/PIKU_FURN_BOOKSHELF_V01.glb',
+    pos: [0.14, 0.0, -1.36],
+    rotY: 0.0,
+    interact: 'bookshelf',
+  },
+  item_wardrobe: {
+    url: '/models/PIKU_FURN_WARDROBE_V01.glb',
+    pos: [-1.32, 0.0, -0.26],
+    rotY: 1.48,
+    interact: 'wardrobe',
+  },
+  item_wall_clock: {
+    url: '/models/PIKU_FURN_WALL_CLOCK_V01.glb',
+    pos: [-0.58, 1.32, -1.44],
+    rotY: 0.0,
+    interact: 'clock',
   },
 };
+
+const ARMCHAIR_SEAT_POS = new THREE.Vector3(1.04, 0.0, 0.18);
 
 const HORIZON_GROUND_COLORS: Record<string, string> = {
   forest: '#3A7039',
@@ -468,6 +541,8 @@ type ChoreoPhase =
   | 'idle_center'
   | 'walk_to_bed'
   | 'sleeping_in_bed'
+  | 'walk_to_armchair'
+  | 'sitting_armchair'
   | 'walk_to_bowl'
   | 'eating_bowl'
   | 'walk_to_center'
@@ -480,11 +555,19 @@ type ChoreoPhase =
   | 'stretching'
   | 'celebrating'
   | 'surprised_react'
+  | 'rolling'
+  | 'shaking'
+  | 'digging'
+  | 'swimming'
+  | 'gliding'
+  | 'sad_react'
+  | 'shy_react'
+  | 'angry_react'
   | 'chase_ball'
   | 'catch_ball'
   | 'return_ball';
 
-type VfxKind = 'heart' | 'zzz' | 'sparkle' | 'dust';
+type VfxKind = 'heart' | 'zzz' | 'sparkle' | 'dust' | 'bubble';
 
 interface LiveVfxSprite {
   sprite: THREE.Sprite;
@@ -538,6 +621,23 @@ function createVfxSpriteTexture(kind: VfxKind): THREE.CanvasTexture {
       ctx.quadraticCurveTo(28, 36, 4, 32);
       ctx.quadraticCurveTo(28, 28, 32, 4);
       ctx.fill();
+    } else if (kind === 'bubble') {
+      const grad = ctx.createRadialGradient(24, 22, 3, 32, 32, 26);
+      grad.addColorStop(0, 'rgba(255,255,255,0.92)');
+      grad.addColorStop(0.35, 'rgba(170,234,255,0.42)');
+      grad.addColorStop(0.78, 'rgba(235,178,255,0.52)');
+      grad.addColorStop(1, 'rgba(120,220,255,0.85)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(32, 32, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.ellipse(23, 21, 5, 3, -0.6, 0, Math.PI * 2);
+      ctx.fill();
     } else {
       const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 26);
       grad.addColorStop(0, 'rgba(255,248,236,0.72)');
@@ -569,6 +669,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   trophyItemIds = [],
   ballTossTriggerKey = 0,
   activeFoodAssetUrl = null,
+  homeDecorThemeId = 'default',
   roomPlacements = [],
   worldNpcs = [],
   worldPickups = [],
@@ -712,7 +813,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         origin.y + (Math.random() - 0.3) * (spread * 0.6),
         origin.z + (Math.random() - 0.5) * spread,
       );
-      const baseScale = kind === 'heart' ? 0.085 : kind === 'zzz' ? 0.080 : kind === 'sparkle' ? 0.075 : 0.085;
+      const baseScale =
+        kind === 'heart'
+          ? 0.085
+          : kind === 'zzz'
+            ? 0.080
+            : kind === 'sparkle'
+              ? 0.075
+              : kind === 'bubble'
+                ? 0.095 + Math.random() * 0.055
+                : 0.085;
       sp.scale.setScalar(baseScale * 0.45);
       group.add(sp);
       const vel =
@@ -720,15 +830,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           ? new THREE.Vector3((Math.random() - 0.5) * 1.15, 0.7 + Math.random() * 0.85, (Math.random() - 0.5) * 1.15)
           : kind === 'heart'
             ? new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.58 + Math.random() * 0.25, (Math.random() - 0.5) * 0.28)
-            : kind === 'zzz'
-              ? new THREE.Vector3(0.14, 0.36, 0.06)
-              : new THREE.Vector3((Math.random() - 0.5) * 0.24, 0.18 + Math.random() * 0.12, (Math.random() - 0.5) * 0.24);
+            : kind === 'bubble'
+              ? new THREE.Vector3((Math.random() - 0.5) * 0.32, 0.46 + Math.random() * 0.28, (Math.random() - 0.5) * 0.32)
+              : kind === 'zzz'
+                ? new THREE.Vector3(0.14, 0.36, 0.06)
+                : new THREE.Vector3((Math.random() - 0.5) * 0.24, 0.18 + Math.random() * 0.12, (Math.random() - 0.5) * 0.24);
       vfxListRef.current.push({
         sprite: sp,
         kind,
         vel,
         age: 0,
-        life: kind === 'zzz' ? 1.85 : kind === 'heart' ? 1.25 : kind === 'sparkle' ? 0.85 : 0.55,
+        life: kind === 'bubble' ? 2.4 : kind === 'zzz' ? 1.85 : kind === 'heart' ? 1.25 : kind === 'sparkle' ? 0.85 : 0.55,
         baseScale,
         swayPhase: Math.random() * Math.PI * 2,
       });
@@ -1586,10 +1698,43 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     onHomeObjectTapRef.current?.('fern');
                   } else if (furnKind === 'cushion') {
                     pikuSfx.tap();
-                    homeSpotTargetRef.current.set(0.88, 0, -0.15);
+                    homeSpotTargetRef.current.set(0.88, 0, -0.45);
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('cushion');
+                  } else if (furnKind === 'teddy') {
+                    pikuSfx.petHeart();
+                    spawnVfx('heart', new THREE.Vector3(0.54, 0.38, -0.84), 5);
+                    homeSpotTargetRef.current.set(0.42, 0, -0.58);
+                    phaseRef.current = 'walk_to_spot';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.('teddy');
+                  } else if (furnKind === 'bubble_wand') {
+                    pikuSfx.sparkle();
+                    spawnVfx('bubble', new THREE.Vector3(-0.42, 0.48, -1.08), 12);
+                    onHomeObjectTapRef.current?.('bubble_wand');
+                  } else if (furnKind === 'drum') {
+                    pikuSfx.ballToss();
+                    spawnVfx('sparkle', new THREE.Vector3(-1.06, 0.32, 0.14), 8);
+                    phaseRef.current = 'celebrating';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.('drum');
+                  } else if (furnKind === 'armchair') {
+                    pikuSfx.tap();
+                    phaseRef.current = 'walk_to_armchair';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.('armchair');
+                  } else if (furnKind === 'bookshelf') {
+                    pikuSfx.sparkle();
+                    spawnVfx('sparkle', new THREE.Vector3(0.14, 0.82, -1.24), 6);
+                    onHomeObjectTapRef.current?.('bookshelf');
+                  } else if (furnKind === 'wardrobe') {
+                    pikuSfx.tap();
+                    onHomeObjectTapRef.current?.('wardrobe');
+                  } else if (furnKind === 'clock') {
+                    pikuSfx.sparkle();
+                    spawnVfx('sparkle', new THREE.Vector3(-0.58, 1.32, -1.36), 5);
+                    onHomeObjectTapRef.current?.('clock');
                   } else {
                     // 6. Clicked Pet Bed -> walk to bed & curl up for a nap!
                     const roomHits = roomGroupRef.current ? raycaster.intersectObject(roomGroupRef.current, true) : [];
@@ -1980,6 +2125,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             sleepVfxTimerRef.current = 0;
             spawnVfx('zzz', new THREE.Vector3(posRef.current.x + 0.08, 0.68, posRef.current.z + 0.04), 1);
           }
+        } else if (phase === 'walk_to_armchair') {
+          walkToward(ARMCHAIR_SEAT_POS, 'sitting_armchair', 'sit');
+        } else if (phase === 'sitting_armchair') {
+          switchClip(actionsRef.current.sit ? 'sit' : 'idle', 0.22);
+          yawRef.current += shortestAngleDelta(yawRef.current, -1.12) * Math.min(1, dt * 6);
+          desiredY = 0.34;
         } else if (phase === 'walk_to_spot') {
           walkToward(homeSpotTargetRef.current, 'idle_center', 'idle');
           stepVfxTimerRef.current += dt;
@@ -2105,6 +2256,69 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             phaseRef.current = 'idle_center';
             phaseTimerRef.current = 0;
             switchClip('idle', 0.24);
+          }
+        } else if (phase === 'rolling') {
+          switchClip(actionsRef.current.roll ? 'roll' : 'happy_bounce', 0.14);
+          if (phaseTimerRef.current > 1.65) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.25);
+          }
+        } else if (phase === 'shaking') {
+          switchClip(actionsRef.current.shake ? 'shake' : 'wave', 0.14);
+          if (phaseTimerRef.current > 1.55) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.25);
+          }
+        } else if (phase === 'digging') {
+          switchClip(actionsRef.current.dig ? 'dig' : 'eat', 0.16);
+          stepVfxTimerRef.current += dt;
+          if (stepVfxTimerRef.current >= 0.22) {
+            stepVfxTimerRef.current = 0;
+            spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.06, posRef.current.z + 0.18), 1);
+          }
+          if (phaseTimerRef.current > 2.2) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.25);
+          }
+        } else if (phase === 'swimming') {
+          switchClip(actionsRef.current.swim ? 'swim' : 'walk', 0.16);
+          desiredY = baseY + 0.08 + Math.sin(t * 5.0) * 0.03;
+          if (phaseTimerRef.current > 2.4) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.25);
+          }
+        } else if (phase === 'gliding') {
+          switchClip(actionsRef.current.glide ? 'glide' : 'happy_bounce', 0.18);
+          desiredY = baseY + 0.24 + Math.sin(t * 3.8) * 0.055;
+          if (phaseTimerRef.current > 2.8) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.28);
+          }
+        } else if (phase === 'sad_react') {
+          switchClip(actionsRef.current.sad ? 'sad' : 'idle', 0.22);
+          if (phaseTimerRef.current > 2.8) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.28);
+          }
+        } else if (phase === 'shy_react') {
+          switchClip(actionsRef.current.shy ? 'shy' : 'wave', 0.18);
+          if (phaseTimerRef.current > 2.4) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.26);
+          }
+        } else if (phase === 'angry_react') {
+          switchClip(actionsRef.current.angry ? 'angry' : 'wave', 0.14);
+          if (phaseTimerRef.current > 1.8) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.26);
           }
         } else if (phase === 'chase_ball') {
           // Smooth, playful acceleration + eager sprint clip + bouncy trot toward the ball!
@@ -2953,8 +3167,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
           const u = p.age / p.life;
           p.sprite.position.addScaledVector(p.vel, dt);
-          if (p.kind === 'heart' || p.kind === 'zzz') {
-            p.sprite.position.x += Math.sin(t * 4.0 + p.swayPhase) * 0.16 * dt;
+          if (p.kind === 'heart' || p.kind === 'zzz' || p.kind === 'bubble') {
+            p.sprite.position.x += Math.sin(t * (p.kind === 'bubble' ? 2.6 : 4.0) + p.swayPhase) * 0.16 * dt;
           } else if (p.kind === 'sparkle') {
             p.vel.y -= 1.8 * dt;
           }
@@ -3660,8 +3874,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       loader.load(spec.url, (gltf) => {
         if (cancelled) return;
         const obj = gltf.scene;
-        obj.userData.homeInteract =
-          itemId === 'item_warm_lamp' ? 'lamp' : itemId === 'item_potted_fern' ? 'fern' : 'cushion';
+        obj.userData.homeInteract = spec.interact;
         obj.traverse((n) => {
           if ((n as THREE.Mesh).isMesh) {
             n.castShadow = true;
@@ -3845,6 +4058,31 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     } else if (choreography === 'surprised') {
       phaseRef.current = 'surprised_react';
       switchClip(actionsRef.current.surprised ? 'surprised' : 'wave', 0.12);
+    } else if (choreography === 'roll') {
+      phaseRef.current = 'rolling';
+      switchClip(actionsRef.current.roll ? 'roll' : 'happy_bounce', 0.14);
+    } else if (choreography === 'shake') {
+      phaseRef.current = 'shaking';
+      switchClip(actionsRef.current.shake ? 'shake' : 'wave', 0.14);
+    } else if (choreography === 'dig') {
+      phaseRef.current = 'digging';
+      switchClip(actionsRef.current.dig ? 'dig' : 'eat', 0.16);
+    } else if (choreography === 'swim') {
+      phaseRef.current = 'swimming';
+      switchClip(actionsRef.current.swim ? 'swim' : 'walk', 0.16);
+    } else if (choreography === 'glide') {
+      phaseRef.current = 'gliding';
+      switchClip(actionsRef.current.glide ? 'glide' : 'happy_bounce', 0.18);
+    } else if (choreography === 'sad') {
+      phaseRef.current = 'sad_react';
+      switchClip(actionsRef.current.sad ? 'sad' : 'idle', 0.22);
+    } else if (choreography === 'shy') {
+      phaseRef.current = 'shy_react';
+      spawnVfx('heart', new THREE.Vector3(posRef.current.x, 0.88, posRef.current.z), 3);
+      switchClip(actionsRef.current.shy ? 'shy' : 'wave', 0.18);
+    } else if (choreography === 'angry') {
+      phaseRef.current = 'angry_react';
+      switchClip(actionsRef.current.angry ? 'angry' : 'wave', 0.14);
     } else {
       const distCenter = posRef.current.distanceTo(CENTER_POS);
       if (inRoom && distCenter > 0.25) {
@@ -4195,6 +4433,32 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       cancelled = true;
     };
   }, [activeFoodAssetUrl, mode, destinationId]);
+
+  // 12. Apply swappable Home Wallpaper & Floor Style palette to the Home Sanctuary room!
+  useEffect(() => {
+    if (mode !== 'companion' || destinationId !== 'home' || !roomGroupRef.current) return;
+    const theme = HOME_DECOR_THEMES.find((t) => t.id === homeDecorThemeId) ?? HOME_DECOR_THEMES[0];
+    const wallColor = new THREE.Color(theme.wallTint);
+    const floorColor = new THREE.Color(theme.floorTint);
+    const applyTint = () => {
+      if (!roomGroupRef.current) return;
+      roomGroupRef.current.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const nm = (mesh.name || '').toLowerCase();
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (!mat || !mat.isMeshStandardMaterial) return;
+        if (nm.includes('wall') || nm.includes('wainscot') || nm.includes('plaster')) {
+          mat.color.copy(wallColor);
+        } else if (nm.includes('floor') || nm.includes('plank')) {
+          mat.color.copy(floorColor);
+        }
+      });
+    };
+    applyTint();
+    const timer = window.setTimeout(applyTint, 450);
+    return () => window.clearTimeout(timer);
+  }, [homeDecorThemeId, mode, destinationId, speciesSlug]);
 
   return (
     <div
