@@ -12,16 +12,25 @@ import { VirtualJoystick } from './components/VirtualJoystick.tsx';
 import { WorldMiniGameModal, isInteractiveActivity } from './components/WorldMiniGameModal.tsx';
 import { CatchUpModal, type CatchUpPayload } from './components/CatchUpModal.tsx';
 import { SettingsModal, type AccountSettingsState } from './components/SettingsModal.tsx';
+import {
+  AdventureKitDock,
+  AdventureUnpackModal,
+  PhotoPostcardModal,
+  type OutingBagItem,
+} from './components/AdventureKitOverlay.tsx';
 import { isSfxEnabled, pikuSfx, setSfxEnabled } from './lib/sfx.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
+  ADVENTURE_KIT_LOADOUTS,
   DEST_THEME,
   HOME_DECOR_THEMES,
   SPECIES_CATALOGUE,
   generateRandomWorldSession,
+  getAdventureKitLoadout,
   getHomeRoomConfig,
   getOutfitOption,
   getSpecies,
+  type AdventureKitToolSpec,
   type OutfitStateId,
   type WorldNpcSpec,
   type WorldPickupSpec,
@@ -243,6 +252,20 @@ export function App() {
   const stageCardRef = useRef<HTMLDivElement | null>(null);
   const [advKit, setAdvKit] = useState('kit_forest_explorer');
   const [advObjective, setAdvObjective] = useState('Follow the mossy trail and see what turns up');
+  const [outingBag, setOutingBag] = useState<OutingBagItem[]>([]);
+  const [lastBagAdded, setLastBagAdded] = useState<OutingBagItem | null>(null);
+  const [unpackModalItems, setUnpackModalItems] = useState<OutingBagItem[] | null>(null);
+  const [kitToolTrigger, setKitToolTrigger] = useState<{
+    key: number;
+    toolId: string;
+    toolName: string;
+    modelUrl?: string;
+    actionType: string;
+  } | null>(null);
+  const [kitLanternActive, setKitLanternActive] = useState(false);
+  const [kitDeployedCount, setKitDeployedCount] = useState(0);
+  const [cameraFlashKey, setCameraFlashKey] = useState(0);
+  const [postcardDataUrl, setPostcardDataUrl] = useState<string | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -1029,6 +1052,14 @@ export function App() {
     setStageDestOverride(destId);
     setAutoExplore(Boolean(companion?.activeAdventure));
     setDpadVec({ x: 0, y: 0 });
+    setKitLanternActive(false);
+    setKitDeployedCount(0);
+    // Ensure a great matching adventure kit is equipped on screen!
+    const currentLoadout = ADVENTURE_KIT_LOADOUTS.find((k) => k.kitId === advKit);
+    if (!currentLoadout || !currentLoadout.recommendedDestinations.includes(destId)) {
+      const rec = ADVENTURE_KIT_LOADOUTS.find((k) => k.recommendedDestinations.includes(destId));
+      if (rec) setAdvKit(rec.kitId);
+    }
     const presentHere = presence.filter((p) => p.destinationId === destId);
     setWorldSessions((prev) => ({
       ...prev,
@@ -1037,9 +1068,31 @@ export function App() {
   };
   const roomDisplayTitle =
     activeStageDest === 'home' ? `🏡 ${homeRoomCfg.roomName}` : `${destInfo.emoji} ${destInfo.label}`;
+  const activeKitLoadout = getAdventureKitLoadout(companion.activeAdventure?.kitId || advKit);
+
+  const handleUseKitTool = (tool: AdventureKitToolSpec) => {
+    if (tool.actionType === 'field_camera') {
+      setCameraFlashKey((k) => k + 1);
+    }
+    setKitToolTrigger({
+      key: Date.now(),
+      toolId: tool.id,
+      toolName: tool.name,
+      modelUrl: tool.modelUrl,
+      actionType: tool.actionType,
+    });
+  };
 
   const handleReturnHome = (switchToHomeTab = true) => {
     const wasExploring = activeStageDest !== 'home' || Boolean(companion.activeAdventure) || companion.currentDestination !== 'home';
+    // If treasures were collected into the on-screen Adventure Bag during this outing, play the animated Bag-Emptying celebration!
+    if (outingBag.length > 0) {
+      setUnpackModalItems(outingBag.slice());
+      setOutingBag([]);
+      setLastBagAdded(null);
+    }
+    setKitLanternActive(false);
+    setKitDeployedCount(0);
     setStageDestOverride('home');
     setAutoExplore(false);
     setDpadVec({ x: 0, y: 0 });
@@ -1198,6 +1251,28 @@ export function App() {
             dismissCatchUp();
             setTab('diary');
           }}
+        />
+      )}
+
+      {unpackModalItems && unpackModalItems.length > 0 && (
+        <AdventureUnpackModal
+          loadout={activeKitLoadout}
+          companionName={companion.profile.name}
+          items={unpackModalItems}
+          onDone={() => {
+            setUnpackModalItems(null);
+            setTab('closet');
+            showNotice(`✨ Emptied ${unpackModalItems.length} adventure treasures into Inventory & Trophy Shelf!`);
+          }}
+        />
+      )}
+
+      {postcardDataUrl && (
+        <PhotoPostcardModal
+          dataUrl={postcardDataUrl}
+          companionName={companion.profile.name}
+          destinationLabel={destInfo.label}
+          onClose={() => setPostcardDataUrl(null)}
         />
       )}
 
@@ -1531,8 +1606,78 @@ export function App() {
             interactTriggerKey={interactKey}
             cameraPreset={cameraPreset}
             cameraPresetKey={cameraPresetKey}
+            kitToolTrigger={kitToolTrigger}
             rotatedLandscape={mobileLandscapeFallback}
             height={stageFullscreen ? '100%' : 440}
+            onKitToolResult={(res) => {
+              if (typeof res.lanternActive === 'boolean') {
+                setKitLanternActive(res.lanternActive);
+              }
+              if (res.deployedName) {
+                setKitDeployedCount((c) => c + 1);
+              }
+              if (res.snapshotDataUrl) {
+                setPostcardDataUrl(res.snapshotDataUrl);
+              }
+              setSpeechOverride(res.message);
+              window.clearTimeout((window as any).__pikuSpeech);
+              (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
+              showNotice(`🎒 ${res.message}`);
+
+              if (res.bonusPickup) {
+                const bp = res.bonusPickup;
+                const bagEntry: OutingBagItem = {
+                  id: bp.id,
+                  itemId: bp.itemId,
+                  name: bp.name,
+                  emoji: bp.emoji,
+                  destId: activeStageDest,
+                  coins: 12,
+                };
+                setOutingBag((prev) => [...prev, bagEntry]);
+                setLastBagAdded(bagEntry);
+                setInspectedBubble({
+                  title: `Dug Up ${bp.name}!`,
+                  iconUrl: `/item-icons/${bp.itemId}.png`,
+                  emoji: bp.emoji,
+                  badge: activeKitLoadout.container.shortLabel,
+                });
+                window.clearTimeout((window as any).__pikuInspectCloud);
+                (window as any).__pikuInspectCloud = window.setTimeout(() => setInspectedBubble(null), 5000);
+                apiFetch('/api/world/collect', {
+                  method: 'POST',
+                  body: {
+                    itemId: bp.itemId,
+                    itemName: bp.name,
+                    destinationId: activeStageDest,
+                    emoji: bp.emoji,
+                  },
+                })
+                  .then((apiRes: any) => {
+                    if (Array.isArray(apiRes?.items)) {
+                      setInventory((prev) => ({ ...prev, items: apiRes.items }));
+                    }
+                  })
+                  .catch(() => {});
+              } else if (res.bonusCoins && res.bonusCoins > 0) {
+                apiFetch('/api/world/activity', {
+                  method: 'POST',
+                  body: {
+                    destinationId: activeStageDest,
+                    activityTitle: `Used ${activeKitLoadout.name}`,
+                    summary: res.message,
+                    emoji: '🎒',
+                    coins: res.bonusCoins,
+                  },
+                })
+                  .then((apiRes: any) => {
+                    if (Array.isArray(apiRes?.items)) {
+                      setInventory((prev) => ({ ...prev, items: apiRes.items }));
+                    }
+                  })
+                  .catch(() => {});
+              }
+            }}
             onTapModel={() => {
               triggerChoreo('comfort', 'Hehe, hi there!');
               showNotice(`${companion.profile.name} waved warmly!`);
@@ -1664,18 +1809,28 @@ export function App() {
               setFoundPickups((prev) =>
                 prev.some((p) => p.id === pickup.id) ? prev : [...prev, { ...pickup, destId: activeStageDest }],
               );
-              setSpeechOverride(`Yay!! I found ${pickup.emoji} ${pickup.name}! (+10 🪙)`);
+              const bagEntry: OutingBagItem = {
+                id: pickup.id,
+                itemId: pickup.itemId,
+                name: pickup.name,
+                emoji: pickup.emoji,
+                destId: activeStageDest,
+                coins: 10,
+              };
+              setOutingBag((prev) => (prev.some((b) => b.id === bagEntry.id) ? prev : [...prev, bagEntry]));
+              setLastBagAdded(bagEntry);
+              setSpeechOverride(`Yay!! Tucked ${pickup.emoji} ${pickup.name} into my ${activeKitLoadout.container.shortLabel}! (+10 🪙)`);
               window.clearTimeout((window as any).__pikuSpeech);
               (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
               setInspectedBubble({
                 title: `+1 ${pickup.name}`,
                 iconUrl: `/item-icons/${pickup.itemId}.png`,
                 emoji: pickup.emoji,
-                badge: 'Saved!',
+                badge: `In ${activeKitLoadout.container.shortLabel}!`,
               });
               window.clearTimeout((window as any).__pikuInspectCloud);
               (window as any).__pikuInspectCloud = window.setTimeout(() => setInspectedBubble(null), 5500);
-              showNotice(`✦ Saved ${pickup.emoji} ${pickup.name} to Bag (+10 🪙)!`);
+              showNotice(`✦ Tucked ${pickup.emoji} ${pickup.name} into ${activeKitLoadout.container.name} (+10 🪙)!`);
               apiFetch('/api/world/collect', {
                 method: 'POST',
                 body: {
@@ -1767,6 +1922,9 @@ export function App() {
             />
           </div>
 
+          {/* Camera Shutter Flash FX */}
+          {cameraFlashKey > 0 && <div key={cameraFlashKey} className="camera-shutter-flash" aria-hidden="true" />}
+
           {activeStageDest !== 'home' && (
             <div className="explore-actions-right">
                 {companion.activeAdventure && (
@@ -1790,6 +1948,29 @@ export function App() {
             </div>
           )}
           </div>
+
+          {/* On-Screen Interactive 2.5D Adventure Kit Dock (Docked cleanly below viewport in card view, floating bottom-center in Fullscreen!) */}
+          {activeStageDest !== 'home' && advKit && (
+            <AdventureKitDock
+              loadout={activeKitLoadout}
+              bagItems={outingBag}
+              lastAddedItem={lastBagAdded}
+              lanternActive={kitLanternActive}
+              deployedCount={kitDeployedCount}
+              onUseTool={handleUseKitTool}
+              onSwitchKit={(nextKitId) => {
+                setAdvKit(nextKitId);
+                setKitLanternActive(false);
+                showNotice(`🎒 Switched to ${getAdventureKitLoadout(nextKitId).name}!`);
+              }}
+              onRequestUnpack={() => {
+                if (outingBag.length === 0) return;
+                setUnpackModalItems(outingBag.slice());
+                setOutingBag([]);
+                setLastBagAdded(null);
+              }}
+            />
+          )}
 
           <div className="anim-bar">
             {activeStageDest === 'home' && (

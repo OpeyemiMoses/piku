@@ -1000,3 +1000,227 @@ export function generateRandomWorldSession(
 
   return { npcs, pickups };
 }
+
+export type AdventureToolActionType =
+  | 'lantern'
+  | 'magnifying_glass'
+  | 'compass'
+  | 'shovel'
+  | 'deploy_prop'
+  | 'specimen_jar'
+  | 'thermos'
+  | 'field_camera'
+  | 'sketchbook'
+  | 'spyglass';
+
+export interface AdventureKitToolSpec {
+  id: string;
+  name: string;
+  shortLabel: string;
+  description: string;
+  iconUrl: string;
+  modelUrl: string;
+  actionType: AdventureToolActionType;
+}
+
+export interface AdventureKitLoadout {
+  kitId: string;
+  name: string;
+  shortName: string;
+  accentBg: string;
+  accentBorder: string;
+  recommendedDestinations: string[];
+  container: {
+    id: string;
+    name: string;
+    shortLabel: string;
+    iconUrl: string;
+    modelUrl: string;
+  };
+  tools: AdventureKitToolSpec[];
+}
+
+export const ADVENTURE_KIT_LOADOUTS: AdventureKitLoadout[] = [
+  {
+    kitId: 'kit_forest_explorer',
+    name: 'Forest Explorer Kit',
+    shortName: 'Explorer',
+    accentBg: 'linear-gradient(135deg, #EAF6EC, #D4EAD7)',
+    accentBorder: '#6BA477',
+    recommendedDestinations: ['forest', 'park'],
+    container: {
+      id: 'explorer_pack',
+      name: 'Canvas Explorer Pack',
+      shortLabel: 'Pack',
+      iconUrl: '/kit-icons/explorer_pack.png',
+      modelUrl: '/models/PIKU_KIT_EXPLORER_PACK_V01.glb',
+    },
+    tools: [
+      {
+        id: 'brass_lantern',
+        name: 'Brass Trail Lantern',
+        shortLabel: 'Lantern',
+        description: 'Casts a warm golden glow around your companion on the trail.',
+        iconUrl: '/kit-icons/brass_lantern.png',
+        modelUrl: '/models/PIKU_KIT_BRASS_LANTERN_V01.glb',
+        actionType: 'lantern',
+      },
+      {
+        id: 'magnifying_glass',
+        name: 'Storybook Magnifying Glass',
+        shortLabel: 'Inspect',
+        description: 'Scans the map and pulses a golden beam toward the closest treasure.',
+        iconUrl: '/kit-icons/magnifying_glass.png',
+        modelUrl: '/models/PIKU_KIT_MAGNIFYING_GLASS_V01.glb',
+        actionType: 'magnifying_glass',
+      },
+      {
+        id: 'explorer_compass',
+        name: 'Brass Explorer Compass',
+        shortLabel: 'Compass',
+        description: 'Points an arrow right toward the nearest hidden discovery.',
+        iconUrl: '/kit-icons/explorer_compass.png',
+        modelUrl: '/models/PIKU_KIT_EXPLORER_COMPASS_V01.glb',
+        actionType: 'compass',
+      },
+    ],
+  },
+  {
+    kitId: 'kit_beach_day',
+    name: 'Tideglass Beach Kit',
+    shortName: 'Beach',
+    accentBg: 'linear-gradient(135deg, #E5F8F6, #CBEFED)',
+    accentBorder: '#4FA9A2',
+    recommendedDestinations: ['beach'],
+    container: {
+      id: 'shell_basket',
+      name: 'Woven Shell Basket',
+      shortLabel: 'Basket',
+      iconUrl: '/kit-icons/shell_basket.png',
+      modelUrl: '/models/PIKU_KIT_SHELL_BASKET_V01.glb',
+    },
+    tools: [
+      {
+        id: 'beach_shovel',
+        name: 'Painted Sand Shovel',
+        shortLabel: 'Dig',
+        description: 'Dig right where you stand to unearth a buried bonus treasure!',
+        iconUrl: '/kit-icons/beach_shovel.png',
+        modelUrl: '/models/PIKU_KIT_BEACH_SHOVEL_V01.glb',
+        actionType: 'shovel',
+      },
+      {
+        id: 'beach_umbrella',
+        name: 'Striped Beach Umbrella',
+        shortLabel: 'Umbrella',
+        description: 'Plant a full-scale 3D beach umbrella & towel right in the world.',
+        iconUrl: '/kit-icons/beach_umbrella.png',
+        modelUrl: '/models/PIKU_KIT_BEACH_UMBRELLA_V01.glb',
+        actionType: 'deploy_prop',
+      },
+      {
+        id: 'specimen_jar',
+        name: 'Tidepool Specimen Jar',
+        shortLabel: 'Catalog',
+        description: 'Catalog tidepool wonders nearby for bonus Star Coins.',
+        iconUrl: '/kit-icons/specimen_jar.png',
+        modelUrl: '/models/PIKU_KIT_SPECIMEN_JAR_V01.glb',
+        actionType: 'specimen_jar',
+      },
+    ],
+  },
+  {
+    kitId: 'kit_cozy_picnic',
+    name: 'Cozy Picnic & Campout Kit',
+    shortName: 'Picnic',
+    accentBg: 'linear-gradient(135deg, #FFF3E5, #FCE1C4)',
+    accentBorder: '#D88255',
+    recommendedDestinations: ['park', 'forest', 'beach', 'cafe'],
+    container: {
+      id: 'picnic_basket',
+      name: 'Checkered Picnic Basket',
+      shortLabel: 'Hamper',
+      iconUrl: '/kit-icons/picnic_basket.png',
+      modelUrl: '/models/PIKU_KIT_PICNIC_BASKET_V01.glb',
+    },
+    tools: [
+      {
+        id: 'camping_tent',
+        name: 'Storybook Camping Tent',
+        shortLabel: 'Pitch Tent',
+        description: 'Pitch a full-scale 3D camping tent right in the world to rest!',
+        iconUrl: '/kit-icons/camping_tent.png',
+        modelUrl: '/models/PIKU_KIT_CAMPING_TENT_V01.glb',
+        actionType: 'deploy_prop',
+      },
+      {
+        id: 'thermos',
+        name: 'Meadow Tea Thermos',
+        shortLabel: 'Warm Tea',
+        description: 'Pour warm cozy tea for an instant cheer & energy boost.',
+        iconUrl: '/kit-icons/thermos.png',
+        modelUrl: '/models/PIKU_KIT_THERMOS_V01.glb',
+        actionType: 'thermos',
+      },
+      {
+        id: 'picnic_blanket',
+        name: 'Quilted Picnic Blanket',
+        shortLabel: 'Picnic',
+        description: 'Spread out a 3D picnic quilt, berry tart & tea cups right here!',
+        iconUrl: '/kit-icons/picnic_blanket.png',
+        modelUrl: '/models/PIKU_KIT_PICNIC_BLANKET_V01.glb',
+        actionType: 'deploy_prop',
+      },
+    ],
+  },
+  {
+    kitId: 'kit_sketch_studio',
+    name: 'Field Sketching & Photo Kit',
+    shortName: 'Sketch',
+    accentBg: 'linear-gradient(135deg, #FBECE7, #F5D6CB)',
+    accentBorder: '#C7694A',
+    recommendedDestinations: ['city', 'cafe', 'park', 'marketplace', 'arcade'],
+    container: {
+      id: 'artist_satchel',
+      name: 'Terracotta Artist Satchel',
+      shortLabel: 'Satchel',
+      iconUrl: '/kit-icons/artist_satchel.png',
+      modelUrl: '/models/PIKU_KIT_ARTIST_SATCHEL_V01.glb',
+    },
+    tools: [
+      {
+        id: 'field_camera',
+        name: 'Retro Mint Field Camera',
+        shortLabel: 'Snap Photo',
+        description: 'Take a real live postcard snapshot of your companion & world!',
+        iconUrl: '/kit-icons/field_camera.png',
+        modelUrl: '/models/PIKU_KIT_FIELD_CAMERA_V01.glb',
+        actionType: 'field_camera',
+      },
+      {
+        id: 'sketchbook',
+        name: 'Field Sketchbook & Brush',
+        shortLabel: 'Sketch',
+        description: 'Paint a cozy landscape sketch here for bonus Star Coins.',
+        iconUrl: '/kit-icons/sketchbook.png',
+        modelUrl: '/models/PIKU_KIT_SKETCHBOOK_V01.glb',
+        actionType: 'sketchbook',
+      },
+      {
+        id: 'brass_spyglass',
+        name: 'Brass Stargazing Spyglass',
+        shortLabel: 'Scout',
+        description: 'Zoom out to a wide scenic vista to spot treasures & friends.',
+        iconUrl: '/kit-icons/brass_spyglass.png',
+        modelUrl: '/models/PIKU_KIT_BRASS_SPYGLASS_V01.glb',
+        actionType: 'spyglass',
+      },
+    ],
+  },
+];
+
+export function getAdventureKitLoadout(kitId?: string | null): AdventureKitLoadout {
+  return (
+    ADVENTURE_KIT_LOADOUTS.find((k) => k.kitId === kitId) ?? ADVENTURE_KIT_LOADOUTS[0]
+  );
+}

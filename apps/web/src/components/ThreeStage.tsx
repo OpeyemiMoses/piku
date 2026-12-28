@@ -103,6 +103,7 @@ interface ThreeStageProps {
   interactTriggerKey?: number;
   cameraPreset?: ExploreCameraPreset;
   cameraPresetKey?: number;
+  kitToolTrigger?: { key: number; toolId: string; toolName: string; modelUrl?: string; actionType: string } | null;
   rotatedLandscape?: boolean;
   height?: number | string;
   onTapModel?: () => void;
@@ -112,6 +113,15 @@ interface ThreeStageProps {
   onLandmarkInteract?: (spec: WorldInteractableSpec) => void;
   onNearbyTargetChange?: (target: NearbyWorldTarget) => void;
   onManualMove?: () => void;
+  onKitToolResult?: (result: {
+    toolId: string;
+    message: string;
+    bonusPickup?: WorldPickupSpec;
+    snapshotDataUrl?: string;
+    deployedName?: string;
+    bonusCoins?: number;
+    lanternActive?: boolean;
+  }) => void;
 }
 
 const BED_POS = new THREE.Vector3(-4.4, 0.0, -3.4);
@@ -887,6 +897,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   interactTriggerKey = 0,
   cameraPreset = 'explorer',
   cameraPresetKey = 0,
+  kitToolTrigger = null,
   rotatedLandscape = false,
   height = 360,
   onTapModel,
@@ -896,6 +907,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onLandmarkInteract,
   onNearbyTargetChange,
   onManualMove,
+  onKitToolResult,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
@@ -916,6 +928,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onManualMoveRef.current = onManualMove;
   const onHatchRevealRef = useRef(onHatchRevealComplete);
   onHatchRevealRef.current = onHatchRevealComplete;
+  const onKitToolResultRef = useRef(onKitToolResult);
+  onKitToolResultRef.current = onKitToolResult;
 
   const eggProgressRef = useRef(eggProgress);
   eggProgressRef.current = eggProgress;
@@ -1079,7 +1093,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const worldSessionKey = `${destinationId}|${worldNpcs.map((n) => n.id).join(',')}|${worldPickups.map((p) => p.id).join(',')}`;
 
   const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const deployedKitGroupRef = useRef<THREE.Group | null>(null);
+  const deployedPopAnimsRef = useRef<Array<{ obj: THREE.Object3D; age: number; targetScale: number }>>([]);
+  const kitLanternLightRef = useRef<THREE.PointLight | null>(null);
+  const kitLanternTimerRef = useRef(0);
+  const kitRadarGroupRef = useRef<THREE.Group | null>(null);
+  const kitRadarTimerRef = useRef(0);
+  const kitRadarTargetRef = useRef<THREE.Vector3 | null>(null);
+  const kitDigTimerRef = useRef(0);
   const holderRef = useRef<THREE.Group | null>(null);
   const roomGroupRef = useRef<THREE.Group | null>(null);
   const furnGroupRef = useRef<THREE.Group | null>(null);
@@ -1219,6 +1242,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     scene.add(dome);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    rendererRef.current = renderer;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1431,6 +1455,37 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     pickupGroup.visible = false;
     pickupGroupRef.current = pickupGroup;
     scene.add(pickupGroup);
+
+    // Deployed 3D Adventure Kit World Props (Camping Tent, Striped Beach Umbrella, Quilted Picnic Blanket)
+    const deployedKitGroup = new THREE.Group();
+    deployedKitGroup.visible = false;
+    deployedKitGroupRef.current = deployedKitGroup;
+    scene.add(deployedKitGroup);
+
+    // Warm golden 3D Lantern Aura Light when Brass Trail Lantern is active
+    const kitLanternLight = new THREE.PointLight('#FFD166', 0, 14, 1.35);
+    kitLanternLight.position.set(0, 1.35, 0);
+    kitLanternLightRef.current = kitLanternLight;
+    scene.add(kitLanternLight);
+
+    // Golden 3D Compass / Magnifying-Glass Radar Arrow pointing toward closest uncollected treasure
+    const kitRadarGroup = new THREE.Group();
+    kitRadarGroup.visible = false;
+    const radarRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.68, 0.78, 32),
+      new THREE.MeshBasicMaterial({ color: '#FFD447', side: THREE.DoubleSide, transparent: true, opacity: 0.78 }),
+    );
+    radarRing.rotation.x = -Math.PI / 2;
+    kitRadarGroup.add(radarRing);
+    const radarCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.20, 0.42, 4),
+      new THREE.MeshBasicMaterial({ color: '#FF9E2C' }),
+    );
+    radarCone.rotation.x = Math.PI / 2;
+    radarCone.position.set(0, 0.06, 1.05);
+    kitRadarGroup.add(radarCone);
+    kitRadarGroupRef.current = kitRadarGroup;
+    scene.add(kitRadarGroup);
 
     const waypointRing = new THREE.Mesh(
       new THREE.RingGeometry(0.20, 0.29, 28),
@@ -3338,6 +3393,55 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
 
+        // 3c. Animate deployed 3D Adventure Kit props, Brass Lantern glow, Radar Arrow & Shovel dig timer!
+        if (deployedPopAnimsRef.current.length > 0) {
+          for (let i = deployedPopAnimsRef.current.length - 1; i >= 0; i--) {
+            const anim = deployedPopAnimsRef.current[i];
+            anim.age += dt;
+            const p = Math.min(1, anim.age / 0.48);
+            const overshoot = p < 0.72 ? (p / 0.72) * 1.12 : 1.12 - ((p - 0.72) / 0.28) * 0.12;
+            anim.obj.scale.setScalar(anim.targetScale * Math.max(0.04, overshoot));
+            if (p >= 1) {
+              anim.obj.scale.setScalar(anim.targetScale);
+              deployedPopAnimsRef.current.splice(i, 1);
+            }
+          }
+        }
+        if (kitLanternLightRef.current) {
+          if (kitLanternTimerRef.current > 0) {
+            kitLanternTimerRef.current = Math.max(0, kitLanternTimerRef.current - dt);
+            kitLanternLightRef.current.position.set(posRef.current.x, posRef.current.y + 1.35, posRef.current.z);
+            kitLanternLightRef.current.intensity = (2.8 + Math.sin(t * 7.2) * 0.45) * Math.min(1, kitLanternTimerRef.current * 0.8);
+          } else {
+            kitLanternLightRef.current.intensity = 0;
+          }
+        }
+        if (kitRadarGroupRef.current) {
+          if (kitRadarTimerRef.current > 0 && kitRadarTargetRef.current) {
+            kitRadarTimerRef.current = Math.max(0, kitRadarTimerRef.current - dt);
+            kitRadarGroupRef.current.visible = true;
+            kitRadarGroupRef.current.position.set(posRef.current.x, posRef.current.y + 0.08, posRef.current.z);
+            const angToTarget = Math.atan2(
+              kitRadarTargetRef.current.x - posRef.current.x,
+              kitRadarTargetRef.current.z - posRef.current.z,
+            );
+            kitRadarGroupRef.current.rotation.y = angToTarget;
+            const pulse = 1.0 + Math.sin(t * 6.5) * 0.1;
+            kitRadarGroupRef.current.scale.set(pulse, 1, pulse);
+          } else {
+            kitRadarGroupRef.current.visible = false;
+          }
+        }
+        if (kitDigTimerRef.current > 0) {
+          kitDigTimerRef.current = Math.max(0, kitDigTimerRef.current - dt);
+          if (currentClipRef.current !== 'dig') {
+            switchClip('dig', 0.16);
+          }
+          if (Math.random() < dt * 7) {
+            spawnVfx('dust', new THREE.Vector3(posRef.current.x, posRef.current.y + 0.08, posRef.current.z), 1);
+          }
+        }
+
         // 3b. Animate real running 3D Fountain water jets, cascading spray droplets & expanding basin ripples!
         for (const ffx of fountainFxRuntimeRef.current) {
           const s = ffx.scale;
@@ -3822,6 +3926,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (baristaGroupRef.current) baristaGroupRef.current.visible = inDest;
     if (fountainFxGroupRef.current) fountainFxGroupRef.current.visible = inDest;
     if (pickupGroupRef.current) pickupGroupRef.current.visible = inDest;
+    if (deployedKitGroupRef.current) {
+      while (deployedKitGroupRef.current.children.length > 0) {
+        deployedKitGroupRef.current.remove(deployedKitGroupRef.current.children[0]);
+      }
+      deployedPopAnimsRef.current = [];
+      deployedKitGroupRef.current.visible = inDest;
+    }
+    kitLanternTimerRef.current = 0;
+    kitRadarTimerRef.current = 0;
+    kitDigTimerRef.current = 0;
+    if (kitLanternLightRef.current) kitLanternLightRef.current.intensity = 0;
+    if (kitRadarGroupRef.current) kitRadarGroupRef.current.visible = false;
     if (heldMugRef.current) heldMugRef.current.visible = false;
     if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
     if (waypointRingRef.current && !inDest) waypointRingRef.current.visible = false;
@@ -4430,8 +4546,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         model.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const mesh = obj as THREE.Mesh;
-            mesh.castShadow = true;
+            const mn = (mesh.name || '').toLowerCase();
+            const isEyelid = mn.includes('eyelid') || mn.includes('_lid_');
+            mesh.castShadow = !isEyelid;
             mesh.receiveShadow = true;
+            if (isEyelid) {
+              mesh.renderOrder = 2;
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const mt of mats) {
+                if (mt && (mt as THREE.Material).transparent) {
+                  (mt as THREE.Material).depthWrite = false;
+                }
+              }
+            }
           }
           if ((obj as THREE.Bone).isBone) {
             const bn = obj.name.toLowerCase();
@@ -4970,6 +5097,191 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       window.clearTimeout(t2);
     };
   }, [homeDecorThemeId, mode, destinationId, speciesSlug]);
+
+  // 13. Execute live on-screen Adventure Kit tools in 3D open worlds (NO hand-socketing!)
+  useEffect(() => {
+    if (!kitToolTrigger || !kitToolTrigger.key || mode !== 'companion' || destinationId === 'home') return;
+    const { toolId, toolName, modelUrl, actionType } = kitToolTrigger;
+    const petPos = posRef.current.clone();
+    const petYaw = yawRef.current;
+
+    if (actionType === 'lantern') {
+      const nextOn = kitLanternTimerRef.current <= 0;
+      kitLanternTimerRef.current = nextOn ? 24 : 0;
+      pikuSfx.lampToggle(nextOn);
+      spawnVfx('sparkle', petPos.clone().add(new THREE.Vector3(0, 1.0, 0)), nextOn ? 10 : 4);
+      onKitToolResultRef.current?.({
+        toolId,
+        lanternActive: nextOn,
+        message: nextOn
+          ? 'Lit the Brass Trail Lantern! A warm golden glow lights the path ahead.'
+          : 'Tucked the Brass Trail Lantern away.',
+      });
+      return;
+    }
+
+    if (actionType === 'magnifying_glass' || actionType === 'compass') {
+      let bestEntry: LivePickupRuntime | null = null;
+      let bestDist = Infinity;
+      for (const entry of pickupNodesRef.current.values()) {
+        if (entry.collected) continue;
+        const d = Math.hypot(entry.spec.pos[0] - petPos.x, entry.spec.pos[1] - petPos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          bestEntry = entry;
+        }
+      }
+      pikuSfx.sparkle();
+      if (bestEntry) {
+        kitRadarTargetRef.current = new THREE.Vector3(bestEntry.spec.pos[0], 0, bestEntry.spec.pos[1]);
+        kitRadarTimerRef.current = 12;
+        spawnVfx('sparkle', new THREE.Vector3(bestEntry.spec.pos[0], 0.75, bestEntry.spec.pos[1]), 14);
+        const dx = bestEntry.spec.pos[0] - petPos.x;
+        const dz = bestEntry.spec.pos[1] - petPos.z;
+        const dirNS = dz < -4 ? 'North' : dz > 4 ? 'South' : '';
+        const dirEW = dx > 4 ? 'East' : dx < -4 ? 'West' : '';
+        const cardinal = `${dirNS}${dirNS && dirEW ? '-' : ''}${dirEW}` || 'right nearby';
+        onKitToolResultRef.current?.({
+          toolId,
+          message:
+            actionType === 'magnifying_glass'
+              ? `Scanned a sparkling ${bestEntry.spec.name} ${Math.round(bestDist)}m ${cardinal}! Follow the golden arrow!`
+              : `Compass locked onto ${bestEntry.spec.name} (${Math.round(bestDist)}m ${cardinal})!`,
+        });
+      } else {
+        onKitToolResultRef.current?.({
+          toolId,
+          message: 'Every scattered treasure in this world has already been found!',
+        });
+      }
+      return;
+    }
+
+    if (actionType === 'shovel') {
+      kitDigTimerRef.current = 2.0;
+      pikuSfx.ballToss();
+      spawnVfx('dust', petPos.clone().add(new THREE.Vector3(0, 0.12, 0)), 10);
+      spawnVfx('sparkle', petPos.clone().add(new THREE.Vector3(0, 0.55, 0)), 12);
+      const buriedPool: Array<{ itemId: string; name: string; emoji: string; color: string }> = [
+        { itemId: 'seashell', name: 'Pearl Seashell', emoji: '🐚', color: '#FF9EC4' },
+        { itemId: 'gold_coin', name: 'Embossed Gold Coin', emoji: '🪙', color: '#FFD24C' },
+        { itemId: 'diamond', name: 'Brilliant Diamond', emoji: '💎', color: '#7AE2FF' },
+        { itemId: 'gold_key', name: 'Ornate Gold Key', emoji: '🗝️', color: '#F5C443' },
+        { itemId: 'ruby_ring', name: 'Ruby Gold Ring', emoji: '💍', color: '#FF5E7E' },
+        { itemId: 'scroll', name: 'Wax-Sealed Scroll', emoji: '📜', color: '#E8C88A' },
+      ];
+      const pick = buriedPool[Math.floor(Math.random() * buriedPool.length)];
+      const bonusPickup: WorldPickupSpec = {
+        id: `dig_${destinationId}_${pick.itemId}_${Date.now()}`,
+        itemId: pick.itemId,
+        name: pick.name,
+        emoji: pick.emoji,
+        color: pick.color,
+        modelUrl: `/models/PIKU_ITEM_${pick.itemId.toUpperCase()}_V01.glb`,
+        pos: [petPos.x, petPos.z],
+      };
+      onKitToolResultRef.current?.({
+        toolId,
+        bonusPickup,
+        message: `Dug up a buried ${pick.emoji} ${pick.name}! Tucked straight into your basket!`,
+      });
+      return;
+    }
+
+    if (actionType === 'deploy_prop' && modelUrl && deployedKitGroupRef.current) {
+      const grp = deployedKitGroupRef.current;
+      grp.visible = true;
+      const placeX = THREE.MathUtils.clamp(petPos.x + Math.sin(petYaw + 0.35) * 2.35, -86, 86);
+      const placeZ = THREE.MathUtils.clamp(petPos.z + Math.cos(petYaw + 0.35) * 2.35, -86, 86);
+      const placeY = petPos.y;
+      pikuSfx.sparkle();
+      spawnVfx('sparkle', new THREE.Vector3(placeX, placeY + 0.9, placeZ), 14);
+
+      const prev = grp.getObjectByName(`deployed_${toolId}`);
+      if (prev) grp.remove(prev);
+
+      new GLTFLoader().load(modelUrl, (gltf) => {
+        const prop = gltf.scene;
+        prop.name = `deployed_${toolId}`;
+        prop.position.set(placeX, placeY, placeZ);
+        prop.rotation.y = petYaw + Math.PI;
+        prop.scale.setScalar(0.05);
+        prop.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        grp.add(prop);
+        deployedPopAnimsRef.current.push({ obj: prop, age: 0, targetScale: 1.0 });
+      });
+
+      onKitToolResultRef.current?.({
+        toolId,
+        deployedName: toolName,
+        message: `Set up your 3D ${toolName} right here! Cozy camp ready!`,
+      });
+      return;
+    }
+
+    if (actionType === 'field_camera') {
+      pikuSfx.tap();
+      spawnVfx('sparkle', petPos.clone().add(new THREE.Vector3(0, 0.95, 0)), 8);
+      let dataUrl: string | undefined;
+      if (rendererRef.current && sceneRef.current && cameraRef.current) {
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+        try {
+          dataUrl = rendererRef.current.domElement.toDataURL('image/png');
+        } catch {
+          dataUrl = undefined;
+        }
+      }
+      onKitToolResultRef.current?.({
+        toolId,
+        snapshotDataUrl: dataUrl,
+        bonusCoins: 5,
+        message: 'Click! Snapped a crisp adventure postcard!',
+      });
+      return;
+    }
+
+    if (actionType === 'spyglass') {
+      pikuSfx.tap();
+      targetCamDistRef.current = targetCamDistRef.current > 11.5 ? 5.4 : 14.5;
+      targetCamPitchRef.current = targetCamDistRef.current > 11.5 ? 0.56 : 0.36;
+      onKitToolResultRef.current?.({
+        toolId,
+        message:
+          targetCamDistRef.current > 11.5
+            ? 'Peering through the Brass Spyglass for a wide panoramic scout!'
+            : 'Lowered the Brass Spyglass back to close explorer view.',
+      });
+      return;
+    }
+
+    if (actionType === 'thermos') {
+      pikuSfx.snack();
+      spawnVfx('heart', petPos.clone().add(new THREE.Vector3(0, 0.95, 0)), 7);
+      onKitToolResultRef.current?.({
+        toolId,
+        message: 'Poured a steaming cup of meadow tea! Feeling warm and refreshed~',
+      });
+      return;
+    }
+
+    if (actionType === 'sketchbook' || actionType === 'specimen_jar') {
+      pikuSfx.sparkle();
+      spawnVfx('sparkle', petPos.clone().add(new THREE.Vector3(0, 0.95, 0)), 12);
+      onKitToolResultRef.current?.({
+        toolId,
+        bonusCoins: 8,
+        message:
+          actionType === 'sketchbook'
+            ? 'Painted a lovely field sketch of this spot! (+8 Star Coins)'
+            : 'Cataloged glowing specimens in the Specimen Jar! (+8 Star Coins)',
+      });
+    }
+  }, [kitToolTrigger?.key]);
 
   return (
     <div
