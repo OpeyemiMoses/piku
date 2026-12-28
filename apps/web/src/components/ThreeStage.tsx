@@ -35,6 +35,10 @@ export type HomeInteractKind =
   | 'bookshelf'
   | 'wardrobe'
   | 'clock'
+  | 'dining_table'
+  | 'meal_pancake'
+  | 'meal_ramen'
+  | 'meal_pie'
   | 'floor';
 
 export interface RoomPlacementItem {
@@ -109,11 +113,81 @@ interface ThreeStageProps {
   onManualMove?: () => void;
 }
 
-const BED_POS = new THREE.Vector3(-0.98, 0.0, -0.78);
-const BOWL_REST_POS = new THREE.Vector3(-0.78, 0.004, 0.44);
-const BOWL_STAND_POS = new THREE.Vector3(-0.52, 0.0, 0.34);
-const CENTER_POS = new THREE.Vector3(0.04, 0.0, 0.02);
+const BED_POS = new THREE.Vector3(-4.4, 0.0, -3.4);
+const BOWL_REST_POS = new THREE.Vector3(2.35, 0.01, 1.85);
+const BOWL_STAND_POS = new THREE.Vector3(1.88, 0.0, 1.85);
+const CENTER_POS = new THREE.Vector3(0.0, 0.0, 0.4);
+const BALL_HOME_REST_POS = new THREE.Vector3(-1.65, 0.175, 2.25);
 const EXPLORE_WALK_LIMIT = 100.0;
+const HOME_X_LIMIT = 6.05;
+const HOME_Z_MIN = -4.65;
+const HOME_Z_MAX = 4.65;
+
+const HOME_COLLIDERS: WorldColliderSpec[] = [
+  { kind: 'circle', cx: -4.4, cz: -3.4, r: 0.95 }, // Pet Bed
+  { kind: 'circle', cx: -5.9, cz: -4.4, r: 0.45 }, // Warm Lamp
+  { kind: 'box', cx: -6.05, cz: -0.4, hx: 0.65, hz: 0.85, yaw: 0 }, // Cottage Wardrobe
+  { kind: 'box', cx: 0.0, cz: -4.85, hx: 0.85, hz: 0.48, yaw: 0 }, // Storybook Bookshelf
+  { kind: 'circle', cx: 1.95, cz: -3.15, r: 0.72 }, // Cozy Reading Armchair
+  { kind: 'box', cx: 3.75, cz: -4.45, hx: 0.92, hz: 0.55, yaw: -0.28 }, // Trophy Shelf
+  { kind: 'circle', cx: 5.85, cz: -4.45, r: 0.52 }, // Potted Fern
+  { kind: 'box', cx: 3.85, cz: 1.45, hx: 1.38, hz: 0.98, yaw: 0 }, // Carved Oak Dining Table
+];
+
+const HOME_ALWAYS_SHOWCASE_IDS = [
+  'item_warm_lamp',
+  'item_potted_fern',
+  'item_floor_cushion',
+  'toy_plush_teddy',
+  'toy_bubble_wand',
+  'toy_wooden_drum',
+  'item_cozy_armchair',
+  'item_bookshelf',
+  'item_wardrobe',
+  'item_wall_clock',
+];
+
+const HOME_DINING_MEALS: Array<{
+  id: string;
+  url: string;
+  pos: [number, number, number];
+  rotY: number;
+  scale: number;
+  interact: HomeInteractKind;
+}> = [
+  {
+    id: 'dining_table',
+    url: '/models/PIKU_FURN_DINING_TABLE_V01.glb',
+    pos: [3.85, 0.0, 1.45],
+    rotY: 0.0,
+    scale: 1.18,
+    interact: 'dining_table',
+  },
+  {
+    id: 'meal_pancake',
+    url: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
+    pos: [3.08, 0.93, 1.25],
+    rotY: 0.2,
+    scale: 2.1,
+    interact: 'meal_pancake',
+  },
+  {
+    id: 'meal_ramen',
+    url: '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb',
+    pos: [3.88, 0.93, 1.72],
+    rotY: -0.25,
+    scale: 2.15,
+    interact: 'meal_ramen',
+  },
+  {
+    id: 'meal_pie',
+    url: '/models/PIKU_FOOD_BERRY_PIE_V01.glb',
+    pos: [4.58, 0.93, 1.25],
+    rotY: 0.15,
+    scale: 2.1,
+    interact: 'meal_pie',
+  },
+];
 
 const EGG_SHELL_TINT_BY_SPECIES: Record<string, string> = {
   easter_bunny: '#F8C9DC',
@@ -132,78 +206,89 @@ const EGG_SHELL_TINT_BY_SPECIES: Record<string, string> = {
 
 const FURNITURE_MODEL_MAP: Record<
   string,
-  { url: string; pos: [number, number, number]; rotY: number; isLamp?: boolean; interact: HomeInteractKind }
+  { url: string; pos: [number, number, number]; rotY: number; scale?: number; isLamp?: boolean; interact: HomeInteractKind }
 > = {
   item_warm_lamp: {
     url: '/models/PIKU_FURN_WARM_LAMP_V01.glb',
-    pos: [-1.32, 0.0, -1.32],
+    pos: [-5.9, 0.0, -4.4],
     rotY: 0.4,
+    scale: 1.35,
     isLamp: true,
     interact: 'lamp',
   },
   item_woven_rug: {
     url: '/models/PIKU_FURN_WOVEN_RUG_V01.glb',
-    pos: [0.0, 0.002, 0.05],
+    pos: [0.0, 0.008, 0.3],
     rotY: 0,
+    scale: 2.2,
     interact: 'floor',
   },
   item_potted_fern: {
     url: '/models/PIKU_FURN_POTTED_FERN_V01.glb',
-    pos: [1.22, 0.0, -1.18],
+    pos: [6.05, 0.0, -4.55],
     rotY: -0.45,
+    scale: 1.35,
     interact: 'fern',
   },
   item_floor_cushion: {
     url: '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb',
-    pos: [1.05, 0.0, -0.45],
+    pos: [-1.85, 0.0, -2.55],
     rotY: 0.25,
+    scale: 1.35,
     interact: 'cushion',
   },
   toy_plush_teddy: {
     url: '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb',
-    pos: [0.54, 0.0, -0.84],
-    rotY: -0.35,
+    pos: [-3.35, 0.02, 1.95],
+    rotY: 0.48,
+    scale: 2.05,
     interact: 'teddy',
   },
   toy_bubble_wand: {
     url: '/models/PIKU_TOY_BUBBLE_WAND_V01.glb',
-    pos: [-0.46, 0.0, -1.12],
+    pos: [-2.45, 0.02, 2.75],
     rotY: 0.25,
+    scale: 2.3,
     interact: 'bubble_wand',
   },
   toy_wooden_drum: {
     url: '/models/PIKU_TOY_WOODEN_DRUM_V01.glb',
-    pos: [-1.06, 0.0, 0.14],
-    rotY: 0.45,
+    pos: [-3.85, 0.02, 3.15],
+    rotY: 0.62,
+    scale: 1.95,
     interact: 'drum',
   },
   item_cozy_armchair: {
     url: '/models/PIKU_FURN_COZY_ARMCHAIR_V01.glb',
-    pos: [1.04, 0.0, 0.18],
-    rotY: -1.12,
+    pos: [1.95, 0.0, -3.15],
+    rotY: -0.55,
+    scale: 1.45,
     interact: 'armchair',
   },
   item_bookshelf: {
     url: '/models/PIKU_FURN_BOOKSHELF_V01.glb',
-    pos: [0.14, 0.0, -1.36],
+    pos: [0.0, 0.0, -4.85],
     rotY: 0.0,
+    scale: 1.55,
     interact: 'bookshelf',
   },
   item_wardrobe: {
     url: '/models/PIKU_FURN_WARDROBE_V01.glb',
-    pos: [-1.32, 0.0, -0.26],
-    rotY: 1.48,
+    pos: [-6.1, 0.0, -0.4],
+    rotY: Math.PI / 2,
+    scale: 1.55,
     interact: 'wardrobe',
   },
   item_wall_clock: {
     url: '/models/PIKU_FURN_WALL_CLOCK_V01.glb',
-    pos: [-0.58, 1.32, -1.44],
+    pos: [0.0, 2.55, -5.26],
     rotY: 0.0,
+    scale: 1.65,
     interact: 'clock',
   },
 };
 
-const ARMCHAIR_SEAT_POS = new THREE.Vector3(1.04, 0.0, 0.18);
+const ARMCHAIR_SEAT_POS = new THREE.Vector3(1.95, 0.0, -3.15);
 
 const HORIZON_GROUND_COLORS: Record<string, string> = {
   forest: '#3A7039',
@@ -770,7 +855,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   }>({
     active: false,
     carried: false,
-    pos: new THREE.Vector3(0.42, 0.115, 0.35),
+    pos: BALL_HOME_REST_POS.clone(),
     vel: new THREE.Vector3(0, 0, 0),
     squash: 0,
     settleTimer: 0,
@@ -1332,10 +1417,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     eggHatchPetGroupRef.current = eggHatchPetGroup;
     eggNestGroup.add(eggHatchPetGroup);
 
-    // Home Collectible Trophy Shelf (right-back wall) + 3D Bouncy Ball + 3D Bowl Food Prop
+    // Home Collectible Trophy Shelf (back-right gallery) + 3D Bouncy Ball (Play Mat) + 3D Bowl Food Prop
     const trophyShelfGroup = new THREE.Group();
-    trophyShelfGroup.position.set(0.96, 0, -1.06);
-    trophyShelfGroup.rotation.y = -0.36;
+    trophyShelfGroup.position.set(3.75, 0, -4.45);
+    trophyShelfGroup.rotation.y = -0.28;
+    trophyShelfGroup.scale.setScalar(1.45);
     trophyShelfGroup.visible = false;
     trophyShelfGroupRef.current = trophyShelfGroup;
     scene.add(trophyShelfGroup);
@@ -1345,6 +1431,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     trophyShelfGroup.add(trophyItemsHolder);
 
     const ballGroup = new THREE.Group();
+    ballGroup.position.copy(BALL_HOME_REST_POS);
+    ballGroup.scale.setScalar(1.55);
     ballGroup.visible = false;
     ballGroupRef.current = ballGroup;
     scene.add(ballGroup);
@@ -1371,9 +1459,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         camera.position.set(0, 0.72, 2.38);
         camera.lookAt(0, 0.44, 0);
       } else if (inRoom) {
-        camera.fov = 39;
-        camera.position.set(1.62, 1.42, 2.38);
-        camera.lookAt(-0.14, 0.54, -0.18);
+        camera.fov = 46;
       } else {
         camera.fov = 45;
       }
@@ -1383,13 +1469,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const ro = new ResizeObserver(updateCam);
     ro.observe(container);
 
-    // Keyboard WASD / Arrow Keys + E/Space Interact + Q/E Camera Orbit
+    // Keyboard WASD / Arrow Keys in BOTH Grand 3D Home Sanctuary & Explore Open Worlds!
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        if (modeRef.current === 'companion' && destRef.current !== 'home') {
+        if (modeRef.current === 'companion') {
           keysPressedRef.current.add(k);
           exploreTargetRef.current = null;
           clearWorldInteraction();
@@ -1432,11 +1518,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (activePointers.has(e.pointerId)) {
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
-      if (activePointers.size === 2 && modeRef.current === 'companion' && destRef.current !== 'home') {
+      if (activePointers.size === 2 && modeRef.current === 'companion') {
         const pts = Array.from(activePointers.values());
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (lastPinchDist > 0) {
-          targetCamDistRef.current = THREE.MathUtils.clamp(targetCamDistRef.current - (d - lastPinchDist) * 0.018, 3.4, 11.2);
+          const maxD = destRef.current === 'home' ? 13.8 : 11.2;
+          targetCamDistRef.current = THREE.MathUtils.clamp(targetCamDistRef.current - (d - lastPinchDist) * 0.02, 3.2, maxD);
         }
         lastPinchDist = d;
         moved = true;
@@ -1453,14 +1540,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (modeRef.current === 'companion' && destRef.current !== 'home') {
         targetCamOrbitYawRef.current -= dx * 0.0082;
         targetCamPitchRef.current = THREE.MathUtils.clamp(targetCamPitchRef.current + dy * 0.0046, 0.18, 0.88);
+      } else if (modeRef.current === 'companion' && destRef.current === 'home') {
+        targetCamOrbitYawRef.current = THREE.MathUtils.clamp(targetCamOrbitYawRef.current - dx * 0.0072, -1.12, 1.12);
+        targetCamPitchRef.current = THREE.MathUtils.clamp(targetCamPitchRef.current + dy * 0.0046, 0.20, 0.82);
       } else {
         targetSpinRef.current += dx * 0.012;
       }
     };
     const onWheel = (e: WheelEvent) => {
-      if (modeRef.current === 'companion' && destRef.current !== 'home') {
+      if (modeRef.current === 'companion') {
         e.preventDefault();
-        targetCamDistRef.current = THREE.MathUtils.clamp(targetCamDistRef.current + e.deltaY * 0.0045, 3.4, 11.2);
+        const maxD = destRef.current === 'home' ? 13.8 : 11.2;
+        targetCamDistRef.current = THREE.MathUtils.clamp(targetCamDistRef.current + e.deltaY * 0.0055, 3.2, maxD);
       }
     };
     const onUp = (e: PointerEvent) => {
@@ -1660,7 +1751,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   : [];
               if (shelfHits.length > 0) {
                 pikuSfx.sparkle();
-                spawnVfx('sparkle', new THREE.Vector3(0.96, 0.78, -0.96), 8);
+                spawnVfx('sparkle', new THREE.Vector3(4.65, 1.05, -4.45), 10);
                 onHomeObjectTapRef.current?.('trophy_shelf');
               } else {
                 // 4. Clicked the Feeding Bowl -> walk to bowl & snack!
@@ -1674,7 +1765,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   phaseTimerRef.current = 0;
                   onHomeObjectTapRef.current?.('bowl');
                 } else {
-                  // 5. Clicked Placed Furniture (Warm Lamp, Potted Fern, Floor Cushion)
+                  // 5. Clicked Placed Furniture, Toys, or Dining Table Hearty 3D Meals!
                   const furnHits = furnGroupRef.current ? raycaster.intersectObject(furnGroupRef.current, true) : [];
                   let furnKind: HomeInteractKind | null = null;
                   if (furnHits.length > 0) {
@@ -1685,38 +1776,42 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   if (furnKind === 'lamp') {
                     homeLampOnRef.current = !homeLampOnRef.current;
                     if (homeLampLightRef.current) {
-                      homeLampLightRef.current.intensity = homeLampOnRef.current ? 2.4 : 0.0;
+                      homeLampLightRef.current.intensity = homeLampOnRef.current ? 3.6 : 0.0;
                     }
                     pikuSfx.lampToggle(homeLampOnRef.current);
                     if (homeLampOnRef.current) {
-                      spawnVfx('sparkle', new THREE.Vector3(-1.32, 1.02, -1.32), 6);
+                      spawnVfx('sparkle', new THREE.Vector3(-5.9, 1.45, -4.4), 8);
                     }
                     onHomeObjectTapRef.current?.('lamp', { lampOn: homeLampOnRef.current });
                   } else if (furnKind === 'fern') {
                     pikuSfx.tap();
-                    spawnVfx('sparkle', new THREE.Vector3(1.22, 0.55, -1.18), 5);
+                    spawnVfx('sparkle', new THREE.Vector3(6.05, 0.85, -4.55), 6);
                     onHomeObjectTapRef.current?.('fern');
                   } else if (furnKind === 'cushion') {
                     pikuSfx.tap();
-                    homeSpotTargetRef.current.set(0.88, 0, -0.45);
+                    homeSpotTargetRef.current.set(-1.85, 0, -2.15);
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('cushion');
                   } else if (furnKind === 'teddy') {
                     pikuSfx.petHeart();
-                    spawnVfx('heart', new THREE.Vector3(0.54, 0.38, -0.84), 5);
-                    homeSpotTargetRef.current.set(0.42, 0, -0.58);
+                    spawnVfx('heart', new THREE.Vector3(-4.95, 0.72, 2.15), 7);
+                    homeSpotTargetRef.current.set(-4.15, 0, 2.15);
                     phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('teddy');
                   } else if (furnKind === 'bubble_wand') {
                     pikuSfx.sparkle();
-                    spawnVfx('bubble', new THREE.Vector3(-0.42, 0.48, -1.08), 12);
+                    spawnVfx('bubble', new THREE.Vector3(-3.15, 0.65, 2.65), 16);
+                    homeSpotTargetRef.current.set(-2.55, 0, 2.45);
+                    phaseRef.current = 'walk_to_spot';
+                    phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('bubble_wand');
                   } else if (furnKind === 'drum') {
                     pikuSfx.ballToss();
-                    spawnVfx('sparkle', new THREE.Vector3(-1.06, 0.32, 0.14), 8);
-                    phaseRef.current = 'celebrating';
+                    spawnVfx('sparkle', new THREE.Vector3(-4.75, 0.52, 3.55), 10);
+                    homeSpotTargetRef.current.set(-3.95, 0, 3.45);
+                    phaseRef.current = 'walk_to_spot';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('drum');
                   } else if (furnKind === 'armchair') {
@@ -1726,15 +1821,24 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     onHomeObjectTapRef.current?.('armchair');
                   } else if (furnKind === 'bookshelf') {
                     pikuSfx.sparkle();
-                    spawnVfx('sparkle', new THREE.Vector3(0.14, 0.82, -1.24), 6);
+                    spawnVfx('sparkle', new THREE.Vector3(0.0, 1.35, -4.65), 8);
+                    homeSpotTargetRef.current.set(0.0, 0, -3.75);
+                    phaseRef.current = 'walk_to_spot';
+                    phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('bookshelf');
                   } else if (furnKind === 'wardrobe') {
                     pikuSfx.tap();
                     onHomeObjectTapRef.current?.('wardrobe');
                   } else if (furnKind === 'clock') {
                     pikuSfx.sparkle();
-                    spawnVfx('sparkle', new THREE.Vector3(-0.58, 1.32, -1.36), 5);
+                    spawnVfx('sparkle', new THREE.Vector3(0.0, 2.55, -5.05), 7);
                     onHomeObjectTapRef.current?.('clock');
+                  } else if (furnKind === 'meal_pancake' || furnKind === 'meal_ramen' || furnKind === 'meal_pie' || furnKind === 'dining_table') {
+                    pikuSfx.snack();
+                    spawnVfx('sparkle', new THREE.Vector3(4.45, 1.25, 1.55), 8);
+                    phaseRef.current = 'walk_to_bowl';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.(furnKind);
                   } else {
                     // 6. Clicked Pet Bed -> walk to bed & curl up for a nap!
                     const roomHits = roomGroupRef.current ? raycaster.intersectObject(roomGroupRef.current, true) : [];
@@ -1755,11 +1859,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                       phaseTimerRef.current = 0;
                       onHomeObjectTapRef.current?.('bed');
                     } else {
-                      // 7. Clicked open floor/rug -> companion strolls gently over to that spot!
+                      // 7. Clicked open floor/rug -> companion strolls smoothly across the grand 14m×11m home!
                       const pt = new THREE.Vector3();
                       if (raycaster.ray.intersectPlane(groundPlane, pt)) {
-                        pt.x = THREE.MathUtils.clamp(pt.x, -0.95, 0.95);
-                        pt.z = THREE.MathUtils.clamp(pt.z, -0.68, 0.72);
+                        pt.x = THREE.MathUtils.clamp(pt.x, -HOME_X_LIMIT, HOME_X_LIMIT);
+                        pt.z = THREE.MathUtils.clamp(pt.z, HOME_Z_MIN, HOME_Z_MAX);
                         pt.y = 0;
                         homeSpotTargetRef.current.copy(pt);
                         phaseRef.current = 'walk_to_spot';
@@ -2082,9 +2186,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
       } else if (destRef.current === 'home') {
-        // ============ HOME SANCTUARY CHOREOGRAPHY ENGINE ============
+        // ============ GRAND 14m×11m WALKABLE 3D HOME SANCTUARY ENGINE ============
         const baseY = 0.025;
-        const walkSpeed = 0.92;
+        const walkSpeed = 2.15;
         const phase = phaseRef.current;
         phaseTimerRef.current += dt;
 
@@ -2092,12 +2196,22 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         const desiredScale = new THREE.Vector3(1, 1, 1);
         let desiredBowlLift = 0;
 
+        // Manual Joystick + WASD/Arrow free-roaming inside the grand 14m×11m 3D Home Sanctuary!
+        const hKeys = keysPressedRef.current;
+        let hInX = dpadRef.current.x;
+        let hInZ = dpadRef.current.y;
+        if (hKeys.has('w') || hKeys.has('arrowup')) hInZ -= 1;
+        if (hKeys.has('s') || hKeys.has('arrowdown')) hInZ += 1;
+        if (hKeys.has('a') || hKeys.has('arrowleft')) hInX -= 1;
+        if (hKeys.has('d') || hKeys.has('arrowright')) hInX += 1;
+        const hasHomeManual = Math.abs(hInX) > 0.05 || Math.abs(hInZ) > 0.05;
+
         const walkToward = (target: THREE.Vector3, arrivePhase: ChoreoPhase, arriveClip: AnimationClipName) => {
           switchClip('walk', 0.16);
           const dx = target.x - posRef.current.x;
           const dz = target.z - posRef.current.z;
           const dist = Math.hypot(dx, dz);
-          if (dist < 0.045) {
+          if (dist < 0.08) {
             posRef.current.x = target.x;
             posRef.current.z = target.z;
             phaseRef.current = arrivePhase;
@@ -2114,23 +2228,59 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         };
 
-        if (phase === 'walk_to_bed') {
+        if (hasHomeManual) {
+          phaseRef.current = 'idle_center';
+          const orb = camOrbitYawRef.current;
+          const fwdX = -Math.sin(orb);
+          const fwdZ = -Math.cos(orb);
+          const rightX = Math.cos(orb);
+          const rightZ = -Math.sin(orb);
+          const vx = rightX * hInX - fwdX * hInZ;
+          const vz = rightZ * hInX - fwdZ * hInZ;
+          const len = Math.hypot(vx, vz) || 1;
+          const mag = THREE.MathUtils.clamp(Math.hypot(hInX, hInZ), 0.25, 1.0);
+          const spd = 2.45 * mag;
+          posRef.current.x += (vx / len) * spd * dt;
+          posRef.current.z += (vz / len) * spd * dt;
+          // Resolve solid Home furniture & wall boundaries!
+          for (let pass = 0; pass < 3; pass++) {
+            for (const col of HOME_COLLIDERS) {
+              pushOutOfCollider(posRef.current, col, 0.36);
+            }
+          }
+          posRef.current.x = THREE.MathUtils.clamp(posRef.current.x, -HOME_X_LIMIT, HOME_X_LIMIT);
+          posRef.current.z = THREE.MathUtils.clamp(posRef.current.z, HOME_Z_MIN, HOME_Z_MAX);
+          const moveYaw = Math.atan2(vx, vz);
+          const turnDelta = shortestAngleDelta(yawRef.current, moveYaw);
+          yawRef.current += turnDelta * Math.min(1, dt * 10.5);
+          const sprinting = mag >= 0.80 && Boolean(actionsRef.current.run);
+          switchClip(sprinting ? 'run' : 'walk', 0.16);
+          if (sprinting && actionsRef.current.run) actionsRef.current.run.timeScale = 1.15;
+          else if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
+          leanPitchRef.current += (0.06 * mag - leanPitchRef.current) * Math.min(1, dt * 10);
+          leanRollRef.current += (THREE.MathUtils.clamp(-turnDelta * 0.15, -0.1, 0.1) - leanRollRef.current) * Math.min(1, dt * 10);
+          stepVfxTimerRef.current += dt;
+          if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.32)) {
+            stepVfxTimerRef.current = 0;
+            spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.05, posRef.current.z), 1);
+          }
+        } else if (phase === 'walk_to_bed') {
           walkToward(BED_POS, 'sleeping_in_bed', 'sleep');
         } else if (phase === 'sleeping_in_bed') {
           switchClip('sleep', 0.25);
           yawRef.current += shortestAngleDelta(yawRef.current, 0.52) * Math.min(1, dt * 5);
-          desiredY = 0.12;
+          desiredY = 0.18;
           sleepVfxTimerRef.current += dt;
           if (sleepVfxTimerRef.current >= 0.95) {
             sleepVfxTimerRef.current = 0;
-            spawnVfx('zzz', new THREE.Vector3(posRef.current.x + 0.08, 0.68, posRef.current.z + 0.04), 1);
+            spawnVfx('zzz', new THREE.Vector3(posRef.current.x + 0.08, 0.78, posRef.current.z + 0.04), 1);
           }
         } else if (phase === 'walk_to_armchair') {
           walkToward(ARMCHAIR_SEAT_POS, 'sitting_armchair', 'sit');
         } else if (phase === 'sitting_armchair') {
           switchClip(actionsRef.current.sit ? 'sit' : 'idle', 0.22);
-          yawRef.current += shortestAngleDelta(yawRef.current, -1.12) * Math.min(1, dt * 6);
-          desiredY = 0.34;
+          yawRef.current += shortestAngleDelta(yawRef.current, -0.55) * Math.min(1, dt * 6);
+          desiredY = 0.44;
         } else if (phase === 'walk_to_spot') {
           walkToward(homeSpotTargetRef.current, 'idle_center', 'idle');
           stepVfxTimerRef.current += dt;
@@ -2430,29 +2580,29 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           tn.rotation.y += dt * 0.55;
         }
 
-        // Update 3D Bouncy Ball physics, spring squash-and-stretch & smooth carrying in Home Sanctuary
+        // Update 3D Bouncy Ball physics, spring squash-and-stretch & resting visibility on the Play Mat!
         const bs = ballStateRef.current;
         if (ballGroupRef.current) {
+          ballGroupRef.current.visible = true;
           if (bs.active) {
-            ballGroupRef.current.visible = true;
             bs.squash *= Math.max(0, 1 - dt * 11);
             if (bs.carried) {
               const face = yawRef.current;
               const targetCarry = new THREE.Vector3(
-                posRef.current.x + Math.sin(face) * 0.25,
-                desiredY + 0.21 + Math.abs(Math.sin(t * 10.0)) * 0.025,
-                posRef.current.z + Math.cos(face) * 0.25,
+                posRef.current.x + Math.sin(face) * 0.28,
+                desiredY + 0.24 + Math.abs(Math.sin(t * 10.0)) * 0.025,
+                posRef.current.z + Math.cos(face) * 0.28,
               );
               bs.pos.lerp(targetCarry, Math.min(1, dt * 16));
               ballGroupRef.current.position.copy(bs.pos);
               ballGroupRef.current.rotation.y += dt * 1.6;
-              ballGroupRef.current.scale.set(1, 1, 1);
+              ballGroupRef.current.scale.setScalar(1.35);
             } else {
               if (phase !== 'catch_ball') {
                 bs.vel.y -= 9.2 * dt;
                 bs.pos.addScaledVector(bs.vel, dt);
-                if (bs.pos.y < 0.115) {
-                  bs.pos.y = 0.115;
+                if (bs.pos.y < 0.175) {
+                  bs.pos.y = 0.175;
                   if (Math.abs(bs.vel.y) > 0.42) {
                     const impact = Math.min(1, Math.abs(bs.vel.y) / 3.2);
                     bs.vel.y = -bs.vel.y * 0.62;
@@ -2461,29 +2611,36 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   } else {
                     bs.vel.y = 0;
                   }
-                  bs.vel.x *= Math.max(0, 1 - dt * 2.2);
-                  bs.vel.z *= Math.max(0, 1 - dt * 2.2);
+                  bs.vel.x *= Math.max(0, 1 - dt * 2.0);
+                  bs.vel.z *= Math.max(0, 1 - dt * 2.0);
                 }
-                if (bs.pos.x < -0.78) { bs.pos.x = -0.78; bs.vel.x = Math.abs(bs.vel.x) * 0.7; }
-                if (bs.pos.x > 0.88) { bs.pos.x = 0.88; bs.vel.x = -Math.abs(bs.vel.x) * 0.7; }
-                if (bs.pos.z < -0.52) { bs.pos.z = -0.52; bs.vel.z = Math.abs(bs.vel.z) * 0.7; }
-                if (bs.pos.z > 0.78) { bs.pos.z = 0.78; bs.vel.z = -Math.abs(bs.vel.z) * 0.7; }
+                if (bs.pos.x < -5.5) { bs.pos.x = -5.5; bs.vel.x = Math.abs(bs.vel.x) * 0.72; }
+                if (bs.pos.x > 5.5) { bs.pos.x = 5.5; bs.vel.x = -Math.abs(bs.vel.x) * 0.72; }
+                if (bs.pos.z < -4.2) { bs.pos.z = -4.2; bs.vel.z = Math.abs(bs.vel.z) * 0.72; }
+                if (bs.pos.z > 4.2) { bs.pos.z = 4.2; bs.vel.z = -Math.abs(bs.vel.z) * 0.72; }
               }
               ballGroupRef.current.position.copy(bs.pos);
-              ballGroupRef.current.rotation.x += bs.vel.z * dt * 6.5;
-              ballGroupRef.current.rotation.z -= bs.vel.x * dt * 6.5;
-              ballGroupRef.current.scale.set(1 + bs.squash, Math.max(0.72, 1 - bs.squash * 1.15), 1 + bs.squash);
+              ballGroupRef.current.rotation.x += bs.vel.z * dt * 5.2;
+              ballGroupRef.current.rotation.z -= bs.vel.x * dt * 5.2;
+              ballGroupRef.current.scale.set(
+                1.55 * (1 + bs.squash),
+                1.55 * Math.max(0.72, 1 - bs.squash * 1.15),
+                1.55 * (1 + bs.squash),
+              );
 
               if (bs.settleTimer > 0) {
                 bs.settleTimer -= dt;
                 if (bs.settleTimer <= 0) {
                   bs.active = false;
-                  ballGroupRef.current.visible = false;
+                  bs.pos.copy(BALL_HOME_REST_POS);
                 }
               }
             }
           } else {
-            ballGroupRef.current.visible = false;
+            // Resting visibly on the Play Mat ready to click or toss!
+            bs.pos.lerp(BALL_HOME_REST_POS, Math.min(1, dt * 6));
+            ballGroupRef.current.position.copy(bs.pos);
+            ballGroupRef.current.scale.setScalar(1.55);
           }
         }
 
@@ -2494,21 +2651,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           bowlFoodGroupRef.current.visible = phase === 'walk_to_bowl' || phase === 'eating_bowl';
           bowlFoodGroupRef.current.position.set(
             bowlRef.current.position.x,
-            bowlRef.current.position.y + 0.082,
+            bowlRef.current.position.y + 0.11,
             bowlRef.current.position.z,
           );
-          bowlFoodGroupRef.current.scale.setScalar(eatingScale);
-        }
-
-        userSpinRef.current += (targetSpinRef.current - userSpinRef.current) * 0.12;
-        if (phase === 'walk_to_bed' || phase === 'walk_to_bowl' || phase === 'walk_to_center') {
-          targetSpinRef.current *= 0.88;
+          bowlFoodGroupRef.current.scale.setScalar(eatingScale * 1.25);
         }
 
         holder.position.x = posRef.current.x;
         holder.position.z = posRef.current.z;
         holder.position.y += (desiredY - holder.position.y) * Math.min(1, dt * 12);
-        holder.rotation.set(leanPitchRef.current, yawRef.current + userSpinRef.current, leanRollRef.current);
+        holder.rotation.set(leanPitchRef.current, yawRef.current, leanRollRef.current);
         holder.scale.lerp(desiredScale, Math.min(1, dt * 14));
 
         bowlLiftRef.current += (desiredBowlLift - bowlLiftRef.current) * Math.min(1, dt * 7);
@@ -2523,7 +2675,36 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           );
           bowlRef.current.position.lerpVectors(BOWL_REST_POS, heldPos, lift);
           bowlRef.current.rotation.y = 0.35 + lift * (facing - 0.35);
-          bowlRef.current.scale.setScalar(1.0 - 0.16 * lift);
+          bowlRef.current.scale.setScalar(1.25 * (1.0 - 0.16 * lift));
+        }
+
+        // Smooth 3D Panoramic & Follow Camera inside Grand 14m×11m Home Sanctuary (Orbit + Tilt + Zoom!)
+        camOrbitYawRef.current += (targetCamOrbitYawRef.current - camOrbitYawRef.current) * Math.min(1, dt * 9);
+        camPitchRef.current += (targetCamPitchRef.current - camPitchRef.current) * Math.min(1, dt * 8);
+        camDistRef.current += (targetCamDistRef.current - camDistRef.current) * Math.min(1, dt * 7);
+
+        const hOrb = camOrbitYawRef.current;
+        const hPitch = camPitchRef.current;
+        const hDist = camDistRef.current;
+        const hHoriz = Math.cos(hPitch) * hDist;
+        // Blend look target gently toward room center when zoomed wide so ALL 6 zones stay framed cleanly!
+        const wideBlend = THREE.MathUtils.clamp((hDist - 6.2) / 5.5, 0, 0.72);
+        const targetLookX = THREE.MathUtils.lerp(holder.position.x, 0.0, wideBlend);
+        const targetLookZ = THREE.MathUtils.lerp(holder.position.z, -0.45, wideBlend);
+        desiredLookAt.set(targetLookX, 0.95 + wideBlend * 0.25, targetLookZ);
+        camCurrentLookRef.current.lerp(desiredLookAt, Math.min(1, dt * 8));
+
+        desiredCamPos.set(
+          camCurrentLookRef.current.x + Math.sin(hOrb) * hHoriz,
+          Math.max(1.25, camCurrentLookRef.current.y + Math.sin(hPitch) * hDist),
+          camCurrentLookRef.current.z + Math.cos(hOrb) * hHoriz,
+        );
+        camera.position.lerp(desiredCamPos, Math.min(1, dt * 8));
+        camera.lookAt(camCurrentLookRef.current);
+
+        if (keyLightRef.current) {
+          keyLightRef.current.position.set(4.5, 9.8, 7.5);
+          keyLightRef.current.target.position.set(0, 0.5, 0);
         }
       } else {
         // ============ 90m OPEN-WORLD PHYSICS, BRIDGE CROSSING, SITTING, COFFEE SHOP & BARISTA ENGINE ============
@@ -3209,9 +3390,23 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     };
   }, []);
 
-  // Respond to Camera Preset / Re-center button!
+  // Respond to Camera Preset / Re-center button in BOTH Home Sanctuary & Explore Open Worlds!
   useEffect(() => {
-    if (cameraPresetKey === 0 || mode !== 'companion' || destinationId === 'home') return;
+    if (cameraPresetKey === 0 || mode !== 'companion') return;
+    if (destinationId === 'home') {
+      if (cameraPreset === 'closeup') {
+        targetCamDistRef.current = 4.2;
+        targetCamPitchRef.current = 0.28;
+      } else if (cameraPreset === 'scenic') {
+        targetCamDistRef.current = 11.4;
+        targetCamPitchRef.current = 0.44;
+      } else {
+        targetCamDistRef.current = 7.2;
+        targetCamPitchRef.current = 0.38;
+      }
+      targetCamOrbitYawRef.current = 0.0;
+      return;
+    }
     if (cameraPreset === 'closeup') {
       targetCamDistRef.current = 3.85;
       targetCamPitchRef.current = 0.26;
@@ -3441,10 +3636,32 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       }
     } else if (inRoom) {
       posRef.current.copy(CENTER_POS);
-      yawRef.current = 0.42;
+      yawRef.current = 0.12;
+      camOrbitYawRef.current = 0.0;
+      targetCamOrbitYawRef.current = 0.0;
+      camPitchRef.current = 0.44;
+      targetCamPitchRef.current = 0.44;
+      camDistRef.current = 12.2;
+      targetCamDistRef.current = 12.2;
+      camCurrentLookRef.current.set(0.0, 1.05, -0.45);
       if (keyLightRef.current) {
-        keyLightRef.current.position.set(2.4, 3.8, 3.0);
-        keyLightRef.current.target.position.set(0, 0, 0);
+        keyLightRef.current.position.set(4.5, 9.8, 7.5);
+        keyLightRef.current.target.position.set(0, 0.5, 0);
+      }
+      // Preload the visible 3D Bouncy Ball on the Play Mat right when entering Home!
+      if (!ballLoadedRef.current && ballGroupRef.current) {
+        ballLoadedRef.current = true;
+        new GLTFLoader().load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
+          if (!ballGroupRef.current) return;
+          const obj = gltf.scene;
+          obj.traverse((n) => {
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          ballGroupRef.current.add(obj);
+        });
       }
     }
 
@@ -3455,9 +3672,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         cam.position.set(0, 0.72, 2.38);
         cam.lookAt(0, 0.44, 0);
       } else if (inRoom) {
-        cam.fov = 39;
-        cam.position.set(1.62, 1.42, 2.38);
-        cam.lookAt(-0.14, 0.54, -0.18);
+        cam.fov = 46;
+        cam.position.set(0.0, 5.8, 9.8);
+        cam.lookAt(0.0, 1.05, -0.45);
       } else {
         cam.fov = 46;
         cam.position.set(0.32, 2.65, 6.25);
@@ -3489,6 +3706,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         pos: [number, number, number],
         rotY = 0,
         interactTag?: HomeInteractKind,
+        scale = 1.0,
+        onLoaded?: (obj: THREE.Object3D) => void,
       ) => {
         loader.load(url, (gltf) => {
           if (cancelled) return;
@@ -3502,15 +3721,34 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           });
           obj.position.set(...pos);
           obj.rotation.y = rotY;
+          if (scale !== 1.0) obj.scale.setScalar(scale);
           target.add(obj);
+          onLoaded?.(obj);
         });
       };
 
-      loadPiece(roomGroup, roomCfg.roomModelUrl, [0, 0, 0], 0);
-      loadPiece(roomGroup, roomCfg.bedModelUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed');
-      loadPiece(roomGroup, roomCfg.rugModelUrl, [0.0, 0.002, 0.05], 0);
+      loadPiece(roomGroup, roomCfg.roomModelUrl, [0, 0, 0], 0, undefined, 1.0, (roomObj) => {
+        // Immediately apply active Wallpaper & Floor Style palette once the 14m×11m room loads!
+        const th = HOME_DECOR_THEMES.find((t) => t.id === homeDecorThemeId) ?? HOME_DECOR_THEMES[0];
+        const wCol = new THREE.Color(th.wallTint);
+        const wnCol = new THREE.Color(th.wainscotTint);
+        const fCol = new THREE.Color(th.floorTint);
+        roomObj.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          const nm = (m.name || '').toLowerCase();
+          const mat = m.material as THREE.MeshStandardMaterial;
+          if (!mat || !mat.isMeshStandardMaterial) return;
+          const mnm = (mat.name || '').toLowerCase();
+          if (nm.includes('wainscot') || mnm.includes('wainscot')) mat.color.copy(wnCol);
+          else if (nm.includes('wall') || mnm.includes('wall') || mnm.includes('plaster')) mat.color.copy(wCol);
+          else if (nm.includes('floor') || mnm.includes('floor') || nm.includes('plank')) mat.color.copy(fCol);
+        });
+      });
+      loadPiece(roomGroup, roomCfg.bedModelUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55);
+      loadPiece(roomGroup, roomCfg.rugModelUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
       if (bowlGroup) {
-        loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl');
+        loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25);
       }
     }
 
@@ -3853,7 +4091,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     });
   }, [collectedKey]);
 
-  // 3. Dynamically render player-placed 3D furniture inside the Home Sanctuary!
+  // 3. Render ALL Grand Home Sanctuary Furniture, Toys, Carved Dining Table & 3 Hearty 3D Meals!
   useEffect(() => {
     const furnGroup = furnGroupRef.current;
     if (!furnGroup) return;
@@ -3865,7 +4103,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     let cancelled = false;
     const loader = new GLTFLoader();
-    const placedIds = new Set(roomPlacements.map((p) => p.item_definition_id));
+    const placedIds = new Set([
+      ...HOME_ALWAYS_SHOWCASE_IDS,
+      ...roomPlacements.map((p) => p.item_definition_id),
+    ]);
 
     for (const itemId of placedIds) {
       if (itemId === 'item_woven_rug') continue;
@@ -3883,14 +4124,34 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         });
         obj.position.set(...spec.pos);
         obj.rotation.y = spec.rotY;
+        if (spec.scale && spec.scale !== 1.0) obj.scale.setScalar(spec.scale);
         furnGroup.add(obj);
 
         if (spec.isLamp) {
-          const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 2.4 : 0.0, 4.2, 1.5);
-          pt.position.set(spec.pos[0], 1.0, spec.pos[2]);
+          const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
+          pt.position.set(spec.pos[0], 1.45, spec.pos[2]);
           homeLampLightRef.current = pt;
           furnGroup.add(pt);
         }
+      });
+    }
+
+    // Load Carved Oak Dining Table + ALL 3 Hearty 3D Meals plated visibly on top!
+    for (const dm of HOME_DINING_MEALS) {
+      loader.load(dm.url, (gltf) => {
+        if (cancelled) return;
+        const obj = gltf.scene;
+        obj.userData.homeInteract = dm.interact;
+        obj.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        obj.position.set(...dm.pos);
+        obj.rotation.y = dm.rotY;
+        obj.scale.setScalar(dm.scale);
+        furnGroup.add(obj);
       });
     }
 
@@ -4289,8 +4550,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const itemsHolder = trophyItemsHolderRef.current;
     if (!shelfGroup || !itemsHolder) return;
 
-    const hasShelfPlaced = roomPlacements.some((p) => p.item_definition_id === 'item_trophy_shelf');
-    const shouldShow = inRoom && (trophyItemIds.length > 0 || hasShelfPlaced);
+    const shouldShow = inRoom;
     shelfGroup.visible = shouldShow;
     if (!shouldShow) return;
 
@@ -4386,12 +4646,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     bs.active = true;
     bs.carried = false;
     bs.settleTimer = 0;
-    bs.squash = 0.20;
-    bs.pos.set(0.22, 0.56, 0.78);
-    const targetX = (Math.random() - 0.45) * 1.15;
-    const targetZ = -0.35 + Math.random() * 0.55;
-    bs.vel.set((targetX - bs.pos.x) * 1.45, 2.35, (targetZ - bs.pos.z) * 1.45);
-    homeMoveSpeedRef.current = 0.25;
+    bs.squash = 0.22;
+    bs.pos.set(posRef.current.x + 0.35, 0.72, posRef.current.z + 0.55);
+    const targetX = (Math.random() - 0.5) * 6.8;
+    const targetZ = (Math.random() - 0.5) * 5.2;
+    bs.vel.set((targetX - bs.pos.x) * 1.15, 3.15, (targetZ - bs.pos.z) * 1.15);
+    homeMoveSpeedRef.current = 0.45;
     phaseRef.current = 'chase_ball';
     phaseTimerRef.current = 0;
     pikuSfx.ballToss();
@@ -4434,11 +4694,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     };
   }, [activeFoodAssetUrl, mode, destinationId]);
 
-  // 12. Apply swappable Home Wallpaper & Floor Style palette to the Home Sanctuary room!
+  // 12. Apply swappable Home Wallpaper, Wainscoting & Floor Style palette to the Grand 14m×11m Home Sanctuary!
   useEffect(() => {
     if (mode !== 'companion' || destinationId !== 'home' || !roomGroupRef.current) return;
     const theme = HOME_DECOR_THEMES.find((t) => t.id === homeDecorThemeId) ?? HOME_DECOR_THEMES[0];
     const wallColor = new THREE.Color(theme.wallTint);
+    const wainscotColor = new THREE.Color(theme.wainscotTint);
     const floorColor = new THREE.Color(theme.floorTint);
     const applyTint = () => {
       if (!roomGroupRef.current) return;
@@ -4448,16 +4709,23 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         const nm = (mesh.name || '').toLowerCase();
         const mat = mesh.material as THREE.MeshStandardMaterial;
         if (!mat || !mat.isMeshStandardMaterial) return;
-        if (nm.includes('wall') || nm.includes('wainscot') || nm.includes('plaster')) {
+        const mnm = (mat.name || '').toLowerCase();
+        if (nm.includes('wainscot') || mnm.includes('wainscot')) {
+          mat.color.copy(wainscotColor);
+        } else if (nm.includes('wall') || mnm.includes('wall') || mnm.includes('plaster')) {
           mat.color.copy(wallColor);
-        } else if (nm.includes('floor') || nm.includes('plank')) {
+        } else if (nm.includes('floor') || mnm.includes('floor') || nm.includes('plank')) {
           mat.color.copy(floorColor);
         }
       });
     };
     applyTint();
-    const timer = window.setTimeout(applyTint, 450);
-    return () => window.clearTimeout(timer);
+    const t1 = window.setTimeout(applyTint, 350);
+    const t2 = window.setTimeout(applyTint, 1100);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [homeDecorThemeId, mode, destinationId, speciesSlug]);
 
   return (

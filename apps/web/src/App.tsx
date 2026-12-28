@@ -1404,21 +1404,19 @@ export function App() {
                     ✦ {worldFoundPickups.length}/{worldTotalPickups} Found · 🪙 {starCoins}
                   </span>
                 )}
-                {activeStageDest !== 'home' && (
-                  <button
-                    className="stage-glass-btn"
-                    title="Switch Camera Angle & Re-center"
-                    onClick={() => {
-                      const next: ExploreCameraPreset =
-                        cameraPreset === 'explorer' ? 'closeup' : cameraPreset === 'closeup' ? 'scenic' : 'explorer';
-                      setCameraPreset(next);
-                      setCameraPresetKey((k) => k + 1);
-                    }}
-                  >
-                    <span>🎥</span>
-                    <span>{cameraPreset === 'explorer' ? 'Cam' : cameraPreset === 'closeup' ? 'Close' : 'Wide'}</span>
-                  </button>
-                )}
+                <button
+                  className="stage-glass-btn"
+                  title="Switch Camera Angle & Re-center (Drag to Orbit/Tilt · Scroll/Pinch to Zoom)"
+                  onClick={() => {
+                    const next: ExploreCameraPreset =
+                      cameraPreset === 'scenic' ? 'explorer' : cameraPreset === 'explorer' ? 'closeup' : 'scenic';
+                    setCameraPreset(next);
+                    setCameraPresetKey((k) => k + 1);
+                  }}
+                >
+                  <span>🎥</span>
+                  <span>{cameraPreset === 'scenic' ? 'Wide' : cameraPreset === 'explorer' ? 'Follow' : 'Close'}</span>
+                </button>
                 {isExploring && (
                   <button
                     className="stage-glass-btn dark"
@@ -1444,24 +1442,22 @@ export function App() {
                     ✦ {worldFoundPickups.length}/{worldTotalPickups} Found · 🪙 {starCoins}
                   </span>
                 )}
-                {activeStageDest !== 'home' && (
-                  <button
-                    className="stage-glass-btn"
-                    title="Switch Camera Angle & Re-center (Drag to Orbit/Tilt · Scroll/Pinch to Zoom)"
-                    onClick={() => {
-                      const next: ExploreCameraPreset =
-                        cameraPreset === 'explorer' ? 'closeup' : cameraPreset === 'closeup' ? 'scenic' : 'explorer';
-                      setCameraPreset(next);
-                      setCameraPresetKey((k) => k + 1);
-                      showNotice(
-                        `🎥 Camera: ${next === 'explorer' ? 'Explorer' : next === 'closeup' ? 'Close-Up' : 'Scenic Wide'} (drag to orbit/tilt, scroll/pinch to zoom)`,
-                      );
-                    }}
-                  >
-                    <span>🎥</span>
-                    <span>{cameraPreset === 'explorer' ? 'Cam' : cameraPreset === 'closeup' ? 'Close' : 'Wide'}</span>
-                  </button>
-                )}
+                <button
+                  className="stage-glass-btn"
+                  title="Switch Camera Angle & Re-center (Drag to Orbit/Tilt · Scroll/Pinch to Zoom)"
+                  onClick={() => {
+                    const next: ExploreCameraPreset =
+                      cameraPreset === 'scenic' ? 'explorer' : cameraPreset === 'explorer' ? 'closeup' : 'scenic';
+                    setCameraPreset(next);
+                    setCameraPresetKey((k) => k + 1);
+                    showNotice(
+                      `🎥 Camera: ${next === 'scenic' ? 'Wide Room' : next === 'explorer' ? 'Follow' : 'Close-Up'} (drag to orbit/tilt, scroll/pinch to zoom)`,
+                    );
+                  }}
+                >
+                  <span>🎥</span>
+                  <span>{cameraPreset === 'scenic' ? 'Wide' : cameraPreset === 'explorer' ? 'Follow' : 'Close'}</span>
+                </button>
               </>
             )}
           </div>
@@ -1513,6 +1509,7 @@ export function App() {
             </button>
           )}
 
+          <div className="stage-viewport-wrap">
           <ThreeStage
             mode="companion"
             speciesSlug={selectedSpecies}
@@ -1604,6 +1601,24 @@ export function App() {
                 showNotice('🚪 Opened your Cottage Wardrobe & Closet!');
               } else if (kind === 'clock') {
                 showNotice('🕰️ Ding-dong! The pendulum cottage clock chimed softly.');
+              } else if (kind === 'meal_pancake') {
+                setActiveFoodAssetUrl('/models/PIKU_FOOD_PANCAKE_STACK_V01.glb');
+                setSpeechOverride('Mmm!! Warm Honey Pancake Stack!!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
+                showNotice(`🥞 Serving Honey Pancake Stack for ${companion.profile.name}!`);
+              } else if (kind === 'meal_ramen') {
+                setActiveFoodAssetUrl('/models/PIKU_FOOD_RAMEN_BOWL_V01.glb');
+                setSpeechOverride('Slurp~ Steaming Golden Broth Ramen!!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
+                showNotice(`🍜 Serving Golden Broth Ramen for ${companion.profile.name}!`);
+              } else if (kind === 'meal_pie' || kind === 'dining_table') {
+                setActiveFoodAssetUrl('/models/PIKU_FOOD_BERRY_PIE_V01.glb');
+                setSpeechOverride('Ooh!! Sweet Meadow Lattice Berry Pie!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
+                showNotice(`🥧 Serving Meadow Lattice Berry Pie for ${companion.profile.name}!`);
               }
             }}
             onManualMove={() => setAutoExplore(false)}
@@ -1729,25 +1744,24 @@ export function App() {
             />
           )}
 
-          {/* Smooth 360° Round Analog Joystick & Smart Context Interact Controls while Exploring */}
-          {activeStageDest !== 'home' && (
-            <>
-              <div className="explore-joystick-slot">
-                <VirtualJoystick
-                  size={stageFullscreen ? 116 : 104}
-                  knobSize={stageFullscreen ? 48 : 42}
-                  rotatedLandscape={mobileLandscapeFallback}
-                  ariaLabel="Move companion"
-                  onChange={(v) => {
-                    if (Math.abs(v.x) > 0.05 || Math.abs(v.y) > 0.05) {
-                      setAutoExplore(false);
-                    }
-                    setDpadVec(v);
-                  }}
-                />
-              </div>
+          {/* Smooth 360° Round Analog Joystick in BOTH Grand 3D Home Sanctuary & Explore Open Worlds! */}
+          <div className="explore-joystick-slot">
+            <VirtualJoystick
+              size={stageFullscreen ? 116 : 96}
+              knobSize={stageFullscreen ? 48 : 38}
+              rotatedLandscape={mobileLandscapeFallback}
+              ariaLabel="Move companion"
+              onChange={(v) => {
+                if (activeStageDest !== 'home' && (Math.abs(v.x) > 0.05 || Math.abs(v.y) > 0.05)) {
+                  setAutoExplore(false);
+                }
+                setDpadVec(v);
+              }}
+            />
+          </div>
 
-              <div className="explore-actions-right">
+          {activeStageDest !== 'home' && (
+            <div className="explore-actions-right">
                 {companion.activeAdventure && (
                   <button
                     type="button"
@@ -1766,9 +1780,9 @@ export function App() {
                   <span>{nearbyTarget.emoji}</span>
                   <span>{nearbyTarget.label}</span>
                 </button>
-              </div>
-            </>
+            </div>
           )}
+          </div>
 
           <div className="anim-bar">
             {activeStageDest === 'home' && (
@@ -1930,47 +1944,104 @@ export function App() {
                   </button>
                 </div>
 
-                {/* Quick Home Pantry — Feed Bought 3D Snacks or Toss Bouncy Ball! */}
-                {(ownedSnacks.length > 0 || activeStageDest === 'home') && (
-                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {activeStageDest === 'home' && (
+                {/* Quick Home Feast Table & Toys + Instant Wallpaper/Floor Style Swatches! */}
+                {activeStageDest === 'home' && (
+                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                       <button
                         className="btn-mist"
-                        style={{ padding: '7px 12px', fontSize: 12 }}
+                        style={{ padding: '7px 11px', fontSize: 12 }}
                         disabled={busy}
                         onClick={() => void handleTossBall()}
                       >
-                        🏐 Toss Bouncy Ball
+                        🏐 Toss Ball
                       </button>
-                    )}
-                    {ownedSnacks.map((sn: any) => {
-                      const def = inventory.catalogue?.[sn.item_definition_id];
-                      const icon =
-                        sn.item_definition_id === 'food_starlight_cupcake'
-                          ? '🧁'
-                          : sn.item_definition_id === 'food_frosted_donut'
-                            ? '🍩'
-                            : sn.item_definition_id === 'food_berry_smoothie'
-                              ? '🥤'
-                              : sn.item_definition_id === 'food_pancake_stack'
-                                ? '🥞'
-                                : sn.item_definition_id === 'food_ramen_bowl'
-                                  ? '🍜'
-                                  : sn.item_definition_id === 'food_berry_pie'
-                                    ? '🥧'
-                                    : '🍎';
-                      return (
+                      <button
+                        className="btn-mist"
+                        style={{ padding: '7px 11px', fontSize: 12 }}
+                        disabled={busy}
+                        onClick={() => void handleFeedSnack(undefined, 'Honey Pancake Stack', 'PIKU_FOOD_PANCAKE_STACK_V01')}
+                      >
+                        🥞 Pancakes
+                      </button>
+                      <button
+                        className="btn-mist"
+                        style={{ padding: '7px 11px', fontSize: 12 }}
+                        disabled={busy}
+                        onClick={() => void handleFeedSnack(undefined, 'Golden Broth Ramen', 'PIKU_FOOD_RAMEN_BOWL_V01')}
+                      >
+                        🍜 Ramen
+                      </button>
+                      <button
+                        className="btn-mist"
+                        style={{ padding: '7px 11px', fontSize: 12 }}
+                        disabled={busy}
+                        onClick={() => void handleFeedSnack(undefined, 'Meadow Berry Pie', 'PIKU_FOOD_BERRY_PIE_V01')}
+                      >
+                        🥧 Berry Pie
+                      </button>
+                      {ownedSnacks.map((sn: any) => {
+                        const def = inventory.catalogue?.[sn.item_definition_id];
+                        const icon =
+                          sn.item_definition_id === 'food_starlight_cupcake'
+                            ? '🧁'
+                            : sn.item_definition_id === 'food_frosted_donut'
+                              ? '🍩'
+                              : sn.item_definition_id === 'food_berry_smoothie'
+                                ? '🥤'
+                                : sn.item_definition_id === 'food_pancake_stack'
+                                  ? '🥞'
+                                  : sn.item_definition_id === 'food_ramen_bowl'
+                                    ? '🍜'
+                                    : sn.item_definition_id === 'food_berry_pie'
+                                      ? '🥧'
+                                      : '🍎';
+                        return (
+                          <button
+                            key={sn.instance_id}
+                            className="btn-mist"
+                            style={{ padding: '7px 11px', fontSize: 12 }}
+                            disabled={busy}
+                            onClick={() => void handleFeedSnack(sn.instance_id, def?.name, def?.assetId)}
+                          >
+                            {icon} {def?.name ?? 'Treat'} (×{sn.quantity})
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                        🎨 Room Style:
+                      </span>
+                      {HOME_DECOR_THEMES.map((th) => (
                         <button
-                          key={sn.instance_id}
-                          className="btn-mist"
-                          style={{ padding: '7px 12px', fontSize: 12 }}
-                          disabled={busy}
-                          onClick={() => void handleFeedSnack(sn.instance_id, def?.name, def?.assetId)}
-                        >
-                          {icon} Feed {def?.name ?? 'Treat'} (×{sn.quantity})
-                        </button>
-                      );
-                    })}
+                          key={th.id}
+                          type="button"
+                          title={`Room Style: ${th.label}`}
+                          onClick={() => {
+                            setHomeDecorThemeId(th.id);
+                            try {
+                              localStorage.setItem('piku_home_decor_theme_v1', th.id);
+                            } catch {
+                              // ignore
+                            }
+                            pikuSfx.tap();
+                            showNotice(`🎨 Room Style: ${th.label}`);
+                          }}
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: '50%',
+                            background: th.swatch,
+                            border: homeDecorThemeId === th.id ? '2.5px solid #111114' : '1.5px solid rgba(0,0,0,0.16)',
+                            cursor: 'pointer',
+                            transform: homeDecorThemeId === th.id ? 'scale(1.14)' : 'scale(1)',
+                            transition: 'transform 0.14s ease',
+                          }}
+                        />
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

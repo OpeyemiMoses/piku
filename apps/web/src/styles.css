@@ -761,7 +761,7 @@ select {
 
 .explore-actions-right {
   position: absolute;
-  bottom: 72px;
+  bottom: 14px;
   right: 16px;
   z-index: 14;
   display: flex;
@@ -771,7 +771,7 @@ select {
 }
 
 .stage-card.fullscreen .explore-actions-right {
-  bottom: 26px;
+  bottom: 24px;
   right: 24px;
 }
 
@@ -1556,16 +1556,27 @@ select {
 }
 
 /* ==================== SMOOTH 360° ROUND ANALOG VIRTUAL JOYSTICK ==================== */
+.stage-viewport-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.stage-card.fullscreen .stage-viewport-wrap {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
 .explore-joystick-slot {
   position: absolute;
-  left: 16px;
-  bottom: 72px;
+  left: 14px;
+  bottom: 14px;
   z-index: 14;
 }
 
 .stage-card.fullscreen .explore-joystick-slot {
   left: 24px;
-  bottom: 26px;
+  bottom: 24px;
 }
 
 .virtual-joystick {
@@ -1642,8 +1653,8 @@ select {
 
 @media (max-width: 640px) {
   .explore-joystick-slot {
-    left: 14px;
-    bottom: 74px;
+    left: 12px;
+    bottom: 12px;
   }
   .stage-card.fullscreen .explore-joystick-slot {
     left: 22px;

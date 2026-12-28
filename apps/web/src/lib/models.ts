@@ -25,17 +25,18 @@ export interface HomeDecorTheme {
   id: string;
   label: string;
   wallTint: string;
+  wainscotTint: string;
   floorTint: string;
   swatch: string;
 }
 
 export const HOME_DECOR_THEMES: HomeDecorTheme[] = [
-  { id: 'default', label: 'Original Species', wallTint: '#FFFFFF', floorTint: '#FFFFFF', swatch: 'linear-gradient(135deg,#F8EFE2,#D4AE80)' },
-  { id: 'meadow_sage', label: 'Meadow Sage', wallTint: '#DCF0DD', floorTint: '#DFC5A0', swatch: 'linear-gradient(135deg,#CDE8CE,#B98D5C)' },
-  { id: 'starlight_lilac', label: 'Starlight Lilac', wallTint: '#E8E0FA', floorTint: '#E9DCCB', swatch: 'linear-gradient(135deg,#DDD0F8,#C9B4A2)' },
-  { id: 'sunset_peach', label: 'Sunset Peach', wallTint: '#FDE4D4', floorTint: '#D8A484', swatch: 'linear-gradient(135deg,#FBD3BA,#BA7954)' },
-  { id: 'sky_cloud', label: 'Sky Blue Birch', wallTint: '#D8EEFF', floorTint: '#F0E3CC', swatch: 'linear-gradient(135deg,#C4E4FF,#DFC89E)' },
-  { id: 'cozy_cocoa', label: 'Cozy Cocoa', wallTint: '#EFE0CE', floorTint: '#B48864', swatch: 'linear-gradient(135deg,#E6D0B8,#8F6240)' },
+  { id: 'default', label: 'Original Species', wallTint: '#FFFFFF', wainscotTint: '#FFFFFF', floorTint: '#FFFFFF', swatch: 'linear-gradient(135deg,#F8EFE2,#D4AE80)' },
+  { id: 'meadow_sage', label: 'Meadow Sage', wallTint: '#C8EAC7', wainscotTint: '#72A97A', floorTint: '#DFC29A', swatch: 'linear-gradient(135deg,#B8E3B7,#6EA577)' },
+  { id: 'starlight_lilac', label: 'Starlight Lilac', wallTint: '#DDD0FC', wainscotTint: '#9B7CD8', floorTint: '#DDD2EE', swatch: 'linear-gradient(135deg,#D5C4FB,#9574D4)' },
+  { id: 'sunset_peach', label: 'Sunset Peach', wallTint: '#FCD0B4', wainscotTint: '#D87E66', floorTint: '#DB9D78', swatch: 'linear-gradient(135deg,#FBC4A2,#D3775F)' },
+  { id: 'sky_cloud', label: 'Sky Blue Birch', wallTint: '#BEE4FF', wainscotTint: '#65A4D4', floorTint: '#F2E2C4', swatch: 'linear-gradient(135deg,#B2DEFF,#5E9ECE)' },
+  { id: 'cozy_cocoa', label: 'Cozy Cocoa', wallTint: '#E8CEB2', wainscotTint: '#8C6046', floorTint: '#9C6D4B', swatch: 'linear-gradient(135deg,#E2C4A4,#83563C)' },
 ];
 
 export interface HomeRoomConfig {

@@ -506,20 +506,20 @@ def build_wall_clock():
     add_bevel(fr, 0.012, 2)
     finish_mesh(fr, mat_wood, 2.2)
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.165, depth=0.016, location=(0, -0.032, 0), rotation=(math.pi * 0.5, 0, 0))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=0.165, depth=0.018, location=(0, -0.038, 0), rotation=(math.pi * 0.5, 0, 0))
     finish_mesh(bpy.context.active_object, mat_face, 2.5)
 
-    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=12, major_radius=0.172, minor_radius=0.012, location=(0, -0.036, 0), rotation=(math.pi * 0.5, 0, 0))
+    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=12, major_radius=0.172, minor_radius=0.014, location=(0, -0.042, 0), rotation=(math.pi * 0.5, 0, 0))
     finish_mesh(bpy.context.active_object, mat_brass, 3.0)
 
     # Hour dots + clock hands (10:10 happy smile!)
     for i in range(12):
         a = i * (2 * math.pi / 12)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=0.010 if i % 3 == 0 else 0.006, location=(math.cos(a) * 0.132, -0.044, math.sin(a) * 0.132))
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=0.011 if i % 3 == 0 else 0.007, location=(math.cos(a) * 0.132, -0.049, math.sin(a) * 0.132))
         finish_mesh(bpy.context.active_object, mat_brass, 4.0)
-    add_box("HourHand", (0.014, 0.008, 0.085), (-0.026, -0.046, 0.024), mat_hand, 0.002, rot=(0, -0.88, 0))
-    add_box("MinHand", (0.012, 0.008, 0.115), (0.034, -0.049, 0.036), mat_hand, 0.002, rot=(0, 0.72, 0))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.014, location=(0, -0.050, 0))
+    add_box("HourHand", (0.015, 0.009, 0.088), (-0.026, -0.052, 0.024), mat_hand, 0.002, rot=(0, -0.88, 0))
+    add_box("MinHand", (0.013, 0.009, 0.118), (0.034, -0.055, 0.036), mat_hand, 0.002, rot=(0, 0.72, 0))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.015, location=(0, -0.056, 0))
     finish_mesh(bpy.context.active_object, mat_brass, 4.0)
 
     # Cute hanging brass pendulum underneath
