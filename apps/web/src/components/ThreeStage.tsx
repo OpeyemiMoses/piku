@@ -115,8 +115,8 @@ interface ThreeStageProps {
 
 const BED_POS = new THREE.Vector3(-4.4, 0.0, -3.4);
 const BOWL_REST_POS = new THREE.Vector3(2.35, 0.01, 1.85);
-const BOWL_STAND_POS = new THREE.Vector3(1.72, 0.0, 1.85);
-const DINING_EAT_POS = new THREE.Vector3(2.25, 0.0, 2.65);
+const BOWL_STAND_POS = new THREE.Vector3(1.52, 0.0, 1.85);
+const DINING_EAT_POS = new THREE.Vector3(2.95, 0.0, 3.05);
 const CENTER_POS = new THREE.Vector3(0.0, 0.0, 0.4);
 const BALL_HOME_REST_POS = new THREE.Vector3(-1.65, 0.175, 2.25);
 const EXPLORE_WALK_LIMIT = 100.0;
@@ -2239,7 +2239,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const dx = target.x - posRef.current.x;
           const dz = target.z - posRef.current.z;
           const dist = Math.hypot(dx, dz);
-          if (dist < 0.14) {
+          if (dist < 0.22) {
             posRef.current.x = target.x;
             posRef.current.z = target.z;
             phaseRef.current = arrivePhase;
