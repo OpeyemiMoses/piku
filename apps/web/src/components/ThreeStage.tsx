@@ -2732,15 +2732,15 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const eatingSpecific = hasSpecificMeal && phase === 'eating_bowl';
           bowlFoodGroupRef.current.visible = eatingSpecific;
           if (eatingSpecific) {
-            const eatingScale = Math.max(0.28, 1.0 - Math.max(0, phaseTimerRef.current - 1.2) / 6.2);
+            const eatingScale = Math.max(0.45, 1.0 - Math.max(0, phaseTimerRef.current - 1.5) / 8.5);
             const facing = holder.rotation.y;
             bowlFoodGroupRef.current.position.set(
-              holder.position.x + Math.sin(facing) * 0.29,
-              holder.position.y + 0.37 + Math.sin(t * 7.0) * 0.015,
-              holder.position.z + Math.cos(facing) * 0.29,
+              holder.position.x + Math.sin(facing) * 0.34,
+              holder.position.y + 0.35 + Math.sin(t * 7.0) * 0.016,
+              holder.position.z + Math.cos(facing) * 0.34,
             );
             bowlFoodGroupRef.current.rotation.y = facing;
-            bowlFoodGroupRef.current.scale.setScalar(eatingScale * 1.45);
+            bowlFoodGroupRef.current.scale.setScalar(eatingScale);
           }
         }
 
@@ -4747,24 +4747,22 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   // 11. Load individual 3D Meal/Treat Prop when feeding a specific dish (null = default Berry Bowl!)
   useEffect(() => {
     if (mode !== 'companion' || destinationId !== 'home' || !bowlFoodGroupRef.current) return;
+    const group = bowlFoodGroupRef.current;
     if (!activeFoodAssetUrl) {
       loadedBowlFoodUrlRef.current = '';
-      while (bowlFoodGroupRef.current.children.length > 0) {
-        bowlFoodGroupRef.current.remove(bowlFoodGroupRef.current.children[0]);
+      while (group.children.length > 0) {
+        group.remove(group.children[0]);
       }
       return;
     }
     const targetUrl = activeFoodAssetUrl;
-    if (loadedBowlFoodUrlRef.current === targetUrl) return;
-    loadedBowlFoodUrlRef.current = targetUrl;
+    if (loadedBowlFoodUrlRef.current === targetUrl && group.children.length > 0) return;
 
     let cancelled = false;
-    const group = bowlFoodGroupRef.current;
-    while (group.children.length > 0) group.remove(group.children[0]);
-
     const loader = new GLTFLoader();
     loader.load(targetUrl, (gltf) => {
-      if (cancelled) return;
+      if (cancelled || !bowlFoodGroupRef.current) return;
+      while (group.children.length > 0) group.remove(group.children[0]);
       const food = gltf.scene;
       food.traverse((n) => {
         if ((n as THREE.Mesh).isMesh) {
@@ -4777,10 +4775,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       const ctr = new THREE.Vector3();
       box.getSize(sz);
       box.getCenter(ctr);
-      const s = 0.22 / Math.max(sz.x, sz.y, sz.z, 0.001);
+      const s = 0.32 / Math.max(sz.x, sz.y, sz.z, 0.001);
       food.scale.setScalar(s);
       food.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
       group.add(food);
+      loadedBowlFoodUrlRef.current = targetUrl;
     });
 
     return () => {
