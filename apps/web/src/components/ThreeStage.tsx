@@ -35,6 +35,7 @@ export type HomeInteractKind =
   | 'bookshelf'
   | 'wardrobe'
   | 'clock'
+  | 'hero_prop'
   | 'dining_table'
   | 'meal_pancake'
   | 'meal_ramen'
@@ -114,9 +115,9 @@ interface ThreeStageProps {
 }
 
 const BED_POS = new THREE.Vector3(-4.4, 0.0, -3.4);
-const BOWL_REST_POS = new THREE.Vector3(2.35, 0.01, 1.85);
-const BOWL_STAND_POS = new THREE.Vector3(1.52, 0.0, 1.85);
-const DINING_EAT_POS = new THREE.Vector3(2.95, 0.0, 3.05);
+const BOWL_REST_POS = new THREE.Vector3(1.45, 0.01, 2.85);
+const BOWL_STAND_POS = new THREE.Vector3(1.45, 0.0, 2.05);
+const DINING_EAT_POS = new THREE.Vector3(3.45, 0.0, 2.95);
 const CENTER_POS = new THREE.Vector3(0.0, 0.0, 0.4);
 const BALL_HOME_REST_POS = new THREE.Vector3(-1.65, 0.175, 2.25);
 const EXPLORE_WALK_LIMIT = 100.0;
@@ -126,19 +127,131 @@ const HOME_Z_MAX = 4.65;
 
 const HOME_COLLIDERS: Array<WorldColliderSpec & { tag?: string }> = [
   { tag: 'bed', kind: 'circle', cx: -4.4, cz: -3.4, r: 0.98 }, // Pet Bed
-  { tag: 'lamp', kind: 'circle', cx: -5.9, cz: -4.4, r: 0.48 }, // Warm Lamp
-  { tag: 'wardrobe', kind: 'box', cx: -6.05, cz: -0.4, hx: 0.68, hz: 0.92, yaw: 0 }, // Cottage Wardrobe
-  { tag: 'bookshelf', kind: 'box', cx: 0.0, cz: -4.85, hx: 0.88, hz: 0.52, yaw: 0 }, // Storybook Bookshelf
-  { tag: 'armchair', kind: 'circle', cx: 1.95, cz: -3.15, r: 0.78 }, // Cozy Reading Armchair
+  { tag: 'lamp', kind: 'circle', cx: -5.85, cz: -4.35, r: 0.48 }, // Species Lamp
+  { tag: 'wardrobe', kind: 'box', cx: -5.95, cz: -0.4, hx: 0.68, hz: 0.92, yaw: 0 }, // Species Wardrobe
+  { tag: 'bookshelf', kind: 'box', cx: 0.0, cz: -4.85, hx: 0.88, hz: 0.52, yaw: 0 }, // Species Bookcase
+  { tag: 'armchair', kind: 'circle', cx: 1.95, cz: -3.15, r: 0.78 }, // Species Seat
   { tag: 'trophy_shelf', kind: 'box', cx: 3.75, cz: -4.45, hx: 0.95, hz: 0.58, yaw: -0.28 }, // Trophy Shelf
-  { tag: 'fern', kind: 'circle', cx: 5.85, cz: -4.45, r: 0.54 }, // Potted Fern
-  { tag: 'dining_table', kind: 'box', cx: 3.85, cz: 1.45, hx: 1.45, hz: 1.04, yaw: 0 }, // Carved Oak Dining Table
-  { tag: 'bowl', kind: 'circle', cx: 2.35, cz: 1.85, r: 0.34 }, // Berry Feed Bowl
+  { tag: 'hero_prop', kind: 'circle', cx: 5.35, cz: -2.45, r: 0.78 }, // Species Hero Centerpiece
+  { tag: 'fern', kind: 'circle', cx: 5.85, cz: -4.45, r: 0.52 }, // Potted Fern
+  { tag: 'dining_table', kind: 'box', cx: 3.85, cz: 1.45, hx: 1.42, hz: 1.00, yaw: 0 }, // Species Dining Table
+  { tag: 'bowl', kind: 'circle', cx: 1.45, cz: 2.85, r: 0.34 }, // Berry Feed Bowl
   { tag: 'cushion', kind: 'circle', cx: -1.85, cz: -2.55, r: 0.54 }, // Floor Cushion
   { tag: 'teddy', kind: 'circle', cx: -3.35, cz: 1.95, r: 0.46 }, // Plush Teddy
   { tag: 'bubble_wand', kind: 'circle', cx: -2.45, cz: 2.75, r: 0.34 }, // Bubble Wand
   { tag: 'drum', kind: 'circle', cx: -3.85, cz: 3.15, r: 0.52 }, // Wooden Drum
 ];
+
+function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: string): boolean {
+  if (x < -HOME_X_LIMIT || x > HOME_X_LIMIT || z < HOME_Z_MIN || z > HOME_Z_MAX) return true;
+  const tmp = new THREE.Vector3(x, 0, z);
+  for (const col of HOME_COLLIDERS) {
+    if (exemptTag && col.tag === exemptTag) continue;
+    const beforeX = tmp.x;
+    const beforeZ = tmp.z;
+    if (pushOutOfCollider(tmp, col, radius)) {
+      if (Math.hypot(tmp.x - beforeX, tmp.z - beforeZ) > 0.002) return true;
+    }
+  }
+  return false;
+}
+
+// Fast 2D BFS grid pathfinder across the 14m x 11m Home floor (0.45m cell size) so the pet NEVER circles furniture!
+function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: string): THREE.Vector3[] {
+  const step = 0.45;
+  const minX = -6.0;
+  const minZ = -4.6;
+  const cols = Math.ceil((HOME_X_LIMIT * 2) / step) + 1;
+  const rows = Math.ceil((HOME_Z_MAX - HOME_Z_MIN) / step) + 1;
+  const toCell = (x: number, z: number): [number, number] => [
+    Math.max(0, Math.min(cols - 1, Math.round((x - minX) / step))),
+    Math.max(0, Math.min(rows - 1, Math.round((z - minZ) / step))),
+  ];
+  const toWorld = (cx: number, cz: number) => new THREE.Vector3(minX + cx * step, 0, minZ + cz * step);
+
+  // Quick check: if straight line is 100% clear, go straight!
+  const straightDist = Math.hypot(goal.x - start.x, goal.z - start.z);
+  const samples = Math.max(2, Math.ceil(straightDist / 0.25));
+  let straightClear = true;
+  for (let i = 1; i < samples; i++) {
+    const u = i / samples;
+    if (isHomePointBlocked(start.x + (goal.x - start.x) * u, start.z + (goal.z - start.z) * u, 0.36, exemptTag)) {
+      straightClear = false;
+      break;
+    }
+  }
+  if (straightClear) return [goal.clone()];
+
+  const [sx, sz] = toCell(start.x, start.z);
+  const [gx, gz] = toCell(goal.x, goal.z);
+  const total = cols * rows;
+  const visited = new Uint8Array(total);
+  const parent = new Int32Array(total).fill(-1);
+  const qx = new Int16Array(total);
+  const qz = new Int16Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const sIdx = sz * cols + sx;
+  visited[sIdx] = 1;
+  qx[tail] = sx;
+  qz[tail] = sz;
+  tail++;
+
+  const dirs = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+    [1, 1], [1, -1], [-1, 1], [-1, -1],
+  ];
+
+  let foundIdx = -1;
+  let bestFallbackIdx = sIdx;
+  let bestFallbackDist = Math.hypot(gx - sx, gz - sz);
+
+  while (head < tail) {
+    const cx = qx[head];
+    const cz = qz[head];
+    head++;
+    const cIdx = cz * cols + cx;
+    if (cx === gx && cz === gz) {
+      foundIdx = cIdx;
+      break;
+    }
+    for (const [dx, dz] of dirs) {
+      const nx = cx + dx;
+      const nz = cz + dz;
+      if (nx < 0 || nx >= cols || nz < 0 || nz >= rows) continue;
+      const nIdx = nz * cols + nx;
+      if (visited[nIdx]) continue;
+      const isGoalCell = nx === gx && nz === gz;
+      const wp = toWorld(nx, nz);
+      if (!isGoalCell && isHomePointBlocked(wp.x, wp.z, 0.38, exemptTag)) continue;
+      visited[nIdx] = 1;
+      parent[nIdx] = cIdx;
+      qx[tail] = nx;
+      qz[tail] = nz;
+      tail++;
+      const gd = Math.hypot(gx - nx, gz - nz);
+      if (gd < bestFallbackDist) {
+        bestFallbackDist = gd;
+        bestFallbackIdx = nIdx;
+      }
+    }
+  }
+
+  const endIdx = foundIdx !== -1 ? foundIdx : bestFallbackIdx;
+  const rev: THREE.Vector3[] = [];
+  let cur = endIdx;
+  while (cur !== -1 && cur !== sIdx) {
+    const cx = cur % cols;
+    const cz = Math.floor(cur / cols);
+    rev.push(toWorld(cx, cz));
+    cur = parent[cur];
+  }
+  rev.reverse();
+  if (rev.length > 0) rev[rev.length - 1] = goal.clone();
+  else rev.push(goal.clone());
+  return rev;
+}
 
 function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: string): boolean {
   let hit = false;
@@ -155,16 +268,13 @@ function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: s
   return hit;
 }
 
+// Shared decorative toys & accents (each species loads its own bespoke FurnSeat, FurnTable, FurnWardrobe, FurnBookshelf, FurnLamp & FurnHero!)
 const HOME_ALWAYS_SHOWCASE_IDS = [
-  'item_warm_lamp',
   'item_potted_fern',
   'item_floor_cushion',
   'toy_plush_teddy',
   'toy_bubble_wand',
   'toy_wooden_drum',
-  'item_cozy_armchair',
-  'item_bookshelf',
-  'item_wardrobe',
   'item_wall_clock',
 ];
 
@@ -176,14 +286,6 @@ const HOME_DINING_MEALS: Array<{
   scale: number;
   interact: HomeInteractKind;
 }> = [
-  {
-    id: 'dining_table',
-    url: '/models/PIKU_FURN_DINING_TABLE_V01.glb',
-    pos: [3.85, 0.0, 1.45],
-    rotY: 0.0,
-    scale: 1.18,
-    interact: 'dining_table',
-  },
   {
     id: 'meal_pancake',
     url: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
@@ -882,6 +984,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     settleTimer: 0,
   });
   const homeSpotTargetRef = useRef(CENTER_POS.clone());
+  const homePathQueueRef = useRef<THREE.Vector3[]>([]);
+  const homePathKeyRef = useRef<string>('');
   const homeMoveSpeedRef = useRef(0);
   const homeLampLightRef = useRef<THREE.PointLight | null>(null);
   const homeLampOnRef = useRef(true);
@@ -1856,9 +1960,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     pikuSfx.sparkle();
                     spawnVfx('sparkle', new THREE.Vector3(0.0, 2.55, -5.05), 7);
                     onHomeObjectTapRef.current?.('clock');
+                  } else if (furnKind === 'hero_prop') {
+                    pikuSfx.sparkle();
+                    spawnVfx('sparkle', new THREE.Vector3(5.35, 1.15, -2.45), 10);
+                    homeSpotTargetRef.current.set(4.15, 0, -2.05);
+                    homePathKeyRef.current = '';
+                    phaseRef.current = 'walk_to_spot';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.('hero_prop');
                   } else if (furnKind === 'meal_pancake' || furnKind === 'meal_ramen' || furnKind === 'meal_pie' || furnKind === 'dining_table') {
                     pikuSfx.snack();
-                    spawnVfx('sparkle', new THREE.Vector3(4.45, 1.25, 1.55), 8);
+                    spawnVfx('sparkle', new THREE.Vector3(3.85, 1.25, 1.45), 8);
+                    homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_bowl';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.(furnKind);
@@ -2236,39 +2349,49 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           exemptTag?: string,
         ) => {
           switchClip('walk', 0.16);
-          const dx = target.x - posRef.current.x;
-          const dz = target.z - posRef.current.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist < 0.22) {
+          const dxEnd = target.x - posRef.current.x;
+          const dzEnd = target.z - posRef.current.z;
+          const distEnd = Math.hypot(dxEnd, dzEnd);
+          if (distEnd < 0.24) {
             posRef.current.x = target.x;
             posRef.current.z = target.z;
+            homePathQueueRef.current = [];
+            homePathKeyRef.current = '';
             phaseRef.current = arrivePhase;
             phaseTimerRef.current = 0;
             switchClip(arriveClip, 0.22);
-          } else {
-            const beforeX = posRef.current.x;
-            const beforeZ = posRef.current.z;
-            const step = Math.min(dist, walkSpeed * dt);
-            posRef.current.x += (dx / dist) * step;
-            posRef.current.z += (dz / dist) * step;
-            const allowExempt = exemptTag && dist < 1.35 ? exemptTag : undefined;
-            const hit = resolveHomeCollisions(posRef.current, 0.36, allowExempt);
-            if (hit) {
-              // Smoothly steer sideways around furniture so companion never gets stuck or clips through!
-              const sideX = (-dz / dist) * steerBiasRef.current;
-              const sideZ = (dx / dist) * steerBiasRef.current;
-              posRef.current.x += sideX * walkSpeed * dt * 0.9;
-              posRef.current.z += sideZ * walkSpeed * dt * 0.9;
-              resolveHomeCollisions(posRef.current, 0.36, allowExempt);
-              if (Math.hypot(posRef.current.x - beforeX, posRef.current.z - beforeZ) < 0.005) {
-                steerBiasRef.current = -steerBiasRef.current;
-              }
-            }
-            const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
-            yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
-            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
-            desiredY = baseY;
+            return;
           }
+          // Compute BFS shortest path around ALL furniture colliders once per target!
+          const pKey = `${arrivePhase}:${target.x.toFixed(2)},${target.z.toFixed(2)}:${exemptTag ?? ''}`;
+          if (homePathKeyRef.current !== pKey || homePathQueueRef.current.length === 0) {
+            homePathKeyRef.current = pKey;
+            homePathQueueRef.current = computeHomePath(posRef.current, target, exemptTag);
+          }
+          // Advance through intermediate collision-free waypoints smoothly
+          while (homePathQueueRef.current.length > 1) {
+            const wp = homePathQueueRef.current[0];
+            if (Math.hypot(wp.x - posRef.current.x, wp.z - posRef.current.z) < 0.28) {
+              homePathQueueRef.current.shift();
+            } else {
+              break;
+            }
+          }
+          const wp = homePathQueueRef.current[0] ?? target;
+          const dx = wp.x - posRef.current.x;
+          const dz = wp.z - posRef.current.z;
+          const dist = Math.hypot(dx, dz) || 1;
+          const beforeX = posRef.current.x;
+          const beforeZ = posRef.current.z;
+          const step = Math.min(dist, walkSpeed * dt);
+          posRef.current.x += (dx / dist) * step;
+          posRef.current.z += (dz / dist) * step;
+          const allowExempt = exemptTag && distEnd < 1.35 ? exemptTag : undefined;
+          resolveHomeCollisions(posRef.current, 0.34, allowExempt);
+          const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
+          yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
+          if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
+          desiredY = baseY;
         };
 
         if (hasHomeManual) {
@@ -4178,7 +4301,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     });
   }, [collectedKey]);
 
-  // 3. Render ALL Grand Home Sanctuary Furniture, Toys, Carved Dining Table & 3 Hearty 3D Meals!
+  // 3. Render EACH SPECIES' SUBSTANTIALLY DISTINCT Furnishing Set + Shared Toys & 3 Hearty 3D Meals!
   useEffect(() => {
     const furnGroup = furnGroupRef.current;
     if (!furnGroup) return;
@@ -4190,13 +4313,47 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     let cancelled = false;
     const loader = new GLTFLoader();
+    const roomCfg = getHomeRoomConfig(speciesSlug);
+
+    // 3A. Load THIS SPECIES' unique bespoke furnishing set (Chair, Dining Table, Wardrobe, Bookcase, Lamp & Hero Centerpiece!)
+    loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
+      if (cancelled) return;
+      const setRoot = gltf.scene;
+      setRoot.traverse((n) => {
+        const nm = n.name || '';
+        if (nm.startsWith('FurnSeat')) n.userData.homeInteract = 'armchair';
+        else if (nm.startsWith('FurnTable')) n.userData.homeInteract = 'dining_table';
+        else if (nm.startsWith('FurnWardrobe')) n.userData.homeInteract = 'wardrobe';
+        else if (nm.startsWith('FurnBookshelf')) n.userData.homeInteract = 'bookshelf';
+        else if (nm.startsWith('FurnLamp')) n.userData.homeInteract = 'lamp';
+        else if (nm.startsWith('FurnHero')) n.userData.homeInteract = 'hero_prop';
+        if ((n as THREE.Mesh).isMesh) {
+          n.castShadow = true;
+          n.receiveShadow = true;
+        }
+      });
+      furnGroup.add(setRoot);
+      const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
+      pt.position.set(-5.85, 1.55, -4.35);
+      homeLampLightRef.current = pt;
+      furnGroup.add(pt);
+    });
+
+    // 3B. Load Shared Toys (Teddy, Bubble Wand, Drum), Wall Clock, Potted Fern & Floor Cushion
+    const skipReplacedBySpeciesSet = new Set([
+      'item_woven_rug',
+      'item_warm_lamp',
+      'item_cozy_armchair',
+      'item_bookshelf',
+      'item_wardrobe',
+    ]);
     const placedIds = new Set([
       ...HOME_ALWAYS_SHOWCASE_IDS,
       ...roomPlacements.map((p) => p.item_definition_id),
     ]);
 
     for (const itemId of placedIds) {
-      if (itemId === 'item_woven_rug') continue;
+      if (skipReplacedBySpeciesSet.has(itemId)) continue;
       const spec = FURNITURE_MODEL_MAP[itemId];
       if (!spec) continue;
       loader.load(spec.url, (gltf) => {
@@ -4213,17 +4370,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         obj.rotation.y = spec.rotY;
         if (spec.scale && spec.scale !== 1.0) obj.scale.setScalar(spec.scale);
         furnGroup.add(obj);
-
-        if (spec.isLamp) {
-          const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
-          pt.position.set(spec.pos[0], 1.45, spec.pos[2]);
-          homeLampLightRef.current = pt;
-          furnGroup.add(pt);
-        }
       });
     }
 
-    // Load Carved Oak Dining Table + ALL 3 Hearty 3D Meals plated visibly on top!
+    // 3C. Load ALL 3 Hearty 3D Meals plated visibly on top of this species' bespoke Dining Table!
     for (const dm of HOME_DINING_MEALS) {
       loader.load(dm.url, (gltf) => {
         if (cancelled) return;
@@ -4245,7 +4395,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [placementKey, mode, destinationId]);
+  }, [placementKey, mode, destinationId, speciesSlug]);
 
   // 4. Load or hot-swap companion/egg GLB
   useEffect(() => {

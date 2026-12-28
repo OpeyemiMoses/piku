@@ -42,9 +42,12 @@ export const HOME_DECOR_THEMES: HomeDecorTheme[] = [
 export interface HomeRoomConfig {
   roomName: string;
   roomModelUrl: string;
+  furnishingsModelUrl: string;
   bedModelUrl: string;
   rugModelUrl: string;
   bowlModelUrl: string;
+  heroPropName: string;
+  heroPropLine: string;
   skyTop: string;
   skyMid: string;
   skyBot: string;
@@ -55,9 +58,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   easter_bunny: {
     roomName: 'Meadow Cottage',
     roomModelUrl: '/models/PIKU_HOME_SANCTUARY_ROOM_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_EASTER_BUNNY_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_PET_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_WOVEN_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Carrot Garden Planter',
+    heroPropLine: 'My sweet meadow carrots are sprouting so nicely!',
     skyTop: '#DCEEFF',
     skyMid: '#FAF5EA',
     skyBot: '#EFE2CB',
@@ -66,9 +72,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   mythical_unicorn: {
     roomName: 'Starlight Palace',
     roomModelUrl: '/models/PIKU_HOME_STARLIGHT_PALACE_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_MYTHICAL_UNICORN_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_ROYAL_PET_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_STARLIGHT_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Crystal Starlight Harp',
+    heroPropLine: 'Listen to the shimmering melody on my Starlight Harp!',
     skyTop: '#DDD5F8',
     skyMid: '#F5F0FC',
     skyBot: '#E8DFF4',
@@ -77,9 +86,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   dragon_lava: {
     roomName: 'Ember Hearth Den',
     roomModelUrl: '/models/PIKU_HOME_EMBER_HEARTH_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_DRAGON_LAVA_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_EMBER_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_EMBER_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Dragon Forge Anvil & Crystals',
+    heroPropLine: 'My glowing ember crystals keep the whole den toasty!',
     skyTop: '#F9D8C2',
     skyMid: '#FBF0E6',
     skyBot: '#EBD6C8',
@@ -88,9 +100,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   diamond_fox: {
     roomName: 'Frost Crystal Chalet',
     roomModelUrl: '/models/PIKU_HOME_FROST_CHALET_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_DIAMOND_FOX_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_FROST_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_FROST_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Prism Crystal Fountain',
+    heroPropLine: 'Look at the aurora sparkles dancing off my crystal fountain!',
     skyTop: '#CBE8FA',
     skyMid: '#EEF7FC',
     skyBot: '#DCECF7',
@@ -99,9 +114,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   galaxy_cat: {
     roomName: 'Midnight Observatory',
     roomModelUrl: '/models/PIKU_HOME_MIDNIGHT_OBSERVATORY_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_GALAXY_CAT_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_COSMIC_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_COSMIC_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Brass Star-Gazing Telescope',
+    heroPropLine: 'I spotted three shooting stars through my brass telescope!',
     skyTop: '#CEC8F0',
     skyMid: '#EAE6F8',
     skyBot: '#DDD7F0',
@@ -110,9 +128,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   cloud_pup: {
     roomName: 'Skycloud Loft',
     roomModelUrl: '/models/PIKU_HOME_SKYCLOUD_LOFT_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_CLOUD_PUP_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_CLOUD_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_CLOUD_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Crescent Moon Swing',
+    heroPropLine: 'Swinging on my fluffy crescent moon feels like floating!',
     skyTop: '#D4ECFF',
     skyMid: '#FBF4F0',
     skyBot: '#F2E7E4',
@@ -121,9 +142,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   elf_fawn: {
     roomName: 'Emerald Hollow',
     roomModelUrl: '/models/PIKU_HOME_EMERALD_HOLLOW_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_ELF_FAWN_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_EMERALD_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_EMERALD_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Fairy Wishing Shrine',
+    heroPropLine: 'The woodland fireflies love gathering around my wishing pool!',
     skyTop: '#CEEBD8',
     skyMid: '#F2F7EB',
     skyBot: '#E1ECD9',
@@ -132,9 +156,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   yeti_snow: {
     roomName: 'Glacier Cabin',
     roomModelUrl: '/models/PIKU_HOME_GLACIER_CABIN_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_YETI_SNOW_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_ARCTIC_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_ARCTIC_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Firewood Rack & Sled',
+    heroPropLine: 'My red toboggan sled is waxed and ready for snowy hills!',
     skyTop: '#CCE5F5',
     skyMid: '#F2F6FA',
     skyBot: '#E0EAF2',
@@ -143,9 +170,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   moss_bear: {
     roomName: 'Toadstool Den',
     roomModelUrl: '/models/PIKU_HOME_TOADSTOOL_DEN_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_MOSS_BEAR_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_MOSS_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_MOSS_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Herbal Tea Cauldron',
+    heroPropLine: 'Mmm, peppermint and forest chamomile brewing in my cauldron!',
     skyTop: '#E2EBD2',
     skyMid: '#F7F1E2',
     skyBot: '#E8DEC7',
@@ -154,9 +184,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   ocean_otter: {
     roomName: 'Coral Cove Cabin',
     roomModelUrl: '/models/PIKU_HOME_CORAL_COVE_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_OCEAN_OTTER_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_CORAL_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_CORAL_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Mini Reef Aquarium',
+    heroPropLine: 'Look at the glowing coral swaying inside my reef tank!',
     skyTop: '#C8EEF0',
     skyMid: '#EFF9F8',
     skyBot: '#E5EFEA',
@@ -165,9 +198,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   honey_panda: {
     roomName: 'Honeycomb Bakery Loft',
     roomModelUrl: '/models/PIKU_HOME_HONEYCOMB_LOFT_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_HONEY_PANDA_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_HONEY_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_HONEY_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Brick Bakery Oven',
+    heroPropLine: 'Fresh honey scones are warming inside my brick oven!',
     skyTop: '#FAE8C8',
     skyMid: '#FDF6E8',
     skyBot: '#F2E3C9',
@@ -176,9 +212,12 @@ export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
   ancient_griffin: {
     roomName: 'Ancient Rune Study',
     roomModelUrl: '/models/PIKU_HOME_RUNE_STUDY_V01.glb',
+    furnishingsModelUrl: '/models/PIKU_HOME_FURN_ANCIENT_GRIFFIN_V01.glb',
     bedModelUrl: '/models/PIKU_FURN_RUNE_BED_V01.glb',
     rugModelUrl: '/models/PIKU_FURN_RUNE_RUG_V01.glb',
     bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    heroPropName: 'Ancient Brass Rune Orrery',
+    heroPropLine: 'The turquoise runes spin whenever the constellations align!',
     skyTop: '#CDE6E4',
     skyMid: '#F5EFE2',
     skyBot: '#E8DFCC',

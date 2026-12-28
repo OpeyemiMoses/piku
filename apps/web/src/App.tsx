@@ -1603,6 +1603,11 @@ export function App() {
                 showNotice('🚪 Opened your Cottage Wardrobe & Closet!');
               } else if (kind === 'clock') {
                 showNotice('🕰️ Ding-dong! The pendulum cottage clock chimed softly.');
+              } else if (kind === 'hero_prop') {
+                setSpeechOverride(homeRoomCfg.heroPropLine);
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
+                showNotice(`✨ ${companion.profile.name} admired the ${homeRoomCfg.heroPropName}!`);
               } else if (kind === 'meal_pancake') {
                 setActiveFoodAssetUrl('/models/PIKU_FOOD_PANCAKE_STACK_V01.glb');
                 setSpeechOverride('Mmm!! Warm Honey Pancake Stack!!');
