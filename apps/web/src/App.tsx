@@ -1745,7 +1745,7 @@ export function App() {
               ? ([
                   ['idle', 'Breathe'],
                   ['wave', 'Wave'],
-                  ['hop', 'Hop'],
+                  ['hop', 'Jump'],
                   ['stretch', 'Stretch'],
                   ['celebrate', 'Celebrate'],
                   ['surprised', 'Gasp'],
@@ -1756,7 +1756,7 @@ export function App() {
                   ['idle', 'Breathe'],
                   ['wave', 'Wave'],
                   ['run', 'Sprint'],
-                  ['hop', 'Hop'],
+                  ['hop', 'Jump'],
                   ['celebrate', 'Celebrate'],
                 ] as const)
             ).map(([actionKey, label]) => (
