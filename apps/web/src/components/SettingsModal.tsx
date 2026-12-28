@@ -1,0 +1,190 @@
+import React, { useState } from 'react';
+
+export interface AccountSettingsState {
+  presenceVisibility: 'public' | 'friends_only' | 'private';
+  notificationsEnabled: boolean;
+  diaryNotifications: boolean;
+  socialNotifications: boolean;
+}
+
+interface SettingsModalProps {
+  userEmail: string;
+  displayName: string;
+  companionName: string;
+  settings: AccountSettingsState;
+  sfxEnabled: boolean;
+  busy: boolean;
+  onToggleSfx: (next: boolean) => void;
+  onSaveSettings: (next: AccountSettingsState) => Promise<void>;
+  onExportData: () => void;
+  onDeleteAccount: () => Promise<void>;
+  onClose: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  userEmail,
+  displayName,
+  companionName,
+  settings,
+  sfxEnabled,
+  busy,
+  onToggleSfx,
+  onSaveSettings,
+  onExportData,
+  onDeleteAccount,
+  onClose,
+}) => {
+  const [visibility, setVisibility] = useState<AccountSettingsState['presenceVisibility']>(settings.presenceVisibility);
+  const [notifAll, setNotifAll] = useState(settings.notificationsEnabled);
+  const [notifDiary, setNotifDiary] = useState(settings.diaryNotifications);
+  const [notifSocial, setNotifSocial] = useState(settings.socialNotifications);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-sheet catchup-sheet" onClick={(e) => e.stopPropagation()}>
+        <button className="icon-circle modal-close" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+
+        <div className="section-kicker">Account & Sanctuary Preferences</div>
+        <h2 className="section-heading" style={{ fontSize: 22, marginBottom: 4 }}>
+          Settings & Privacy
+        </h2>
+        <p style={{ margin: '0 0 16px', fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>
+          {displayName} ({userEmail}) · Companion: <b>{companionName}</b>
+        </p>
+
+        {/* Audio Toggle */}
+        <div className="settings-block">
+          <div className="settings-row">
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 800 }}>🔊 Cozy Sound Effects</div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Warm chimes, ball bounces, lamp clicks & pickups</div>
+            </div>
+            <button
+              type="button"
+              className={sfxEnabled ? 'btn-black' : 'btn-mist'}
+              style={{ padding: '7px 14px', fontSize: 12 }}
+              onClick={() => onToggleSfx(!sfxEnabled)}
+            >
+              {sfxEnabled ? 'On' : 'Muted'}
+            </button>
+          </div>
+        </div>
+
+        {/* Shared World Visibility */}
+        <div className="settings-block">
+          <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 6 }}>🌍 Shared World Visibility</div>
+          <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 10 }}>
+            Choose who can encounter {companionName} while exploring public worlds.
+          </div>
+          <div className="seg-pills">
+            {(
+              [
+                ['public', 'Public'],
+                ['friends_only', 'Friends Only'],
+                ['private', 'Private'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={val}
+                type="button"
+                className={`seg-pill ${visibility === val ? 'active' : ''}`}
+                onClick={() => setVisibility(val)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Notifications */}
+        <div className="settings-block">
+          <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 8 }}>🔔 Gentle Notifications</div>
+          <label className="settings-check">
+            <input type="checkbox" checked={notifAll} onChange={(e) => setNotifAll(e.target.checked)} />
+            <span>Enable sanctuary updates</span>
+          </label>
+          <label className="settings-check">
+            <input
+              type="checkbox"
+              checked={notifDiary}
+              disabled={!notifAll}
+              onChange={(e) => setNotifDiary(e.target.checked)}
+            />
+            <span>New self-written diary pages</span>
+          </label>
+          <label className="settings-check">
+            <input
+              type="checkbox"
+              checked={notifSocial}
+              disabled={!notifAll}
+              onChange={(e) => setNotifSocial(e.target.checked)}
+            />
+            <span>Friendly open-world encounters</span>
+          </label>
+        </div>
+
+        <button
+          className="btn-black"
+          style={{ width: '100%', marginTop: 12 }}
+          disabled={busy}
+          onClick={() =>
+            void onSaveSettings({
+              presenceVisibility: visibility,
+              notificationsEnabled: notifAll,
+              diaryNotifications: notifDiary,
+              socialNotifications: notifSocial,
+            })
+          }
+        >
+          {busy ? 'Saving...' : 'Save Preferences'}
+        </button>
+
+        {/* Data Export & Account Deletion */}
+        <div className="settings-block" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button type="button" className="btn-mist" style={{ width: '100%' }} onClick={onExportData}>
+            📦 Export My Companion Data (JSON)
+          </button>
+
+          {!confirmDelete ? (
+            <button
+              type="button"
+              className="btn-mist danger"
+              style={{ width: '100%' }}
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete Account
+            </button>
+          ) : (
+            <div style={{ padding: 12, borderRadius: 14, background: '#FFF1F2', border: '1px solid #FECDD3' }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#BE123C', marginBottom: 8 }}>
+                Permanently delete your account and sign out?
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-mist danger"
+                  style={{ flex: 1, padding: '8px 10px', fontSize: 12, background: '#E11D48', color: '#FFFFFF' }}
+                  disabled={busy}
+                  onClick={() => void onDeleteAccount()}
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

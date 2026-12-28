@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/components/catchupmodal.tsx","./src/components/settingsmodal.tsx","./src/components/threemeadowhero.tsx","./src/components/threestage.tsx","./src/components/virtualjoystick.tsx","./src/components/worldminigamemodal.tsx","./src/lib/models.ts","./src/lib/sfx.ts","./src/lib/worldlandmarks.ts"],"version":"5.9.3"}

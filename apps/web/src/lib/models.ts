@@ -1,0 +1,937 @@
+export type OutfitStateId = 'bare' | 'hat' | 'top' | 'bottoms' | 'full';
+export type AnimationClipName =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'hop'
+  | 'stretch'
+  | 'celebrate'
+  | 'surprised'
+  | 'happy_bounce'
+  | 'wave'
+  | 'sleep'
+  | 'eat'
+  | 'sit';
+
+export interface HomeRoomConfig {
+  roomName: string;
+  roomModelUrl: string;
+  bedModelUrl: string;
+  rugModelUrl: string;
+  bowlModelUrl: string;
+  skyTop: string;
+  skyMid: string;
+  skyBot: string;
+  hemiGround: string;
+}
+
+export const HOME_ROOM_BY_SPECIES: Record<string, HomeRoomConfig> = {
+  easter_bunny: {
+    roomName: 'Meadow Cottage',
+    roomModelUrl: '/models/PIKU_HOME_SANCTUARY_ROOM_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_PET_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_WOVEN_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#DCEEFF',
+    skyMid: '#FAF5EA',
+    skyBot: '#EFE2CB',
+    hemiGround: '#D9C8AE',
+  },
+  mythical_unicorn: {
+    roomName: 'Starlight Palace',
+    roomModelUrl: '/models/PIKU_HOME_STARLIGHT_PALACE_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_ROYAL_PET_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_STARLIGHT_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#DDD5F8',
+    skyMid: '#F5F0FC',
+    skyBot: '#E8DFF4',
+    hemiGround: '#CFC2E3',
+  },
+  dragon_lava: {
+    roomName: 'Ember Hearth Den',
+    roomModelUrl: '/models/PIKU_HOME_EMBER_HEARTH_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_EMBER_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_EMBER_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#F9D8C2',
+    skyMid: '#FBF0E6',
+    skyBot: '#EBD6C8',
+    hemiGround: '#C9A896',
+  },
+  diamond_fox: {
+    roomName: 'Frost Crystal Chalet',
+    roomModelUrl: '/models/PIKU_HOME_FROST_CHALET_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_FROST_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_FROST_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#CBE8FA',
+    skyMid: '#EEF7FC',
+    skyBot: '#DCECF7',
+    hemiGround: '#BFD6E8',
+  },
+  galaxy_cat: {
+    roomName: 'Midnight Observatory',
+    roomModelUrl: '/models/PIKU_HOME_MIDNIGHT_OBSERVATORY_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_COSMIC_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_COSMIC_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#CEC8F0',
+    skyMid: '#EAE6F8',
+    skyBot: '#DDD7F0',
+    hemiGround: '#B6AED9',
+  },
+  cloud_pup: {
+    roomName: 'Skycloud Loft',
+    roomModelUrl: '/models/PIKU_HOME_SKYCLOUD_LOFT_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_CLOUD_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_CLOUD_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#D4ECFF',
+    skyMid: '#FBF4F0',
+    skyBot: '#F2E7E4',
+    hemiGround: '#DECFC9',
+  },
+  elf_fawn: {
+    roomName: 'Emerald Hollow',
+    roomModelUrl: '/models/PIKU_HOME_EMERALD_HOLLOW_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_EMERALD_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_EMERALD_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#CEEBD8',
+    skyMid: '#F2F7EB',
+    skyBot: '#E1ECD9',
+    hemiGround: '#BBD1B4',
+  },
+  yeti_snow: {
+    roomName: 'Glacier Cabin',
+    roomModelUrl: '/models/PIKU_HOME_GLACIER_CABIN_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_ARCTIC_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_ARCTIC_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#CCE5F5',
+    skyMid: '#F2F6FA',
+    skyBot: '#E0EAF2',
+    hemiGround: '#C2D2E0',
+  },
+  moss_bear: {
+    roomName: 'Toadstool Den',
+    roomModelUrl: '/models/PIKU_HOME_TOADSTOOL_DEN_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_MOSS_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_MOSS_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#E2EBD2',
+    skyMid: '#F7F1E2',
+    skyBot: '#E8DEC7',
+    hemiGround: '#C9BE9F',
+  },
+  ocean_otter: {
+    roomName: 'Coral Cove Cabin',
+    roomModelUrl: '/models/PIKU_HOME_CORAL_COVE_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_CORAL_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_CORAL_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#C8EEF0',
+    skyMid: '#EFF9F8',
+    skyBot: '#E5EFEA',
+    hemiGround: '#B8D4D0',
+  },
+  honey_panda: {
+    roomName: 'Honeycomb Bakery Loft',
+    roomModelUrl: '/models/PIKU_HOME_HONEYCOMB_LOFT_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_HONEY_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_HONEY_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#FAE8C8',
+    skyMid: '#FDF6E8',
+    skyBot: '#F2E3C9',
+    hemiGround: '#DAC39F',
+  },
+  ancient_griffin: {
+    roomName: 'Ancient Rune Study',
+    roomModelUrl: '/models/PIKU_HOME_RUNE_STUDY_V01.glb',
+    bedModelUrl: '/models/PIKU_FURN_RUNE_BED_V01.glb',
+    rugModelUrl: '/models/PIKU_FURN_RUNE_RUG_V01.glb',
+    bowlModelUrl: '/models/PIKU_FURN_FEED_BOWL_V01.glb',
+    skyTop: '#CDE6E4',
+    skyMid: '#F5EFE2',
+    skyBot: '#E8DFCC',
+    hemiGround: '#C7BBA3',
+  },
+};
+
+export function getHomeRoomConfig(speciesSlug?: string | null): HomeRoomConfig {
+  if (speciesSlug && HOME_ROOM_BY_SPECIES[speciesSlug]) {
+    return HOME_ROOM_BY_SPECIES[speciesSlug];
+  }
+  return HOME_ROOM_BY_SPECIES.easter_bunny;
+}
+
+export interface OutfitStateOption {
+  id: OutfitStateId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  modelUrl: string;
+}
+
+export interface SpeciesEntry {
+  slug: string;
+  name: string;
+  eggName: string;
+  eggModelUrl: string;
+  baseModelUrl: string;
+  accentBg: string;
+  accentText: string;
+  wardrobeReady: boolean;
+  outfitThemeName?: string;
+  outfitStates: OutfitStateOption[];
+  defaultLines: {
+    greeting: string;
+    feed: string;
+    play: string;
+    rest: string;
+    outfit: string;
+  };
+}
+
+export const SPECIES_CATALOGUE: SpeciesEntry[] = [
+  {
+    slug: 'easter_bunny',
+    name: 'Spring Bunny',
+    eggName: 'Easter Egg',
+    eggModelUrl: '/models/PIKU_EGG_EASTER_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_EASTER_BUNNY_V01.glb',
+    accentBg: '#E8F4FF',
+    accentText: '#144472',
+    wardrobeReady: true,
+    outfitThemeName: 'Street Wardrobe',
+    outfitStates: [
+      {
+        id: 'bare',
+        label: 'Natural Fur',
+        shortLabel: 'Bare',
+        description: 'Soft cream bunny fur & clover spot',
+        modelUrl: '/models/PIKU_COMP_EASTER_BUNNY_V01.glb',
+      },
+      {
+        id: 'hat',
+        label: 'Star Baseball Cap',
+        shortLabel: 'Cap',
+        description: 'Cornflower cap tailored around long ears',
+        modelUrl: '/models/PIKU_OUTFIT_EASTER_BUNNY_STREET_CAP_V01.glb',
+      },
+      {
+        id: 'top',
+        label: 'Sage Street Hoodie',
+        shortLabel: 'Hoodie',
+        description: 'Cozy sage pullover hoodie with pocket',
+        modelUrl: '/models/PIKU_OUTFIT_EASTER_BUNNY_STREET_HOODIE_V01.glb',
+      },
+      {
+        id: 'bottoms',
+        label: 'Shorts & Sneakers',
+        shortLabel: 'Bottoms',
+        description: 'Denim trail shorts & coral kicks',
+        modelUrl: '/models/PIKU_OUTFIT_EASTER_BUNNY_STREET_BOTTOMS_V01.glb',
+      },
+      {
+        id: 'full',
+        label: 'Full Street Outfit',
+        shortLabel: 'Full Fit',
+        description: 'Complete signature Street Wardrobe',
+        modelUrl: '/models/PIKU_OUTFIT_EASTER_BUNNY_STREET_FULL_V01.glb',
+      },
+    ],
+    defaultLines: {
+      greeting: "I'm ready to hop outside!",
+      feed: 'Mmm, sweetest honey berry!',
+      play: 'Hehe, watch my happy jump!',
+      rest: 'Curling up for a soft nap~',
+      outfit: 'How does my outfit look?',
+    },
+  },
+  {
+    slug: 'mythical_unicorn',
+    name: 'Royal Baby Alicorn',
+    eggName: 'Mythical Egg',
+    eggModelUrl: '/models/PIKU_EGG_MYTHICAL_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_MYTHICAL_UNICORN_V01.glb',
+    accentBg: '#F4ECFF',
+    accentText: '#4B227A',
+    wardrobeReady: true,
+    outfitThemeName: 'Royal Starlight',
+    outfitStates: [
+      {
+        id: 'bare',
+        label: 'Natural Coat',
+        shortLabel: 'Bare',
+        description: 'Pearlescent ivory coat & starry mane',
+        modelUrl: '/models/PIKU_COMP_MYTHICAL_UNICORN_V01.glb',
+      },
+      {
+        id: 'hat',
+        label: 'Starlight Crown',
+        shortLabel: 'Crown',
+        description: 'Brushed rose-gold amethyst mini crown',
+        modelUrl: '/models/PIKU_OUTFIT_MYTHICAL_UNICORN_ROYAL_CROWN_V01.glb',
+      },
+      {
+        id: 'top',
+        label: 'Royal Velvet Jacket',
+        shortLabel: 'Jacket',
+        description: 'Plum velvet jacket with gold filigree',
+        modelUrl: '/models/PIKU_OUTFIT_MYTHICAL_UNICORN_ROYAL_JACKET_V01.glb',
+      },
+      {
+        id: 'bottoms',
+        label: 'Starry Skirt & Boots',
+        shortLabel: 'Bottoms',
+        description: 'Pleated starlight skirt & ruby boots',
+        modelUrl: '/models/PIKU_OUTFIT_MYTHICAL_UNICORN_ROYAL_BOTTOMS_V01.glb',
+      },
+      {
+        id: 'full',
+        label: 'Full Royal Outfit',
+        shortLabel: 'Full Fit',
+        description: 'Complete Royal Starlight Wardrobe',
+        modelUrl: '/models/PIKU_OUTFIT_MYTHICAL_UNICORN_ROYAL_FULL_V01.glb',
+      },
+    ],
+    defaultLines: {
+      greeting: 'My wings feel extra sparkly today!',
+      feed: 'Ooh, delicious starlight snack!',
+      play: 'Yay!! Flutter hop!',
+      rest: 'Dreaming among soft clouds~',
+      outfit: 'I feel like royalty in this!',
+    },
+  },
+  {
+    slug: 'dragon_lava',
+    name: 'Fluffy Lava Dragon',
+    eggName: 'Lava Dragon Egg',
+    eggModelUrl: '/models/PIKU_EGG_DRAGON_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_DRAGON_LAVA_V01.glb',
+    accentBg: '#FFF0E6',
+    accentText: '#8C350A',
+    wardrobeReady: true,
+    outfitThemeName: 'Ember Explorer',
+    outfitStates: [
+      { id: 'bare', label: 'Natural Scales', shortLabel: 'Bare', description: 'Warm volcanic scales & orange tuft', modelUrl: '/models/PIKU_COMP_DRAGON_LAVA_V01.glb' },
+      { id: 'hat', label: 'Explorer Goggle Cap', shortLabel: 'Cap', description: 'Brass-goggled adventurer cap', modelUrl: '/models/PIKU_OUTFIT_DRAGON_LAVA_EXPLORER_HAT_V01.glb' },
+      { id: 'top', label: 'Ember Field Jacket', shortLabel: 'Jacket', description: 'Fire-trimmed adventure vest & scarf', modelUrl: '/models/PIKU_OUTFIT_DRAGON_LAVA_EXPLORER_JACKET_V01.glb' },
+      { id: 'bottoms', label: 'Trail Shorts & Boots', shortLabel: 'Bottoms', description: 'Sturdy volcano-trail shorts & boots', modelUrl: '/models/PIKU_OUTFIT_DRAGON_LAVA_EXPLORER_BOTTOMS_V01.glb' },
+      { id: 'full', label: 'Full Explorer Outfit', shortLabel: 'Full Fit', description: 'Complete Ember Explorer Wardrobe', modelUrl: '/models/PIKU_OUTFIT_DRAGON_LAVA_EXPLORER_FULL_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'My ember fur is nice and toasty!',
+      feed: 'Crunchy warm treat! Yum!',
+      play: 'Watch me flap my dragon wings!',
+      rest: 'Curled up warm as an ember~',
+      outfit: 'Ready for a fiery adventure in this!',
+    },
+  },
+  {
+    slug: 'diamond_fox',
+    name: 'Crystal Fox',
+    eggName: 'Diamond Egg',
+    eggModelUrl: '/models/PIKU_EGG_DIAMOND_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_DIAMOND_FOX_V01.glb',
+    accentBg: '#E6F7FF',
+    accentText: '#115173',
+    wardrobeReady: false,
+    outfitStates: [
+      { id: 'bare', label: 'Crystal Fur', shortLabel: 'Bare', description: 'Frost-white fur & diamond ear tips', modelUrl: '/models/PIKU_COMP_DIAMOND_FOX_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'My crystal ears are catching the sunlight!',
+      feed: 'Crisp and sweet! Thank you!',
+      play: 'Catch me if you can!',
+      rest: 'Tucking my fluffy tail around me~',
+      outfit: 'Winter knit wardrobe coming soon!',
+    },
+  },
+  {
+    slug: 'galaxy_cat',
+    name: 'Starlight Cat',
+    eggName: 'Galaxy Egg',
+    eggModelUrl: '/models/PIKU_EGG_GALAXY_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_GALAXY_CAT_V01.glb',
+    accentBg: '#EFEAFF',
+    accentText: '#3A217A',
+    wardrobeReady: true,
+    outfitThemeName: 'Starlight Wizard',
+    outfitStates: [
+      { id: 'bare', label: 'Nebula Fur', shortLabel: 'Bare', description: 'Velvety midnight-indigo cosmic fur', modelUrl: '/models/PIKU_COMP_GALAXY_CAT_V01.glb' },
+      { id: 'hat', label: 'Crescent Wizard Hat', shortLabel: 'Hat', description: 'Star-embroidered pointed wizard hat', modelUrl: '/models/PIKU_OUTFIT_GALAXY_CAT_WIZARD_HAT_V01.glb' },
+      { id: 'top', label: 'Starry Wizard Tunic', shortLabel: 'Tunic', description: 'Deep plum capelet with crescent clasp', modelUrl: '/models/PIKU_OUTFIT_GALAXY_CAT_WIZARD_TUNIC_V01.glb' },
+      { id: 'bottoms', label: 'Cosmic Pants & Boots', shortLabel: 'Bottoms', description: 'Belted wizard trousers & gold-trim boots', modelUrl: '/models/PIKU_OUTFIT_GALAXY_CAT_WIZARD_BOTTOMS_V01.glb' },
+      { id: 'full', label: 'Full Wizard Outfit', shortLabel: 'Full Fit', description: 'Complete Starlight Wizard Wardrobe', modelUrl: '/models/PIKU_OUTFIT_GALAXY_CAT_WIZARD_FULL_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'Purr... the stars look cozy today.',
+      feed: 'Mmm, heavenly snack!',
+      play: 'Pouncing on floating sparkles!',
+      rest: 'Purring softly into a nap~',
+      outfit: 'Feeling positively magical in my robes!',
+    },
+  },
+  {
+    slug: 'cloud_pup',
+    name: 'Cloud Puppy',
+    eggName: 'Cloud Egg',
+    eggModelUrl: '/models/PIKU_EGG_CLOUD_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_CLOUD_PUP_V01.glb',
+    accentBg: '#F0F5FF',
+    accentText: '#2A4380',
+    wardrobeReady: true,
+    outfitThemeName: 'Dreamy Pajama',
+    outfitStates: [
+      { id: 'bare', label: 'Cloud Curls', shortLabel: 'Bare', description: 'Billowing sunrise-pastel cloud fur', modelUrl: '/models/PIKU_COMP_CLOUD_PUP_V01.glb' },
+      { id: 'hat', label: 'Starry Nightcap', shortLabel: 'Nightcap', description: 'Lavender pom-pom sleep cap', modelUrl: '/models/PIKU_OUTFIT_CLOUD_PUP_PAJAMA_HAT_V01.glb' },
+      { id: 'top', label: 'Striped Pajama Top', shortLabel: 'Top', description: 'Pastel sky-blue buttoned pajama shirt', modelUrl: '/models/PIKU_OUTFIT_CLOUD_PUP_PAJAMA_SHIRT_V01.glb' },
+      { id: 'bottoms', label: 'Pants & Cloud Slippers', shortLabel: 'Bottoms', description: 'Cozy striped pants & smiling slippers', modelUrl: '/models/PIKU_OUTFIT_CLOUD_PUP_PAJAMA_BOTTOMS_V01.glb' },
+      { id: 'full', label: 'Full Pajama Outfit', shortLabel: 'Full Fit', description: 'Complete Dreamy Pajama Wardrobe', modelUrl: '/models/PIKU_OUTFIT_CLOUD_PUP_PAJAMA_FULL_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'Woof! Feeling light as a fluffy cloud!',
+      feed: 'Yummy treat! Tail wagging!',
+      play: 'Bouncing through the sky!',
+      rest: 'Floating off to dreamland~',
+      outfit: 'Comfiest dreamy pajamas ever!',
+    },
+  },
+  {
+    slug: 'elf_fawn',
+    name: 'Woodland Elf Fawn',
+    eggName: 'Elf Egg',
+    eggModelUrl: '/models/PIKU_EGG_ELF_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_ELF_FAWN_V01.glb',
+    accentBg: '#E6F7EC',
+    accentText: '#1A5E36',
+    wardrobeReady: true,
+    outfitThemeName: 'Forest Ranger',
+    outfitStates: [
+      { id: 'bare', label: 'Woodland Fur', shortLabel: 'Bare', description: 'Sage-emerald fur & holly antlers', modelUrl: '/models/PIKU_COMP_ELF_FAWN_V01.glb' },
+      { id: 'bottoms', label: 'Ranger Shorts & Boots', shortLabel: 'Bottoms', description: 'Leather ranger shorts & leaf-buckle boots', modelUrl: '/models/PIKU_OUTFIT_ELF_FAWN_RANGER_BOTTOMS_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'The forest breeze feels lovely today!',
+      feed: 'Fresh woodland berries!',
+      play: 'Prancing through the sunlit moss!',
+      rest: 'Resting peacefully beneath the leaves~',
+      outfit: 'Ready for a woodland trail walk!',
+    },
+  },
+  {
+    slug: 'yeti_snow',
+    name: 'Baby Snow Yeti',
+    eggName: 'Yeti Egg',
+    eggModelUrl: '/models/PIKU_EGG_YETI_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_YETI_SNOW_V01.glb',
+    accentBg: '#E8F8FF',
+    accentText: '#13536B',
+    wardrobeReady: false,
+    outfitStates: [
+      { id: 'bare', label: 'Snow Tuft Fur', shortLabel: 'Bare', description: 'Fluffy snow-white fur & frosty horns', modelUrl: '/models/PIKU_COMP_YETI_SNOW_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'Hi friend! Want a big snowy hug?',
+      feed: 'Chilly sweet snack! Yay!',
+      play: 'Big bouncy yeti hops!',
+      rest: 'Snuggling into a cozy snowbank~',
+      outfit: 'Arctic Parka coming soon!',
+    },
+  },
+  {
+    slug: 'moss_bear',
+    name: 'Moss Bear Cub',
+    eggName: 'Moss Egg',
+    eggModelUrl: '/models/PIKU_EGG_MOSS_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_MOSS_BEAR_V01.glb',
+    accentBg: '#EDF6E5',
+    accentText: '#355A22',
+    wardrobeReady: true,
+    outfitThemeName: 'Woodland Scout',
+    outfitStates: [
+      { id: 'bare', label: 'Mossy Fur', shortLabel: 'Bare', description: 'Chestnut fur & tiny red toadstool', modelUrl: '/models/PIKU_COMP_MOSS_BEAR_V01.glb' },
+      { id: 'hat', label: 'Crimson Leaf Beret', shortLabel: 'Beret', description: 'Wool scout beret with golden leaf pin', modelUrl: '/models/PIKU_OUTFIT_MOSS_BEAR_SCOUT_BERET_V01.glb' },
+      { id: 'top', label: 'Knit Scout Cardigan', shortLabel: 'Cardigan', description: 'Honey-gold knit cardigan with leaf pockets', modelUrl: '/models/PIKU_OUTFIT_MOSS_BEAR_SCOUT_JACKET_V01.glb' },
+      { id: 'bottoms', label: 'Corduroy Shorts & Boots', shortLabel: 'Bottoms', description: 'Olive scout shorts & leather hiking boots', modelUrl: '/models/PIKU_OUTFIT_MOSS_BEAR_SCOUT_BOTTOMS_V01.glb' },
+      { id: 'full', label: 'Full Scout Outfit', shortLabel: 'Full Fit', description: 'Complete Woodland Scout Wardrobe', modelUrl: '/models/PIKU_OUTFIT_MOSS_BEAR_SCOUT_FULL_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'My little ear mushroom says hello!',
+      feed: 'Honeyed forest treat!',
+      play: 'Tumbling happily in the clover!',
+      rest: 'Time for a warm bear cub nap~',
+      outfit: 'Woodland Scout reporting for duty!',
+    },
+  },
+  {
+    slug: 'ocean_otter',
+    name: 'Pearl Sea Otter',
+    eggName: 'Ocean Egg',
+    eggModelUrl: '/models/PIKU_EGG_OCEAN_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_OCEAN_OTTER_V01.glb',
+    accentBg: '#E3F8F6',
+    accentText: '#0F5C58',
+    wardrobeReady: false,
+    outfitStates: [
+      { id: 'bare', label: 'Seafoam Fur', shortLabel: 'Bare', description: 'Velvety aqua fur & coral wave tail', modelUrl: '/models/PIKU_COMP_OCEAN_OTTER_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'Splash! Ready for a seaside stroll?',
+      feed: 'Crunchy tidepool treat!',
+      play: 'Doing a happy otter spin!',
+      rest: 'Floating gently on calm waves~',
+      outfit: 'Seaside Sailor outfit coming soon!',
+    },
+  },
+  {
+    slug: 'honey_panda',
+    name: 'Honey Red-Panda',
+    eggName: 'Honeycomb Egg',
+    eggModelUrl: '/models/PIKU_EGG_HONEY_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_HONEY_PANDA_V01.glb',
+    accentBg: '#FFF4DC',
+    accentText: '#7D4A0A',
+    wardrobeReady: false,
+    outfitStates: [
+      { id: 'bare', label: 'Honey Fur', shortLabel: 'Bare', description: 'Amber plush fur & ringed tail', modelUrl: '/models/PIKU_COMP_HONEY_PANDA_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'Smells like warm biscuits today!',
+      feed: 'Golden honey treat! Yum!',
+      play: 'Hopping around with joy!',
+      rest: 'Curled up sweet and cozy~',
+      outfit: 'Cozy Bakery outfit coming soon!',
+    },
+  },
+  {
+    slug: 'ancient_griffin',
+    name: 'Rune Griffin-Owl',
+    eggName: 'Ancient Rune Egg',
+    eggModelUrl: '/models/PIKU_EGG_ANCIENT_V01.glb',
+    baseModelUrl: '/models/PIKU_COMP_ANCIENT_GRIFFIN_V01.glb',
+    accentBg: '#E6F5F3',
+    accentText: '#1A544E',
+    wardrobeReady: false,
+    outfitStates: [
+      { id: 'bare', label: 'Rune Feathers', shortLabel: 'Bare', description: 'Sandstone owl feathers & glowing runes', modelUrl: '/models/PIKU_COMP_ANCIENT_GRIFFIN_V01.glb' },
+    ],
+    defaultLines: {
+      greeting: 'Hoo! My forehead rune is glowing softly.',
+      feed: 'A most delightful snack!',
+      play: 'Flapping my feathered wings!',
+      rest: 'Perching quietly for a restful nap~',
+      outfit: 'Ancient Scholar outfit coming soon!',
+    },
+  },
+];
+
+export const SPECIES_BY_SLUG: Record<string, SpeciesEntry> = Object.fromEntries(
+  SPECIES_CATALOGUE.map((s) => [s.slug, s]),
+);
+
+export function getSpecies(slug?: string | null): SpeciesEntry {
+  if (slug && SPECIES_BY_SLUG[slug]) return SPECIES_BY_SLUG[slug];
+  return SPECIES_CATALOGUE[0];
+}
+
+export function getOutfitOption(speciesSlug: string, stateId: OutfitStateId): OutfitStateOption {
+  const sp = getSpecies(speciesSlug);
+  return sp.outfitStates.find((o) => o.id === stateId) ?? sp.outfitStates[0];
+}
+
+export interface MeadowActorSpec {
+  id: string;
+  label: string;
+  modelUrl: string;
+  pos: [number, number, number];
+  rotY: number;
+  scale: number;
+  defaultAnim: AnimationClipName;
+  tapAnim: AnimationClipName;
+  tapLine: string;
+}
+
+export const MEADOW_ACTORS: MeadowActorSpec[] = [
+  {
+    id: 'bunny',
+    label: 'Spring Bunny',
+    modelUrl: '/models/PIKU_OUTFIT_EASTER_BUNNY_STREET_FULL_V01.glb',
+    pos: [-0.46, 0.0, 0.78],
+    rotY: 0.2,
+    scale: 1.04,
+    defaultAnim: 'wave',
+    tapAnim: 'happy_bounce',
+    tapLine: 'Spring Bunny waved hello in her Street Hoodie!',
+  },
+  {
+    id: 'alicorn',
+    label: 'Royal Baby Alicorn',
+    modelUrl: '/models/PIKU_OUTFIT_MYTHICAL_UNICORN_ROYAL_FULL_V01.glb',
+    pos: [0.46, 0.0, 0.78],
+    rotY: -0.2,
+    scale: 1.02,
+    defaultAnim: 'happy_bounce',
+    tapAnim: 'wave',
+    tapLine: 'Royal Baby Alicorn fluttered her starlight wings!',
+  },
+  {
+    id: 'dragon',
+    label: 'Fluffy Lava Dragon',
+    modelUrl: '/models/PIKU_COMP_DRAGON_LAVA_V01.glb',
+    pos: [-1.42, 0.02, 0.18],
+    rotY: 0.36,
+    scale: 0.96,
+    defaultAnim: 'idle',
+    tapAnim: 'happy_bounce',
+    tapLine: 'Fluffy Lava Dragon did a fiery happy hop!',
+  },
+  {
+    id: 'fox',
+    label: 'Crystal Fox',
+    modelUrl: '/models/PIKU_COMP_DIAMOND_FOX_V01.glb',
+    pos: [1.42, 0.02, 0.18],
+    rotY: -0.36,
+    scale: 0.95,
+    defaultAnim: 'walk',
+    tapAnim: 'wave',
+    tapLine: 'Crystal Fox wagged her shimmering crystal tail!',
+  },
+  {
+    id: 'cat',
+    label: 'Starlight Cat',
+    modelUrl: '/models/PIKU_COMP_GALAXY_CAT_V01.glb',
+    pos: [-0.96, 0.12, -0.78],
+    rotY: 0.14,
+    scale: 0.94,
+    defaultAnim: 'idle',
+    tapAnim: 'wave',
+    tapLine: 'Starlight Cat chased a glowing golden firefly!',
+  },
+  {
+    id: 'pup',
+    label: 'Cloud Puppy',
+    modelUrl: '/models/PIKU_COMP_CLOUD_PUP_V01.glb',
+    pos: [0.96, 0.12, -0.78],
+    rotY: -0.14,
+    scale: 0.94,
+    defaultAnim: 'happy_bounce',
+    tapAnim: 'wave',
+    tapLine: 'Cloud Puppy bounced across the sunlit clover!',
+  },
+];
+
+export const DEST_THEME: Record<
+  string,
+  {
+    label: string;
+    shortDesc: string;
+    emoji: string;
+    cardBg: string;
+    cardText: string;
+    skyTop: string;
+    skyMid: string;
+    skyBot: string;
+    floorColor: string;
+    hemiGround?: string;
+    envModelUrl?: string;
+  }
+> = {
+  home: {
+    label: 'Sunlit Sanctuary',
+    shortDesc: 'Warm sunlit home meadow',
+    emoji: '🏡',
+    cardBg: '#F4F4F6',
+    cardText: '#111111',
+    skyTop: '#DCEEFF',
+    skyMid: '#FAF6EE',
+    skyBot: '#F2E7D3',
+    floorColor: '#E8DEC9',
+  },
+  forest: {
+    label: 'Mosslight Forest',
+    shortDesc: 'Glowing trails & woodland discoveries',
+    emoji: '🌲',
+    cardBg: 'linear-gradient(135deg, #FF6B2B 0%, #FF4817 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#318BFF',
+    skyMid: '#8AD6FF',
+    skyBot: '#DCF6E8',
+    floorColor: '#6EB854',
+    hemiGround: '#5F9E4A',
+    envModelUrl: '/models/PIKU_ENV_MOSSLIGHT_FOREST_V01.glb',
+  },
+  beach: {
+    label: 'Tideglass Beach',
+    shortDesc: 'Sparkling tide pools & seashells',
+    emoji: '🌊',
+    cardBg: '#17171B',
+    cardText: '#FFFFFF',
+    skyTop: '#2482FF',
+    skyMid: '#7DD4FF',
+    skyBot: '#E8F7FF',
+    floorColor: '#F2D69E',
+    hemiGround: '#DFC186',
+    envModelUrl: '/models/PIKU_ENV_TIDEGLASS_BEACH_V01.glb',
+  },
+  city: {
+    label: 'Lantern Plaza',
+    shortDesc: 'Warm lantern streets & cozy stalls',
+    emoji: '🏮',
+    cardBg: 'linear-gradient(135deg, #8F5CFF 0%, #6D3BF2 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#3C92FF',
+    skyMid: '#96DBFF',
+    skyBot: '#F7F0DC',
+    floorColor: '#DECBA8',
+    hemiGround: '#B6A27E',
+    envModelUrl: '/models/PIKU_ENV_LANTERN_PLAZA_V01.glb',
+  },
+  cafe: {
+    label: 'Whisker Café',
+    shortDesc: 'Warm pastries & friendly chats',
+    emoji: '☕',
+    cardBg: 'linear-gradient(135deg, #FF6BB5 0%, #F04B97 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#2E8AFF',
+    skyMid: '#86D5FF',
+    skyBot: '#F8F0DB',
+    floorColor: '#E5CFA8',
+    hemiGround: '#C9AE82',
+    envModelUrl: '/models/PIKU_ENV_WHISKER_CAFE_V01.glb',
+  },
+  park: {
+    label: 'Sunbeam Park',
+    shortDesc: 'Open meadow & joyful play',
+    emoji: '🌳',
+    cardBg: 'linear-gradient(135deg, #C7F03D 0%, #A6DC1C 100%)',
+    cardText: '#111111',
+    skyTop: '#2D8BFF',
+    skyMid: '#8AD9FF',
+    skyBot: '#E2F8DC',
+    floorColor: '#76C254',
+    hemiGround: '#60A248',
+    envModelUrl: '/models/PIKU_ENV_SUNBEAM_PARK_V01.glb',
+  },
+  arcade: {
+    label: 'Starlight Arcade',
+    shortDesc: 'Glowing mini-games & prizes',
+    emoji: '🕹️',
+    cardBg: 'linear-gradient(135deg, #32B8FF 0%, #1F8AE6 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#140F2E',
+    skyMid: '#2D215E',
+    skyBot: '#543A8A',
+    floorColor: '#1E183D',
+    hemiGround: '#322660',
+    envModelUrl: '/models/PIKU_ENV_STARLIGHT_ARCADE_V01.glb',
+  },
+  marketplace: {
+    label: 'Bramble Market',
+    shortDesc: 'Trinkets, berries & cozy wares',
+    emoji: '🧺',
+    cardBg: 'linear-gradient(135deg, #FFB838 0%, #F29218 100%)',
+    cardText: '#111111',
+    skyTop: '#348EFF',
+    skyMid: '#8ED8FF',
+    skyBot: '#F8EED8',
+    floorColor: '#E0C9A4',
+    hemiGround: '#C2A880',
+    envModelUrl: '/models/PIKU_ENV_BRAMBLE_MARKET_V01.glb',
+  },
+};
+
+export interface WorldNpcSpec {
+  id: string;
+  companionId?: string;
+  speciesSlug: string;
+  name: string;
+  modelUrl: string;
+  pos: [number, number]; // [x, z] in Three.js world space
+  greeting: string;
+}
+
+export interface WorldPickupSpec {
+  id: string;
+  itemId: string;
+  name: string;
+  emoji: string;
+  color: string;
+  modelUrl: string;
+  pos: [number, number]; // [x, z] in Three.js world space
+}
+
+export interface RealWorldItemDef {
+  itemId: string;
+  name: string;
+  emoji: string;
+  color: string;
+  modelUrl: string;
+}
+
+export const REAL_WORLD_ITEMS: RealWorldItemDef[] = [
+  { itemId: 'diamond', name: 'Brilliant Diamond', emoji: '💎', color: '#7AE7FF', modelUrl: '/models/PIKU_ITEM_DIAMOND_V01.glb' },
+  { itemId: 'fountain_pen', name: 'Golden Fountain Pen', emoji: '✒️', color: '#F5C642', modelUrl: '/models/PIKU_ITEM_FOUNTAIN_PEN_V01.glb' },
+  { itemId: 'compass', name: 'Brass Explorer Compass', emoji: '🧭', color: '#E8B84B', modelUrl: '/models/PIKU_ITEM_COMPASS_V01.glb' },
+  { itemId: 'camera', name: 'Retro Pocket Camera', emoji: '📷', color: '#4AD6E8', modelUrl: '/models/PIKU_ITEM_CAMERA_V01.glb' },
+  { itemId: 'gold_key', name: 'Ornate Gold Key', emoji: '🗝️', color: '#FFD24C', modelUrl: '/models/PIKU_ITEM_GOLD_KEY_V01.glb' },
+  { itemId: 'book', name: 'Adventure Journal', emoji: '📕', color: '#E85D68', modelUrl: '/models/PIKU_ITEM_BOOK_V01.glb' },
+  { itemId: 'mug', name: 'Warm Latte Mug', emoji: '☕', color: '#F28268', modelUrl: '/models/PIKU_ITEM_MUG_V01.glb' },
+  { itemId: 'apple', name: 'Crisp Red Apple', emoji: '🍎', color: '#FF545E', modelUrl: '/models/PIKU_ITEM_APPLE_V01.glb' },
+  { itemId: 'seashell', name: 'Pearl Seashell', emoji: '🐚', color: '#FFA3B5', modelUrl: '/models/PIKU_ITEM_SEASHELL_V01.glb' },
+  { itemId: 'lantern', name: 'Brass Trail Lantern', emoji: '🏮', color: '#FFBE42', modelUrl: '/models/PIKU_ITEM_LANTERN_V01.glb' },
+  { itemId: 'potion', name: 'Starlight Elixir Bottle', emoji: '🧪', color: '#42E8F5', modelUrl: '/models/PIKU_ITEM_POTION_V01.glb' },
+  { itemId: 'gold_coin', name: 'Embossed Gold Coin', emoji: '🪙', color: '#FFD84D', modelUrl: '/models/PIKU_ITEM_GOLD_COIN_V01.glb' },
+  { itemId: 'wristwatch', name: 'Leather Wristwatch', emoji: '⌚', color: '#E0A854', modelUrl: '/models/PIKU_ITEM_WRISTWATCH_V01.glb' },
+  { itemId: 'sunglasses', name: 'Retro Sunglasses', emoji: '🕶️', color: '#9E7454', modelUrl: '/models/PIKU_ITEM_SUNGLASSES_V01.glb' },
+  { itemId: 'headphones', name: 'Studio Headphones', emoji: '🎧', color: '#FF6B8A', modelUrl: '/models/PIKU_ITEM_HEADPHONES_V01.glb' },
+  { itemId: 'gift_box', name: 'Wrapped Gift Box', emoji: '🎁', color: '#56E0C8', modelUrl: '/models/PIKU_ITEM_GIFT_BOX_V01.glb' },
+  { itemId: 'ruby_ring', name: 'Ruby Gold Ring', emoji: '💍', color: '#FF4778', modelUrl: '/models/PIKU_ITEM_RUBY_RING_V01.glb' },
+  { itemId: 'telescope', name: 'Brass Pocket Spyglass', emoji: '🔭', color: '#E8B84B', modelUrl: '/models/PIKU_ITEM_TELESCOPE_V01.glb' },
+  { itemId: 'croissant', name: 'Golden Croissant', emoji: '🥐', color: '#F2A84B', modelUrl: '/models/PIKU_ITEM_CROISSANT_V01.glb' },
+  { itemId: 'paintbrush', name: 'Artist Paintbrush', emoji: '🖌️', color: '#4CA8FF', modelUrl: '/models/PIKU_ITEM_PAINTBRUSH_V01.glb' },
+  { itemId: 'scroll', name: 'Wax-Sealed Scroll', emoji: '📜', color: '#F5DFB0', modelUrl: '/models/PIKU_ITEM_SCROLL_V01.glb' },
+  { itemId: 'mini_crown', name: 'Golden Mini Crown', emoji: '👑', color: '#FFD24C', modelUrl: '/models/PIKU_ITEM_CROWN_MINI_V01.glb' },
+  { itemId: 'bell', name: 'Brass Handbell', emoji: '🔔', color: '#F2C64D', modelUrl: '/models/PIKU_ITEM_BELL_V01.glb' },
+  { itemId: 'backpack', name: 'Explorer Mini Backpack', emoji: '🎒', color: '#58B872', modelUrl: '/models/PIKU_ITEM_BACKPACK_V01.glb' },
+];
+
+export interface LivePresenceEntry {
+  companionId: string;
+  companionName: string;
+  speciesId?: string;
+  destinationId: string;
+  activityId?: string | null;
+}
+
+const LIVE_GREETINGS = [
+  'Hey! Fancy bumping into you out here right now!',
+  'I was just exploring this side of the map — glad to see a friendly face!',
+  'Look how huge this place is! I think there are treasures hidden way out past the trees!',
+  'Hi friend! Want to wander around together for a bit?',
+  'Ooh, what a nice surprise seeing you here today!',
+];
+
+// Far-flung compass sector spots across the massive 220m x 220m world (guaranteed reachable!)
+const FAR_NPC_SPOTS: [number, number][] = [
+  [-16.5, -15.8],
+  [18.4, -16.4],
+  [-38.2, 16.4],
+  [39.8, 14.2],
+  [6.2, -46.4],
+  [-42.4, -40.8],
+  [44.8, 42.2],
+  [-52.2, -10.6],
+];
+
+const SECTOR_ITEM_RINGS: Array<{ angleMin: number; angleMax: number; rMin: number; rMax: number }> = [
+  { angleMin: -0.22, angleMax: 0.22, rMin: 22.0, rMax: 80.0 }, // East
+  { angleMin: 0.56, angleMax: 1.04, rMin: 24.0, rMax: 82.0 },  // South-East
+  { angleMin: 1.34, angleMax: 1.80, rMin: 20.0, rMax: 78.0 },  // South
+  { angleMin: 2.14, angleMax: 2.60, rMin: 24.0, rMax: 82.0 },  // South-West
+  { angleMin: 2.90, angleMax: 3.36, rMin: 22.0, rMax: 80.0 },  // West
+  { angleMin: 3.70, angleMax: 4.16, rMin: 24.0, rMax: 82.0 },  // North-West
+  { angleMin: 4.48, angleMax: 4.94, rMin: 20.0, rMax: 78.0 },  // North
+  { angleMin: 5.28, angleMax: 5.74, rMin: 24.0, rMax: 82.0 },  // North-East
+];
+
+// Tideglass Beach dry-sand sectors ONLY (z >= +2m, spanning the sweeping 220m coastline — ZERO items in the ocean!)
+const BEACH_DRY_SECTORS: Array<{ angleMin: number; angleMax: number; rMin: number; rMax: number }> = [
+  { angleMin: 0.14, angleMax: 0.52, rMin: 18.0, rMax: 78.0 },
+  { angleMin: 0.58, angleMax: 0.96, rMin: 20.0, rMax: 82.0 },
+  { angleMin: 1.02, angleMax: 1.40, rMin: 18.0, rMax: 80.0 },
+  { angleMin: 1.46, angleMax: 1.84, rMin: 20.0, rMax: 82.0 },
+  { angleMin: 1.90, angleMax: 2.28, rMin: 18.0, rMax: 80.0 },
+  { angleMin: 2.34, angleMax: 2.98, rMin: 18.0, rMax: 78.0 },
+];
+
+function pickFarScatteredSpots(count: number, minSeparation = 22.0, destinationId = ''): [number, number][] {
+  const sectors = shuffleArray(destinationId === 'beach' ? BEACH_DRY_SECTORS : SECTOR_ITEM_RINGS);
+  const placed: [number, number][] = [];
+  for (let i = 0; i < count; i++) {
+    const sec = sectors[i % sectors.length];
+    let best: [number, number] | null = null;
+    for (let attempt = 0; attempt < 28; attempt++) {
+      const ang = sec.angleMin + Math.random() * (sec.angleMax - sec.angleMin);
+      const rad = sec.rMin + Math.random() * (sec.rMax - sec.rMin);
+      const x = Math.cos(ang) * rad;
+      const z = Math.sin(ang) * rad;
+      const tooClose = placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < minSeparation);
+      if (!tooClose) {
+        best = [Math.round(x * 10) / 10, Math.round(z * 10) / 10];
+        break;
+      }
+    }
+    if (!best) {
+      const ang = (sec.angleMin + sec.angleMax) * 0.5;
+      const rad = (sec.rMin + sec.rMax) * 0.5;
+      best = [Math.round(Math.cos(ang) * rad * 10) / 10, Math.round(Math.sin(ang) * rad * 10) / 10];
+    }
+    placed.push(best);
+  }
+  return placed;
+}
+
+function shuffleArray<T>(arr: T[]): T[] {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function resolveSpeciesForPresence(entry: LivePresenceEntry): SpeciesEntry {
+  if (entry.speciesId && SPECIES_BY_SLUG[entry.speciesId]) {
+    return SPECIES_BY_SLUG[entry.speciesId];
+  }
+  // Deterministically map any backend species_id / companionId to a consistent 3D PIKU species!
+  const key = `${entry.companionId}:${entry.speciesId ?? ''}`;
+  let h = 0;
+  for (let i = 0; i < key.length; i++) {
+    h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return SPECIES_CATALOGUE[h % SPECIES_CATALOGUE.length];
+}
+
+export function generateRandomWorldSession(
+  destinationId: string,
+  _excludeSpeciesSlug: string,
+  livePresenceAtDest: LivePresenceEntry[] = [],
+): { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[] } {
+  // 1. ONLY show companions who are ACTUALLY at this destination at this particular time!
+  const npcSpots = shuffleArray(FAR_NPC_SPOTS);
+  const greetings = shuffleArray(LIVE_GREETINGS);
+  const npcs: WorldNpcSpec[] = livePresenceAtDest.map((p, i) => {
+    const sp = resolveSpeciesForPresence(p);
+    const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
+    return {
+      id: `live_${p.companionId}`,
+      companionId: p.companionId,
+      speciesSlug: sp.slug,
+      name: p.companionName,
+      modelUrl: fullOpt ? fullOpt.modelUrl : sp.baseModelUrl,
+      pos: npcSpots[i % npcSpots.length],
+      greeting: greetings[i % greetings.length],
+    };
+  });
+
+  // 2. Pure random selection of 12 items from all 24 real 3D items, guaranteed reachable & >= 22m apart across the massive 220m world!
+  const chosenItems = shuffleArray(REAL_WORLD_ITEMS).slice(0, 12);
+  const spots = pickFarScatteredSpots(chosenItems.length, 22.0, destinationId);
+  const pickups: WorldPickupSpec[] = chosenItems.map((it, i) => ({
+    id: `${destinationId}_${it.itemId}_${i}_${Math.floor(Math.random() * 10000)}`,
+    itemId: it.itemId,
+    name: it.name,
+    emoji: it.emoji,
+    color: it.color,
+    modelUrl: it.modelUrl,
+    pos: spots[i],
+  }));
+
+  return { npcs, pickups };
+}

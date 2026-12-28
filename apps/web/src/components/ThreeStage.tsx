@@ -1,0 +1,4179 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  DEST_THEME,
+  getHomeRoomConfig,
+  getSpecies,
+  type AnimationClipName,
+  type WorldNpcSpec,
+  type WorldPickupSpec,
+} from '../lib/models.ts';
+import {
+  WORLD_LANDMARKS,
+  type WorldBaristaSpec,
+  type WorldBridgeSpec,
+  type WorldColliderSpec,
+  type WorldInteractableSpec,
+  type WorldWaterZoneSpec,
+} from '../lib/worldLandmarks.ts';
+import { pikuSfx } from '../lib/sfx.ts';
+
+export type HomeInteractKind = 'bed' | 'bowl' | 'trophy_shelf' | 'ball' | 'lamp' | 'fern' | 'cushion' | 'floor';
+
+export interface RoomPlacementItem {
+  id: string;
+  item_definition_id: string;
+}
+
+export type SanctuaryChoreography =
+  | 'idle'
+  | 'nap'
+  | 'eat'
+  | 'play'
+  | 'comfort'
+  | 'walk'
+  | 'wave'
+  | 'run'
+  | 'hop'
+  | 'stretch'
+  | 'celebrate'
+  | 'surprised';
+export type ExploreCameraPreset = 'explorer' | 'closeup' | 'scenic';
+
+export interface NearbyWorldTarget {
+  kind: 'pickup' | 'npc' | 'landmark' | 'stand_up' | null;
+  id?: string;
+  landmarkKind?: WorldInteractableSpec['kind'];
+  label: string;
+  emoji: string;
+}
+
+interface ThreeStageProps {
+  mode: 'egg' | 'companion';
+  speciesSlug?: string;
+  modelUrl: string;
+  destinationId?: string;
+  choreography?: SanctuaryChoreography;
+  choreographyKey?: number;
+  wobbleTriggerKey?: number;
+  eggProgress?: number;
+  hatchSequence?: 'idle' | 'hatching' | 'revealed';
+  hatchCompanionModelUrl?: string;
+  onHatchRevealComplete?: () => void;
+  trophyItemIds?: string[];
+  ballTossTriggerKey?: number;
+  activeFoodAssetUrl?: string | null;
+  roomPlacements?: RoomPlacementItem[];
+  worldNpcs?: WorldNpcSpec[];
+  worldPickups?: WorldPickupSpec[];
+  collectedPickupIds?: string[];
+  dpadVector?: { x: number; y: number };
+  autoExplore?: boolean;
+  interactTriggerKey?: number;
+  cameraPreset?: ExploreCameraPreset;
+  cameraPresetKey?: number;
+  rotatedLandscape?: boolean;
+  height?: number | string;
+  onTapModel?: () => void;
+  onHomeObjectTap?: (kind: HomeInteractKind, meta?: { lampOn?: boolean }) => void;
+  onPickupCollect?: (pickup: WorldPickupSpec) => void;
+  onNpcEncounter?: (npc: WorldNpcSpec) => void;
+  onLandmarkInteract?: (spec: WorldInteractableSpec) => void;
+  onNearbyTargetChange?: (target: NearbyWorldTarget) => void;
+  onManualMove?: () => void;
+}
+
+const BED_POS = new THREE.Vector3(-0.98, 0.0, -0.78);
+const BOWL_REST_POS = new THREE.Vector3(-0.78, 0.004, 0.44);
+const BOWL_STAND_POS = new THREE.Vector3(-0.52, 0.0, 0.34);
+const CENTER_POS = new THREE.Vector3(0.04, 0.0, 0.02);
+const EXPLORE_WALK_LIMIT = 100.0;
+
+const EGG_SHELL_TINT_BY_SPECIES: Record<string, string> = {
+  easter_bunny: '#F8C9DC',
+  diamond_fox: '#9EE7FF',
+  dragon_lava: '#E85B38',
+  elf_fawn: '#7CD692',
+  yeti_snow: '#C8E9FF',
+  galaxy_cat: '#8B74E8',
+  cloud_pup: '#F3E7FF',
+  moss_bear: '#A6C977',
+  ocean_otter: '#78D6D4',
+  honey_panda: '#F9C66A',
+  mythical_unicorn: '#E7B7FF',
+  ancient_griffin: '#D8B888',
+};
+
+const FURNITURE_MODEL_MAP: Record<
+  string,
+  { url: string; pos: [number, number, number]; rotY: number; isLamp?: boolean }
+> = {
+  item_warm_lamp: {
+    url: '/models/PIKU_FURN_WARM_LAMP_V01.glb',
+    pos: [-1.32, 0.0, -1.32],
+    rotY: 0.4,
+    isLamp: true,
+  },
+  item_woven_rug: {
+    url: '/models/PIKU_FURN_WOVEN_RUG_V01.glb',
+    pos: [0.0, 0.002, 0.05],
+    rotY: 0,
+  },
+  item_potted_fern: {
+    url: '/models/PIKU_FURN_POTTED_FERN_V01.glb',
+    pos: [1.22, 0.0, -1.18],
+    rotY: -0.45,
+  },
+  item_floor_cushion: {
+    url: '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb',
+    pos: [1.05, 0.0, -0.15],
+    rotY: 0.25,
+  },
+};
+
+const HORIZON_GROUND_COLORS: Record<string, string> = {
+  forest: '#3A7039',
+  beach: '#2A90B0',
+  city: '#5C5473',
+  cafe: '#598A48',
+  park: '#5FA046',
+  arcade: '#1C1638',
+  marketplace: '#C5AC84',
+};
+
+function shortestAngleDelta(from: number, to: number): number {
+  let diff = ((to - from + Math.PI) % (Math.PI * 2)) - Math.PI;
+  if (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+function createGradientDome(topHex: string, midHex: string, botHex: string) {
+  const geo = new THREE.SphereGeometry(320, 28, 20);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTop: { value: new THREE.Color(topHex) },
+      uMid: { value: new THREE.Color(midHex) },
+      uBot: { value: new THREE.Color(botHex) },
+    },
+    vertexShader: `
+      varying vec3 vPos;
+      void main() {
+        vPos = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uTop;
+      uniform vec3 uMid;
+      uniform vec3 uBot;
+      varying vec3 vPos;
+      void main() {
+        float h = normalize(vPos).y;
+        vec3 col = h >= 0.0
+          ? mix(uMid, uTop, smoothstep(0.0, 0.65, h))
+          : mix(uMid, uBot, smoothstep(0.0, 0.45, -h));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  return { mesh: new THREE.Mesh(geo, mat), mat };
+}
+
+interface LiveNpcRuntime {
+  spec: WorldNpcSpec;
+  group: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+  actions: Partial<Record<AnimationClipName, THREE.AnimationAction>>;
+  currentClip: AnimationClipName;
+  homePos: THREE.Vector3;
+  pos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+  yaw: number;
+  waitTimer: number;
+  waveTimer: number;
+  cooldown: number;
+  met: boolean;
+}
+
+interface LivePickupRuntime {
+  spec: WorldPickupSpec;
+  group: THREE.Group;
+  modelWrap: THREE.Group;
+  collected: boolean;
+}
+
+interface ObstacleBox {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+function pushOutOfBox(pos: THREE.Vector3, box: ObstacleBox, radius: number): boolean {
+  const cx = Math.max(box.minX, Math.min(pos.x, box.maxX));
+  const cz = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+  const dx = pos.x - cx;
+  const dz = pos.z - cz;
+  const distSq = dx * dx + dz * dz;
+  if (distSq >= radius * radius) return false;
+  if (distSq > 1e-6) {
+    const dist = Math.sqrt(distSq);
+    const push = radius - dist;
+    pos.x += (dx / dist) * push;
+    pos.z += (dz / dist) * push;
+  } else {
+    // Inside box: push out along nearest edge
+    const dL = Math.abs(pos.x - box.minX);
+    const dR = Math.abs(box.maxX - pos.x);
+    const dT = Math.abs(pos.z - box.minZ);
+    const dB = Math.abs(box.maxZ - pos.z);
+    const m = Math.min(dL, dR, dT, dB);
+    if (m === dL) pos.x = box.minX - radius;
+    else if (m === dR) pos.x = box.maxX + radius;
+    else if (m === dT) pos.z = box.minZ - radius;
+    else pos.z = box.maxZ + radius;
+  }
+  return true;
+}
+
+function pushOutOfCollider(pos: THREE.Vector3, col: WorldColliderSpec, radius: number): boolean {
+  if (col.kind === 'circle') {
+    const dx = pos.x - col.cx;
+    const dz = pos.z - col.cz;
+    const minD = col.r + radius;
+    const distSq = dx * dx + dz * dz;
+    if (distSq >= minD * minD) return false;
+    if (distSq > 1e-6) {
+      const dist = Math.sqrt(distSq);
+      const push = minD - dist;
+      pos.x += (dx / dist) * push;
+      pos.z += (dz / dist) * push;
+    } else {
+      pos.z += minD;
+    }
+    return true;
+  }
+  // Exact oriented 2D box (OBB) collision in Three.js XZ matching Blender rot_z = col.yaw
+  const dx = pos.x - col.cx;
+  const dz = pos.z - col.cz;
+  const c = Math.cos(col.yaw);
+  const s = Math.sin(col.yaw);
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+
+  const clx = Math.max(-col.hx, Math.min(lx, col.hx));
+  const clz = Math.max(-col.hz, Math.min(lz, col.hz));
+  const dlx = lx - clx;
+  const dlz = lz - clz;
+  const distSq = dlx * dlx + dlz * dlz;
+  if (distSq >= radius * radius) return false;
+
+  let nlx = lx;
+  let nlz = lz;
+  if (distSq > 1e-6) {
+    const dist = Math.sqrt(distSq);
+    const push = radius - dist;
+    nlx += (dlx / dist) * push;
+    nlz += (dlz / dist) * push;
+  } else {
+    const penX = col.hx - Math.abs(lx);
+    const penZ = col.hz - Math.abs(lz);
+    if (penX < penZ) {
+      nlx = (lx >= 0 ? 1 : -1) * (col.hx + radius);
+    } else {
+      nlz = (lz >= 0 ? 1 : -1) * (col.hz + radius);
+    }
+  }
+  pos.x = col.cx + nlx * c + nlz * s;
+  pos.z = col.cz - nlx * s + nlz * c;
+  return true;
+}
+
+function stripStudioFloor(root: THREE.Object3D) {
+  const toRemove: THREE.Object3D[] = [];
+  root.traverse((obj) => {
+    const nm = (obj.name || '').toLowerCase();
+    if (nm.includes('studioground') || nm.includes('studio_floor') || nm === 'cylinder') {
+      toRemove.push(obj);
+    }
+  });
+  for (const obj of toRemove) {
+    obj.parent?.remove(obj);
+  }
+}
+
+function isInBridgeCorridor(pos: THREE.Vector3, bridges: WorldBridgeSpec[]): boolean {
+  for (const b of bridges) {
+    const dx = pos.x - b.pos[0];
+    const dz = pos.z - b.pos[1];
+    const along = dx * b.dir[0] + dz * b.dir[1];
+    const perpX = -b.dir[1];
+    const perpZ = b.dir[0];
+    const across = dx * perpX + dz * perpZ;
+    if (Math.abs(along) <= b.halfLen + 0.85 && Math.abs(across) <= b.halfWidth + 0.12) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function pushOutOfWaterZone(pos: THREE.Vector3, zone: WorldWaterZoneSpec, radius: number): boolean {
+  if (zone.kind === 'ocean') {
+    // Ocean sits past shoreline toward -Z (Blender +Y -> Three.js -Z)
+    const shoreZ = -(zone.baseY + zone.amp * Math.sin(pos.x * zone.freq));
+    const minDryZ = shoreZ + radius + 0.35;
+    if (pos.z < minDryZ) {
+      pos.z = minDryZ;
+      return true;
+    }
+    return false;
+  }
+  if (zone.kind === 'stream') {
+    const streamZ = -(zone.baseY + zone.amp * Math.sin(pos.x * zone.freq));
+    const dz = pos.z - streamZ;
+    const minDist = zone.halfWidth + radius;
+    if (Math.abs(dz) < minDist) {
+      pos.z = dz >= 0 ? streamZ + minDist : streamZ - minDist;
+      return true;
+    }
+    return false;
+  }
+  // oval_pond
+  const erx = zone.rx + radius;
+  const erz = zone.rz + radius;
+  const nx = (pos.x - zone.cx) / erx;
+  const nz = (pos.z - zone.cz) / erz;
+  const d = Math.hypot(nx, nz);
+  if (d < 1.0) {
+    if (d > 1e-4) {
+      pos.x = zone.cx + (nx / d) * erx;
+      pos.z = zone.cz + (nz / d) * erz;
+    } else {
+      pos.z = zone.cz + erz;
+    }
+    return true;
+  }
+  return false;
+}
+
+interface LiveBaristaRuntime {
+  spec: WorldBaristaSpec;
+  group: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+  actions: Partial<Record<AnimationClipName, THREE.AnimationAction>>;
+  currentClip: AnimationClipName;
+  waveTimer: number;
+}
+
+interface LiveFountainFx {
+  ripples: THREE.Mesh[];
+  arcs: THREE.Mesh[];
+  drops: THREE.Points;
+  dropSeeds: Float32Array;
+  scale: number;
+}
+
+interface ActiveWorldInteraction {
+  kind: 'sitting' | 'coffee_order' | 'coffee_walk_seat' | 'coffee_sipping' | 'inspecting';
+  spec: WorldInteractableSpec;
+  timer: number;
+  seatPos?: THREE.Vector3;
+  seatY?: number;
+  seatYaw?: number;
+}
+
+function evaluateBridgeElevation(
+  pos: THREE.Vector3,
+  bridges: WorldBridgeSpec[],
+  clampToRails = true,
+): { y: number; onBridge: boolean } {
+  let maxY = 0.0;
+  let onBridge = false;
+  for (const b of bridges) {
+    const dx = pos.x - b.pos[0];
+    const dz = pos.z - b.pos[1];
+    const along = dx * b.dir[0] + dz * b.dir[1];
+    const perpX = -b.dir[1];
+    const perpZ = b.dir[0];
+    const across = dx * perpX + dz * perpZ;
+    if (Math.abs(along) <= b.halfLen + 0.35 && Math.abs(across) <= b.halfWidth + 0.35) {
+      let y = 0.0;
+      if (b.flatDeck) {
+        // Wooden ocean pier: gentle ramp at shore entry (along = -halfLen) up to flat deck height!
+        const entry = (along + b.halfLen + 0.35) / 1.4;
+        y = THREE.MathUtils.clamp(entry, 0, 1) * b.archHeight;
+      } else {
+        const u = THREE.MathUtils.clamp(along / b.halfLen, -1.0, 1.0);
+        y = Math.max(0.0, (1.0 - u * u) * b.archHeight);
+      }
+      if (y > maxY) {
+        maxY = y;
+        onBridge = y > 0.06;
+        if (clampToRails && onBridge) {
+          const maxAcross = Math.max(0.25, b.halfWidth - 0.16);
+          if (Math.abs(across) > maxAcross) {
+            const clamped = Math.sign(across) * maxAcross;
+            const delta = clamped - across;
+            pos.x += perpX * delta;
+            pos.z += perpZ * delta;
+          }
+        }
+      }
+    }
+  }
+  return { y: maxY, onBridge };
+}
+
+function extractEnvObstacles(root: THREE.Object3D): ObstacleBox[] {
+  root.updateMatrixWorld(true);
+  const boxes: ObstacleBox[] = [];
+  const tmpBox = new THREE.Box3();
+  const tmpSize = new THREE.Vector3();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const nm = (mesh.name || '').toLowerCase();
+    // Skip walkable terrain, crossable bridges, ocean pier decks, stepping stones, and sky clouds!
+    if (
+      nm.includes('ground') ||
+      nm.includes('bridge') ||
+      nm.includes('pier') ||
+      nm.includes('steps') ||
+      nm.includes('cloud') ||
+      nm.includes('mist')
+    ) {
+      return;
+    }
+    tmpBox.setFromObject(mesh);
+    if (tmpBox.isEmpty()) return;
+    tmpBox.getSize(tmpSize);
+    if (tmpSize.y < 0.16 || tmpBox.min.y >= 0.72) return;
+    if (tmpSize.x > 16 || tmpSize.z > 16) return;
+    const inset = Math.min(0.05, Math.min(tmpSize.x, tmpSize.z) * 0.10);
+    boxes.push({
+      minX: tmpBox.min.x + inset,
+      maxX: tmpBox.max.x - inset,
+      minZ: tmpBox.min.z + inset,
+      maxZ: tmpBox.max.z - inset,
+    });
+  });
+  return boxes;
+}
+
+type ChoreoPhase =
+  | 'idle_center'
+  | 'walk_to_bed'
+  | 'sleeping_in_bed'
+  | 'walk_to_bowl'
+  | 'eating_bowl'
+  | 'walk_to_center'
+  | 'walk_to_spot'
+  | 'playing_jump'
+  | 'waving'
+  | 'walking_loop'
+  | 'running_loop'
+  | 'hopping'
+  | 'stretching'
+  | 'celebrating'
+  | 'surprised_react'
+  | 'chase_ball'
+  | 'catch_ball'
+  | 'return_ball';
+
+type VfxKind = 'heart' | 'zzz' | 'sparkle' | 'dust';
+
+interface LiveVfxSprite {
+  sprite: THREE.Sprite;
+  kind: VfxKind;
+  vel: THREE.Vector3;
+  age: number;
+  life: number;
+  baseScale: number;
+  swayPhase: number;
+}
+
+function createVfxSpriteTexture(kind: VfxKind): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 64, 64);
+    if (kind === 'heart') {
+      ctx.fillStyle = '#FF5D8F';
+      ctx.beginPath();
+      ctx.moveTo(32, 54);
+      ctx.bezierCurveTo(6, 36, 8, 12, 22, 12);
+      ctx.bezierCurveTo(29, 12, 32, 18, 32, 21);
+      ctx.bezierCurveTo(32, 18, 35, 12, 42, 12);
+      ctx.bezierCurveTo(56, 12, 58, 36, 32, 54);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.ellipse(22, 22, 5, 3, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === 'zzz') {
+      ctx.font = '900 42px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.strokeText('Z', 32, 34);
+      ctx.fillStyle = '#7A68F0';
+      ctx.fillText('Z', 32, 34);
+    } else if (kind === 'sparkle') {
+      const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
+      grad.addColorStop(0, '#FFFFFF');
+      grad.addColorStop(0.45, '#FFE066');
+      grad.addColorStop(1, 'rgba(255,214,68,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(32, 4);
+      ctx.quadraticCurveTo(36, 28, 60, 32);
+      ctx.quadraticCurveTo(36, 36, 32, 60);
+      ctx.quadraticCurveTo(28, 36, 4, 32);
+      ctx.quadraticCurveTo(28, 28, 32, 4);
+      ctx.fill();
+    } else {
+      const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 26);
+      grad.addColorStop(0, 'rgba(255,248,236,0.72)');
+      grad.addColorStop(0.6, 'rgba(235,222,202,0.36)');
+      grad.addColorStop(1, 'rgba(235,222,202,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(32, 32, 26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export const ThreeStage: React.FC<ThreeStageProps> = ({
+  mode,
+  speciesSlug = 'easter_bunny',
+  modelUrl,
+  destinationId = 'home',
+  choreography = 'idle',
+  choreographyKey = 0,
+  wobbleTriggerKey = 0,
+  eggProgress = 0,
+  hatchSequence = 'idle',
+  hatchCompanionModelUrl,
+  onHatchRevealComplete,
+  trophyItemIds = [],
+  ballTossTriggerKey = 0,
+  activeFoodAssetUrl = null,
+  roomPlacements = [],
+  worldNpcs = [],
+  worldPickups = [],
+  collectedPickupIds = [],
+  dpadVector = { x: 0, y: 0 },
+  autoExplore = false,
+  interactTriggerKey = 0,
+  cameraPreset = 'explorer',
+  cameraPresetKey = 0,
+  rotatedLandscape = false,
+  height = 360,
+  onTapModel,
+  onHomeObjectTap,
+  onPickupCollect,
+  onNpcEncounter,
+  onLandmarkInteract,
+  onNearbyTargetChange,
+  onManualMove,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const onTapRef = useRef(onTapModel);
+  onTapRef.current = onTapModel;
+  const onHomeObjectTapRef = useRef(onHomeObjectTap);
+  onHomeObjectTapRef.current = onHomeObjectTap;
+  const onPickupRef = useRef(onPickupCollect);
+  onPickupRef.current = onPickupCollect;
+  const onNpcRef = useRef(onNpcEncounter);
+  onNpcRef.current = onNpcEncounter;
+  const onLandmarkRef = useRef(onLandmarkInteract);
+  onLandmarkRef.current = onLandmarkInteract;
+  const onNearbyRef = useRef(onNearbyTargetChange);
+  onNearbyRef.current = onNearbyTargetChange;
+  const onManualMoveRef = useRef(onManualMove);
+  onManualMoveRef.current = onManualMove;
+  const onHatchRevealRef = useRef(onHatchRevealComplete);
+  onHatchRevealRef.current = onHatchRevealComplete;
+
+  const eggProgressRef = useRef(eggProgress);
+  eggProgressRef.current = eggProgress;
+  const hatchSeqRef = useRef<'idle' | 'hatching' | 'revealed'>(hatchSequence);
+  hatchSeqRef.current = hatchSequence;
+  const hatchClockRef = useRef(0);
+  const hatchCompleteFiredRef = useRef(false);
+
+  const eggNestGroupRef = useRef<THREE.Group | null>(null);
+  const eggNestLoadedRef = useRef(false);
+  const eggCrackGroupRef = useRef<THREE.Group | null>(null);
+  const eggCrackLoadedRef = useRef(false);
+  const eggCrackStagesRef = useRef<{
+    s1?: THREE.Object3D;
+    s2?: THREE.Object3D;
+    s3?: THREE.Object3D;
+  }>({});
+  const eggBrokenGroupRef = useRef<THREE.Group | null>(null);
+  const eggBrokenLoadedRef = useRef(false);
+  const eggBrokenPartsRef = useRef<{
+    shellBottom?: THREE.Object3D;
+    shellTop?: THREE.Object3D;
+    shellTopInitPos?: THREE.Vector3;
+    shards: Array<{
+      obj: THREE.Object3D;
+      initPos: THREE.Vector3;
+      initRot: THREE.Euler;
+      vel: THREE.Vector3;
+      spin: THREE.Vector3;
+    }>;
+  }>({ shards: [] });
+  const eggBurstFlashRef = useRef<THREE.Mesh | null>(null);
+  const eggLampLightRef = useRef<THREE.PointLight | null>(null);
+  const eggSparklesRef = useRef<{
+    points: THREE.Points;
+    seeds: Array<{ ang: number; rad: number; speed: number; yOff: number; burstVel: THREE.Vector3 }>;
+  } | null>(null);
+  const eggHatchPetGroupRef = useRef<THREE.Group | null>(null);
+  const hatchPetMixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const hatchPetActionsRef = useRef<Partial<Record<AnimationClipName, THREE.AnimationAction>>>({});
+  const hatchPetLoadedUrlRef = useRef<string>('');
+  const hatchPetClipStartedRef = useRef<string>('');
+
+  // Home Collectible Trophy Shelf + 3D Bouncy Ball Fetch + 3D Food Props
+  const trophyShelfGroupRef = useRef<THREE.Group | null>(null);
+  const trophyItemsHolderRef = useRef<THREE.Group | null>(null);
+  const trophyShelfLoadedRef = useRef(false);
+  const trophyLoadedKeyRef = useRef('');
+  const trophySpinNodesRef = useRef<THREE.Object3D[]>([]);
+
+  const ballGroupRef = useRef<THREE.Group | null>(null);
+  const ballLoadedRef = useRef(false);
+  const ballStateRef = useRef<{
+    active: boolean;
+    carried: boolean;
+    pos: THREE.Vector3;
+    vel: THREE.Vector3;
+    squash: number;
+    settleTimer: number;
+  }>({
+    active: false,
+    carried: false,
+    pos: new THREE.Vector3(0.42, 0.115, 0.35),
+    vel: new THREE.Vector3(0, 0, 0),
+    squash: 0,
+    settleTimer: 0,
+  });
+  const homeSpotTargetRef = useRef(CENTER_POS.clone());
+  const homeMoveSpeedRef = useRef(0);
+  const homeLampLightRef = useRef<THREE.PointLight | null>(null);
+  const homeLampOnRef = useRef(true);
+  const vfxGroupRef = useRef<THREE.Group | null>(null);
+  const vfxListRef = useRef<LiveVfxSprite[]>([]);
+  const vfxTexRef = useRef<Partial<Record<VfxKind, THREE.CanvasTexture>>>({});
+  const sleepVfxTimerRef = useRef(0);
+  const stepVfxTimerRef = useRef(0);
+
+  const spawnVfx = (kind: VfxKind, origin: THREE.Vector3, count = 1) => {
+    const group = vfxGroupRef.current;
+    if (!group) return;
+    if (!vfxTexRef.current[kind]) {
+      vfxTexRef.current[kind] = createVfxSpriteTexture(kind);
+    }
+    const tex = vfxTexRef.current[kind]!;
+    for (let i = 0; i < count; i++) {
+      if (vfxListRef.current.length > 64) {
+        const old = vfxListRef.current.shift();
+        if (old) {
+          group.remove(old.sprite);
+          (old.sprite.material as THREE.SpriteMaterial).dispose();
+        }
+      }
+      const mat = new THREE.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      const spread = kind === 'sparkle' ? 0.32 : kind === 'heart' ? 0.24 : 0.12;
+      sp.position.set(
+        origin.x + (Math.random() - 0.5) * spread,
+        origin.y + (Math.random() - 0.3) * (spread * 0.6),
+        origin.z + (Math.random() - 0.5) * spread,
+      );
+      const baseScale = kind === 'heart' ? 0.085 : kind === 'zzz' ? 0.080 : kind === 'sparkle' ? 0.075 : 0.085;
+      sp.scale.setScalar(baseScale * 0.45);
+      group.add(sp);
+      const vel =
+        kind === 'sparkle'
+          ? new THREE.Vector3((Math.random() - 0.5) * 1.15, 0.7 + Math.random() * 0.85, (Math.random() - 0.5) * 1.15)
+          : kind === 'heart'
+            ? new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.58 + Math.random() * 0.25, (Math.random() - 0.5) * 0.28)
+            : kind === 'zzz'
+              ? new THREE.Vector3(0.14, 0.36, 0.06)
+              : new THREE.Vector3((Math.random() - 0.5) * 0.24, 0.18 + Math.random() * 0.12, (Math.random() - 0.5) * 0.24);
+      vfxListRef.current.push({
+        sprite: sp,
+        kind,
+        vel,
+        age: 0,
+        life: kind === 'zzz' ? 1.85 : kind === 'heart' ? 1.25 : kind === 'sparkle' ? 0.85 : 0.55,
+        baseScale,
+        swayPhase: Math.random() * Math.PI * 2,
+      });
+    }
+  };
+
+  const bowlFoodGroupRef = useRef<THREE.Group | null>(null);
+  const loadedBowlFoodUrlRef = useRef<string>('');
+  const trophyKey = trophyItemIds.slice(0, 6).join(',');
+
+  const dpadRef = useRef(dpadVector);
+  dpadRef.current = dpadVector;
+  const autoExploreRef = useRef(autoExplore);
+  autoExploreRef.current = autoExplore;
+  const rotatedRef = useRef(rotatedLandscape);
+  rotatedRef.current = rotatedLandscape;
+  const obstaclesRef = useRef<ObstacleBox[]>([]);
+  const steerBiasRef = useRef<number>(1);
+
+  const collectedSetRef = useRef<Set<string>>(new Set(collectedPickupIds));
+  collectedSetRef.current = new Set(collectedPickupIds);
+  const collectedKey = collectedPickupIds.slice().sort().join(',');
+
+  const worldSessionKey = `${destinationId}|${worldNpcs.map((n) => n.id).join(',')}|${worldPickups.map((p) => p.id).join(',')}`;
+
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const holderRef = useRef<THREE.Group | null>(null);
+  const roomGroupRef = useRef<THREE.Group | null>(null);
+  const furnGroupRef = useRef<THREE.Group | null>(null);
+  const bowlRef = useRef<THREE.Group | null>(null);
+  const envGroupRef = useRef<THREE.Group | null>(null);
+  const horizonMeshRef = useRef<THREE.Mesh | null>(null);
+  const npcGroupRef = useRef<THREE.Group | null>(null);
+  const baristaGroupRef = useRef<THREE.Group | null>(null);
+  const fountainFxGroupRef = useRef<THREE.Group | null>(null);
+  const fountainFxRuntimeRef = useRef<LiveFountainFx[]>([]);
+  const loadedFountainDestRef = useRef<string>('');
+  const heldMugRef = useRef<THREE.Group | null>(null);
+  const heldPopsicleRef = useRef<THREE.Group | null>(null);
+  const pickupGroupRef = useRef<THREE.Group | null>(null);
+  const waypointRingRef = useRef<THREE.Mesh | null>(null);
+  const outdoorFloorRef = useRef<THREE.Group | null>(null);
+  const keyLightRef = useRef<THREE.DirectionalLight | null>(null);
+
+  const loadedRoomKeyRef = useRef<string>('');
+  const loadedEnvUrlRef = useRef<string>('');
+  const loadedWorldPopKeyRef = useRef<string>('');
+  const loadedBaristaDestRef = useRef<string>('');
+  const npcsRuntimeRef = useRef<LiveNpcRuntime[]>([]);
+  const baristasRuntimeRef = useRef<LiveBaristaRuntime[]>([]);
+  const pickupNodesRef = useRef<Map<string, LivePickupRuntime>>(new Map());
+  const activeInteractionRef = useRef<ActiveWorldInteraction | null>(null);
+  const pendingLandmarkRef = useRef<WorldInteractableSpec | null>(null);
+  const sitBonesRef = useRef<{
+    thighL?: THREE.Bone;
+    thighR?: THREE.Bone;
+    shinL?: THREE.Bone;
+    shinR?: THREE.Bone;
+  }>({});
+  const lastNearbyIdRef = useRef<string>('none');
+
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const actionsRef = useRef<Partial<Record<AnimationClipName, THREE.AnimationAction>>>({});
+  const currentClipRef = useRef<AnimationClipName>('idle');
+  const domeMatRef = useRef<THREE.ShaderMaterial | null>(null);
+  const floorMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const hemiRef = useRef<THREE.HemisphereLight | null>(null);
+
+  // Choreography + Open-World Free-Roam + Cinematic Third-Person Camera refs
+  const phaseRef = useRef<ChoreoPhase>('idle_center');
+  const phaseTimerRef = useRef(0);
+  const nextAfterCenterRef = useRef<ChoreoPhase>('idle_center');
+  const posRef = useRef(CENTER_POS.clone());
+  const velRef = useRef(new THREE.Vector2(0, 0));
+  const yawRef = useRef(0.42);
+  const leanPitchRef = useRef(0);
+  const leanRollRef = useRef(0);
+  const userSpinRef = useRef(0);
+  const targetSpinRef = useRef(0);
+  const camOrbitYawRef = useRef(0.10);
+  const targetCamOrbitYawRef = useRef(0.10);
+  const camPitchRef = useRef(0.36);
+  const targetCamPitchRef = useRef(0.36);
+  const camDistRef = useRef(5.3);
+  const targetCamDistRef = useRef(5.3);
+  const camCurrentLookRef = useRef(new THREE.Vector3(0, 0.72, 0));
+  const camLookAheadRef = useRef(new THREE.Vector2(0, 0));
+  const exploreTargetRef = useRef<THREE.Vector3 | null>(null);
+  const autoWaitRef = useRef(0.6);
+  const keysPressedRef = useRef<Set<string>>(new Set());
+  const wobbleEnergyRef = useRef(0);
+  const jumpClockRef = useRef(0);
+  const bowlLiftRef = useRef(0);
+
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const destRef = useRef(destinationId);
+  destRef.current = destinationId;
+
+  const placementKey = roomPlacements
+    .map((p) => p.item_definition_id)
+    .sort()
+    .join(',');
+
+  const switchClip = (clipName: AnimationClipName, fade = 0.2) => {
+    if (currentClipRef.current === clipName && actionsRef.current[clipName]?.isRunning()) return;
+    const actions = actionsRef.current;
+    const next = actions[clipName] ?? actions.idle;
+    if (!next) return;
+    const prev = actions[currentClipRef.current];
+    if (prev && prev !== next) {
+      prev.fadeOut(fade);
+    }
+    next.reset().fadeIn(fade).play();
+    currentClipRef.current = clipName;
+    if (clipName === 'happy_bounce' || clipName === 'walk') {
+      jumpClockRef.current = 0;
+    }
+  };
+
+  // Helper: collect an item cleanly
+  const triggerCollectPickup = (entry: LivePickupRuntime) => {
+    if (entry.collected) return;
+    entry.collected = true;
+    entry.group.visible = false;
+    exploreTargetRef.current = null;
+    if (waypointRingRef.current) waypointRingRef.current.visible = false;
+    phaseRef.current = 'celebrating';
+    phaseTimerRef.current = 0;
+    autoWaitRef.current = 1.6;
+    pikuSfx.sparkle();
+    spawnVfx('sparkle', new THREE.Vector3(entry.spec.pos[0], 0.55, entry.spec.pos[1]), 10);
+    onPickupRef.current?.(entry.spec);
+  };
+
+  // Helper: greet a roaming companion cleanly
+  const triggerGreetNpc = (npc: LiveNpcRuntime) => {
+    npc.waveTimer = 3.2;
+    npc.cooldown = 7.0;
+    npc.met = true;
+    exploreTargetRef.current = null;
+    if (waypointRingRef.current) waypointRingRef.current.visible = false;
+    const faceNpc = Math.atan2(npc.pos.x - posRef.current.x, npc.pos.z - posRef.current.z);
+    yawRef.current = faceNpc;
+    phaseRef.current = 'waving';
+    phaseTimerRef.current = 0;
+    autoWaitRef.current = 2.2;
+    onNpcRef.current?.(npc.spec);
+  };
+
+  // 1. Setup persistent Three.js WebGL scene once
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let disposed = false;
+    const scene = new THREE.Scene();
+    sceneRef.current = scene;
+
+    const roomCfg = getHomeRoomConfig(speciesSlug);
+    const { mesh: dome, mat: domeMat } = createGradientDome(roomCfg.skyTop, roomCfg.skyMid, roomCfg.skyBot);
+    domeMatRef.current = domeMat;
+    scene.add(dome);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 620);
+    cameraRef.current = camera;
+
+    const hemi = new THREE.HemisphereLight('#FFFDF8', roomCfg.hemiGround, 1.32);
+    hemiRef.current = hemi;
+    scene.add(hemi);
+
+    const key = new THREE.DirectionalLight('#FFF1CE', 1.62);
+    key.position.set(4.5, 8.2, 5.5);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 36;
+    key.shadow.camera.left = -9;
+    key.shadow.camera.right = 9;
+    key.shadow.camera.top = 9;
+    key.shadow.camera.bottom = -9;
+    key.shadow.bias = -0.0005;
+    keyLightRef.current = key;
+    scene.add(key);
+    scene.add(key.target);
+
+    const fill = new THREE.DirectionalLight('#DCEBFF', 0.54);
+    fill.position.set(-4.4, 3.8, 3.8);
+    scene.add(fill);
+
+    const rim = new THREE.DirectionalLight('#FFE4B0', 0.62);
+    rim.position.set(0.4, 4.2, -5.8);
+    scene.add(rim);
+
+    const clearWorldInteraction = () => {
+      activeInteractionRef.current = null;
+      pendingLandmarkRef.current = null;
+      if (heldMugRef.current) heldMugRef.current.visible = false;
+    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+    };
+
+    const startLandmarkInteraction = (spec: WorldInteractableSpec) => {
+      pendingLandmarkRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+
+      if (spec.kind === 'seat') {
+        activeInteractionRef.current = {
+          kind: 'sitting',
+          spec,
+          timer: 0,
+          seatPos: new THREE.Vector3(spec.pos[0], 0, spec.pos[1]),
+          seatY: spec.seatY ?? 0.46,
+          seatYaw: spec.seatYaw ?? yawRef.current,
+        };
+        if (heldMugRef.current) heldMugRef.current.visible = false;
+    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+        onLandmarkRef.current?.(spec);
+      } else if (spec.kind === 'coffee_shop') {
+        // Trigger Barista wave & greeting!
+        const bar = baristasRuntimeRef.current.find((b) => b.spec.id === spec.baristaId);
+        if (bar) bar.waveTimer = 4.5;
+        activeInteractionRef.current = {
+          kind: 'coffee_order',
+          spec,
+          timer: 0,
+          seatPos: spec.seatPos ? new THREE.Vector3(spec.seatPos[0], 0, spec.seatPos[1]) : new THREE.Vector3(spec.pos[0], 0, spec.pos[1]),
+          seatY: spec.seatY ?? 0.50,
+          seatYaw: spec.seatYaw ?? yawRef.current,
+        };
+        if (spec.customerYaw !== undefined) yawRef.current = spec.customerYaw;
+        phaseRef.current = 'waving';
+        phaseTimerRef.current = 0;
+        switchClip('wave', 0.16);
+        onLandmarkRef.current?.(spec);
+      } else {
+        // Locked House, Giant Mushroom, Tree, Signpost, Watchtower, Sandcastle, Arcade Cabinet, Claw Machine, Market Stall!
+        if (spec.baristaId) {
+          const bar = baristasRuntimeRef.current.find((b) => b.spec.id === spec.baristaId);
+          if (bar) bar.waveTimer = 4.2;
+        }
+        const faceYaw = Math.atan2(spec.pos[0] - posRef.current.x, spec.pos[1] - posRef.current.z);
+        if (Math.hypot(spec.pos[0] - posRef.current.x, spec.pos[1] - posRef.current.z) > 0.2) {
+          yawRef.current = faceYaw;
+        }
+        activeInteractionRef.current = {
+          kind: 'inspecting',
+          spec,
+          timer: 0,
+        };
+        phaseRef.current = 'waving';
+        phaseTimerRef.current = 0;
+        switchClip('wave', 0.16);
+        onLandmarkRef.current?.(spec);
+      }
+    };
+
+    // Seamless outer horizon terrain/ocean plane for massive 220m x 220m open worlds!
+    const horizonGeo = new THREE.CircleGeometry(560, 48);
+    const horizonMat = new THREE.MeshStandardMaterial({ color: '#3A7039', roughness: 0.96, metalness: 0 });
+    const horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
+    horizonMesh.rotation.x = -Math.PI / 2;
+    horizonMesh.position.y = -0.22;
+    horizonMesh.receiveShadow = true;
+    horizonMesh.visible = false;
+    horizonMeshRef.current = horizonMesh;
+    scene.add(horizonMesh);
+
+    // Outdoor floor (Egg screen)
+    const outdoorFloor = new THREE.Group();
+    const floorMat = new THREE.MeshStandardMaterial({ color: '#E8DEC9', roughness: 0.95, metalness: 0 });
+    floorMatRef.current = floorMat;
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.28, 64), floorMat);
+    floor.position.set(0, -0.14, 0);
+    floor.receiveShadow = true;
+    outdoorFloor.add(floor);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.46, 0.51, 48),
+      new THREE.MeshBasicMaterial({ color: '#FFFFFF', transparent: true, opacity: 0.35 }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.003;
+    outdoorFloor.add(ring);
+    outdoorFloorRef.current = outdoorFloor;
+    scene.add(outdoorFloor);
+
+    // 3D Home Room, dynamic Furniture, and movable Honey-Berry Bowl
+    const roomGroup = new THREE.Group();
+    roomGroupRef.current = roomGroup;
+    scene.add(roomGroup);
+
+    const furnGroup = new THREE.Group();
+    furnGroupRef.current = furnGroup;
+    scene.add(furnGroup);
+
+    const bowlGroup = new THREE.Group();
+    bowlGroup.position.copy(BOWL_REST_POS);
+    bowlRef.current = bowlGroup;
+    scene.add(bowlGroup);
+
+    // 3D Open-World Explore Destination, Roaming Random Companion NPCs, Real 3D World Items & Waypoint Ring
+    const envGroup = new THREE.Group();
+    envGroup.visible = false;
+    envGroupRef.current = envGroup;
+    scene.add(envGroup);
+
+    const npcGroup = new THREE.Group();
+    npcGroup.visible = false;
+    npcGroupRef.current = npcGroup;
+    scene.add(npcGroup);
+
+    const baristaGroup = new THREE.Group();
+    baristaGroup.visible = false;
+    baristaGroupRef.current = baristaGroup;
+    scene.add(baristaGroup);
+
+    const fountainFxGroup = new THREE.Group();
+    fountainFxGroup.visible = false;
+    fountainFxGroupRef.current = fountainFxGroup;
+    scene.add(fountainFxGroup);
+
+    const heldMugGroup = new THREE.Group();
+    heldMugGroup.visible = false;
+    heldMugRef.current = heldMugGroup;
+    scene.add(heldMugGroup);
+    new GLTFLoader().load('/models/PIKU_ITEM_MUG_V01.glb', (gltf) => {
+      if (disposed) return;
+      const mug = gltf.scene;
+      mug.scale.setScalar(1.35);
+      mug.traverse((n) => {
+        if ((n as THREE.Mesh).isMesh) {
+          n.castShadow = true;
+          n.receiveShadow = true;
+        }
+      });
+      heldMugGroup.add(mug);
+    });
+
+    // Cute procedural 3D Starlight Berry Popsicle held when ordering at Starlight Arcade's Popsicle Stand!
+    const heldPopGroup = new THREE.Group();
+    heldPopGroup.visible = false;
+    const popStick = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 0.14, 10),
+      new THREE.MeshStandardMaterial({ color: '#E8B878', roughness: 0.72 }),
+    );
+    popStick.position.y = -0.05;
+    heldPopGroup.add(popStick);
+    const popBot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.095, 0.085, 0.042),
+      new THREE.MeshStandardMaterial({ color: '#58E4FF', roughness: 0.28, emissive: '#104458', emissiveIntensity: 0.25 }),
+    );
+    popBot.position.y = 0.05;
+    heldPopGroup.add(popBot);
+    const popTop = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.047, 0.04, 6, 12),
+      new THREE.MeshStandardMaterial({ color: '#FF78BE', roughness: 0.25, emissive: '#581238', emissiveIntensity: 0.28 }),
+    );
+    popTop.position.y = 0.11;
+    popTop.scale.set(1.0, 1.0, 0.48);
+    heldPopGroup.add(popTop);
+    heldPopsicleRef.current = heldPopGroup;
+    scene.add(heldPopGroup);
+
+    const pickupGroup = new THREE.Group();
+    pickupGroup.visible = false;
+    pickupGroupRef.current = pickupGroup;
+    scene.add(pickupGroup);
+
+    const waypointRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.20, 0.29, 28),
+      new THREE.MeshBasicMaterial({ color: '#FFD95A', side: THREE.DoubleSide, transparent: true, opacity: 0.85 }),
+    );
+    waypointRing.rotation.x = -Math.PI / 2;
+    waypointRing.position.y = 0.04;
+    waypointRing.visible = false;
+    waypointRingRef.current = waypointRing;
+    scene.add(waypointRing);
+
+    // Floating sunlit ambient motes
+    const moteCount = 28;
+    const motePos = new Float32Array(moteCount * 3);
+    for (let i = 0; i < moteCount; i++) {
+      const a = (i / moteCount) * Math.PI * 2;
+      const r = 1.0 + Math.random() * 6.0;
+      motePos[i * 3] = Math.cos(a) * r;
+      motePos[i * 3 + 1] = 0.3 + Math.random() * 2.2;
+      motePos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const motes = new THREE.Points(
+      moteGeo,
+      new THREE.PointsMaterial({ color: '#FFE899', size: 0.055, transparent: true, opacity: 0.65 }),
+    );
+    scene.add(motes);
+
+    const holder = new THREE.Group();
+    holderRef.current = holder;
+    scene.add(holder);
+
+    // 3D Egg Incubation Nest, Progressive Cracks, Broken Halves, Burst Flash, Sparkles & Baby Companion Reveal
+    const eggNestGroup = new THREE.Group();
+    eggNestGroup.visible = modeRef.current === 'egg';
+    eggNestGroupRef.current = eggNestGroup;
+    scene.add(eggNestGroup);
+
+    const eggLampLight = new THREE.PointLight('#FFCE6B', 1.5, 4.2, 1.5);
+    eggLampLight.position.set(-0.33, 0.80, -0.07);
+    eggLampLightRef.current = eggLampLight;
+    eggNestGroup.add(eggLampLight);
+
+    const eggCrackGroup = new THREE.Group();
+    eggCrackGroup.visible = false;
+    eggCrackGroupRef.current = eggCrackGroup;
+    eggNestGroup.add(eggCrackGroup);
+
+    const eggBrokenGroup = new THREE.Group();
+    eggBrokenGroup.position.set(0, 0.095, 0);
+    eggBrokenGroup.visible = false;
+    eggBrokenGroupRef.current = eggBrokenGroup;
+    eggNestGroup.add(eggBrokenGroup);
+
+    const eggBurstFlash = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 24, 18),
+      new THREE.MeshBasicMaterial({
+        color: '#FFF3B8',
+        transparent: true,
+        opacity: 0.0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    eggBurstFlash.position.set(0, 0.46, 0);
+    eggBurstFlash.visible = false;
+    eggBurstFlashRef.current = eggBurstFlash;
+    eggNestGroup.add(eggBurstFlash);
+
+    const eggSparkleCount = 48;
+    const eggSparklePos = new Float32Array(eggSparkleCount * 3);
+    const eggSparkleSeeds: Array<{ ang: number; rad: number; speed: number; yOff: number; burstVel: THREE.Vector3 }> = [];
+    for (let i = 0; i < eggSparkleCount; i++) {
+      const ang = (i / eggSparkleCount) * Math.PI * 2 + (i % 5) * 0.23;
+      const rad = 0.24 + (i % 7) * 0.048;
+      const speed = 0.35 + (i % 5) * 0.14;
+      const yOff = (i / eggSparkleCount) * 0.9;
+      const burstSpd = 0.85 + (i % 6) * 0.26;
+      const elev = 0.75 + (i % 5) * 0.38;
+      eggSparkleSeeds.push({
+        ang,
+        rad,
+        speed,
+        yOff,
+        burstVel: new THREE.Vector3(Math.cos(ang) * burstSpd, elev, Math.sin(ang) * burstSpd),
+      });
+      eggSparklePos[i * 3] = Math.cos(ang) * rad;
+      eggSparklePos[i * 3 + 1] = 0.16 + yOff;
+      eggSparklePos[i * 3 + 2] = Math.sin(ang) * rad;
+    }
+    const eggSparkleGeo = new THREE.BufferGeometry();
+    eggSparkleGeo.setAttribute('position', new THREE.BufferAttribute(eggSparklePos, 3));
+    const eggSparklePoints = new THREE.Points(
+      eggSparkleGeo,
+      new THREE.PointsMaterial({
+        color: '#FFE678',
+        size: 0.048,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    eggSparklesRef.current = { points: eggSparklePoints, seeds: eggSparkleSeeds };
+    eggNestGroup.add(eggSparklePoints);
+
+    const eggHatchPetGroup = new THREE.Group();
+    eggHatchPetGroup.position.set(0, 0.14, 0);
+    eggHatchPetGroup.visible = false;
+    eggHatchPetGroupRef.current = eggHatchPetGroup;
+    eggNestGroup.add(eggHatchPetGroup);
+
+    // Home Collectible Trophy Shelf (right-back wall) + 3D Bouncy Ball + 3D Bowl Food Prop
+    const trophyShelfGroup = new THREE.Group();
+    trophyShelfGroup.position.set(0.96, 0, -1.06);
+    trophyShelfGroup.rotation.y = -0.36;
+    trophyShelfGroup.visible = false;
+    trophyShelfGroupRef.current = trophyShelfGroup;
+    scene.add(trophyShelfGroup);
+
+    const trophyItemsHolder = new THREE.Group();
+    trophyItemsHolderRef.current = trophyItemsHolder;
+    trophyShelfGroup.add(trophyItemsHolder);
+
+    const ballGroup = new THREE.Group();
+    ballGroup.visible = false;
+    ballGroupRef.current = ballGroup;
+    scene.add(ballGroup);
+
+    const bowlFoodGroup = new THREE.Group();
+    bowlFoodGroup.position.set(BOWL_REST_POS.x, BOWL_REST_POS.y + 0.085, BOWL_REST_POS.z);
+    bowlFoodGroup.visible = false;
+    bowlFoodGroupRef.current = bowlFoodGroup;
+    scene.add(bowlFoodGroup);
+
+    const vfxGroup = new THREE.Group();
+    vfxGroupRef.current = vfxGroup;
+    scene.add(vfxGroup);
+
+    const updateCam = () => {
+      const w = container.clientWidth || 360;
+      const h = container.clientHeight || 360;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      const isEgg = modeRef.current === 'egg';
+      const inRoom = !isEgg && destRef.current === 'home';
+      if (isEgg) {
+        camera.fov = 35;
+        camera.position.set(0, 0.72, 2.38);
+        camera.lookAt(0, 0.44, 0);
+      } else if (inRoom) {
+        camera.fov = 39;
+        camera.position.set(1.62, 1.42, 2.38);
+        camera.lookAt(-0.14, 0.54, -0.18);
+      } else {
+        camera.fov = 45;
+      }
+      camera.updateProjectionMatrix();
+    };
+    updateCam();
+    const ro = new ResizeObserver(updateCam);
+    ro.observe(container);
+
+    // Keyboard WASD / Arrow Keys + E/Space Interact + Q/E Camera Orbit
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        if (modeRef.current === 'companion' && destRef.current !== 'home') {
+          keysPressedRef.current.add(k);
+          exploreTargetRef.current = null;
+          clearWorldInteraction();
+          onManualMoveRef.current?.();
+        }
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysPressedRef.current.delete(e.key.toLowerCase());
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    // Smooth 3D Adventure Camera Controls: Drag Orbit (Horizontal) + Pitch Tilt (Vertical) + Wheel/Pinch Zoom + Tap Interact!
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let dragging = false;
+    let moved = false;
+    let lastX = 0;
+    let lastY = 0;
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let lastPinchDist = 0;
+
+    const onDown = (e: PointerEvent) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        moved = true;
+      } else {
+        dragging = true;
+        moved = false;
+        lastX = rotatedRef.current ? e.clientY : e.clientX;
+        lastY = rotatedRef.current ? -e.clientX : e.clientY;
+      }
+      renderer.domElement.setPointerCapture(e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activePointers.size === 2 && modeRef.current === 'companion' && destRef.current !== 'home') {
+        const pts = Array.from(activePointers.values());
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist > 0) {
+          targetCamDistRef.current = THREE.MathUtils.clamp(targetCamDistRef.current - (d - lastPinchDist) * 0.018, 3.4, 11.2);
+        }
+        lastPinchDist = d;
+        moved = true;
+        return;
+      }
+      if (!dragging) return;
+      const cx = rotatedRef.current ? e.clientY : e.clientX;
+      const cy = rotatedRef.current ? -e.clientX : e.clientY;
+      const dx = cx - lastX;
+      const dy = cy - lastY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      lastX = cx;
+      lastY = cy;
+      if (modeRef.current === 'companion' && destRef.current !== 'home') {
+        targetCamOrbitYawRef.current -= dx * 0.0082;
+        targetCamPitchRef.current = THREE.MathUtils.clamp(targetCamPitchRef.current + dy * 0.0046, 0.18, 0.88);
+      } else {
+        targetSpinRef.current += dx * 0.012;
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (modeRef.current === 'companion' && destRef.current !== 'home') {
+        e.preventDefault();
+        targetCamDistRef.current = THREE.MathUtils.clamp(targetCamDistRef.current + e.deltaY * 0.0045, 3.4, 11.2);
+      }
+    };
+    const onUp = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastPinchDist = 0;
+      if (dragging && !moved) {
+        if (modeRef.current === 'companion' && destRef.current !== 'home') {
+          const rect = renderer.domElement.getBoundingClientRect();
+          if (rotatedRef.current) {
+            const u = (e.clientY - rect.top) / Math.max(1, rect.height);
+            const v = 1 - (e.clientX - rect.left) / Math.max(1, rect.width);
+            ndc.x = u * 2 - 1;
+            ndc.y = -(v * 2 - 1);
+          } else {
+            ndc.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+            ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+          }
+          raycaster.setFromCamera(ndc, camera);
+
+          // 1. Tapped a real 3D world item -> walk straight to it & pick it up!
+          const activePickups = Array.from(pickupNodesRef.current.values())
+            .filter((p) => !p.collected)
+            .map((p) => p.group);
+          const pickHits = raycaster.intersectObjects(activePickups, true);
+          if (pickHits.length > 0) {
+            let cur: THREE.Object3D | null = pickHits[0].object;
+            while (cur && !cur.userData?.pickupId) cur = cur.parent;
+            const entry = cur?.userData?.pickupId ? pickupNodesRef.current.get(cur.userData.pickupId) : undefined;
+            if (entry && !entry.collected) {
+              clearWorldInteraction();
+              const dist = Math.hypot(posRef.current.x - entry.spec.pos[0], posRef.current.z - entry.spec.pos[1]);
+              if (dist < 1.35) {
+                triggerCollectPickup(entry);
+              } else {
+                exploreTargetRef.current = new THREE.Vector3(entry.spec.pos[0], 0, entry.spec.pos[1]);
+                if (waypointRingRef.current) {
+                  waypointRingRef.current.position.set(entry.spec.pos[0], 0.04, entry.spec.pos[1]);
+                  waypointRingRef.current.visible = true;
+                }
+              }
+              dragging = false;
+              try {
+                renderer.domElement.releasePointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+              return;
+            }
+          }
+
+          // 2. Tapped a Coffee/Treat Shop Barista NPC -> walk right up to order a drink!
+          const barRoots = baristasRuntimeRef.current.map((b) => b.group);
+          const barHits = raycaster.intersectObjects(barRoots, true);
+          if (barHits.length > 0) {
+            let cur: THREE.Object3D | null = barHits[0].object;
+            while (cur && !cur.userData?.baristaId) cur = cur.parent;
+            const lm = WORLD_LANDMARKS[destRef.current];
+            const shopSpec = lm?.interactables.find((it) => it.baristaId === cur?.userData?.baristaId);
+            if (shopSpec) {
+              clearWorldInteraction();
+              const dist = Math.hypot(posRef.current.x - shopSpec.pos[0], posRef.current.z - shopSpec.pos[1]);
+              if (dist <= shopSpec.radius) {
+                startLandmarkInteraction(shopSpec);
+              } else {
+                pendingLandmarkRef.current = shopSpec;
+                exploreTargetRef.current = new THREE.Vector3(shopSpec.pos[0], 0, shopSpec.pos[1]);
+                if (waypointRingRef.current) {
+                  waypointRingRef.current.position.set(shopSpec.pos[0], 0.04, shopSpec.pos[1]);
+                  waypointRingRef.current.visible = true;
+                }
+              }
+              dragging = false;
+              try {
+                renderer.domElement.releasePointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+              return;
+            }
+          }
+
+          // 3. Tapped a roaming companion -> walk over & greet!
+          const npcRoots = npcsRuntimeRef.current.map((n) => n.group);
+          const npcHits = raycaster.intersectObjects(npcRoots, true);
+          if (npcHits.length > 0) {
+            let cur: THREE.Object3D | null = npcHits[0].object;
+            while (cur && !cur.userData?.npcId) cur = cur.parent;
+            const npc = npcsRuntimeRef.current.find((n) => n.spec.id === cur?.userData?.npcId);
+            if (npc) {
+              clearWorldInteraction();
+              const dir = posRef.current.clone().sub(npc.pos);
+              if (dir.length() > 1.55) {
+                dir.normalize().multiplyScalar(1.1);
+                exploreTargetRef.current = npc.pos.clone().add(dir);
+                exploreTargetRef.current.y = 0;
+              } else {
+                triggerGreetNpc(npc);
+              }
+              dragging = false;
+              try {
+                renderer.domElement.releasePointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+              return;
+            }
+          }
+
+          // 4. Tapped self -> affectionate wave
+          const selfHits = raycaster.intersectObject(holder, true);
+          if (selfHits.length > 0) {
+            wobbleEnergyRef.current = 1.0;
+            onTapRef.current?.();
+          } else {
+            // 5. Tapped an interactive landmark (bench, picnic table, cottage, mushroom, oak, coffee shop, signpost) OR ground!
+            const hitPt = new THREE.Vector3();
+            const envHits = envGroupRef.current ? raycaster.intersectObject(envGroupRef.current, true) : [];
+            const gotPoint =
+              envHits.length > 0
+                ? (hitPt.copy(envHits[0].point), true)
+                : Boolean(raycaster.ray.intersectPlane(groundPlane, hitPt));
+            if (gotPoint) {
+              clearWorldInteraction();
+              const lm = WORLD_LANDMARKS[destRef.current];
+              let tappedSpec: WorldInteractableSpec | null = null;
+              let bestD = 2.65;
+              if (lm && envHits.length > 0 && !(envHits[0].object.name || '').toLowerCase().includes('ground')) {
+                for (const spec of lm.interactables) {
+                  const d = Math.hypot(hitPt.x - spec.pos[0], hitPt.z - spec.pos[1]);
+                  if (d < bestD) {
+                    bestD = d;
+                    tappedSpec = spec;
+                  }
+                }
+              }
+              if (tappedSpec) {
+                const distMe = Math.hypot(posRef.current.x - tappedSpec.pos[0], posRef.current.z - tappedSpec.pos[1]);
+                if (distMe <= tappedSpec.radius) {
+                  startLandmarkInteraction(tappedSpec);
+                } else {
+                  pendingLandmarkRef.current = tappedSpec;
+                  exploreTargetRef.current = new THREE.Vector3(tappedSpec.pos[0], 0, tappedSpec.pos[1]);
+                  if (waypointRingRef.current) {
+                    waypointRingRef.current.position.set(tappedSpec.pos[0], 0.04, tappedSpec.pos[1]);
+                    waypointRingRef.current.visible = true;
+                  }
+                }
+              } else {
+                const dist = Math.hypot(hitPt.x, hitPt.z);
+                if (dist > EXPLORE_WALK_LIMIT) hitPt.multiplyScalar(EXPLORE_WALK_LIMIT / dist);
+                hitPt.y = 0;
+                exploreTargetRef.current = hitPt;
+                if (waypointRingRef.current) {
+                  waypointRingRef.current.position.set(hitPt.x, 0.04, hitPt.z);
+                  waypointRingRef.current.visible = true;
+                }
+              }
+            }
+          }
+        } else if (modeRef.current === 'companion' && destRef.current === 'home') {
+          // Exact Home Sanctuary 3D Click-to-Interact!
+          // ONLY waves when clicking the companion itself; clicking Home objects interacts with THEM!
+          const rect = renderer.domElement.getBoundingClientRect();
+          ndc.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+          ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+          raycaster.setFromCamera(ndc, camera);
+
+          // 1. Clicked the Companion directly -> warm wave + floating pink hearts!
+          const petHits = raycaster.intersectObject(holder, true);
+          if (petHits.length > 0) {
+            pikuSfx.petHeart();
+            spawnVfx('heart', new THREE.Vector3(posRef.current.x, 0.92, posRef.current.z), 5);
+            onTapRef.current?.();
+          } else {
+            // 2. Clicked the Bouncy Ball (when visible) -> playful kick/re-toss!
+            const ballHits =
+              ballGroupRef.current && ballGroupRef.current.visible
+                ? raycaster.intersectObject(ballGroupRef.current, true)
+                : [];
+            if (ballHits.length > 0) {
+              const bs = ballStateRef.current;
+              bs.active = true;
+              bs.carried = false;
+              bs.settleTimer = 0;
+              bs.vel.set((Math.random() - 0.5) * 1.9, 2.35, (Math.random() - 0.5) * 1.6);
+              bs.squash = 0.24;
+              phaseRef.current = 'chase_ball';
+              phaseTimerRef.current = 0;
+              pikuSfx.ballToss();
+              spawnVfx('sparkle', bs.pos.clone().add(new THREE.Vector3(0, 0.14, 0)), 6);
+              onHomeObjectTapRef.current?.('ball');
+            } else {
+              // 3. Clicked the Collectible Trophy Shelf -> inspect & sparkle!
+              const shelfHits =
+                trophyShelfGroupRef.current && trophyShelfGroupRef.current.visible
+                  ? raycaster.intersectObject(trophyShelfGroupRef.current, true)
+                  : [];
+              if (shelfHits.length > 0) {
+                pikuSfx.sparkle();
+                spawnVfx('sparkle', new THREE.Vector3(0.96, 0.78, -0.96), 8);
+                onHomeObjectTapRef.current?.('trophy_shelf');
+              } else {
+                // 4. Clicked the Feeding Bowl -> walk to bowl & snack!
+                const bowlHits =
+                  bowlRef.current && bowlRef.current.visible
+                    ? raycaster.intersectObject(bowlRef.current, true)
+                    : [];
+                if (bowlHits.length > 0) {
+                  pikuSfx.snack();
+                  phaseRef.current = 'walk_to_bowl';
+                  phaseTimerRef.current = 0;
+                  onHomeObjectTapRef.current?.('bowl');
+                } else {
+                  // 5. Clicked Placed Furniture (Warm Lamp, Potted Fern, Floor Cushion)
+                  const furnHits = furnGroupRef.current ? raycaster.intersectObject(furnGroupRef.current, true) : [];
+                  let furnKind: HomeInteractKind | null = null;
+                  if (furnHits.length > 0) {
+                    let cur: THREE.Object3D | null = furnHits[0].object;
+                    while (cur && !cur.userData?.homeInteract) cur = cur.parent;
+                    if (cur?.userData?.homeInteract) furnKind = cur.userData.homeInteract as HomeInteractKind;
+                  }
+                  if (furnKind === 'lamp') {
+                    homeLampOnRef.current = !homeLampOnRef.current;
+                    if (homeLampLightRef.current) {
+                      homeLampLightRef.current.intensity = homeLampOnRef.current ? 2.4 : 0.0;
+                    }
+                    pikuSfx.lampToggle(homeLampOnRef.current);
+                    if (homeLampOnRef.current) {
+                      spawnVfx('sparkle', new THREE.Vector3(-1.32, 1.02, -1.32), 6);
+                    }
+                    onHomeObjectTapRef.current?.('lamp', { lampOn: homeLampOnRef.current });
+                  } else if (furnKind === 'fern') {
+                    pikuSfx.tap();
+                    spawnVfx('sparkle', new THREE.Vector3(1.22, 0.55, -1.18), 5);
+                    onHomeObjectTapRef.current?.('fern');
+                  } else if (furnKind === 'cushion') {
+                    pikuSfx.tap();
+                    homeSpotTargetRef.current.set(0.88, 0, -0.15);
+                    phaseRef.current = 'walk_to_spot';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.('cushion');
+                  } else {
+                    // 6. Clicked Pet Bed -> walk to bed & curl up for a nap!
+                    const roomHits = roomGroupRef.current ? raycaster.intersectObject(roomGroupRef.current, true) : [];
+                    let hitBed = false;
+                    if (roomHits.length > 0) {
+                      for (const h of roomHits) {
+                        let cur: THREE.Object3D | null = h.object;
+                        while (cur && !cur.userData?.homeInteract) cur = cur.parent;
+                        if (cur?.userData?.homeInteract === 'bed') {
+                          hitBed = true;
+                          break;
+                        }
+                      }
+                    }
+                    if (hitBed) {
+                      pikuSfx.lullaby();
+                      phaseRef.current = 'walk_to_bed';
+                      phaseTimerRef.current = 0;
+                      onHomeObjectTapRef.current?.('bed');
+                    } else {
+                      // 7. Clicked open floor/rug -> companion strolls gently over to that spot!
+                      const pt = new THREE.Vector3();
+                      if (raycaster.ray.intersectPlane(groundPlane, pt)) {
+                        pt.x = THREE.MathUtils.clamp(pt.x, -0.95, 0.95);
+                        pt.z = THREE.MathUtils.clamp(pt.z, -0.68, 0.72);
+                        pt.y = 0;
+                        homeSpotTargetRef.current.copy(pt);
+                        phaseRef.current = 'walk_to_spot';
+                        phaseTimerRef.current = 0;
+                        pikuSfx.tap();
+                        onHomeObjectTapRef.current?.('floor');
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } else {
+          // Egg mode tap -> playful wobble!
+          wobbleEnergyRef.current = 1.0;
+          pikuSfx.tap();
+          onTapRef.current?.();
+        }
+      }
+      dragging = false;
+      try {
+        renderer.domElement.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerup', onUp);
+    renderer.domElement.addEventListener('pointercancel', onUp);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+
+    const clock = new THREE.Clock();
+    const desiredCamPos = new THREE.Vector3();
+    const desiredLookAt = new THREE.Vector3();
+    let raf = 0;
+
+    const animate = () => {
+      if (disposed) return;
+      raf = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      if (mixerRef.current) {
+        mixerRef.current.update(dt);
+      }
+      if (hatchPetMixerRef.current) {
+        hatchPetMixerRef.current.update(dt);
+      }
+
+      if (modeRef.current === 'egg') {
+        const prog = Math.max(0, Math.min(100, eggProgressRef.current));
+        const hSeq = hatchSeqRef.current;
+
+        if (hSeq === 'idle') {
+          holder.visible = true;
+          if (eggBrokenGroupRef.current) eggBrokenGroupRef.current.visible = false;
+          if (eggBurstFlashRef.current) eggBurstFlashRef.current.visible = false;
+          if (eggHatchPetGroupRef.current) eggHatchPetGroupRef.current.visible = false;
+
+          if (!dragging) targetSpinRef.current += dt * 0.42;
+          userSpinRef.current += (targetSpinRef.current - userSpinRef.current) * 0.12;
+          wobbleEnergyRef.current = Math.max(0, wobbleEnergyRef.current - dt * 1.4);
+
+          // Eager periodic wiggle when egg is ready to hatch!
+          const readyPulse = prog >= 100 ? Math.max(0, Math.sin(t * 2.4) - 0.62) * 1.35 : 0;
+          const w = Math.max(wobbleEnergyRef.current, readyPulse);
+          holder.position.set(0, 0.095 + Math.abs(Math.sin(t * 10)) * 0.045 * w, 0);
+          holder.rotation.set(
+            Math.sin(t * 12) * 0.04 * w,
+            userSpinRef.current,
+            Math.sin(t * 16) * 0.16 * w,
+          );
+          holder.scale.set(1, 1, 1);
+
+          // Progressive glowing 3D cracks as Warmth rises (35% -> 70% -> 100%)
+          if (eggCrackGroupRef.current) {
+            eggCrackGroupRef.current.position.copy(holder.position);
+            eggCrackGroupRef.current.rotation.copy(holder.rotation);
+            eggCrackGroupRef.current.scale.copy(holder.scale);
+            eggCrackGroupRef.current.visible = prog >= 35;
+            const { s1, s2, s3 } = eggCrackStagesRef.current;
+            if (s1) s1.visible = prog >= 35;
+            if (s2) s2.visible = prog >= 70;
+            if (s3) s3.visible = prog >= 100;
+            const pulse = 1.0 + 0.35 * Math.sin(t * (prog >= 100 ? 6.0 : 3.2));
+            eggCrackGroupRef.current.traverse((obj) => {
+              const mesh = obj as THREE.Mesh;
+              if (mesh.isMesh) {
+                const mat = mesh.material as THREE.MeshStandardMaterial;
+                if (mat && 'emissiveIntensity' in mat) {
+                  mat.emissiveIntensity = (prog >= 100 ? 2.4 : 1.3) * pulse;
+                }
+              }
+            });
+          }
+
+          if (eggLampLightRef.current) {
+            eggLampLightRef.current.intensity = 1.1 + (prog / 100) * 1.45 + 0.18 * Math.sin(t * 3.1) + w * 0.7;
+          }
+
+          // Gentle rising golden warmth sparkles around the nest
+          if (eggSparklesRef.current) {
+            const { points, seeds } = eggSparklesRef.current;
+            const posAttr = points.geometry.getAttribute('position') as THREE.BufferAttribute;
+            const boost = 1.0 + w * 2.4;
+            for (let i = 0; i < seeds.length; i++) {
+              const sd = seeds[i];
+              const cyc = (sd.yOff + t * sd.speed * 0.45 * boost) % 1.05;
+              const ang = sd.ang + t * 0.45;
+              const r = sd.rad * (1.0 - cyc * 0.25);
+              posAttr.setXYZ(i, Math.cos(ang) * r, 0.16 + cyc * 0.92, Math.sin(ang) * r);
+            }
+            posAttr.needsUpdate = true;
+            const smat = points.material as THREE.PointsMaterial;
+            smat.opacity = 0.28 + (prog / 100) * 0.48 + w * 0.32;
+            smat.size = 0.036 + (prog / 100) * 0.018;
+          }
+
+          if (cameraRef.current) {
+            cameraRef.current.position.lerp(new THREE.Vector3(0, 0.72, 2.38), Math.min(1, dt * 4));
+            cameraRef.current.lookAt(0, 0.44, 0);
+          }
+        } else {
+          // ============ ANIMATED 3D HATCHING REVEAL SEQUENCE ============
+          hatchClockRef.current += dt;
+          const ht = hatchClockRef.current;
+          const POP_T = 1.45;
+
+          if (ht < POP_T) {
+            // Phase 1 (0 -> 1.45s): Rapid excited shake + blazing golden cracks + subtle zoom-in
+            const ramp = ht / POP_T;
+            holder.visible = true;
+            if (eggBrokenGroupRef.current) eggBrokenGroupRef.current.visible = false;
+            if (eggHatchPetGroupRef.current) eggHatchPetGroupRef.current.visible = false;
+
+            const shakeFreq = 20 + ramp * 22;
+            const shakeAmp = 0.08 + ramp * 0.22;
+            const hop = Math.abs(Math.sin(ht * 14)) * (0.04 + ramp * 0.08);
+            const squash = 1.0 + Math.sin(ht * 24) * 0.045 * ramp;
+            holder.position.set(Math.sin(ht * 40) * 0.016 * ramp, 0.095 + hop, 0);
+            holder.rotation.set(
+              Math.cos(ht * 28) * 0.06 * ramp,
+              userSpinRef.current + ramp * 0.5,
+              Math.sin(ht * shakeFreq) * shakeAmp,
+            );
+            holder.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
+
+            if (eggCrackGroupRef.current) {
+              eggCrackGroupRef.current.position.copy(holder.position);
+              eggCrackGroupRef.current.rotation.copy(holder.rotation);
+              eggCrackGroupRef.current.scale.copy(holder.scale);
+              eggCrackGroupRef.current.visible = true;
+              const { s1, s2, s3 } = eggCrackStagesRef.current;
+              if (s1) s1.visible = true;
+              if (s2) s2.visible = true;
+              if (s3) s3.visible = true;
+              eggCrackGroupRef.current.traverse((obj) => {
+                const mesh = obj as THREE.Mesh;
+                if (mesh.isMesh) {
+                  const mat = mesh.material as THREE.MeshStandardMaterial;
+                  if (mat && 'emissiveIntensity' in mat) {
+                    mat.emissiveIntensity = 2.5 + ramp * 6.5;
+                  }
+                }
+              });
+            }
+
+            if (eggLampLightRef.current) {
+              eggLampLightRef.current.intensity = 2.4 + ramp * 3.8;
+            }
+            if (eggBurstFlashRef.current) {
+              eggBurstFlashRef.current.visible = ramp > 0.72;
+              const pre = Math.max(0, (ramp - 0.72) / 0.28);
+              eggBurstFlashRef.current.scale.setScalar(0.18 + pre * 0.45);
+              (eggBurstFlashRef.current.material as THREE.MeshBasicMaterial).opacity = pre * 0.65;
+            }
+            if (eggSparklesRef.current) {
+              const { points, seeds } = eggSparklesRef.current;
+              const posAttr = points.geometry.getAttribute('position') as THREE.BufferAttribute;
+              for (let i = 0; i < seeds.length; i++) {
+                const sd = seeds[i];
+                const ang = sd.ang + ht * (2.5 + ramp * 4.5);
+                const r = sd.rad * (1.0 - ramp * 0.35);
+                const cyc = (sd.yOff + ht * 1.4) % 1.0;
+                posAttr.setXYZ(i, Math.cos(ang) * r, 0.18 + cyc * 0.85, Math.sin(ang) * r);
+              }
+              posAttr.needsUpdate = true;
+              (points.material as THREE.PointsMaterial).opacity = 0.85;
+              (points.material as THREE.PointsMaterial).size = 0.056;
+            }
+            if (cameraRef.current) {
+              cameraRef.current.position.lerp(new THREE.Vector3(0, 0.70, 2.02), Math.min(1, dt * 3.2));
+              cameraRef.current.lookAt(0, 0.44, 0);
+            }
+          } else {
+            // Phase 2 & 3 (1.45s+): Shell Pop + Flying Shards + Radiant Flash + Baby Companion Reveal!
+            const bt = ht - POP_T;
+            holder.visible = false;
+            if (eggCrackGroupRef.current) eggCrackGroupRef.current.visible = false;
+            if (eggBrokenGroupRef.current) {
+              eggBrokenGroupRef.current.visible = true;
+              const parts = eggBrokenPartsRef.current;
+              if (parts.shellBottom) parts.shellBottom.visible = true;
+              if (parts.shellTop && parts.shellTopInitPos) {
+                if (bt < 1.35) {
+                  parts.shellTop.visible = true;
+                  parts.shellTop.position.set(
+                    parts.shellTopInitPos.x + bt * 0.28,
+                    parts.shellTopInitPos.y + bt * 2.15 - 1.35 * bt * bt,
+                    parts.shellTopInitPos.z - bt * 0.88,
+                  );
+                  parts.shellTop.rotation.set(-bt * 2.8, bt * 1.5, bt * 2.2);
+                  const sFade = bt > 0.85 ? Math.max(0.01, 1 - (bt - 0.85) / 0.5) : 1;
+                  parts.shellTop.scale.setScalar(sFade);
+                } else {
+                  parts.shellTop.visible = false;
+                }
+              }
+              for (const sh of parts.shards) {
+                if (bt < 1.45) {
+                  sh.obj.visible = true;
+                  sh.obj.position.set(
+                    sh.initPos.x + sh.vel.x * bt,
+                    sh.initPos.y + sh.vel.y * bt - 1.85 * bt * bt,
+                    sh.initPos.z + sh.vel.z * bt,
+                  );
+                  sh.obj.rotation.set(
+                    sh.initRot.x + sh.spin.x * bt,
+                    sh.initRot.y + sh.spin.y * bt,
+                    sh.initRot.z + sh.spin.z * bt,
+                  );
+                  const sFade = bt > 0.9 ? Math.max(0.01, 1 - (bt - 0.9) / 0.55) : 1;
+                  sh.obj.scale.setScalar(sFade);
+                } else {
+                  sh.obj.visible = false;
+                }
+              }
+            }
+
+            // Radiant golden burst sphere expands & fades smoothly
+            if (eggBurstFlashRef.current) {
+              const flashAlpha = Math.max(0, 1 - bt / 0.78);
+              eggBurstFlashRef.current.visible = flashAlpha > 0.01;
+              eggBurstFlashRef.current.scale.setScalar(0.55 + bt * 2.6);
+              (eggBurstFlashRef.current.material as THREE.MeshBasicMaterial).opacity = flashAlpha * 0.92;
+            }
+
+            // Celebratory golden star fountain
+            if (eggSparklesRef.current) {
+              const { points, seeds } = eggSparklesRef.current;
+              const posAttr = points.geometry.getAttribute('position') as THREE.BufferAttribute;
+              if (bt < 2.2) {
+                for (let i = 0; i < seeds.length; i++) {
+                  const sd = seeds[i];
+                  posAttr.setXYZ(
+                    i,
+                    sd.burstVel.x * bt,
+                    Math.max(0.08, 0.44 + sd.burstVel.y * bt - 0.55 * bt * bt),
+                    sd.burstVel.z * bt,
+                  );
+                }
+                (points.material as THREE.PointsMaterial).opacity = Math.max(0.18, 1.0 - bt / 2.4);
+                (points.material as THREE.PointsMaterial).size = 0.068;
+              } else {
+                // Soft triumphant aura motes floating around the hatched pet
+                for (let i = 0; i < seeds.length; i++) {
+                  const sd = seeds[i];
+                  const cyc = (sd.yOff + t * 0.25) % 1.1;
+                  const ang = sd.ang + t * 0.55;
+                  posAttr.setXYZ(i, Math.cos(ang) * (sd.rad + 0.16), 0.16 + cyc * 1.05, Math.sin(ang) * (sd.rad + 0.16));
+                }
+                (points.material as THREE.PointsMaterial).opacity = 0.62;
+                (points.material as THREE.PointsMaterial).size = 0.044;
+              }
+              posAttr.needsUpdate = true;
+            }
+
+            // Baby companion pops joyfully out of ShellBottom inside the cozy nest!
+            if (eggHatchPetGroupRef.current && bt >= 0.12) {
+              const pt = bt - 0.12;
+              eggHatchPetGroupRef.current.visible = true;
+              const growT = Math.min(1, pt / 0.62);
+              // Elastic pop-out curve (overshoots 1.09 then settles to 1.0)
+              const elastic =
+                growT < 1
+                  ? 1 - Math.pow(2, -10 * growT) * Math.cos((growT * 10 - 0.75) * ((2 * Math.PI) / 3))
+                  : 1.0;
+              eggHatchPetGroupRef.current.scale.setScalar(Math.max(0.05, elastic));
+              eggHatchPetGroupRef.current.position.set(0, 0.14 + Math.min(1, pt / 0.45) * 0.06, 0);
+              if (!dragging) targetSpinRef.current = Math.sin(pt * 0.9) * 0.22;
+              userSpinRef.current += (targetSpinRef.current - userSpinRef.current) * 0.1;
+              eggHatchPetGroupRef.current.rotation.set(0, userSpinRef.current, 0);
+
+              // Play joyful bounce then friendly wave!
+              const acts = hatchPetActionsRef.current;
+              const wantClip: AnimationClipName = pt < 1.35 ? 'happy_bounce' : 'wave';
+              if (hatchPetClipStartedRef.current !== wantClip && acts[wantClip]) {
+                const prevAct = acts[hatchPetClipStartedRef.current as AnimationClipName];
+                if (prevAct) prevAct.fadeOut(0.22);
+                acts[wantClip]!.reset().fadeIn(0.22).play();
+                hatchPetClipStartedRef.current = wantClip;
+              }
+            }
+
+            if (eggLampLightRef.current) {
+              eggLampLightRef.current.intensity = 2.0 + Math.max(0, 3.2 - bt * 2.0);
+            }
+            if (cameraRef.current) {
+              cameraRef.current.position.lerp(new THREE.Vector3(0, 0.78, 2.48), Math.min(1, dt * 2.6));
+              cameraRef.current.lookAt(0, 0.56, 0);
+            }
+
+            if (bt >= 1.1 && !hatchCompleteFiredRef.current) {
+              hatchCompleteFiredRef.current = true;
+              onHatchRevealRef.current?.();
+            }
+          }
+        }
+      } else if (destRef.current === 'home') {
+        // ============ HOME SANCTUARY CHOREOGRAPHY ENGINE ============
+        const baseY = 0.025;
+        const walkSpeed = 0.92;
+        const phase = phaseRef.current;
+        phaseTimerRef.current += dt;
+
+        let desiredY = baseY;
+        const desiredScale = new THREE.Vector3(1, 1, 1);
+        let desiredBowlLift = 0;
+
+        const walkToward = (target: THREE.Vector3, arrivePhase: ChoreoPhase, arriveClip: AnimationClipName) => {
+          switchClip('walk', 0.16);
+          const dx = target.x - posRef.current.x;
+          const dz = target.z - posRef.current.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.045) {
+            posRef.current.x = target.x;
+            posRef.current.z = target.z;
+            phaseRef.current = arrivePhase;
+            phaseTimerRef.current = 0;
+            switchClip(arriveClip, 0.22);
+          } else {
+            const step = Math.min(dist, walkSpeed * dt);
+            posRef.current.x += (dx / dist) * step;
+            posRef.current.z += (dz / dist) * step;
+            const moveYaw = Math.atan2(dx, dz);
+            yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
+            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
+            desiredY = baseY;
+          }
+        };
+
+        if (phase === 'walk_to_bed') {
+          walkToward(BED_POS, 'sleeping_in_bed', 'sleep');
+        } else if (phase === 'sleeping_in_bed') {
+          switchClip('sleep', 0.25);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.52) * Math.min(1, dt * 5);
+          desiredY = 0.12;
+          sleepVfxTimerRef.current += dt;
+          if (sleepVfxTimerRef.current >= 0.95) {
+            sleepVfxTimerRef.current = 0;
+            spawnVfx('zzz', new THREE.Vector3(posRef.current.x + 0.08, 0.68, posRef.current.z + 0.04), 1);
+          }
+        } else if (phase === 'walk_to_spot') {
+          walkToward(homeSpotTargetRef.current, 'idle_center', 'idle');
+          stepVfxTimerRef.current += dt;
+          if (stepVfxTimerRef.current >= 0.28) {
+            stepVfxTimerRef.current = 0;
+            spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.06, posRef.current.z), 1);
+          }
+        } else if (phase === 'walk_to_bowl') {
+          walkToward(BOWL_STAND_POS, 'eating_bowl', 'eat');
+        } else if (phase === 'eating_bowl') {
+          switchClip('eat', 0.2);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.56) * Math.min(1, dt * 6);
+          desiredBowlLift = 1;
+          if (phaseTimerRef.current > 7.5) {
+            nextAfterCenterRef.current = 'idle_center';
+            phaseRef.current = 'walk_to_center';
+            phaseTimerRef.current = 0;
+          }
+        } else if (phase === 'walk_to_center') {
+          const targetPhase = nextAfterCenterRef.current;
+          const arriveClip: AnimationClipName =
+            targetPhase === 'playing_jump'
+              ? 'happy_bounce'
+              : targetPhase === 'waving'
+                ? 'wave'
+                : targetPhase === 'walking_loop'
+                  ? 'walk'
+                  : targetPhase === 'running_loop'
+                    ? 'run'
+                    : targetPhase === 'hopping'
+                      ? 'hop'
+                      : targetPhase === 'stretching'
+                        ? 'stretch'
+                        : targetPhase === 'celebrating'
+                          ? 'celebrate'
+                          : targetPhase === 'surprised_react'
+                            ? 'surprised'
+                            : 'idle';
+          walkToward(CENTER_POS, targetPhase, arriveClip);
+        } else if (phase === 'playing_jump') {
+          switchClip('happy_bounce', 0.16);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          jumpClockRef.current += dt;
+          const raw = Math.sin(jumpClockRef.current * Math.PI * 2.5);
+          if (raw > 0) {
+            desiredY = baseY + Math.pow(raw, 0.78) * 0.32;
+            desiredScale.set(1 - 0.04 * raw, 1 + 0.075 * raw, 1 - 0.04 * raw);
+          } else {
+            const sq = Math.abs(raw);
+            desiredY = baseY;
+            desiredScale.set(1 + 0.06 * sq, 1 - 0.08 * sq, 1 + 0.06 * sq);
+          }
+          if (phaseTimerRef.current > 2.6) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.28);
+          }
+        } else if (phase === 'waving') {
+          switchClip('wave', 0.18);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          if (phaseTimerRef.current > 2.8) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.28);
+          }
+        } else if (phase === 'walking_loop') {
+          switchClip('walk', 0.18);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.25;
+          desiredY = baseY;
+        } else if (phase === 'running_loop') {
+          const useRun = Boolean(actionsRef.current.run);
+          switchClip(useRun ? 'run' : 'walk', 0.16);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          if (useRun && actionsRef.current.run) actionsRef.current.run.timeScale = 1.15;
+          else if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.65;
+          desiredY = baseY;
+        } else if (phase === 'hopping') {
+          switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.16);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          if (phaseTimerRef.current > 2.6) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.26);
+          }
+        } else if (phase === 'stretching') {
+          switchClip(actionsRef.current.stretch ? 'stretch' : 'idle', 0.20);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          if (phaseTimerRef.current > 2.2) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.28);
+          }
+        } else if (phase === 'celebrating') {
+          switchClip(actionsRef.current.celebrate ? 'celebrate' : 'happy_bounce', 0.16);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 6);
+          if (phaseTimerRef.current > 2.8) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.26);
+          }
+        } else if (phase === 'surprised_react') {
+          switchClip(actionsRef.current.surprised ? 'surprised' : 'wave', 0.12);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 8);
+          if (phaseTimerRef.current > 1.4) {
+            phaseRef.current = 'idle_center';
+            phaseTimerRef.current = 0;
+            switchClip('idle', 0.24);
+          }
+        } else if (phase === 'chase_ball') {
+          // Smooth, playful acceleration + eager sprint clip + bouncy trot toward the ball!
+          const bs = ballStateRef.current;
+          const useRunClip = Boolean(actionsRef.current.run) && homeMoveSpeedRef.current > 0.95;
+          switchClip(useRunClip ? 'run' : 'walk', 0.16);
+          const dx = bs.pos.x - posRef.current.x;
+          const dz = bs.pos.z - posRef.current.z;
+          const dist = Math.hypot(dx, dz);
+          const targetSpd = dist < 0.45 ? Math.max(0.45, dist * 2.4) : 1.52;
+          homeMoveSpeedRef.current += (targetSpd - homeMoveSpeedRef.current) * Math.min(1, dt * 7.5);
+
+          if (dist < 0.27 && bs.pos.y < 0.30) {
+            homeMoveSpeedRef.current = 0;
+            phaseRef.current = 'catch_ball';
+            phaseTimerRef.current = 0;
+            switchClip('happy_bounce', 0.14);
+            pikuSfx.sparkle();
+            spawnVfx('sparkle', bs.pos.clone().add(new THREE.Vector3(0, 0.18, 0)), 6);
+          } else {
+            const step = Math.min(dist, homeMoveSpeedRef.current * dt);
+            if (dist > 1e-4) {
+              posRef.current.x += (dx / dist) * step;
+              posRef.current.z += (dz / dist) * step;
+              const moveYaw = Math.atan2(dx, dz);
+              const yawDelta = shortestAngleDelta(yawRef.current, moveYaw);
+              yawRef.current += yawDelta * Math.min(1, dt * 10);
+              leanRollRef.current += (THREE.MathUtils.clamp(-yawDelta * 0.28, -0.14, 0.14) - leanRollRef.current) * Math.min(1, dt * 10);
+              leanPitchRef.current += (0.09 - leanPitchRef.current) * Math.min(1, dt * 9);
+            }
+            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.15 + homeMoveSpeedRef.current * 0.32;
+            desiredY = baseY + Math.abs(Math.sin(t * 11.5)) * 0.035;
+            stepVfxTimerRef.current += dt;
+            if (stepVfxTimerRef.current >= 0.24) {
+              stepVfxTimerRef.current = 0;
+              spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.05, posRef.current.z), 1);
+            }
+          }
+        } else if (phase === 'catch_ball') {
+          // Cute smooth scoop-and-pounce pickup (ZERO teleport snap!)
+          const bs = ballStateRef.current;
+          const u = Math.min(1, phaseTimerRef.current / 0.42);
+          const stoop = u < 0.45 ? Math.sin((u / 0.45) * Math.PI) : 0;
+          const hop = u >= 0.45 ? Math.sin(((u - 0.45) / 0.55) * Math.PI) : 0;
+          desiredY = baseY + hop * 0.14;
+          desiredScale.set(1 + stoop * 0.07 - hop * 0.04, 1 - stoop * 0.09 + hop * 0.06, 1 + stoop * 0.07 - hop * 0.04);
+          leanPitchRef.current += ((stoop * 0.18 - hop * 0.06) - leanPitchRef.current) * Math.min(1, dt * 14);
+          leanRollRef.current *= 0.85;
+          const face = yawRef.current;
+          const pawTarget = new THREE.Vector3(
+            posRef.current.x + Math.sin(face) * 0.25,
+            desiredY + 0.20 + hop * 0.06,
+            posRef.current.z + Math.cos(face) * 0.25,
+          );
+          bs.pos.lerp(pawTarget, Math.min(1, dt * 14));
+          bs.vel.set(0, 0, 0);
+          bs.carried = u >= 0.45;
+          if (u >= 1) {
+            bs.carried = true;
+            homeMoveSpeedRef.current = 0.2;
+            phaseRef.current = 'return_ball';
+            phaseTimerRef.current = 0;
+          }
+        } else if (phase === 'return_ball') {
+          // Joyful bouncy trot back to center, then gently roll the ball to your feet!
+          const bs = ballStateRef.current;
+          switchClip('walk', 0.16);
+          const dx = CENTER_POS.x - posRef.current.x;
+          const dz = CENTER_POS.z - posRef.current.z;
+          const dist = Math.hypot(dx, dz);
+          const targetSpd = dist < 0.32 ? Math.max(0.35, dist * 2.2) : 1.08;
+          homeMoveSpeedRef.current += (targetSpd - homeMoveSpeedRef.current) * Math.min(1, dt * 7);
+
+          if (dist < 0.09) {
+            posRef.current.x = CENTER_POS.x;
+            posRef.current.z = CENTER_POS.z;
+            homeMoveSpeedRef.current = 0;
+            bs.carried = false;
+            bs.pos.set(CENTER_POS.x + 0.14, 0.16, CENTER_POS.z + 0.26);
+            bs.vel.set(0.14, 1.05, 0.56);
+            bs.squash = 0.16;
+            bs.settleTimer = 4.8;
+            pikuSfx.ballBounce(0.7);
+            spawnVfx('heart', new THREE.Vector3(posRef.current.x, 0.90, posRef.current.z), 3);
+            phaseRef.current = 'waving';
+            phaseTimerRef.current = 0;
+            switchClip('wave', 0.20);
+          } else {
+            const step = Math.min(dist, homeMoveSpeedRef.current * dt);
+            posRef.current.x += (dx / dist) * step;
+            posRef.current.z += (dz / dist) * step;
+            const moveYaw = Math.atan2(dx, dz);
+            const yawDelta = shortestAngleDelta(yawRef.current, moveYaw);
+            yawRef.current += yawDelta * Math.min(1, dt * 9);
+            leanRollRef.current += (THREE.MathUtils.clamp(-yawDelta * 0.22, -0.10, 0.10) - leanRollRef.current) * Math.min(1, dt * 9);
+            leanPitchRef.current += (0.04 - leanPitchRef.current) * Math.min(1, dt * 8);
+            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.25;
+            desiredY = baseY + Math.abs(Math.sin(t * 10.0)) * 0.028;
+          }
+        } else {
+          switchClip('idle', 0.25);
+          yawRef.current += shortestAngleDelta(yawRef.current, 0.42) * Math.min(1, dt * 5);
+          leanPitchRef.current *= 0.88;
+          leanRollRef.current *= 0.88;
+        }
+
+        // Gently spin displayed 3D open-world treasures on the Trophy Shelf!
+        for (const tn of trophySpinNodesRef.current) {
+          tn.rotation.y += dt * 0.55;
+        }
+
+        // Update 3D Bouncy Ball physics, spring squash-and-stretch & smooth carrying in Home Sanctuary
+        const bs = ballStateRef.current;
+        if (ballGroupRef.current) {
+          if (bs.active) {
+            ballGroupRef.current.visible = true;
+            bs.squash *= Math.max(0, 1 - dt * 11);
+            if (bs.carried) {
+              const face = yawRef.current;
+              const targetCarry = new THREE.Vector3(
+                posRef.current.x + Math.sin(face) * 0.25,
+                desiredY + 0.21 + Math.abs(Math.sin(t * 10.0)) * 0.025,
+                posRef.current.z + Math.cos(face) * 0.25,
+              );
+              bs.pos.lerp(targetCarry, Math.min(1, dt * 16));
+              ballGroupRef.current.position.copy(bs.pos);
+              ballGroupRef.current.rotation.y += dt * 1.6;
+              ballGroupRef.current.scale.set(1, 1, 1);
+            } else {
+              if (phase !== 'catch_ball') {
+                bs.vel.y -= 9.2 * dt;
+                bs.pos.addScaledVector(bs.vel, dt);
+                if (bs.pos.y < 0.115) {
+                  bs.pos.y = 0.115;
+                  if (Math.abs(bs.vel.y) > 0.42) {
+                    const impact = Math.min(1, Math.abs(bs.vel.y) / 3.2);
+                    bs.vel.y = -bs.vel.y * 0.62;
+                    bs.squash = 0.24 * impact;
+                    pikuSfx.ballBounce(impact);
+                  } else {
+                    bs.vel.y = 0;
+                  }
+                  bs.vel.x *= Math.max(0, 1 - dt * 2.2);
+                  bs.vel.z *= Math.max(0, 1 - dt * 2.2);
+                }
+                if (bs.pos.x < -0.78) { bs.pos.x = -0.78; bs.vel.x = Math.abs(bs.vel.x) * 0.7; }
+                if (bs.pos.x > 0.88) { bs.pos.x = 0.88; bs.vel.x = -Math.abs(bs.vel.x) * 0.7; }
+                if (bs.pos.z < -0.52) { bs.pos.z = -0.52; bs.vel.z = Math.abs(bs.vel.z) * 0.7; }
+                if (bs.pos.z > 0.78) { bs.pos.z = 0.78; bs.vel.z = -Math.abs(bs.vel.z) * 0.7; }
+              }
+              ballGroupRef.current.position.copy(bs.pos);
+              ballGroupRef.current.rotation.x += bs.vel.z * dt * 6.5;
+              ballGroupRef.current.rotation.z -= bs.vel.x * dt * 6.5;
+              ballGroupRef.current.scale.set(1 + bs.squash, Math.max(0.72, 1 - bs.squash * 1.15), 1 + bs.squash);
+
+              if (bs.settleTimer > 0) {
+                bs.settleTimer -= dt;
+                if (bs.settleTimer <= 0) {
+                  bs.active = false;
+                  ballGroupRef.current.visible = false;
+                }
+              }
+            }
+          } else {
+            ballGroupRef.current.visible = false;
+          }
+        }
+
+        // Gently shrink & lift active 3D snack right inside the bowl while companion eats!
+        if (bowlFoodGroupRef.current && bowlRef.current) {
+          const eatingScale =
+            phase === 'eating_bowl' ? Math.max(0.18, 1 - Math.max(0, phaseTimerRef.current - 1.2) / 6.0) : 1.0;
+          bowlFoodGroupRef.current.visible = phase === 'walk_to_bowl' || phase === 'eating_bowl';
+          bowlFoodGroupRef.current.position.set(
+            bowlRef.current.position.x,
+            bowlRef.current.position.y + 0.082,
+            bowlRef.current.position.z,
+          );
+          bowlFoodGroupRef.current.scale.setScalar(eatingScale);
+        }
+
+        userSpinRef.current += (targetSpinRef.current - userSpinRef.current) * 0.12;
+        if (phase === 'walk_to_bed' || phase === 'walk_to_bowl' || phase === 'walk_to_center') {
+          targetSpinRef.current *= 0.88;
+        }
+
+        holder.position.x = posRef.current.x;
+        holder.position.z = posRef.current.z;
+        holder.position.y += (desiredY - holder.position.y) * Math.min(1, dt * 12);
+        holder.rotation.set(leanPitchRef.current, yawRef.current + userSpinRef.current, leanRollRef.current);
+        holder.scale.lerp(desiredScale, Math.min(1, dt * 14));
+
+        bowlLiftRef.current += (desiredBowlLift - bowlLiftRef.current) * Math.min(1, dt * 7);
+        if (bowlRef.current) {
+          bowlRef.current.visible = true;
+          const lift = bowlLiftRef.current;
+          const facing = holder.rotation.y;
+          const heldPos = new THREE.Vector3(
+            holder.position.x + Math.sin(facing) * 0.25,
+            holder.position.y + 0.36 + Math.sin(t * 7.0) * 0.014,
+            holder.position.z + Math.cos(facing) * 0.25,
+          );
+          bowlRef.current.position.lerpVectors(BOWL_REST_POS, heldPos, lift);
+          bowlRef.current.rotation.y = 0.35 + lift * (facing - 0.35);
+          bowlRef.current.scale.setScalar(1.0 - 0.16 * lift);
+        }
+      } else {
+        // ============ 90m OPEN-WORLD PHYSICS, BRIDGE CROSSING, SITTING, COFFEE SHOP & BARISTA ENGINE ============
+        const destLm = WORLD_LANDMARKS[destRef.current];
+        const bridges = destLm?.bridges ?? [];
+        const interactables = destLm?.interactables ?? [];
+        const exploreSpeed = 2.35;
+        let desiredY = 0.0;
+        const desiredScale = new THREE.Vector3(1, 1, 1);
+        let targetVx = 0;
+        let targetVz = 0;
+
+        // 1. Combine On-Screen D-Pad + WASD / Arrow Keys
+        const keys = keysPressedRef.current;
+        let inX = dpadRef.current.x;
+        let inZ = dpadRef.current.y;
+        if (keys.has('w') || keys.has('arrowup')) inZ -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) inZ += 1;
+        if (keys.has('a') || keys.has('arrowleft')) inX -= 1;
+        if (keys.has('d') || keys.has('arrowright')) inX += 1;
+
+        const hasManualInput = Math.abs(inX) > 0.05 || Math.abs(inZ) > 0.05;
+        if (hasManualInput && activeInteractionRef.current) {
+          clearWorldInteraction();
+        }
+
+        const actInt = activeInteractionRef.current;
+        let isSeatedNow = false;
+        let holdingMug = false;
+
+        if (actInt && (actInt.kind === 'sitting' || actInt.kind === 'coffee_sipping')) {
+          // Cozy seated ON TOP of a bench, picnic table, wooden stool, or beach lounger using our visually QC'd Blender `sit` clip!
+          isSeatedNow = true;
+          actInt.timer += dt;
+          if (actInt.seatPos) {
+            posRef.current.x += (actInt.seatPos.x - posRef.current.x) * Math.min(1, dt * 10);
+            posRef.current.z += (actInt.seatPos.z - posRef.current.z) * Math.min(1, dt * 10);
+          }
+          if (actInt.seatYaw !== undefined) {
+            yawRef.current += shortestAngleDelta(yawRef.current, actInt.seatYaw) * Math.min(1, dt * 10);
+          }
+          desiredY = actInt.seatY ?? 0.47;
+          holdingMug = actInt.kind === 'coffee_sipping';
+          switchClip(actionsRef.current.sit ? 'sit' : 'idle', 0.22);
+          velRef.current.set(0, 0);
+        } else if (actInt && actInt.kind === 'coffee_order') {
+          // Chatting with the Barista at the counter, receiving a fresh 3D Latte Mug, then walking to the table!
+          actInt.timer += dt;
+          holdingMug = actInt.timer > 0.65;
+          if (actInt.spec.customerYaw !== undefined) {
+            yawRef.current += shortestAngleDelta(yawRef.current, actInt.spec.customerYaw) * Math.min(1, dt * 10);
+          }
+          switchClip('wave', 0.16);
+          if (actInt.timer > 1.55) {
+            actInt.kind = 'coffee_walk_seat';
+            actInt.timer = 0;
+            if (actInt.seatPos) {
+              exploreTargetRef.current = actInt.seatPos.clone();
+            }
+          }
+          velRef.current.set(0, 0);
+        } else if (actInt && actInt.kind === 'inspecting') {
+          actInt.timer += dt;
+          switchClip('wave', 0.16);
+          if (actInt.timer > 2.2) {
+            activeInteractionRef.current = null;
+            phaseRef.current = 'idle_center';
+          }
+          velRef.current.set(0, 0);
+        } else {
+          if (actInt && actInt.kind === 'coffee_walk_seat') {
+            holdingMug = true;
+            if (actInt.seatPos) {
+              const dSeat = Math.hypot(actInt.seatPos.x - posRef.current.x, actInt.seatPos.z - posRef.current.z);
+              if (dSeat < 1.15) {
+                actInt.kind = 'coffee_sipping';
+                actInt.timer = 0;
+                exploreTargetRef.current = null;
+                if (waypointRingRef.current) waypointRingRef.current.visible = false;
+              } else {
+                exploreTargetRef.current = actInt.seatPos.clone();
+              }
+            }
+          }
+
+          if (hasManualInput) {
+            exploreTargetRef.current = null;
+            pendingLandmarkRef.current = null;
+            if (waypointRingRef.current) waypointRingRef.current.visible = false;
+            const orb = camOrbitYawRef.current;
+            const fwdX = -Math.sin(orb);
+            const fwdZ = -Math.cos(orb);
+            const rightX = Math.cos(orb);
+            const rightZ = -Math.sin(orb);
+            const vx = rightX * inX - fwdX * inZ;
+            const vz = rightZ * inX - fwdZ * inZ;
+            const len = Math.hypot(vx, vz) || 1;
+            const analogMag = THREE.MathUtils.clamp(Math.hypot(inX, inZ), 0.25, 1.0);
+            targetVx = (vx / len) * exploreSpeed * analogMag;
+            targetVz = (vz / len) * exploreSpeed * analogMag;
+          } else {
+            // 2. Autonomous Track & Explore AI when Auto-Explore is enabled!
+            if (
+              autoExploreRef.current &&
+              !exploreTargetRef.current &&
+              !actInt &&
+              phaseRef.current !== 'playing_jump' &&
+              phaseRef.current !== 'waving'
+            ) {
+              autoWaitRef.current -= dt;
+              if (autoWaitRef.current <= 0) {
+                let bestTarget: THREE.Vector3 | null = null;
+                let bestDist = Infinity;
+                pickupNodesRef.current.forEach((entry) => {
+                  if (entry.collected) return;
+                  const d = Math.hypot(posRef.current.x - entry.spec.pos[0], posRef.current.z - entry.spec.pos[1]);
+                  if (d < bestDist) {
+                    bestDist = d;
+                    bestTarget = new THREE.Vector3(entry.spec.pos[0], 0, entry.spec.pos[1]);
+                  }
+                });
+                if (!bestTarget || Math.random() < 0.35) {
+                  const unmet = npcsRuntimeRef.current.find((n) => !n.met && n.cooldown <= 0);
+                  if (unmet) bestTarget = unmet.pos.clone();
+                }
+                if (!bestTarget) {
+                  const ang = Math.random() * Math.PI * 2;
+                  const rad = 10.0 + Math.random() * 54.0;
+                  bestTarget = new THREE.Vector3(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+                }
+                exploreTargetRef.current = bestTarget;
+                autoWaitRef.current = 1.4;
+              }
+            }
+
+            if (exploreTargetRef.current) {
+              const dx = exploreTargetRef.current.x - posRef.current.x;
+              const dz = exploreTargetRef.current.z - posRef.current.z;
+              const dist = Math.hypot(dx, dz);
+              const arriveDist = pendingLandmarkRef.current ? Math.max(0.85, pendingLandmarkRef.current.radius * 0.65) : 0.24;
+              if (dist < arriveDist) {
+                exploreTargetRef.current = null;
+                if (waypointRingRef.current) waypointRingRef.current.visible = false;
+                if (pendingLandmarkRef.current) {
+                  startLandmarkInteraction(pendingLandmarkRef.current);
+                } else {
+                  phaseRef.current = 'idle_center';
+                }
+              } else {
+                const spd = autoExploreRef.current ? 1.85 : exploreSpeed;
+                const slowFactor = Math.min(1.0, dist / 0.85);
+                targetVx = (dx / dist) * spd * Math.max(0.45, slowFactor);
+                targetVz = (dz / dist) * spd * Math.max(0.45, slowFactor);
+              }
+            }
+          }
+
+          // Smooth acceleration & braking
+          const accel = targetVx !== 0 || targetVz !== 0 ? 11.0 : 14.0;
+          velRef.current.x += (targetVx - velRef.current.x) * Math.min(1, dt * accel);
+          velRef.current.y += (targetVz - velRef.current.y) * Math.min(1, dt * accel);
+          const speed = Math.hypot(velRef.current.x, velRef.current.y);
+          const moving = speed > 0.10;
+
+          let turnDelta = 0;
+          if (moving) {
+            posRef.current.x += velRef.current.x * dt;
+            posRef.current.z += velRef.current.y * dt;
+            const moveYaw = Math.atan2(velRef.current.x, velRef.current.y);
+            turnDelta = shortestAngleDelta(yawRef.current, moveYaw);
+            yawRef.current += turnDelta * Math.min(1, dt * 10.5);
+            phaseRef.current = 'walking_loop';
+          }
+
+          // Bridge & Ocean Pier Elevation + Authoritative Solid OBB/Circle + Water Boundary Collision Resolution!
+          const bridgeInfo = evaluateBridgeElevation(posRef.current, bridges, true);
+          const inBridgeLane = bridgeInfo.onBridge || isInBridgeCorridor(posRef.current, bridges);
+          const colliders = destLm?.colliders ?? [];
+          const waterZones = destLm?.waterZones ?? [];
+          // Use ONLY exact OBB/circle colliders when authored (prevents inflated AABB invisible walls around rotated buildings & archways!)
+          const fallbackBoxes = colliders.length === 0 ? obstaclesRef.current : [];
+          const beforeX = posRef.current.x;
+          const beforeZ = posRef.current.z;
+          let hitSolid = false;
+          const petRadius = 0.36;
+          if (!bridgeInfo.onBridge) {
+            for (let pass = 0; pass < 4; pass++) {
+              if (!inBridgeLane) {
+                for (const wz of waterZones) {
+                  if (pushOutOfWaterZone(posRef.current, wz, petRadius)) {
+                    hitSolid = true;
+                  }
+                }
+              }
+              for (const col of colliders) {
+                if (pushOutOfCollider(posRef.current, col, petRadius)) {
+                  hitSolid = true;
+                }
+              }
+              for (const box of fallbackBoxes) {
+                if (pushOutOfBox(posRef.current, box, petRadius)) {
+                  hitSolid = true;
+                }
+              }
+              for (const npc of npcsRuntimeRef.current) {
+                const dx = posRef.current.x - npc.pos.x;
+                const dz = posRef.current.z - npc.pos.z;
+                const d = Math.hypot(dx, dz);
+                const minD = 0.68;
+                if (d < minD && d > 1e-4) {
+                  posRef.current.x += (dx / d) * (minD - d);
+                  posRef.current.z += (dz / d) * (minD - d);
+                  hitSolid = true;
+                }
+              }
+            }
+          }
+
+          if (hitSolid && exploreTargetRef.current && moving) {
+            const movedDist = Math.hypot(posRef.current.x - beforeX, posRef.current.z - beforeZ);
+            const dxT = exploreTargetRef.current.x - posRef.current.x;
+            const dzT = exploreTargetRef.current.z - posRef.current.z;
+            const lenT = Math.hypot(dxT, dzT) || 1;
+            const sideX = (-dzT / lenT) * steerBiasRef.current;
+            const sideZ = (dxT / lenT) * steerBiasRef.current;
+            posRef.current.x += sideX * exploreSpeed * dt * 0.85;
+            posRef.current.z += sideZ * exploreSpeed * dt * 0.85;
+            if (!inBridgeLane) {
+              for (const wz of waterZones) {
+                pushOutOfWaterZone(posRef.current, wz, petRadius);
+              }
+            }
+            for (const col of colliders) {
+              pushOutOfCollider(posRef.current, col, petRadius);
+            }
+            for (const box of fallbackBoxes) {
+              pushOutOfBox(posRef.current, box, petRadius);
+            }
+            if (movedDist < 0.005) {
+              steerBiasRef.current = -steerBiasRef.current;
+            }
+          }
+
+          const rNow = Math.hypot(posRef.current.x, posRef.current.z);
+          if (rNow > EXPLORE_WALK_LIMIT) {
+            posRef.current.x *= EXPLORE_WALK_LIMIT / rNow;
+            posRef.current.z *= EXPLORE_WALK_LIMIT / rNow;
+          }
+
+          const groundY = evaluateBridgeElevation(posRef.current, bridges, false).y;
+          phaseTimerRef.current += dt;
+          const speedRatio = Math.min(1.0, speed / exploreSpeed);
+          if (moving) {
+            const sprinting = speedRatio >= 0.80 && Boolean(actionsRef.current.run);
+            switchClip(sprinting ? 'run' : 'walk', 0.16);
+            if (sprinting && actionsRef.current.run) {
+              actionsRef.current.run.timeScale = THREE.MathUtils.clamp(0.95 + speedRatio * 0.35, 0.95, 1.32);
+            } else if (actionsRef.current.walk) {
+              actionsRef.current.walk.timeScale = THREE.MathUtils.clamp(0.92 + speedRatio * 0.68, 0.92, 1.6);
+            }
+            stepVfxTimerRef.current += dt;
+            if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.34)) {
+              stepVfxTimerRef.current = 0;
+              spawnVfx('dust', new THREE.Vector3(posRef.current.x, groundY + 0.05, posRef.current.z), 1);
+            }
+            desiredY = groundY;
+          } else if (phaseRef.current === 'celebrating') {
+            switchClip(actionsRef.current.celebrate ? 'celebrate' : 'happy_bounce', 0.16);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.2) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.25);
+            }
+          } else if (phaseRef.current === 'hopping') {
+            switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.16);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.2) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.25);
+            }
+          } else if (phaseRef.current === 'stretching') {
+            switchClip(actionsRef.current.stretch ? 'stretch' : 'idle', 0.18);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.2) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.25);
+            }
+          } else if (phaseRef.current === 'surprised_react') {
+            switchClip(actionsRef.current.surprised ? 'surprised' : 'wave', 0.12);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 1.4) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.24);
+            }
+          } else if (phaseRef.current === 'playing_jump') {
+            switchClip('happy_bounce', 0.16);
+            jumpClockRef.current += dt;
+            const raw = Math.sin(jumpClockRef.current * Math.PI * 2.5);
+            if (raw > 0) {
+              desiredY = groundY + Math.pow(raw, 0.78) * 0.34;
+              desiredScale.set(1 - 0.04 * raw, 1 + 0.075 * raw, 1 - 0.04 * raw);
+            } else {
+              const sq = Math.abs(raw);
+              desiredY = groundY;
+              desiredScale.set(1 + 0.06 * sq, 1 - 0.08 * sq, 1 + 0.06 * sq);
+            }
+            if (phaseTimerRef.current > 2.0) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.25);
+            }
+          } else if (phaseRef.current === 'waving') {
+            switchClip('wave', 0.16);
+            desiredY = groundY;
+            if (phaseTimerRef.current > 2.4) {
+              phaseRef.current = 'idle_center';
+              switchClip('idle', 0.25);
+            }
+          } else if (phaseRef.current === 'walking_loop') {
+            phaseRef.current = 'idle_center';
+            switchClip('idle', 0.22);
+            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.0;
+            desiredY = groundY;
+          } else {
+            switchClip('idle', 0.24);
+            if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.0;
+            desiredY = groundY;
+          }
+
+          const targetPitch = moving ? 0.065 * speedRatio : 0.0;
+          const targetRoll = moving ? THREE.MathUtils.clamp(-turnDelta * 0.16, -0.10, 0.10) : 0.0;
+          leanPitchRef.current += (targetPitch - leanPitchRef.current) * Math.min(1, dt * 10);
+          leanRollRef.current += (targetRoll - leanRollRef.current) * Math.min(1, dt * 10);
+        }
+
+        // Keep upright posture cleanly level when seated (real Blender `sit` clip handles all legs, arms, breathing & blinks!)
+        if (isSeatedNow) {
+          leanPitchRef.current += (0 - leanPitchRef.current) * Math.min(1, dt * 12);
+          leanRollRef.current += (0 - leanRollRef.current) * Math.min(1, dt * 12);
+        }
+
+        holder.position.x = posRef.current.x;
+        holder.position.z = posRef.current.z;
+        holder.position.y += (desiredY - holder.position.y) * Math.min(1, dt * 14);
+        holder.rotation.set(leanPitchRef.current, yawRef.current, leanRollRef.current, 'YXZ');
+        holder.scale.lerp(desiredScale, Math.min(1, dt * 14));
+
+        // Position held 3D Latte Mug OR Starlight Berry Popsicle cleanly in companion's paws!
+        const isPopsicleOrder = actInt?.spec?.iconKey === 'popsicle_stand';
+        if (heldMugRef.current) {
+          heldMugRef.current.visible = holdingMug && !isPopsicleOrder;
+          if (holdingMug && !isPopsicleOrder) {
+            const f = yawRef.current;
+            const sipWave = Math.sin(t * 3.4);
+            const sipRaise = actInt?.kind === 'coffee_sipping' ? Math.max(0, sipWave) * 0.085 : Math.sin(t * 7.0) * 0.012;
+            const mugBaseY = isSeatedNow ? 0.27 : 0.34;
+            heldMugRef.current.position.set(
+              holder.position.x + Math.sin(f) * 0.26,
+              holder.position.y + mugBaseY + sipRaise,
+              holder.position.z + Math.cos(f) * 0.26,
+            );
+            heldMugRef.current.rotation.y = f + 0.4;
+          }
+        }
+        if (heldPopsicleRef.current) {
+          heldPopsicleRef.current.visible = holdingMug && isPopsicleOrder;
+          if (holdingMug && isPopsicleOrder) {
+            const f = yawRef.current;
+            const lickWave = Math.sin(t * 3.8);
+            const lickRaise = actInt?.kind === 'coffee_sipping' ? Math.max(0, lickWave) * 0.08 : Math.sin(t * 7.0) * 0.012;
+            const popBaseY = isSeatedNow ? 0.31 : 0.38;
+            heldPopsicleRef.current.position.set(
+              holder.position.x + Math.sin(f) * 0.26,
+              holder.position.y + popBaseY + lickRaise,
+              holder.position.z + Math.cos(f) * 0.26,
+            );
+            heldPopsicleRef.current.rotation.set(0.18, f, 0.14);
+          }
+        }
+
+        if (waypointRingRef.current && waypointRingRef.current.visible) {
+          const ps = 0.92 + Math.sin(t * 7.5) * 0.16;
+          waypointRingRef.current.scale.set(ps, ps, 1);
+        }
+
+        // 3. Animate Coffee / Treat Shop NPC Baristas (wave warmly when companion walks near!)
+        for (const bar of baristasRuntimeRef.current) {
+          if (bar.mixer) bar.mixer.update(dt);
+          const dBar = Math.hypot(posRef.current.x - bar.spec.pos[0], posRef.current.z - bar.spec.pos[1]);
+          if (dBar < 4.0 && bar.waveTimer <= 0) {
+            bar.waveTimer = 2.6;
+          }
+          let barClip: AnimationClipName = 'idle';
+          if (bar.waveTimer > 0) {
+            bar.waveTimer -= dt;
+            barClip = 'wave';
+          }
+          if (bar.currentClip !== barClip) {
+            const nextA = bar.actions[barClip] ?? bar.actions.idle;
+            const prevA = bar.actions[bar.currentClip];
+            if (nextA) {
+              if (prevA && prevA !== nextA) prevA.fadeOut(0.22);
+              nextA.reset().fadeIn(0.22).play();
+              bar.currentClip = barClip;
+            }
+          }
+        }
+
+        // 3b. Animate real running 3D Fountain water jets, cascading spray droplets & expanding basin ripples!
+        for (const ffx of fountainFxRuntimeRef.current) {
+          const s = ffx.scale;
+          ffx.ripples.forEach((rm, ri) => {
+            const phase = (t * 0.65 + ri * 0.5) % 1.0;
+            const rScale = 0.32 + phase * 0.92;
+            rm.scale.set(rScale, rScale, 1);
+            (rm.material as THREE.MeshBasicMaterial).opacity = (1.0 - phase) * 0.68;
+          });
+          ffx.arcs.forEach((am, ai) => {
+            const pulse = 0.88 + Math.sin(t * 9.5 + ai * 1.1) * 0.14;
+            am.scale.set(pulse, 1.0, pulse);
+          });
+          const posArr = ffx.drops.geometry.attributes.position as THREE.BufferAttribute;
+          for (let i = 0; i < posArr.count; i++) {
+            const ang = ffx.dropSeeds[i * 3];
+            const phaseOff = ffx.dropSeeds[i * 3 + 1];
+            const tier = ffx.dropSeeds[i * 3 + 2];
+            const u = (t * (tier > 0.5 ? 0.95 : 0.78) + phaseOff) % 1.0;
+            if (tier > 0.5) {
+              // Upper finial spray arcing smoothly into Tier-2 bowl
+              const r = (0.05 + u * 0.72) * s;
+              const y = (3.55 + Math.sin(u * Math.PI) * 0.68 - u * 0.45) * s;
+              posArr.setXYZ(i, Math.cos(ang) * r, y, Math.sin(ang) * r);
+            } else {
+              // Lower tier cascade spilling gracefully into the main turquoise pool
+              const r = (1.28 + u * 0.96) * s;
+              const y = (2.10 + Math.sin(u * Math.PI) * 0.24 - u * 1.38) * s;
+              posArr.setXYZ(i, Math.cos(ang) * r, y, Math.sin(ang) * r);
+            }
+          }
+          posArr.needsUpdate = true;
+        }
+
+        // 4. Animate real 3D Blender items & build prioritized context-aware Interact target!
+        let nearestTarget: NearbyWorldTarget = { kind: null, label: 'Track Nearest', emoji: '🧭' };
+        let nearestDist = Infinity;
+        let closestFarDist = Infinity;
+
+        if (isSeatedNow) {
+          nearestTarget = {
+            kind: 'stand_up',
+            label: actInt?.kind === 'coffee_sipping' ? `Stand Up (Sipping ${actInt.spec.drinkName ?? 'Coffee'})` : 'Stand Up',
+            emoji: '🧍',
+          };
+          nearestDist = 0;
+        } else {
+          pickupNodesRef.current.forEach((entry) => {
+            if (entry.collected) return;
+            entry.modelWrap.position.y = 0.12 + Math.sin(t * 3.0 + entry.spec.pos[0]) * 0.065;
+            entry.modelWrap.rotation.y += dt * 1.35;
+            const d = Math.hypot(posRef.current.x - entry.spec.pos[0], posRef.current.z - entry.spec.pos[1]);
+            if (d < closestFarDist) closestFarDist = d;
+            if (d < 1.05) {
+              triggerCollectPickup(entry);
+            } else if (d < 2.35 && d < nearestDist) {
+              nearestDist = d;
+              nearestTarget = { kind: 'pickup', id: entry.spec.id, label: `Pick Up ${entry.spec.name}`, emoji: entry.spec.emoji };
+            }
+          });
+
+          // Check nearby interactive world landmarks (Coffee Shops, Benches/Tables/Loungers, Locked Houses, Giant Mushrooms, Trees, Signposts!)
+          for (const lmSpec of interactables) {
+            const d = Math.hypot(posRef.current.x - lmSpec.pos[0], posRef.current.z - lmSpec.pos[1]);
+            if (d <= lmSpec.radius && d < nearestDist) {
+              nearestDist = d;
+              nearestTarget = {
+                kind: 'landmark',
+                id: lmSpec.id,
+                landmarkKind: lmSpec.kind,
+                label: lmSpec.label,
+                emoji: lmSpec.emoji,
+              };
+            }
+          }
+        }
+
+        // 5. Animate roaming live Companion NPCs & check nearby encounter!
+        for (const npc of npcsRuntimeRef.current) {
+          if (npc.mixer) npc.mixer.update(dt);
+          if (npc.cooldown > 0) npc.cooldown -= dt;
+
+          const distToPlayer = Math.hypot(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
+          if (distToPlayer < closestFarDist) closestFarDist = distToPlayer;
+          if (!isSeatedNow && distToPlayer < 1.35 && npc.cooldown <= 0) {
+            triggerGreetNpc(npc);
+          } else if (!isSeatedNow && distToPlayer < 2.6 && distToPlayer < nearestDist) {
+            nearestDist = distToPlayer;
+            nearestTarget = { kind: 'npc', id: npc.spec.id, label: `Say Hi to ${npc.spec.name}`, emoji: '👋' };
+          }
+
+          let npcClip: AnimationClipName = 'idle';
+          if (npc.waveTimer > 0) {
+            npc.waveTimer -= dt;
+            npcClip = 'wave';
+            const facePlayer = Math.atan2(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
+            npc.yaw += shortestAngleDelta(npc.yaw, facePlayer) * Math.min(1, dt * 8);
+          } else {
+            const dx = npc.targetPos.x - npc.pos.x;
+            const dz = npc.targetPos.z - npc.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.14) {
+              npc.waitTimer -= dt;
+              if (npc.waitTimer <= 0) {
+                const ang = Math.random() * Math.PI * 2;
+                const rad = 2.0 + Math.random() * 7.5;
+                npc.targetPos.set(
+                  THREE.MathUtils.clamp(npc.homePos.x + Math.cos(ang) * rad, -74.0, 74.0),
+                  0,
+                  THREE.MathUtils.clamp(npc.homePos.z + Math.sin(ang) * rad, -74.0, 74.0),
+                );
+                npc.waitTimer = 2.2 + Math.random() * 2.6;
+              }
+            } else {
+              npcClip = 'walk';
+              const step = Math.min(d, 0.72 * dt);
+              npc.pos.x += (dx / d) * step;
+              npc.pos.z += (dz / d) * step;
+              if (!isInBridgeCorridor(npc.pos, bridges)) {
+                for (const wz of destLm?.waterZones ?? []) {
+                  pushOutOfWaterZone(npc.pos, wz, 0.45);
+                }
+              }
+              for (const col of destLm?.colliders ?? []) {
+                pushOutOfCollider(npc.pos, col, 0.38);
+              }
+              for (const box of obstaclesRef.current) {
+                pushOutOfBox(npc.pos, box, 0.36);
+              }
+              const moveYaw = Math.atan2(dx, dz);
+              npc.yaw += shortestAngleDelta(npc.yaw, moveYaw) * Math.min(1, dt * 6);
+            }
+          }
+
+          if (npc.currentClip !== npcClip) {
+            const nextA = npc.actions[npcClip] ?? npc.actions.idle;
+            const prevA = npc.actions[npc.currentClip];
+            if (nextA) {
+              if (prevA && prevA !== nextA) prevA.fadeOut(0.22);
+              nextA.reset().fadeIn(0.22).play();
+              npc.currentClip = npcClip;
+            }
+          }
+          const npcGroundY = evaluateBridgeElevation(npc.pos, bridges, false).y;
+          npc.group.position.set(npc.pos.x, npcGroundY, npc.pos.z);
+          npc.group.rotation.y = npc.yaw;
+        }
+
+        if (!nearestTarget.kind && Number.isFinite(closestFarDist)) {
+          nearestTarget.label = `Track Nearest (${Math.round(closestFarDist)}m)`;
+        }
+
+        const nKey = `${nearestTarget.kind ?? 'none'}:${nearestTarget.id ?? ''}:${nearestTarget.label}`;
+        if (lastNearbyIdRef.current !== nKey) {
+          lastNearbyIdRef.current = nKey;
+          onNearbyRef.current?.(nearestTarget);
+        }
+
+        // 6. Cinematic Spring-Damped 3rd-Person Adventure Camera (Orbit + Pitch + Zoom + Look-Ahead + Cozy Sit Zoom!)
+        const isCozyMoment = isSeatedNow || actInt?.kind === 'coffee_order';
+        const effectiveTargetDist = isCozyMoment ? Math.min(targetCamDistRef.current, 3.65) : targetCamDistRef.current;
+        const effectiveTargetPitch = isCozyMoment ? 0.27 : targetCamPitchRef.current;
+
+        camOrbitYawRef.current += (targetCamOrbitYawRef.current - camOrbitYawRef.current) * Math.min(1, dt * 10);
+        camPitchRef.current += (effectiveTargetPitch - camPitchRef.current) * Math.min(1, dt * 8);
+        camDistRef.current += (effectiveTargetDist - camDistRef.current) * Math.min(1, dt * 7);
+
+        // Smooth gentle look-ahead in movement direction so you see more of the scenic 90m open world ahead!
+        camLookAheadRef.current.x += (velRef.current.x * 0.28 - camLookAheadRef.current.x) * Math.min(1, dt * 4.5);
+        camLookAheadRef.current.y += (velRef.current.y * 0.28 - camLookAheadRef.current.y) * Math.min(1, dt * 4.5);
+
+        const orb = camOrbitYawRef.current;
+        const pitch = camPitchRef.current;
+        const dist = camDistRef.current;
+        const horiz = Math.cos(pitch) * dist;
+        const camHeight = Math.max(0.75, holder.position.y + 0.72 + Math.sin(pitch) * dist);
+
+        desiredLookAt.set(
+          holder.position.x + camLookAheadRef.current.x,
+          holder.position.y + 0.72,
+          holder.position.z + camLookAheadRef.current.y,
+        );
+        camCurrentLookRef.current.lerp(desiredLookAt, Math.min(1, dt * 9.0));
+
+        desiredCamPos.set(
+          camCurrentLookRef.current.x + Math.sin(orb) * horiz,
+          camHeight,
+          camCurrentLookRef.current.z + Math.cos(orb) * horiz,
+        );
+        camera.position.lerp(desiredCamPos, Math.min(1, dt * 8.5));
+        camera.lookAt(camCurrentLookRef.current);
+
+        if (keyLightRef.current) {
+          keyLightRef.current.position.set(holder.position.x + 6.5, 11.5, holder.position.z + 7.5);
+          keyLightRef.current.target.position.set(holder.position.x, holder.position.y, holder.position.z);
+        }
+      }
+
+      const posAttr = motes.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < posAttr.count; i++) {
+        let y = posAttr.getY(i) + dt * 0.08;
+        if (y > 2.4) y = 0.3;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+
+      // Animate live 3D VFX Sprite Particles (Hearts, Sleep Zzz, Golden Sparkles, Dust Puffs)
+      if (vfxGroupRef.current && vfxListRef.current.length > 0) {
+        const list = vfxListRef.current;
+        for (let i = list.length - 1; i >= 0; i--) {
+          const p = list[i];
+          p.age += dt;
+          if (p.age >= p.life) {
+            vfxGroupRef.current.remove(p.sprite);
+            (p.sprite.material as THREE.SpriteMaterial).dispose();
+            list.splice(i, 1);
+            continue;
+          }
+          const u = p.age / p.life;
+          p.sprite.position.addScaledVector(p.vel, dt);
+          if (p.kind === 'heart' || p.kind === 'zzz') {
+            p.sprite.position.x += Math.sin(t * 4.0 + p.swayPhase) * 0.16 * dt;
+          } else if (p.kind === 'sparkle') {
+            p.vel.y -= 1.8 * dt;
+          }
+          const popScale = u < 0.2 ? 0.35 + (u / 0.2) * 0.65 : 1.0 + u * 0.25;
+          p.sprite.scale.setScalar(p.baseScale * popScale);
+          (p.sprite.material as THREE.SpriteMaterial).opacity = u > 0.6 ? Math.max(0, 1 - (u - 0.6) / 0.4) : 0.95;
+        }
+      }
+
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      disposed = true;
+      loadedRoomKeyRef.current = '';
+      loadedEnvUrlRef.current = '';
+      loadedWorldPopKeyRef.current = '';
+      loadedBaristaDestRef.current = '';
+      loadedFountainDestRef.current = '';
+      npcsRuntimeRef.current = [];
+      baristasRuntimeRef.current = [];
+      fountainFxRuntimeRef.current = [];
+      pickupNodesRef.current.clear();
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointermove', onMove);
+      renderer.domElement.removeEventListener('pointerup', onUp);
+      renderer.domElement.removeEventListener('pointercancel', onUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  // Respond to Camera Preset / Re-center button!
+  useEffect(() => {
+    if (cameraPresetKey === 0 || mode !== 'companion' || destinationId === 'home') return;
+    if (cameraPreset === 'closeup') {
+      targetCamDistRef.current = 3.85;
+      targetCamPitchRef.current = 0.26;
+    } else if (cameraPreset === 'scenic') {
+      targetCamDistRef.current = 9.2;
+      targetCamPitchRef.current = 0.56;
+    } else {
+      targetCamDistRef.current = 5.4;
+      targetCamPitchRef.current = 0.36;
+    }
+    // Gently swing camera behind the companion's facing direction!
+    targetCamOrbitYawRef.current = yawRef.current + Math.PI;
+  }, [cameraPreset, cameraPresetKey, mode, destinationId]);
+
+  // Respond to smart context-aware Interact / Sit / Stand Up / Order Coffee / Inspect / Track Nearest button!
+  useEffect(() => {
+    if (interactTriggerKey === 0 || mode !== 'companion' || destinationId === 'home') return;
+
+    // 0. If currently seated or sipping coffee, stand right back up!
+    if (
+      activeInteractionRef.current &&
+      (activeInteractionRef.current.kind === 'sitting' || activeInteractionRef.current.kind === 'coffee_sipping')
+    ) {
+      activeInteractionRef.current = null;
+      if (heldMugRef.current) heldMugRef.current.visible = false;
+    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+      phaseRef.current = 'idle_center';
+      switchClip('idle', 0.22);
+      return;
+    }
+
+    // 1. If close to a real 3D item (< 2.35m), pick it up immediately!
+    let bestPick: LivePickupRuntime | null = null;
+    let bestPickD = Infinity;
+    pickupNodesRef.current.forEach((entry) => {
+      if (entry.collected) return;
+      const d = Math.hypot(posRef.current.x - entry.spec.pos[0], posRef.current.z - entry.spec.pos[1]);
+      if (d < bestPickD) {
+        bestPickD = d;
+        bestPick = entry;
+      }
+    });
+    if (bestPick && bestPickD < 2.35) {
+      triggerCollectPickup(bestPick);
+      return;
+    }
+
+    // 2. If close to an interactive world landmark (Coffee Shop, Bench/Table/Lounger, Locked House, Mushroom, Tree, Signpost!), interact!
+    const lm = WORLD_LANDMARKS[destinationId];
+    let bestLm: WorldInteractableSpec | null = null;
+    let bestLmD = Infinity;
+    if (lm) {
+      for (const spec of lm.interactables) {
+        const d = Math.hypot(posRef.current.x - spec.pos[0], posRef.current.z - spec.pos[1]);
+        if (d <= spec.radius && d < bestLmD) {
+          bestLmD = d;
+          bestLm = spec;
+        }
+      }
+    }
+    if (bestLm) {
+      pendingLandmarkRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+
+      if (bestLm.kind === 'seat') {
+        activeInteractionRef.current = {
+          kind: 'sitting',
+          spec: bestLm,
+          timer: 0,
+          seatPos: new THREE.Vector3(bestLm.pos[0], 0, bestLm.pos[1]),
+          seatY: bestLm.seatY ?? 0.46,
+          seatYaw: bestLm.seatYaw ?? yawRef.current,
+        };
+        if (heldMugRef.current) heldMugRef.current.visible = false;
+    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+        onLandmarkRef.current?.(bestLm);
+      } else if (bestLm.kind === 'coffee_shop') {
+        const bar = baristasRuntimeRef.current.find((b) => b.spec.id === bestLm!.baristaId);
+        if (bar) bar.waveTimer = 4.5;
+        activeInteractionRef.current = {
+          kind: 'coffee_order',
+          spec: bestLm,
+          timer: 0,
+          seatPos: bestLm.seatPos
+            ? new THREE.Vector3(bestLm.seatPos[0], 0, bestLm.seatPos[1])
+            : new THREE.Vector3(bestLm.pos[0], 0, bestLm.pos[1]),
+          seatY: bestLm.seatY ?? 0.50,
+          seatYaw: bestLm.seatYaw ?? yawRef.current,
+        };
+        if (bestLm.customerYaw !== undefined) yawRef.current = bestLm.customerYaw;
+        phaseRef.current = 'waving';
+        phaseTimerRef.current = 0;
+        switchClip('wave', 0.16);
+        onLandmarkRef.current?.(bestLm);
+      } else {
+        if (bestLm.baristaId) {
+          const bar = baristasRuntimeRef.current.find((b) => b.spec.id === bestLm!.baristaId);
+          if (bar) bar.waveTimer = 4.2;
+        }
+        const faceYaw = Math.atan2(bestLm.pos[0] - posRef.current.x, bestLm.pos[1] - posRef.current.z);
+        if (Math.hypot(bestLm.pos[0] - posRef.current.x, bestLm.pos[1] - posRef.current.z) > 0.2) {
+          yawRef.current = faceYaw;
+        }
+        activeInteractionRef.current = { kind: 'inspecting', spec: bestLm, timer: 0 };
+        phaseRef.current = 'waving';
+        phaseTimerRef.current = 0;
+        switchClip('wave', 0.16);
+        onLandmarkRef.current?.(bestLm);
+      }
+      return;
+    }
+
+    // 3. If close to a roaming random companion (< 2.55m), greet them immediately!
+    let bestNpc: LiveNpcRuntime | null = null;
+    let bestNpcD = Infinity;
+    for (const npc of npcsRuntimeRef.current) {
+      const d = Math.hypot(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
+      if (d < bestNpcD) {
+        bestNpcD = d;
+        bestNpc = npc;
+      }
+    }
+    if (bestNpc && bestNpcD < 2.55) {
+      triggerGreetNpc(bestNpc);
+      return;
+    }
+
+    // 4. Otherwise, track & walk smoothly toward the nearest uncollected item or roaming companion!
+    if (bestPick && (!bestNpc || bestPickD <= bestNpcD)) {
+      const p = (bestPick as LivePickupRuntime).spec;
+      exploreTargetRef.current = new THREE.Vector3(p.pos[0], 0, p.pos[1]);
+      if (waypointRingRef.current) {
+        waypointRingRef.current.position.set(p.pos[0], 0.04, p.pos[1]);
+        waypointRingRef.current.visible = true;
+      }
+    } else if (bestNpc) {
+      const dir = posRef.current.clone().sub(bestNpc.pos).normalize().multiplyScalar(1.05);
+      exploreTargetRef.current = bestNpc.pos.clone().add(dir);
+      exploreTargetRef.current.y = 0;
+      if (waypointRingRef.current) {
+        waypointRingRef.current.position.set(exploreTargetRef.current.x, 0.04, exploreTargetRef.current.z);
+        waypointRingRef.current.visible = true;
+      }
+    }
+  }, [interactTriggerKey]);
+
+  // 2. Load Home Room OR Massive 90m Open World + Baristas + Atmospheric Fog + Horizon + Random NPCs + Real 3D Items!
+  useEffect(() => {
+    const inRoom = mode === 'companion' && destinationId === 'home';
+    const inDest = mode === 'companion' && destinationId !== 'home';
+    const roomCfg = getHomeRoomConfig(speciesSlug);
+    const destTheme = DEST_THEME[destinationId] ?? DEST_THEME.home;
+    const hasEnvModel = inDest && Boolean(destTheme.envModelUrl);
+
+    if (sceneRef.current) {
+      sceneRef.current.fog = inDest ? new THREE.FogExp2(destTheme.skyMid, 0.0022) : null;
+    }
+    if (horizonMeshRef.current) {
+      horizonMeshRef.current.visible = inDest;
+      (horizonMeshRef.current.material as THREE.MeshStandardMaterial).color.set(
+        HORIZON_GROUND_COLORS[destinationId] ?? destTheme.floorColor,
+      );
+    }
+
+    if (domeMatRef.current) {
+      if (inRoom) {
+        domeMatRef.current.uniforms.uTop.value.set(roomCfg.skyTop);
+        domeMatRef.current.uniforms.uMid.value.set(roomCfg.skyMid);
+        domeMatRef.current.uniforms.uBot.value.set(roomCfg.skyBot);
+      } else {
+        domeMatRef.current.uniforms.uTop.value.set(destTheme.skyTop);
+        domeMatRef.current.uniforms.uMid.value.set(destTheme.skyMid);
+        domeMatRef.current.uniforms.uBot.value.set(destTheme.skyBot);
+      }
+    }
+    if (floorMatRef.current) {
+      floorMatRef.current.color.set(destTheme.floorColor);
+    }
+    if (hemiRef.current) {
+      if (inRoom) {
+        hemiRef.current.groundColor.set(roomCfg.hemiGround);
+      } else if (destTheme.hemiGround) {
+        hemiRef.current.groundColor.set(destTheme.hemiGround);
+      }
+    }
+
+    if (outdoorFloorRef.current) outdoorFloorRef.current.visible = mode !== 'egg' && !inRoom && !hasEnvModel;
+    if (eggNestGroupRef.current) eggNestGroupRef.current.visible = mode === 'egg';
+    if (eggCrackGroupRef.current && mode !== 'egg') eggCrackGroupRef.current.visible = false;
+    if (roomGroupRef.current) roomGroupRef.current.visible = inRoom;
+    if (furnGroupRef.current) furnGroupRef.current.visible = inRoom;
+    if (bowlRef.current) bowlRef.current.visible = inRoom;
+    if (trophyShelfGroupRef.current && !inRoom) trophyShelfGroupRef.current.visible = false;
+    if (bowlFoodGroupRef.current && !inRoom) bowlFoodGroupRef.current.visible = false;
+    if (ballGroupRef.current && !inRoom) {
+      ballGroupRef.current.visible = false;
+      ballStateRef.current.active = false;
+    }
+    if (envGroupRef.current) envGroupRef.current.visible = hasEnvModel;
+    if (npcGroupRef.current) npcGroupRef.current.visible = inDest;
+    if (baristaGroupRef.current) baristaGroupRef.current.visible = inDest;
+    if (fountainFxGroupRef.current) fountainFxGroupRef.current.visible = inDest;
+    if (pickupGroupRef.current) pickupGroupRef.current.visible = inDest;
+    if (heldMugRef.current) heldMugRef.current.visible = false;
+    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+    if (waypointRingRef.current && !inDest) waypointRingRef.current.visible = false;
+
+    exploreTargetRef.current = null;
+    activeInteractionRef.current = null;
+    pendingLandmarkRef.current = null;
+    if (inDest) {
+      posRef.current.set(0, 0, 1.2);
+      yawRef.current = 0.0;
+      camOrbitYawRef.current = 0.06;
+      targetCamOrbitYawRef.current = 0.06;
+      camPitchRef.current = 0.36;
+      targetCamPitchRef.current = 0.36;
+      camDistRef.current = 5.4;
+      targetCamDistRef.current = 5.4;
+      camCurrentLookRef.current.set(0, 0.72, 1.2);
+      camLookAheadRef.current.set(0, 0);
+      if (phaseRef.current === 'walk_to_bed' || phaseRef.current === 'sleeping_in_bed' || phaseRef.current === 'walk_to_bowl') {
+        phaseRef.current = 'idle_center';
+        switchClip('idle', 0.2);
+      }
+    } else if (inRoom) {
+      posRef.current.copy(CENTER_POS);
+      yawRef.current = 0.42;
+      if (keyLightRef.current) {
+        keyLightRef.current.position.set(2.4, 3.8, 3.0);
+        keyLightRef.current.target.position.set(0, 0, 0);
+      }
+    }
+
+    if (cameraRef.current) {
+      const cam = cameraRef.current;
+      if (mode === 'egg') {
+        cam.fov = 35;
+        cam.position.set(0, 0.72, 2.38);
+        cam.lookAt(0, 0.44, 0);
+      } else if (inRoom) {
+        cam.fov = 39;
+        cam.position.set(1.62, 1.42, 2.38);
+        cam.lookAt(-0.14, 0.54, -0.18);
+      } else {
+        cam.fov = 46;
+        cam.position.set(0.32, 2.65, 6.25);
+        cam.lookAt(0, 0.72, 1.2);
+      }
+      cam.updateProjectionMatrix();
+    }
+
+    const roomGroup = roomGroupRef.current;
+    const bowlGroup = bowlRef.current;
+    const envGroup = envGroupRef.current;
+    const npcGroup = npcGroupRef.current;
+    const baristaGroup = baristaGroupRef.current;
+    const pickupGroup = pickupGroupRef.current;
+    const roomKey = `${roomCfg.roomModelUrl}|${roomCfg.bedModelUrl}|${roomCfg.rugModelUrl}`;
+    let cancelled = false;
+
+    if (inRoom && roomGroup && loadedRoomKeyRef.current !== roomKey) {
+      loadedRoomKeyRef.current = roomKey;
+      while (roomGroup.children.length > 0) roomGroup.remove(roomGroup.children[0]);
+      if (bowlGroup) {
+        while (bowlGroup.children.length > 0) bowlGroup.remove(bowlGroup.children[0]);
+      }
+
+      const loader = new GLTFLoader();
+      const loadPiece = (
+        target: THREE.Group,
+        url: string,
+        pos: [number, number, number],
+        rotY = 0,
+        interactTag?: HomeInteractKind,
+      ) => {
+        loader.load(url, (gltf) => {
+          if (cancelled) return;
+          const obj = gltf.scene;
+          if (interactTag) obj.userData.homeInteract = interactTag;
+          obj.traverse((n) => {
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          obj.position.set(...pos);
+          obj.rotation.y = rotY;
+          target.add(obj);
+        });
+      };
+
+      loadPiece(roomGroup, roomCfg.roomModelUrl, [0, 0, 0], 0);
+      loadPiece(roomGroup, roomCfg.bedModelUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed');
+      loadPiece(roomGroup, roomCfg.rugModelUrl, [0.0, 0.002, 0.05], 0);
+      if (bowlGroup) {
+        loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl');
+      }
+    }
+
+    if (hasEnvModel && envGroup && destTheme.envModelUrl && loadedEnvUrlRef.current !== destTheme.envModelUrl) {
+      const targetUrl = destTheme.envModelUrl;
+      loadedEnvUrlRef.current = targetUrl;
+      while (envGroup.children.length > 0) envGroup.remove(envGroup.children[0]);
+
+      const loader = new GLTFLoader();
+      loader.load(
+        targetUrl,
+        (gltf) => {
+          if (cancelled) return;
+          const obj = gltf.scene;
+          obj.traverse((n) => {
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          obj.position.set(0, 0, 0);
+          envGroup.add(obj);
+          // Build exact solid 2D footprint colliders; when authored OBB/circle colliders exist, use them exclusively so NO invisible AABB walls block items!
+          const boxes = extractEnvObstacles(obj);
+          obstaclesRef.current = boxes;
+          const destCols = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
+          const destWater = WORLD_LANDMARKS[destinationId]?.waterZones ?? [];
+          const pickFallback = destCols.length === 0 ? boxes : [];
+          pickupNodesRef.current.forEach((entry) => {
+            const p = new THREE.Vector3(entry.spec.pos[0], 0, entry.spec.pos[1]);
+            for (let pass = 0; pass < 6; pass++) {
+              for (const wz of destWater) {
+                pushOutOfWaterZone(p, wz, 1.35);
+              }
+              for (const col of destCols) {
+                pushOutOfCollider(p, col, 1.15);
+              }
+              for (const box of pickFallback) {
+                pushOutOfBox(p, box, 1.0);
+              }
+              const r = Math.hypot(p.x, p.z);
+              if (r > EXPLORE_WALK_LIMIT - 6.0) {
+                p.multiplyScalar((EXPLORE_WALK_LIMIT - 6.0) / r);
+              }
+            }
+            entry.spec.pos[0] = p.x;
+            entry.spec.pos[1] = p.z;
+            entry.group.position.set(p.x, 0, p.z);
+          });
+        },
+        undefined,
+        (err) => console.warn('Failed to load destination GLB:', targetUrl, err),
+      );
+    }
+
+    // Spawn Real 3D Blender World Items + Random Roaming Companions for this Explore visit!
+    if (inDest && npcGroup && pickupGroup && loadedWorldPopKeyRef.current !== worldSessionKey) {
+      loadedWorldPopKeyRef.current = worldSessionKey;
+      while (npcGroup.children.length > 0) npcGroup.remove(npcGroup.children[0]);
+      while (pickupGroup.children.length > 0) pickupGroup.remove(pickupGroup.children[0]);
+      npcsRuntimeRef.current = [];
+      pickupNodesRef.current.clear();
+
+      const loader = new GLTFLoader();
+
+      // Load real 3D Blender collectible items (.glb), nudging cleanly outside any OBB colliders & water so 100% are reachable!
+      const destColsInit = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
+      const destWaterInit = WORLD_LANDMARKS[destinationId]?.waterZones ?? [];
+      const initFallback = destColsInit.length === 0 ? obstaclesRef.current : [];
+      for (const pSpec of worldPickups) {
+        if (destColsInit.length > 0 || destWaterInit.length > 0 || initFallback.length > 0) {
+          const p = new THREE.Vector3(pSpec.pos[0], 0, pSpec.pos[1]);
+          for (let pass = 0; pass < 6; pass++) {
+            for (const wz of destWaterInit) {
+              pushOutOfWaterZone(p, wz, 1.35);
+            }
+            for (const col of destColsInit) {
+              pushOutOfCollider(p, col, 1.15);
+            }
+            for (const box of initFallback) {
+              pushOutOfBox(p, box, 1.0);
+            }
+            const r = Math.hypot(p.x, p.z);
+            if (r > EXPLORE_WALK_LIMIT - 6.0) {
+              p.multiplyScalar((EXPLORE_WALK_LIMIT - 6.0) / r);
+            }
+          }
+          pSpec.pos[0] = p.x;
+          pSpec.pos[1] = p.z;
+        }
+        const outer = new THREE.Group();
+        outer.userData = { pickupId: pSpec.id };
+        outer.position.set(pSpec.pos[0], 0, pSpec.pos[1]);
+
+        const halo = new THREE.Mesh(
+          new THREE.RingGeometry(0.24, 0.34, 28),
+          new THREE.MeshBasicMaterial({
+            color: pSpec.color,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.68,
+          }),
+        );
+        halo.rotation.x = -Math.PI / 2;
+        halo.position.y = 0.035;
+        outer.add(halo);
+
+        const modelWrap = new THREE.Group();
+        modelWrap.position.y = 0.14;
+        outer.add(modelWrap);
+
+        const already = collectedSetRef.current.has(pSpec.id);
+        outer.visible = !already;
+        pickupGroup.add(outer);
+
+        const runtimeEntry: LivePickupRuntime = { spec: pSpec, group: outer, modelWrap, collected: already };
+        pickupNodesRef.current.set(pSpec.id, runtimeEntry);
+
+        loader.load(
+          pSpec.modelUrl,
+          (gltf) => {
+            if (cancelled) return;
+            const obj = gltf.scene;
+            obj.traverse((n) => {
+              if ((n as THREE.Mesh).isMesh) {
+                n.castShadow = true;
+                n.receiveShadow = true;
+              }
+            });
+            obj.scale.setScalar(1.65);
+            modelWrap.add(obj);
+          },
+          undefined,
+          (err) => console.warn('Failed to load real item GLB:', pSpec.modelUrl, err),
+        );
+      }
+
+      // Load random roaming 3D PIKU companions!
+      for (const nSpec of worldNpcs) {
+        loader.load(
+          nSpec.modelUrl,
+          (gltf) => {
+            if (cancelled) return;
+            const wrap = new THREE.Group();
+            wrap.userData = { npcId: nSpec.id };
+            const model = gltf.scene;
+            stripStudioFloor(model);
+            model.traverse((o) => {
+              if ((o as THREE.Mesh).isMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+              }
+            });
+            wrap.add(model);
+            wrap.position.set(nSpec.pos[0], 0, nSpec.pos[1]);
+            npcGroup.add(wrap);
+
+            let mixer: THREE.AnimationMixer | null = null;
+            const actions: Partial<Record<AnimationClipName, THREE.AnimationAction>> = {};
+            if (gltf.animations.length > 0) {
+              mixer = new THREE.AnimationMixer(model);
+              for (const clip of gltf.animations) {
+                const nm = clip.name.toLowerCase() as AnimationClipName;
+                const act = mixer.clipAction(clip);
+                act.setLoop(THREE.LoopRepeat, Infinity);
+                actions[nm] = act;
+              }
+              (actions.idle ?? Object.values(actions)[0])?.play();
+            }
+
+            npcsRuntimeRef.current.push({
+              spec: nSpec,
+              group: wrap,
+              mixer,
+              actions,
+              currentClip: 'idle',
+              homePos: new THREE.Vector3(nSpec.pos[0], 0, nSpec.pos[1]),
+              pos: new THREE.Vector3(nSpec.pos[0], 0, nSpec.pos[1]),
+              targetPos: new THREE.Vector3(nSpec.pos[0], 0, nSpec.pos[1]),
+              yaw: Math.atan2(-nSpec.pos[0], -nSpec.pos[1]),
+              waitTimer: 1.4 + Math.random() * 2.0,
+              waveTimer: 0,
+              cooldown: 0,
+              met: false,
+            });
+          },
+          undefined,
+          (err) => console.warn('Failed to load NPC GLB:', nSpec.modelUrl, err),
+        );
+      }
+    }
+
+    // Spawn permanent friendly 3D NPC Barista Pets behind every Coffee / Juice / Cocoa Shop counter!
+    if (inDest && baristaGroup && loadedBaristaDestRef.current !== destinationId) {
+      loadedBaristaDestRef.current = destinationId;
+      while (baristaGroup.children.length > 0) baristaGroup.remove(baristaGroup.children[0]);
+      baristasRuntimeRef.current = [];
+      const barSpecs = WORLD_LANDMARKS[destinationId]?.baristas ?? [];
+      const barLoader = new GLTFLoader();
+      for (const bSpec of barSpecs) {
+        const sp = getSpecies(bSpec.speciesSlug);
+        const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
+        const url = fullOpt ? fullOpt.modelUrl : sp.baseModelUrl;
+        barLoader.load(
+          url,
+          (gltf) => {
+            if (cancelled) return;
+            const wrap = new THREE.Group();
+            wrap.userData = { baristaId: bSpec.id };
+            const model = gltf.scene;
+            stripStudioFloor(model);
+            model.traverse((o) => {
+              if ((o as THREE.Mesh).isMesh) {
+                o.castShadow = true;
+                o.receiveShadow = true;
+              }
+            });
+            wrap.add(model);
+            // Stand cleanly on the wooden barista step-deck right behind the open 0.72m coffee counter — 100% visible!
+            wrap.position.set(bSpec.pos[0], bSpec.y ?? 0.25, bSpec.pos[1]);
+            wrap.rotation.y = bSpec.yaw;
+            baristaGroup.add(wrap);
+
+            let mixer: THREE.AnimationMixer | null = null;
+            const actions: Partial<Record<AnimationClipName, THREE.AnimationAction>> = {};
+            if (gltf.animations.length > 0) {
+              mixer = new THREE.AnimationMixer(model);
+              for (const clip of gltf.animations) {
+                const nm = clip.name.toLowerCase() as AnimationClipName;
+                const act = mixer.clipAction(clip);
+                act.setLoop(THREE.LoopRepeat, Infinity);
+                actions[nm] = act;
+              }
+              (actions.idle ?? Object.values(actions)[0])?.play();
+            }
+            baristasRuntimeRef.current.push({
+              spec: bSpec,
+              group: wrap,
+              mixer,
+              actions,
+              currentClip: 'idle',
+              waveTimer: 0,
+            });
+          },
+          undefined,
+          (err) => console.warn('Failed to load Barista NPC GLB:', url, err),
+        );
+      }
+    }
+
+    // Spawn real animated 3D Running Water Jets, Spray Droplets & Basin Ripples for every Fountain in this world!
+    const ffxGroup = fountainFxGroupRef.current;
+    if (inDest && ffxGroup && loadedFountainDestRef.current !== destinationId) {
+      loadedFountainDestRef.current = destinationId;
+      while (ffxGroup.children.length > 0) ffxGroup.remove(ffxGroup.children[0]);
+      fountainFxRuntimeRef.current = [];
+      const fSpecs = WORLD_LANDMARKS[destinationId]?.fountains ?? [];
+      for (const fs of fSpecs) {
+        const s = fs.scale;
+        const wrap = new THREE.Group();
+        wrap.position.set(fs.pos[0], 0, fs.pos[1]);
+        ffxGroup.add(wrap);
+
+        const arcMat = new THREE.MeshBasicMaterial({
+          color: '#7CEEFF',
+          transparent: true,
+          opacity: 0.72,
+        });
+        const arcs: THREE.Mesh[] = [];
+        // 4 Graceful upper jets arcing from golden crown finial into Tier-2 bowl
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(Math.cos(a) * 0.08 * s, 3.55 * s, Math.sin(a) * 0.08 * s),
+            new THREE.Vector3(Math.cos(a) * 0.42 * s, 4.18 * s, Math.sin(a) * 0.42 * s),
+            new THREE.Vector3(Math.cos(a) * 0.68 * s, 3.12 * s, Math.sin(a) * 0.68 * s),
+          );
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.042 * s, 6, false), arcMat);
+          wrap.add(tube);
+          arcs.push(tube);
+        }
+        // 6 Cascading lower arcs spilling from Tier-1 bowl into the main stone basin
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.25;
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(Math.cos(a) * 1.24 * s, 2.08 * s, Math.sin(a) * 1.24 * s),
+            new THREE.Vector3(Math.cos(a) * 1.88 * s, 1.98 * s, Math.sin(a) * 1.88 * s),
+            new THREE.Vector3(Math.cos(a) * 2.15 * s, 0.74 * s, Math.sin(a) * 2.15 * s),
+          );
+          const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.055 * s, 6, false), arcMat);
+          wrap.add(tube);
+          arcs.push(tube);
+        }
+
+        // 2 Expanding shimmering concentric water ripple rings on the turquoise pool surface
+        const ripples: THREE.Mesh[] = [];
+        for (let ri = 0; ri < 2; ri++) {
+          const ringMesh = new THREE.Mesh(
+            new THREE.RingGeometry(1.75 * s, 1.92 * s, 32),
+            new THREE.MeshBasicMaterial({ color: '#E2FBFF', side: THREE.DoubleSide, transparent: true, opacity: 0.6 }),
+          );
+          ringMesh.rotation.x = -Math.PI / 2;
+          ringMesh.position.y = 0.87 * s;
+          wrap.add(ringMesh);
+          ripples.push(ringMesh);
+        }
+
+        // 48 Animated sparkling water spray droplets dancing continuously from crown & basins!
+        const dropCount = 48;
+        const dropPos = new Float32Array(dropCount * 3);
+        const dropSeeds = new Float32Array(dropCount * 3);
+        for (let i = 0; i < dropCount; i++) {
+          dropSeeds[i * 3] = Math.random() * Math.PI * 2;
+          dropSeeds[i * 3 + 1] = Math.random();
+          dropSeeds[i * 3 + 2] = i < 20 ? 1.0 : 0.0;
+        }
+        const dropGeo = new THREE.BufferGeometry();
+        dropGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+        const drops = new THREE.Points(
+          dropGeo,
+          new THREE.PointsMaterial({ color: '#ECFDFF', size: 0.14 * s, transparent: true, opacity: 0.92 }),
+        );
+        wrap.add(drops);
+
+        fountainFxRuntimeRef.current.push({ ripples, arcs, drops, dropSeeds, scale: s });
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [destinationId, mode, speciesSlug, worldSessionKey]);
+
+  // Keep collectible visibility synced with collectedPickupIds prop
+  useEffect(() => {
+    const set = new Set(collectedPickupIds);
+    pickupNodesRef.current.forEach((entry) => {
+      entry.collected = set.has(entry.spec.id);
+      entry.group.visible = !entry.collected;
+    });
+  }, [collectedKey]);
+
+  // 3. Dynamically render player-placed 3D furniture inside the Home Sanctuary!
+  useEffect(() => {
+    const furnGroup = furnGroupRef.current;
+    if (!furnGroup) return;
+
+    while (furnGroup.children.length > 0) {
+      furnGroup.remove(furnGroup.children[0]);
+    }
+    if (mode !== 'companion' || destinationId !== 'home') return;
+
+    let cancelled = false;
+    const loader = new GLTFLoader();
+    const placedIds = new Set(roomPlacements.map((p) => p.item_definition_id));
+
+    for (const itemId of placedIds) {
+      if (itemId === 'item_woven_rug') continue;
+      const spec = FURNITURE_MODEL_MAP[itemId];
+      if (!spec) continue;
+      loader.load(spec.url, (gltf) => {
+        if (cancelled) return;
+        const obj = gltf.scene;
+        obj.userData.homeInteract =
+          itemId === 'item_warm_lamp' ? 'lamp' : itemId === 'item_potted_fern' ? 'fern' : 'cushion';
+        obj.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        obj.position.set(...spec.pos);
+        obj.rotation.y = spec.rotY;
+        furnGroup.add(obj);
+
+        if (spec.isLamp) {
+          const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 2.4 : 0.0, 4.2, 1.5);
+          pt.position.set(spec.pos[0], 1.0, spec.pos[2]);
+          homeLampLightRef.current = pt;
+          furnGroup.add(pt);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [placementKey, mode, destinationId]);
+
+  // 4. Load or hot-swap companion/egg GLB
+  useEffect(() => {
+    const holder = holderRef.current;
+    if (!holder) return;
+
+    let cancelled = false;
+    setLoading(true);
+    const loader = new GLTFLoader();
+
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        if (cancelled) return;
+        while (holder.children.length > 0) {
+          holder.remove(holder.children[0]);
+        }
+        if (mixerRef.current) {
+          mixerRef.current.stopAllAction();
+          mixerRef.current = null;
+        }
+        actionsRef.current = {};
+
+        const model = gltf.scene;
+        stripStudioFloor(model);
+        const sitBones: {
+          thighL?: THREE.Bone;
+          thighR?: THREE.Bone;
+          shinL?: THREE.Bone;
+          shinR?: THREE.Bone;
+        } = {};
+        model.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+          if ((obj as THREE.Bone).isBone) {
+            const bn = obj.name.toLowerCase();
+            if (bn === 'thigh_l') sitBones.thighL = obj as THREE.Bone;
+            else if (bn === 'thigh_r') sitBones.thighR = obj as THREE.Bone;
+            else if (bn === 'shin_l') sitBones.shinL = obj as THREE.Bone;
+            else if (bn === 'shin_r') sitBones.shinR = obj as THREE.Bone;
+          }
+        });
+        sitBonesRef.current = sitBones;
+
+        if (mode === 'egg') {
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3();
+          const center = new THREE.Vector3();
+          box.getSize(size);
+          box.getCenter(center);
+          const maxH = Math.max(size.y, 0.001);
+          const s = 0.72 / maxH;
+          model.scale.setScalar(s);
+          model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+        }
+
+        holder.add(model);
+
+        if (gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(model);
+          mixerRef.current = mixer;
+          const map: Partial<Record<AnimationClipName, THREE.AnimationAction>> = {};
+          for (const clip of gltf.animations) {
+            const name = clip.name.toLowerCase() as AnimationClipName;
+            const act = mixer.clipAction(clip);
+            act.setLoop(THREE.LoopRepeat, Infinity);
+            map[name] = act;
+          }
+          actionsRef.current = map;
+          const startClip: AnimationClipName =
+            phaseRef.current === 'sleeping_in_bed'
+              ? 'sleep'
+              : phaseRef.current === 'eating_bowl'
+                ? 'eat'
+                : phaseRef.current === 'waving'
+                  ? 'wave'
+                  : phaseRef.current === 'playing_jump'
+                    ? 'happy_bounce'
+                    : 'idle';
+          const start = map[startClip] ?? map.idle ?? Object.values(map)[0];
+          if (start) {
+            start.play();
+            currentClipRef.current = startClip;
+          }
+        }
+        setLoading(false);
+      },
+      undefined,
+      (err) => {
+        console.warn('Failed to load GLB:', modelUrl, err);
+        if (!cancelled) setLoading(false);
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [modelUrl, mode]);
+
+  // 5. Respond to high-level Sanctuary choreography triggers!
+  useEffect(() => {
+    if (mode !== 'companion') return;
+    const inRoom = destRef.current === 'home';
+    phaseTimerRef.current = 0;
+
+    if (choreography === 'nap') {
+      if (phaseRef.current !== 'sleeping_in_bed') {
+        phaseRef.current = inRoom ? 'walk_to_bed' : 'sleeping_in_bed';
+      }
+    } else if (choreography === 'eat') {
+      phaseRef.current = inRoom ? 'walk_to_bowl' : 'eating_bowl';
+    } else if (choreography === 'play') {
+      const distCenter = posRef.current.distanceTo(CENTER_POS);
+      if (inRoom && distCenter > 0.25) {
+        nextAfterCenterRef.current = 'playing_jump';
+        phaseRef.current = 'walk_to_center';
+      } else {
+        phaseRef.current = 'playing_jump';
+        switchClip('happy_bounce', 0.16);
+      }
+    } else if (choreography === 'comfort' || choreography === 'wave') {
+      if (choreography === 'comfort') {
+        spawnVfx('heart', new THREE.Vector3(posRef.current.x, 0.92, posRef.current.z), 5);
+      }
+      const distCenter = posRef.current.distanceTo(CENTER_POS);
+      if (inRoom && distCenter > 0.25) {
+        nextAfterCenterRef.current = 'waving';
+        phaseRef.current = 'walk_to_center';
+      } else {
+        phaseRef.current = 'waving';
+        switchClip('wave', 0.18);
+      }
+    } else if (choreography === 'walk') {
+      const distCenter = posRef.current.distanceTo(CENTER_POS);
+      if (inRoom && distCenter > 0.25) {
+        nextAfterCenterRef.current = 'walking_loop';
+        phaseRef.current = 'walk_to_center';
+      } else {
+        phaseRef.current = 'walking_loop';
+        switchClip('walk', 0.18);
+      }
+    } else if (choreography === 'run') {
+      phaseRef.current = 'running_loop';
+      switchClip(actionsRef.current.run ? 'run' : 'walk', 0.16);
+    } else if (choreography === 'hop') {
+      phaseRef.current = 'hopping';
+      switchClip(actionsRef.current.hop ? 'hop' : 'happy_bounce', 0.16);
+    } else if (choreography === 'stretch') {
+      phaseRef.current = 'stretching';
+      switchClip(actionsRef.current.stretch ? 'stretch' : 'idle', 0.18);
+    } else if (choreography === 'celebrate') {
+      phaseRef.current = 'celebrating';
+      switchClip(actionsRef.current.celebrate ? 'celebrate' : 'happy_bounce', 0.16);
+      spawnVfx('sparkle', new THREE.Vector3(posRef.current.x, 0.85, posRef.current.z), 6);
+    } else if (choreography === 'surprised') {
+      phaseRef.current = 'surprised_react';
+      switchClip(actionsRef.current.surprised ? 'surprised' : 'wave', 0.12);
+    } else {
+      const distCenter = posRef.current.distanceTo(CENTER_POS);
+      if (inRoom && distCenter > 0.25) {
+        nextAfterCenterRef.current = 'idle_center';
+        phaseRef.current = 'walk_to_center';
+      } else {
+        phaseRef.current = 'idle_center';
+        switchClip('idle', 0.25);
+      }
+    }
+  }, [choreography, choreographyKey, mode]);
+
+  // 6. Trigger egg wobble when cared for
+  useEffect(() => {
+    if (wobbleTriggerKey > 0) {
+      wobbleEnergyRef.current = 1.0;
+    }
+  }, [wobbleTriggerKey]);
+
+  // 7. Load 3D Incubation Nest, Progressive Cracks & Tintable Broken Shell Halves when in egg mode
+  useEffect(() => {
+    if (mode !== 'egg') return;
+    let cancelled = false;
+    const loader = new GLTFLoader();
+
+    if (!eggNestLoadedRef.current && eggNestGroupRef.current) {
+      eggNestLoadedRef.current = true;
+      loader.load('/models/PIKU_EGG_INCUBATION_NEST_V01.glb', (gltf) => {
+        if (cancelled || !eggNestGroupRef.current) return;
+        const nest = gltf.scene;
+        nest.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        eggNestGroupRef.current.add(nest);
+      });
+    }
+
+    if (!eggCrackLoadedRef.current && eggCrackGroupRef.current) {
+      eggCrackLoadedRef.current = true;
+      loader.load('/models/PIKU_EGG_CRACK_SHELL_V01.glb', (gltf) => {
+        if (cancelled || !eggCrackGroupRef.current) return;
+        const root = gltf.scene;
+        const stages: { s1?: THREE.Object3D; s2?: THREE.Object3D; s3?: THREE.Object3D } = {};
+        root.traverse((o) => {
+          if (o.name === 'CrackStage1') stages.s1 = o;
+          else if (o.name === 'CrackStage2') stages.s2 = o;
+          else if (o.name === 'CrackStage3') stages.s3 = o;
+          if ((o as THREE.Mesh).isMesh) {
+            const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
+            if (mat && mat.isMeshStandardMaterial) {
+              mat.emissive = new THREE.Color('#FFC83D');
+              mat.emissiveIntensity = 1.8;
+            }
+          }
+        });
+        eggCrackStagesRef.current = stages;
+        eggCrackGroupRef.current.add(root);
+      });
+    }
+
+    const applyShellTint = (root: THREE.Object3D) => {
+      const hex = EGG_SHELL_TINT_BY_SPECIES[speciesSlug] ?? '#F8C9DC';
+      const tint = new THREE.Color(hex);
+      root.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          const sm = m as THREE.MeshStandardMaterial;
+          if (sm && sm.name && sm.name.includes('Outer')) {
+            sm.color.copy(tint);
+          }
+        }
+      });
+    };
+
+    if (!eggBrokenLoadedRef.current && eggBrokenGroupRef.current) {
+      eggBrokenLoadedRef.current = true;
+      loader.load('/models/PIKU_EGG_BROKEN_HALVES_V01.glb', (gltf) => {
+        if (cancelled || !eggBrokenGroupRef.current) return;
+        const root = gltf.scene;
+        const parts: typeof eggBrokenPartsRef.current = { shards: [] };
+        root.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+          if (o.name === 'ShellBottom') {
+            parts.shellBottom = o;
+          } else if (o.name === 'ShellTop') {
+            parts.shellTop = o;
+            parts.shellTopInitPos = o.position.clone();
+          } else if (o.name.startsWith('Shard_')) {
+            const idx = Number(o.name.replace('Shard_', '')) || 0;
+            const ang = (idx / 8) * Math.PI * 2 + 0.25;
+            parts.shards.push({
+              obj: o,
+              initPos: o.position.clone(),
+              initRot: o.rotation.clone(),
+              vel: new THREE.Vector3(Math.cos(ang) * (1.15 + (idx % 3) * 0.3), 1.45 + (idx % 3) * 0.35, Math.sin(ang) * (1.15 + (idx % 3) * 0.3)),
+              spin: new THREE.Vector3(4.2 + idx * 0.5, 3.1 - idx * 0.3, 5.0),
+            });
+          }
+        });
+        applyShellTint(root);
+        eggBrokenPartsRef.current = parts;
+        eggBrokenGroupRef.current.add(root);
+      });
+    } else if (eggBrokenGroupRef.current) {
+      applyShellTint(eggBrokenGroupRef.current);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, speciesSlug]);
+
+  // 8. Preload baby companion model for live Hatch Reveal & reset sequence timers on trigger
+  useEffect(() => {
+    if (mode !== 'egg') return;
+    if (hatchSequence === 'idle') {
+      hatchClockRef.current = 0;
+      hatchCompleteFiredRef.current = false;
+      hatchPetClipStartedRef.current = '';
+      if (eggBrokenPartsRef.current.shellTop && eggBrokenPartsRef.current.shellTopInitPos) {
+        eggBrokenPartsRef.current.shellTop.position.copy(eggBrokenPartsRef.current.shellTopInitPos);
+        eggBrokenPartsRef.current.shellTop.rotation.set(0, 0, 0);
+        eggBrokenPartsRef.current.shellTop.scale.setScalar(1);
+      }
+      for (const sh of eggBrokenPartsRef.current.shards) {
+        sh.obj.position.copy(sh.initPos);
+        sh.obj.rotation.copy(sh.initRot);
+        sh.obj.scale.setScalar(1);
+      }
+    } else if (hatchSequence === 'hatching') {
+      hatchClockRef.current = 0;
+      hatchCompleteFiredRef.current = false;
+      hatchPetClipStartedRef.current = '';
+    }
+  }, [mode, hatchSequence]);
+
+  useEffect(() => {
+    if (mode !== 'egg' || !hatchCompanionModelUrl || !eggHatchPetGroupRef.current) return;
+    if (eggProgress < 65 && hatchSequence === 'idle') return;
+    if (hatchPetLoadedUrlRef.current === hatchCompanionModelUrl) return;
+    hatchPetLoadedUrlRef.current = hatchCompanionModelUrl;
+
+    let cancelled = false;
+    const holderPet = eggHatchPetGroupRef.current;
+    while (holderPet.children.length > 0) holderPet.remove(holderPet.children[0]);
+    if (hatchPetMixerRef.current) {
+      hatchPetMixerRef.current.stopAllAction();
+      hatchPetMixerRef.current = null;
+    }
+    hatchPetActionsRef.current = {};
+
+    const loader = new GLTFLoader();
+    loader.load(hatchCompanionModelUrl, (gltf) => {
+      if (cancelled) return;
+      const pet = gltf.scene;
+      stripStudioFloor(pet);
+      pet.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      const box = new THREE.Box3().setFromObject(pet);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const s = 0.88 / Math.max(size.y, 0.001);
+      pet.scale.setScalar(s);
+      pet.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+      holderPet.add(pet);
+
+      if (gltf.animations.length > 0) {
+        const mx = new THREE.AnimationMixer(pet);
+        hatchPetMixerRef.current = mx;
+        const acts: Partial<Record<AnimationClipName, THREE.AnimationAction>> = {};
+        for (const clip of gltf.animations) {
+          const nm = clip.name.toLowerCase() as AnimationClipName;
+          const act = mx.clipAction(clip);
+          act.setLoop(THREE.LoopRepeat, Infinity);
+          acts[nm] = act;
+        }
+        hatchPetActionsRef.current = acts;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, hatchCompanionModelUrl, eggProgress, hatchSequence]);
+
+  // 9. Home Collectible Trophy Shelf — physically displays up to 6 real 3D open-world treasures!
+  useEffect(() => {
+    const inRoom = mode === 'companion' && destinationId === 'home';
+    const shelfGroup = trophyShelfGroupRef.current;
+    const itemsHolder = trophyItemsHolderRef.current;
+    if (!shelfGroup || !itemsHolder) return;
+
+    const hasShelfPlaced = roomPlacements.some((p) => p.item_definition_id === 'item_trophy_shelf');
+    const shouldShow = inRoom && (trophyItemIds.length > 0 || hasShelfPlaced);
+    shelfGroup.visible = shouldShow;
+    if (!shouldShow) return;
+
+    let cancelled = false;
+    const loader = new GLTFLoader();
+
+    if (!trophyShelfLoadedRef.current) {
+      trophyShelfLoadedRef.current = true;
+      loader.load('/models/PIKU_FURN_TROPHY_SHELF_V01.glb', (gltf) => {
+        if (cancelled) return;
+        const obj = gltf.scene;
+        obj.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        shelfGroup.add(obj);
+      });
+    }
+
+    if (trophyLoadedKeyRef.current !== trophyKey) {
+      trophyLoadedKeyRef.current = trophyKey;
+      while (itemsHolder.children.length > 0) itemsHolder.remove(itemsHolder.children[0]);
+      trophySpinNodesRef.current = [];
+
+      const slots: Array<[number, number, number]> = [
+        [-0.30, 0.76, 0.02],
+        [0.0, 0.76, 0.02],
+        [0.30, 0.76, 0.02],
+        [-0.30, 0.42, 0.02],
+        [0.0, 0.42, 0.02],
+        [0.30, 0.42, 0.02],
+      ];
+
+      trophyItemIds.slice(0, 6).forEach((rawId, idx) => {
+        const slot = slots[idx];
+        const url = `/models/PIKU_ITEM_${rawId.toUpperCase()}_V01.glb`;
+        loader.load(url, (gltf) => {
+          if (cancelled) return;
+          const wrap = new THREE.Group();
+          wrap.position.set(slot[0], slot[1], slot[2]);
+          const item = gltf.scene;
+          item.traverse((n) => {
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          const box = new THREE.Box3().setFromObject(item);
+          const sz = new THREE.Vector3();
+          const ctr = new THREE.Vector3();
+          box.getSize(sz);
+          box.getCenter(ctr);
+          const maxDim = Math.max(sz.x, sz.y, sz.z, 0.001);
+          const s = 0.175 / maxDim;
+          item.scale.setScalar(s);
+          item.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+          wrap.add(item);
+          itemsHolder.add(wrap);
+          trophySpinNodesRef.current.push(wrap);
+        });
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, destinationId, trophyKey, placementKey]);
+
+  // 10. Interactive 3D Bouncy Ball Fetch Toss in Home Sanctuary!
+  useEffect(() => {
+    if (mode !== 'companion' || destinationId !== 'home' || ballTossTriggerKey <= 0) return;
+    if (!ballGroupRef.current) return;
+
+    if (!ballLoadedRef.current) {
+      ballLoadedRef.current = true;
+      const loader = new GLTFLoader();
+      loader.load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
+        if (!ballGroupRef.current) return;
+        const obj = gltf.scene;
+        obj.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        ballGroupRef.current.add(obj);
+      });
+    }
+
+    const bs = ballStateRef.current;
+    bs.active = true;
+    bs.carried = false;
+    bs.settleTimer = 0;
+    bs.squash = 0.20;
+    bs.pos.set(0.22, 0.56, 0.78);
+    const targetX = (Math.random() - 0.45) * 1.15;
+    const targetZ = -0.35 + Math.random() * 0.55;
+    bs.vel.set((targetX - bs.pos.x) * 1.45, 2.35, (targetZ - bs.pos.z) * 1.45);
+    homeMoveSpeedRef.current = 0.25;
+    phaseRef.current = 'chase_ball';
+    phaseTimerRef.current = 0;
+    pikuSfx.ballToss();
+  }, [ballTossTriggerKey, mode, destinationId]);
+
+  // 11. Load individual 3D Food Prop into the feeding bowl when feeding a bought snack!
+  useEffect(() => {
+    if (mode !== 'companion' || destinationId !== 'home' || !bowlFoodGroupRef.current) return;
+    const targetUrl = activeFoodAssetUrl || '/models/PIKU_FOOD_HONEY_APPLE_V01.glb';
+    if (loadedBowlFoodUrlRef.current === targetUrl) return;
+    loadedBowlFoodUrlRef.current = targetUrl;
+
+    let cancelled = false;
+    const group = bowlFoodGroupRef.current;
+    while (group.children.length > 0) group.remove(group.children[0]);
+
+    const loader = new GLTFLoader();
+    loader.load(targetUrl, (gltf) => {
+      if (cancelled) return;
+      const food = gltf.scene;
+      food.traverse((n) => {
+        if ((n as THREE.Mesh).isMesh) {
+          n.castShadow = true;
+          n.receiveShadow = true;
+        }
+      });
+      const box = new THREE.Box3().setFromObject(food);
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      box.getSize(sz);
+      box.getCenter(ctr);
+      const s = 0.17 / Math.max(sz.x, sz.y, sz.z, 0.001);
+      food.scale.setScalar(s);
+      food.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+      group.add(food);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeFoodAssetUrl, mode, destinationId]);
+
+  return (
+    <div
+      className="three-stage-wrap"
+      style={{ height: typeof height === 'number' ? `${height}px` : height }}
+    >
+      <div ref={containerRef} className="three-stage-canvas" />
+      {loading && (
+        <div className="stage-loading-badge">
+          <span className="dot" /> Loading...
+        </div>
+      )}
+    </div>
+  );
+};

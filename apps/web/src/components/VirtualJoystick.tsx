@@ -1,0 +1,129 @@
+import React, { useRef, useState } from 'react';
+
+export interface JoystickVector {
+  x: number; // -1 (left) .. +1 (right)
+  y: number; // -1 (up)   .. +1 (down)
+}
+
+interface VirtualJoystickProps {
+  size?: number;
+  knobSize?: number;
+  rotatedLandscape?: boolean;
+  className?: string;
+  ariaLabel?: string;
+  onChange: (vec: JoystickVector) => void;
+}
+
+export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
+  size = 112,
+  knobSize = 46,
+  rotatedLandscape = false,
+  className = '',
+  ariaLabel = 'Analog joystick controller',
+  onChange,
+}) => {
+  const baseRef = useRef<HTMLDivElement | null>(null);
+  const pointerIdRef = useRef<number | null>(null);
+  const [knob, setKnob] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [active, setActive] = useState(false);
+
+  const maxRadius = (size - knobSize) * 0.46;
+
+  const updateFromClient = (clientX: number, clientY: number) => {
+    const el = baseRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+
+    // When mobile portrait fallback rotates the stage 90deg clockwise, map screen deltas cleanly into local rotated axes
+    if (rotatedLandscape) {
+      const rdx = dy;
+      const rdy = -dx;
+      dx = rdx;
+      dy = rdy;
+    }
+
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxRadius);
+    const ang = Math.atan2(dy, dx);
+    const kx = dist > 1e-3 ? Math.cos(ang) * clamped : 0;
+    const ky = dist > 1e-3 ? Math.sin(ang) * clamped : 0;
+
+    setKnob({ x: kx, y: ky });
+    const nx = maxRadius > 0 ? kx / maxRadius : 0;
+    const ny = maxRadius > 0 ? ky / maxRadius : 0;
+    // Tiny deadzone (0.08) so resting touches never jitter
+    const mag = Math.hypot(nx, ny);
+    if (mag < 0.08) {
+      onChange({ x: 0, y: 0 });
+    } else {
+      onChange({ x: nx, y: ny });
+    }
+  };
+
+  const resetStick = () => {
+    pointerIdRef.current = null;
+    setActive(false);
+    setKnob({ x: 0, y: 0 });
+    onChange({ x: 0, y: 0 });
+  };
+
+  return (
+    <div
+      ref={baseRef}
+      role="slider"
+      aria-label={ariaLabel}
+      aria-valuemin={-1}
+      aria-valuemax={1}
+      aria-valuenow={Math.round(knob.x * 100) / 100}
+      className={`virtual-joystick ${active ? 'active' : ''} ${className}`.trim()}
+      style={{ width: size, height: size }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        pointerIdRef.current = e.pointerId;
+        setActive(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+        updateFromClient(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        e.stopPropagation();
+        updateFromClient(e.clientX, e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        e.stopPropagation();
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+        resetStick();
+      }}
+      onPointerCancel={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        resetStick();
+      }}
+    >
+      <span className="vj-tick n" aria-hidden="true" />
+      <span className="vj-tick s" aria-hidden="true" />
+      <span className="vj-tick w" aria-hidden="true" />
+      <span className="vj-tick e" aria-hidden="true" />
+      <div
+        className="vj-knob"
+        style={{
+          width: knobSize,
+          height: knobSize,
+          transform: `translate3d(${knob.x}px, ${knob.y}px, 0)`,
+        }}
+      />
+    </div>
+  );
+};
