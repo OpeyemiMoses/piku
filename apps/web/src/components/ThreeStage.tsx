@@ -21,6 +21,11 @@ import {
   type WorldWaterZoneSpec,
 } from '../lib/worldLandmarks.ts';
 import { pikuSfx } from '../lib/sfx.ts';
+import {
+  getVehiclesForDestination,
+  type VehicleKind,
+  type WorldVehicleSpec,
+} from '../lib/vehicles.ts';
 
 export type HomeInteractKind =
   | 'bed'
@@ -73,11 +78,20 @@ export type SanctuaryChoreography =
 export type ExploreCameraPreset = 'explorer' | 'closeup' | 'scenic';
 
 export interface NearbyWorldTarget {
-  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | null;
+  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | 'vehicle' | 'dismount' | null;
   id?: string;
   landmarkKind?: WorldInteractableSpec['kind'];
   label: string;
   emoji: string;
+}
+
+export interface ActiveVehicleUiState {
+  id: string;
+  kind: VehicleKind;
+  name: string;
+  emoji: string;
+  altitude: number;
+  landing: boolean;
 }
 
 interface ThreeStageProps {
@@ -116,6 +130,9 @@ interface ThreeStageProps {
   onLandmarkInteract?: (spec: WorldInteractableSpec) => void;
   onNearbyTargetChange?: (target: NearbyWorldTarget) => void;
   onManualMove?: () => void;
+  vehicleAltitudeDelta?: number;
+  dismountVehicleKey?: number;
+  onVehicleStateChange?: (state: ActiveVehicleUiState | null) => void;
   onKitToolResult?: (result: {
     toolId: string;
     message: string;
@@ -911,6 +928,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onLandmarkInteract,
   onNearbyTargetChange,
   onManualMove,
+  vehicleAltitudeDelta = 0,
+  dismountVehicleKey = 0,
+  onVehicleStateChange,
   onKitToolResult,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -934,6 +954,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onHatchRevealRef.current = onHatchRevealComplete;
   const onKitToolResultRef = useRef(onKitToolResult);
   onKitToolResultRef.current = onKitToolResult;
+  const vehicleAltDeltaRef = useRef(vehicleAltitudeDelta);
+  vehicleAltDeltaRef.current = vehicleAltitudeDelta;
+  const onVehicleStateRef = useRef(onVehicleStateChange);
+  onVehicleStateRef.current = onVehicleStateChange;
 
   const eggProgressRef = useRef(eggProgress);
   eggProgressRef.current = eggProgress;
@@ -1141,6 +1165,33 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const loadedEnvUrlRef = useRef<string>('');
   const loadedWorldPopKeyRef = useRef<string>('');
   const loadedBaristaDestRef = useRef<string>('');
+  const vehiclesGroupRef = useRef<THREE.Group | null>(null);
+  const loadedVehiclesDestRef = useRef<string>('');
+  const vehiclesRuntimeRef = useRef<
+    Array<{
+      spec: WorldVehicleSpec;
+      group: THREE.Group;
+      pos: THREE.Vector3;
+      yaw: number;
+      altitude: number;
+      targetAltitude: number;
+      speed: number;
+      turnRate: number;
+      oarPhase: number;
+      wakePhase: number;
+      wheelFront?: THREE.Object3D;
+      wheelRear?: THREE.Object3D;
+      handlebar?: THREE.Object3D;
+      oarLeft?: THREE.Object3D;
+      oarRight?: THREE.Object3D;
+      burnerFlame?: THREE.Object3D;
+      wakeRing?: THREE.Mesh;
+    }>
+  >([]);
+  const ridingVehicleRef = useRef<(typeof vehiclesRuntimeRef.current)[number] | null>(null);
+  const pendingVehicleRef = useRef<(typeof vehiclesRuntimeRef.current)[number] | null>(null);
+  const balloonLandingRef = useRef(false);
+  const lastVehicleUiKeyRef = useRef('');
   const npcsRuntimeRef = useRef<LiveNpcRuntime[]>([]);
   const baristasRuntimeRef = useRef<LiveBaristaRuntime[]>([]);
   const pickupNodesRef = useRef<Map<string, LivePickupRuntime>>(new Map());
@@ -1296,6 +1347,73 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const rim = new THREE.DirectionalLight('#FFE4B0', 0.62);
     rim.position.set(0.4, 4.2, -5.8);
     scene.add(rim);
+
+    const emitVehicleUi = (veh: (typeof vehiclesRuntimeRef.current)[number] | null) => {
+      if (!veh) {
+        if (lastVehicleUiKeyRef.current !== '') {
+          lastVehicleUiKeyRef.current = '';
+          onVehicleStateRef.current?.(null);
+        }
+        return;
+      }
+      const altRounded = Math.round(veh.altitude * 10) / 10;
+      const key = `${veh.spec.id}:${altRounded}:${balloonLandingRef.current ? 1 : 0}`;
+      if (lastVehicleUiKeyRef.current !== key) {
+        lastVehicleUiKeyRef.current = key;
+        onVehicleStateRef.current?.({
+          id: veh.spec.id,
+          kind: veh.spec.kind,
+          name: veh.spec.name,
+          emoji: veh.spec.emoji,
+          altitude: altRounded,
+          landing: balloonLandingRef.current,
+        });
+      }
+    };
+
+    const boardVehicle = (veh: (typeof vehiclesRuntimeRef.current)[number]) => {
+      clearWorldInteraction();
+      pendingVehicleRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+      ridingVehicleRef.current = veh;
+      balloonLandingRef.current = false;
+      if (veh.spec.kind === 'balloon') {
+        veh.targetAltitude = Math.max(veh.altitude, 6.2);
+      }
+      yawRef.current = veh.yaw;
+      pikuSfx.sparkle();
+      spawnVfx('sparkle', new THREE.Vector3(veh.pos.x, veh.spec.baseY + veh.altitude + 0.9, veh.pos.z), 10);
+      emitVehicleUi(veh);
+    };
+
+    const finishDismountVehicle = (veh: (typeof vehiclesRuntimeRef.current)[number]) => {
+      ridingVehicleRef.current = null;
+      balloonLandingRef.current = false;
+      velRef.current.set(0, 0);
+      if (veh.spec.kind === 'rowboat') {
+        // Step safely back onto the pier deck or dry shoreline!
+        const destLm = WORLD_LANDMARKS[destRef.current];
+        const ocean = destLm?.waterZones.find((w) => w.kind === 'ocean');
+        if (veh.spec.dismountPos) {
+          posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
+        } else if (ocean && ocean.kind === 'ocean') {
+          const shoreZ = -(ocean.baseY + ocean.amp * Math.sin(veh.pos.x * ocean.freq));
+          posRef.current.set(veh.pos.x, 0, shoreZ + 1.5);
+        }
+      } else {
+        // Step cleanly beside Scooter or Balloon wicker basket
+        const sideX = Math.cos(veh.yaw) * 1.15;
+        const sideZ = -Math.sin(veh.yaw) * 1.15;
+        posRef.current.set(veh.pos.x + sideX, 0, veh.pos.z + sideZ);
+      }
+      phaseRef.current = 'idle_center';
+      switchClip('idle', 0.22);
+      pikuSfx.tap();
+      spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.12, posRef.current.z), 5);
+      emitVehicleUi(null);
+    };
 
     const clearWorldInteraction = () => {
       activeInteractionRef.current = null;
@@ -1477,6 +1595,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     digSpotsGroup.visible = false;
     digSpotsGroupRef.current = digSpotsGroup;
     scene.add(digSpotsGroup);
+
+    // Rideable 3D Storybook Vehicles (Pastel Scooter, Wooden Rowboat, Hot-Air Balloon)
+    const vehiclesGroup = new THREE.Group();
+    vehiclesGroup.visible = false;
+    vehiclesGroupRef.current = vehiclesGroup;
+    scene.add(vehiclesGroup);
 
     // Deployed 3D Adventure Kit World Props (Camping Tent, Striped Beach Umbrella, Quilted Picnic Blanket)
     const deployedKitGroup = new THREE.Group();
@@ -1774,6 +1898,42 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
           }
           raycaster.setFromCamera(ndc, camera);
+
+          // 0. Tapped a Rideable 3D Vehicle (Scooter, Wooden Rowboat, Hot-Air Balloon) -> walk up & hop right in!
+          const vehRoots = vehiclesRuntimeRef.current.map((v) => v.group);
+          if (!ridingVehicleRef.current && vehRoots.length > 0) {
+            const vehHits = raycaster.intersectObjects(vehRoots, true);
+            if (vehHits.length > 0) {
+              let cur: THREE.Object3D | null = vehHits[0].object;
+              while (cur && !cur.userData?.vehicleId) cur = cur.parent;
+              const veh = vehiclesRuntimeRef.current.find((v) => v.spec.id === cur?.userData?.vehicleId);
+              if (veh) {
+                clearWorldInteraction();
+                const dist = Math.hypot(posRef.current.x - veh.pos.x, posRef.current.z - veh.pos.z);
+                if (dist <= veh.spec.interactRadius + 0.85) {
+                  boardVehicle(veh);
+                } else {
+                  pendingVehicleRef.current = veh;
+                  const approachPos =
+                    veh.spec.kind === 'rowboat' && veh.spec.dismountPos
+                      ? new THREE.Vector3(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1])
+                      : new THREE.Vector3(veh.pos.x, 0, veh.pos.z);
+                  exploreTargetRef.current = approachPos;
+                  if (waypointRingRef.current) {
+                    waypointRingRef.current.position.set(approachPos.x, 0.04, approachPos.z);
+                    waypointRingRef.current.visible = true;
+                  }
+                }
+                dragging = false;
+                try {
+                  renderer.domElement.releasePointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                return;
+              }
+            }
+          }
 
           // 1. Tapped a real 3D world item -> walk straight to it & pick it up!
           const activePickups = Array.from(pickupNodesRef.current.values())
@@ -3058,10 +3218,221 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         }
 
         const actInt = activeInteractionRef.current;
+        const activeVeh = ridingVehicleRef.current;
         let isSeatedNow = false;
         let holdingMug = false;
 
-        if (actInt && (actInt.kind === 'sitting' || actInt.kind === 'coffee_sipping')) {
+        // Animate idle/parked vehicles smoothly (gentle ocean bobbing for Rowboat, gentle flame flicker for Balloon)
+        for (const v of vehiclesRuntimeRef.current) {
+          if (v === activeVeh) continue;
+          if (v.spec.kind === 'rowboat') {
+            const bob = Math.sin(t * 2.1 + v.pos.x) * 0.045;
+            v.group.position.set(v.pos.x, v.spec.baseY + bob, v.pos.z);
+            v.group.rotation.set(Math.sin(t * 1.6) * 0.03, v.yaw, Math.cos(t * 1.9) * 0.035, 'YXZ');
+            if (v.wakeRing) v.wakeRing.visible = false;
+          } else if (v.spec.kind === 'balloon') {
+            const sway = Math.sin(t * 1.2 + v.pos.z) * 0.025;
+            v.group.position.set(v.pos.x, v.spec.baseY + v.altitude, v.pos.z);
+            v.group.rotation.set(sway * 0.5, v.yaw, sway, 'YXZ');
+            if (v.burnerFlame) {
+              const fs = 0.72 + Math.sin(t * 9.5) * 0.14;
+              v.burnerFlame.scale.set(fs, fs * 1.15, fs);
+            }
+          } else {
+            v.group.position.set(v.pos.x, v.spec.baseY, v.pos.z);
+            v.group.rotation.set(0, v.yaw, 0, 'YXZ');
+          }
+        }
+
+        if (activeVeh) {
+          // ============ RIDEABLE 3D VEHICLE PHYSICS (SCOOTER / ROWBOAT / HOT-AIR BALLOON) ============
+          const vKind = activeVeh.spec.kind;
+          const maxSpd = activeVeh.spec.cruiseSpeed;
+          const orb = camOrbitYawRef.current;
+          const fwdX = -Math.sin(orb);
+          const fwdZ = -Math.cos(orb);
+          const rightX = Math.cos(orb);
+          const rightZ = -Math.sin(orb);
+
+          if (hasManualInput) {
+            const vx = rightX * inX - fwdX * inZ;
+            const vz = rightZ * inX - fwdZ * inZ;
+            const len = Math.hypot(vx, vz) || 1;
+            const analogMag = THREE.MathUtils.clamp(Math.hypot(inX, inZ), 0.28, 1.0);
+            targetVx = (vx / len) * maxSpd * analogMag;
+            targetVz = (vz / len) * maxSpd * analogMag;
+          }
+
+          const accel = vKind === 'balloon' ? 3.2 : vKind === 'rowboat' ? 4.8 : 9.2;
+          velRef.current.x += (targetVx - velRef.current.x) * Math.min(1, dt * accel);
+          velRef.current.y += (targetVz - velRef.current.y) * Math.min(1, dt * accel);
+          const vSpeed = Math.hypot(velRef.current.x, velRef.current.y);
+          activeVeh.speed = vSpeed;
+
+          let turnDelta = 0;
+          if (vSpeed > 0.14) {
+            activeVeh.pos.x += velRef.current.x * dt;
+            activeVeh.pos.z += velRef.current.y * dt;
+            const moveYaw = Math.atan2(velRef.current.x, velRef.current.y);
+            turnDelta = shortestAngleDelta(activeVeh.yaw, moveYaw);
+            const turnResponsiveness = vKind === 'balloon' ? 3.6 : vKind === 'rowboat' ? 5.2 : 8.5;
+            activeVeh.yaw += turnDelta * Math.min(1, dt * turnResponsiveness);
+          }
+          activeVeh.turnRate += (turnDelta - activeVeh.turnRate) * Math.min(1, dt * 8);
+
+          const colliders = destLm?.colliders ?? [];
+          const waterZones = destLm?.waterZones ?? [];
+          let vehGroundY = activeVeh.spec.baseY;
+          let vehPitch = 0;
+          let vehRoll = 0;
+
+          if (vKind === 'scooter') {
+            const bInfo = evaluateBridgeElevation(activeVeh.pos, bridges, true);
+            const inLane = bInfo.onBridge || isInBridgeCorridor(activeVeh.pos, bridges);
+            if (!bInfo.onBridge) {
+              for (let pass = 0; pass < 4; pass++) {
+                if (!inLane) {
+                  for (const wz of waterZones) pushOutOfWaterZone(activeVeh.pos, wz, 0.72);
+                }
+                for (const col of colliders) pushOutOfCollider(activeVeh.pos, col, 0.72);
+              }
+            }
+            const rScoot = Math.hypot(activeVeh.pos.x, activeVeh.pos.z);
+            if (rScoot > EXPLORE_WALK_LIMIT - 2.0) {
+              activeVeh.pos.multiplyScalar((EXPLORE_WALK_LIMIT - 2.0) / rScoot);
+            }
+            vehGroundY = evaluateBridgeElevation(activeVeh.pos, bridges, false).y;
+            vehRoll = THREE.MathUtils.clamp(-activeVeh.turnRate * 0.24, -0.22, 0.22) * Math.min(1, vSpeed / 2.2);
+            vehPitch = Math.min(1, vSpeed / maxSpd) * -0.025;
+            // Spin scooter wheels & steer front handlebar!
+            if (activeVeh.wheelFront) activeVeh.wheelFront.rotation.x += (vSpeed * dt) / 0.23;
+            if (activeVeh.wheelRear) activeVeh.wheelRear.rotation.x += (vSpeed * dt) / 0.23;
+            if (activeVeh.handlebar) {
+              activeVeh.handlebar.rotation.y = THREE.MathUtils.clamp(activeVeh.turnRate * 0.48, -0.42, 0.42);
+            }
+            if (vSpeed > 1.2) {
+              stepVfxTimerRef.current += dt;
+              if (stepVfxTimerRef.current >= 0.18) {
+                stepVfxTimerRef.current = 0;
+                spawnVfx(
+                  'dust',
+                  new THREE.Vector3(
+                    activeVeh.pos.x - Math.sin(activeVeh.yaw) * 0.78,
+                    vehGroundY + 0.14,
+                    activeVeh.pos.z - Math.cos(activeVeh.yaw) * 0.78,
+                  ),
+                  1,
+                );
+              }
+            }
+          } else if (vKind === 'rowboat') {
+            // Unlock turquoise ocean water for Rowboat! Keep gently off dry sand & inside open ocean bounds!
+            const ocean = waterZones.find((w) => w.kind === 'ocean');
+            activeVeh.pos.x = THREE.MathUtils.clamp(activeVeh.pos.x, -44, 44);
+            if (ocean && ocean.kind === 'ocean') {
+              const shoreZ = -(ocean.baseY + ocean.amp * Math.sin(activeVeh.pos.x * ocean.freq));
+              const maxBoatZ = shoreZ - 0.95;
+              if (activeVeh.pos.z > maxBoatZ) activeVeh.pos.z = maxBoatZ;
+              if (activeVeh.pos.z < -42.0) activeVeh.pos.z = -42.0;
+            }
+            // Gently keep clear of pier wooden decks so the hull doesn't clip through pilings
+            for (const b of bridges) {
+              const dx = activeVeh.pos.x - b.pos[0];
+              const dz = activeVeh.pos.z - b.pos[1];
+              const along = dx * b.dir[0] + dz * b.dir[1];
+              const across = dx * -b.dir[1] + dz * b.dir[0];
+              if (Math.abs(along) < b.halfLen + 1.15 && Math.abs(across) < b.halfWidth + 1.05) {
+                const pushSign = across >= 0 ? 1 : -1;
+                const push = b.halfWidth + 1.05 - Math.abs(across);
+                activeVeh.pos.x += -b.dir[1] * pushSign * push;
+                activeVeh.pos.z += b.dir[0] * pushSign * push;
+              }
+            }
+            const waveBob = Math.sin(t * 2.3 + activeVeh.pos.x * 0.4) * 0.055;
+            vehGroundY = activeVeh.spec.baseY + waveBob;
+            vehPitch = Math.sin(t * 2.0) * 0.032 - Math.min(1, vSpeed / maxSpd) * 0.045;
+            vehRoll = Math.cos(t * 2.1) * 0.042 + THREE.MathUtils.clamp(-activeVeh.turnRate * 0.14, -0.14, 0.14);
+            // Smooth articulated rowing strokes on Oar_Left & Oar_Right!
+            activeVeh.oarPhase += dt * (vSpeed > 0.2 ? 4.8 + vSpeed * 0.65 : 1.1);
+            const stroke = vSpeed > 0.2 ? Math.sin(activeVeh.oarPhase) : Math.sin(activeVeh.oarPhase) * 0.14;
+            const dip = vSpeed > 0.2 ? Math.cos(activeVeh.oarPhase) * 0.22 : 0;
+            if (activeVeh.oarLeft) {
+              activeVeh.oarLeft.rotation.y = stroke * 0.48;
+              activeVeh.oarLeft.rotation.z = dip;
+            }
+            if (activeVeh.oarRight) {
+              activeVeh.oarRight.rotation.y = -stroke * 0.48;
+              activeVeh.oarRight.rotation.z = -dip;
+            }
+            // Expanding translucent white ocean wake ring behind stern!
+            if (activeVeh.wakeRing) {
+              activeVeh.wakeRing.visible = vSpeed > 0.25;
+              if (vSpeed > 0.25) {
+                activeVeh.wakePhase = (activeVeh.wakePhase + dt * 1.45) % 1.0;
+                const sc = 0.75 + activeVeh.wakePhase * 1.95;
+                activeVeh.wakeRing.scale.set(sc, sc, 1);
+                (activeVeh.wakeRing.material as THREE.MeshBasicMaterial).opacity = (1.0 - activeVeh.wakePhase) * 0.55;
+              }
+            }
+          } else if (vKind === 'balloon') {
+            // Adjust target altitude via Q/E keys or Climb/Lower HUD buttons!
+            let altInput = vehicleAltDeltaRef.current;
+            if (keys.has('e')) altInput += 1;
+            if (keys.has('q')) altInput -= 1;
+            if (altInput !== 0 && !balloonLandingRef.current) {
+              activeVeh.targetAltitude = THREE.MathUtils.clamp(activeVeh.targetAltitude + altInput * dt * 3.4, 1.2, 12.5);
+            }
+            const altSpeed = balloonLandingRef.current ? 2.6 : 2.2;
+            activeVeh.altitude += (activeVeh.targetAltitude - activeVeh.altitude) * Math.min(1, dt * altSpeed);
+            if (balloonLandingRef.current && activeVeh.altitude < 0.18) {
+              activeVeh.altitude = 0.0;
+              // Gently nudge clear of colliders/water before hopping out on touchdown!
+              for (let pass = 0; pass < 5; pass++) {
+                for (const wz of waterZones) pushOutOfWaterZone(activeVeh.pos, wz, 1.2);
+                for (const col of colliders) pushOutOfCollider(activeVeh.pos, col, 1.2);
+              }
+              activeVeh.group.position.set(activeVeh.pos.x, activeVeh.spec.baseY, activeVeh.pos.z);
+              finishDismountVehicle(activeVeh);
+            }
+            const rBal = Math.hypot(activeVeh.pos.x, activeVeh.pos.z);
+            if (rBal > EXPLORE_WALK_LIMIT - 4.0) {
+              activeVeh.pos.multiplyScalar((EXPLORE_WALK_LIMIT - 4.0) / rBal);
+            }
+            const skyFloat = Math.sin(t * 1.45) * 0.14;
+            vehGroundY = activeVeh.spec.baseY + activeVeh.altitude + (activeVeh.altitude > 0.3 ? skyFloat : 0);
+            vehPitch = Math.sin(t * 1.1) * 0.028 + Math.min(1, vSpeed / maxSpd) * 0.04;
+            vehRoll = Math.cos(t * 1.25) * 0.032 + THREE.MathUtils.clamp(-activeVeh.turnRate * 0.08, -0.09, 0.09);
+            if (activeVeh.burnerFlame) {
+              const climbing = activeVeh.targetAltitude > activeVeh.altitude + 0.25 || altInput > 0;
+              const fs = (climbing ? 1.38 : 0.92) + Math.sin(t * 14.0) * 0.16;
+              activeVeh.burnerFlame.scale.set(fs, fs * 1.35, fs);
+            }
+          }
+
+          if (ridingVehicleRef.current === activeVeh) {
+            activeVeh.group.position.set(activeVeh.pos.x, vehGroundY, activeVeh.pos.z);
+            activeVeh.group.rotation.set(vehPitch, activeVeh.yaw, vehRoll, 'YXZ');
+
+            // Position Companion cleanly INSIDE the exact vehicle seat/basket anchor!
+            const [sx, sy, sz] = activeVeh.spec.seatLocal;
+            const seatWorld = new THREE.Vector3(sx, sy, sz)
+              .applyEuler(activeVeh.group.rotation)
+              .add(activeVeh.group.position);
+            posRef.current.set(seatWorld.x, 0, seatWorld.z);
+            desiredY = seatWorld.y;
+            yawRef.current = activeVeh.yaw;
+
+            if (activeVeh.spec.riderPose === 'sit') {
+              isSeatedNow = true;
+              switchClip('sit', 0.18);
+            } else {
+              switchClip(vSpeed > 1.2 ? 'wave' : 'idle', 0.22);
+            }
+            leanPitchRef.current = vehPitch;
+            leanRollRef.current = vehRoll;
+            emitVehicleUi(activeVeh);
+          }
+        } else if (actInt && (actInt.kind === 'sitting' || actInt.kind === 'coffee_sipping')) {
           // Cozy seated ON TOP of a bench, picnic table, wooden stool, or beach lounger using our visually QC'd Blender `sit` clip!
           isSeatedNow = true;
           actInt.timer += dt;
@@ -3170,11 +3541,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               const dx = exploreTargetRef.current.x - posRef.current.x;
               const dz = exploreTargetRef.current.z - posRef.current.z;
               const dist = Math.hypot(dx, dz);
-              const arriveDist = pendingLandmarkRef.current ? Math.max(0.85, pendingLandmarkRef.current.radius * 0.65) : 0.24;
+              const arriveDist = pendingVehicleRef.current
+                ? Math.max(1.2, pendingVehicleRef.current.spec.interactRadius * 0.8)
+                : pendingLandmarkRef.current
+                  ? Math.max(0.85, pendingLandmarkRef.current.radius * 0.65)
+                  : 0.24;
               if (dist < arriveDist) {
                 exploreTargetRef.current = null;
                 if (waypointRingRef.current) waypointRingRef.current.visible = false;
-                if (pendingLandmarkRef.current) {
+                if (pendingVehicleRef.current) {
+                  boardVehicle(pendingVehicleRef.current);
+                } else if (pendingLandmarkRef.current) {
                   startLandmarkInteraction(pendingLandmarkRef.current);
                 } else {
                   phaseRef.current = 'idle_center';
@@ -3462,8 +3839,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           leanRollRef.current += (targetRoll - leanRollRef.current) * Math.min(1, dt * 10);
         }
 
-        // Keep upright posture cleanly level when seated (real Blender `sit` clip handles all legs, arms, breathing & blinks!)
-        if (isSeatedNow) {
+        // Keep upright posture cleanly level when seated on a bench/chair (vehicles apply their own natural banking/wave tilt!)
+        if (isSeatedNow && !ridingVehicleRef.current) {
           leanPitchRef.current += (0 - leanPitchRef.current) * Math.min(1, dt * 12);
           leanRollRef.current += (0 - leanRollRef.current) * Math.min(1, dt * 12);
         }
@@ -3623,7 +4000,23 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         let nearestDist = Infinity;
         let closestFarDist = Infinity;
 
-        if (isSeatedNow) {
+        if (ridingVehicleRef.current) {
+          const rv = ridingVehicleRef.current;
+          nearestTarget = {
+            kind: 'dismount',
+            id: rv.spec.id,
+            label:
+              rv.spec.kind === 'balloon'
+                ? balloonLandingRef.current
+                  ? 'Landing Gently...'
+                  : 'Land & Hop Out'
+                : rv.spec.kind === 'rowboat'
+                  ? 'Dock & Hop Out'
+                  : 'Hop Off Scooter',
+            emoji: rv.spec.kind === 'balloon' ? '🪂' : rv.spec.kind === 'rowboat' ? '⚓' : '🚶',
+          };
+          nearestDist = 0;
+        } else if (isSeatedNow) {
           nearestTarget = {
             kind: 'stand_up',
             label: actInt?.kind === 'coffee_sipping' ? `Stand Up (Sipping ${actInt.spec.drinkName ?? 'Coffee'})` : 'Stand Up',
@@ -3631,6 +4024,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           };
           nearestDist = 0;
         } else {
+          // Check nearby Rideable 3D Vehicles first (Scooter, Wooden Rowboat, Hot-Air Balloon!)
+          for (const veh of vehiclesRuntimeRef.current) {
+            const d = Math.hypot(posRef.current.x - veh.pos.x, posRef.current.z - veh.pos.z);
+            if (d <= veh.spec.interactRadius && d < nearestDist) {
+              nearestDist = d;
+              const verb = veh.spec.kind === 'balloon' ? 'Fly' : veh.spec.kind === 'rowboat' ? 'Board' : 'Ride';
+              nearestTarget = {
+                kind: 'vehicle',
+                id: veh.spec.id,
+                label: `${verb} ${veh.spec.name}`,
+                emoji: veh.spec.emoji,
+              };
+            }
+          }
           pickupNodesRef.current.forEach((entry) => {
             if (entry.collected) return;
             entry.modelWrap.position.y = 0.12 + Math.sin(t * 3.0 + entry.spec.pos[0]) * 0.065;
@@ -3756,10 +4163,25 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           onNearbyRef.current?.(nearestTarget);
         }
 
-        // 6. Cinematic Spring-Damped 3rd-Person Adventure Camera (Orbit + Pitch + Zoom + Look-Ahead + Cozy Sit Zoom!)
-        const isCozyMoment = isSeatedNow || actInt?.kind === 'coffee_order';
-        const effectiveTargetDist = isCozyMoment ? Math.min(targetCamDistRef.current, 3.65) : targetCamDistRef.current;
-        const effectiveTargetPitch = isCozyMoment ? 0.27 : targetCamPitchRef.current;
+        // 6. Cinematic Spring-Damped 3rd-Person Adventure Camera (Orbit + Pitch + Zoom + Look-Ahead + Vehicle & Cozy Sit Framing!)
+        const activeRide = ridingVehicleRef.current;
+        const isCozyMoment = !activeRide && (isSeatedNow || actInt?.kind === 'coffee_order');
+        const effectiveTargetDist =
+          activeRide?.spec.kind === 'balloon'
+            ? Math.max(targetCamDistRef.current, 10.2)
+            : activeRide?.spec.kind === 'rowboat'
+              ? Math.max(targetCamDistRef.current, 6.2)
+              : activeRide?.spec.kind === 'scooter'
+                ? Math.max(targetCamDistRef.current, 5.8)
+                : isCozyMoment
+                  ? Math.min(targetCamDistRef.current, 3.65)
+                  : targetCamDistRef.current;
+        const effectiveTargetPitch =
+          activeRide?.spec.kind === 'balloon'
+            ? 0.24
+            : isCozyMoment
+              ? 0.27
+              : targetCamPitchRef.current;
 
         camOrbitYawRef.current += (targetCamOrbitYawRef.current - camOrbitYawRef.current) * Math.min(1, dt * 10);
         camPitchRef.current += (effectiveTargetPitch - camPitchRef.current) * Math.min(1, dt * 8);
@@ -3773,11 +4195,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         const pitch = camPitchRef.current;
         const dist = camDistRef.current;
         const horiz = Math.cos(pitch) * dist;
-        const camHeight = Math.max(0.75, holder.position.y + 0.72 + Math.sin(pitch) * dist);
+        const lookYOff = activeRide?.spec.kind === 'balloon' ? 2.15 : 0.72;
+        const camHeight = Math.max(0.75, holder.position.y + lookYOff + Math.sin(pitch) * dist);
 
         desiredLookAt.set(
           holder.position.x + camLookAheadRef.current.x,
-          holder.position.y + 0.72,
+          holder.position.y + lookYOff,
           holder.position.z + camLookAheadRef.current.y,
         );
         camCurrentLookRef.current.lerp(desiredLookAt, Math.min(1, dt * 9.0));
@@ -3840,6 +4263,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       loadedWorldPopKeyRef.current = '';
       loadedBaristaDestRef.current = '';
       loadedFountainDestRef.current = '';
+      loadedVehiclesDestRef.current = '';
+      vehiclesRuntimeRef.current = [];
+      ridingVehicleRef.current = null;
+      pendingVehicleRef.current = null;
+      balloonLandingRef.current = false;
       npcsRuntimeRef.current = [];
       baristasRuntimeRef.current = [];
       fountainFxRuntimeRef.current = [];
@@ -3891,11 +4319,115 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     targetCamOrbitYawRef.current = yawRef.current + Math.PI;
   }, [cameraPreset, cameraPresetKey, mode, destinationId]);
 
-  // Respond to smart context-aware Interact / Sit / Stand Up / Order Coffee / Inspect / Track Nearest button!
+  // Respond to external Dismount / Land & Hop Out trigger from HUD button
+  useEffect(() => {
+    if (dismountVehicleKey === 0) return;
+    const veh = ridingVehicleRef.current;
+    if (!veh) return;
+    if (veh.spec.kind === 'balloon' && veh.altitude > 0.45) {
+      balloonLandingRef.current = true;
+      veh.targetAltitude = 0.0;
+      pikuSfx.tap();
+      onVehicleStateRef.current?.({
+        id: veh.spec.id,
+        kind: veh.spec.kind,
+        name: veh.spec.name,
+        emoji: veh.spec.emoji,
+        altitude: Math.round(veh.altitude * 10) / 10,
+        landing: true,
+      });
+    } else {
+      ridingVehicleRef.current = null;
+      balloonLandingRef.current = false;
+      velRef.current.set(0, 0);
+      if (veh.spec.kind === 'rowboat' && veh.spec.dismountPos) {
+        posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
+      } else {
+        posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.15, 0, veh.pos.z - Math.sin(veh.yaw) * 1.15);
+      }
+      phaseRef.current = 'idle_center';
+      switchClip('idle', 0.22);
+      pikuSfx.tap();
+      lastVehicleUiKeyRef.current = '';
+      onVehicleStateRef.current?.(null);
+    }
+  }, [dismountVehicleKey]);
+
+  // Respond to smart context-aware Interact / Ride / Dismount / Sit / Stand Up / Order Coffee / Inspect / Track Nearest button!
   useEffect(() => {
     if (interactTriggerKey === 0 || mode !== 'companion' || destinationId === 'home') return;
 
-    // 0. If currently seated or sipping coffee, stand right back up!
+    // 0a. If currently riding a 3D vehicle, dismount or begin gentle balloon landing!
+    if (ridingVehicleRef.current) {
+      const veh = ridingVehicleRef.current;
+      if (veh.spec.kind === 'balloon' && veh.altitude > 0.45) {
+        balloonLandingRef.current = true;
+        veh.targetAltitude = 0.0;
+        pikuSfx.tap();
+        onVehicleStateRef.current?.({
+          id: veh.spec.id,
+          kind: veh.spec.kind,
+          name: veh.spec.name,
+          emoji: veh.spec.emoji,
+          altitude: Math.round(veh.altitude * 10) / 10,
+          landing: true,
+        });
+      } else {
+        ridingVehicleRef.current = null;
+        balloonLandingRef.current = false;
+        velRef.current.set(0, 0);
+        if (veh.spec.kind === 'rowboat' && veh.spec.dismountPos) {
+          posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
+        } else {
+          posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.15, 0, veh.pos.z - Math.sin(veh.yaw) * 1.15);
+        }
+        phaseRef.current = 'idle_center';
+        switchClip('idle', 0.22);
+        pikuSfx.tap();
+        lastVehicleUiKeyRef.current = '';
+        onVehicleStateRef.current?.(null);
+      }
+      return;
+    }
+
+    // 0b. If standing near a Rideable 3D Vehicle, hop right in!
+    let bestVeh: (typeof vehiclesRuntimeRef.current)[number] | null = null;
+    let bestVehD = Infinity;
+    for (const v of vehiclesRuntimeRef.current) {
+      const d = Math.hypot(posRef.current.x - v.pos.x, posRef.current.z - v.pos.z);
+      if (d <= v.spec.interactRadius && d < bestVehD) {
+        bestVehD = d;
+        bestVeh = v;
+      }
+    }
+    if (bestVeh) {
+      activeInteractionRef.current = null;
+      pendingLandmarkRef.current = null;
+      pendingVehicleRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+      ridingVehicleRef.current = bestVeh;
+      balloonLandingRef.current = false;
+      if (bestVeh.spec.kind === 'balloon') {
+        bestVeh.targetAltitude = Math.max(bestVeh.altitude, 6.2);
+      }
+      yawRef.current = bestVeh.yaw;
+      pikuSfx.sparkle();
+      spawnVfx('sparkle', new THREE.Vector3(bestVeh.pos.x, bestVeh.spec.baseY + bestVeh.altitude + 0.9, bestVeh.pos.z), 10);
+      lastVehicleUiKeyRef.current = '';
+      onVehicleStateRef.current?.({
+        id: bestVeh.spec.id,
+        kind: bestVeh.spec.kind,
+        name: bestVeh.spec.name,
+        emoji: bestVeh.spec.emoji,
+        altitude: Math.round(bestVeh.altitude * 10) / 10,
+        landing: false,
+      });
+      return;
+    }
+
+    // 0c. If currently seated or sipping coffee, stand right back up!
     if (
       activeInteractionRef.current &&
       (activeInteractionRef.current.kind === 'sitting' || activeInteractionRef.current.kind === 'coffee_sipping')
@@ -4104,6 +4636,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (fountainFxGroupRef.current) fountainFxGroupRef.current.visible = inDest;
     if (pickupGroupRef.current) pickupGroupRef.current.visible = inDest;
     if (digSpotsGroupRef.current) digSpotsGroupRef.current.visible = inDest;
+    if (vehiclesGroupRef.current) vehiclesGroupRef.current.visible = inDest;
+    if (!inDest) {
+      loadedVehiclesDestRef.current = '';
+    }
+    ridingVehicleRef.current = null;
+    pendingVehicleRef.current = null;
+    balloonLandingRef.current = false;
+    if (lastVehicleUiKeyRef.current !== '') {
+      lastVehicleUiKeyRef.current = '';
+      onVehicleStateRef.current?.(null);
+    }
     if (deployedKitGroupRef.current) {
       while (deployedKitGroupRef.current.children.length > 0) {
         deployedKitGroupRef.current.remove(deployedKitGroupRef.current.children[0]);
@@ -4306,6 +4849,104 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         undefined,
         (err) => console.warn('Failed to load destination GLB:', targetUrl, err),
       );
+    }
+
+    // Load Rideable 3D Storybook Vehicles for this destination (Pastel Scooter, Wooden Rowboat, Hot-Air Balloon!)
+    const vGroup = vehiclesGroupRef.current;
+    if (inDest && vGroup && loadedVehiclesDestRef.current !== destinationId) {
+      while (vGroup.children.length > 0) vGroup.remove(vGroup.children[0]);
+      vehiclesRuntimeRef.current = [];
+      const vSpecs = getVehiclesForDestination(destinationId);
+      const destColsV = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
+      const destWaterV = WORLD_LANDMARKS[destinationId]?.waterZones ?? [];
+      if (vSpecs.length === 0) {
+        loadedVehiclesDestRef.current = destinationId;
+      }
+      const vLoader = new GLTFLoader();
+      let vLoadedCount = 0;
+      for (const vSpec of vSpecs) {
+        vLoader.load(
+          vSpec.modelUrl,
+          (gltf) => {
+            if (cancelled) return;
+            const root = new THREE.Group();
+            root.userData = { vehicleId: vSpec.id };
+            const model = gltf.scene;
+            let wheelFront: THREE.Object3D | undefined;
+            let wheelRear: THREE.Object3D | undefined;
+            let handlebar: THREE.Object3D | undefined;
+            let oarLeft: THREE.Object3D | undefined;
+            let oarRight: THREE.Object3D | undefined;
+            let burnerFlame: THREE.Object3D | undefined;
+            model.traverse((n) => {
+              if ((n as THREE.Mesh).isMesh) {
+                n.castShadow = true;
+                n.receiveShadow = true;
+              }
+              if (n.name === 'Wheel_Front') wheelFront = n;
+              else if (n.name === 'Wheel_Rear') wheelRear = n;
+              else if (n.name === 'Handlebar_Steer') handlebar = n;
+              else if (n.name === 'Oar_Left') oarLeft = n;
+              else if (n.name === 'Oar_Right') oarRight = n;
+              else if (n.name === 'Balloon_Flame') burnerFlame = n;
+            });
+            root.add(model);
+
+            let wakeRing: THREE.Mesh | undefined;
+            if (vSpec.kind === 'rowboat') {
+              const wMat = new THREE.MeshBasicMaterial({
+                color: '#E9FBFF',
+                transparent: true,
+                opacity: 0.45,
+                side: THREE.DoubleSide,
+                depthWrite: false,
+              });
+              wakeRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.72, 24), wMat);
+              wakeRing.rotation.x = -Math.PI / 2;
+              wakeRing.position.set(0, 0.08, -1.25);
+              wakeRing.visible = false;
+              root.add(wakeRing);
+            }
+
+            const startPos = new THREE.Vector3(vSpec.pos[0], 0, vSpec.pos[1]);
+            if (vSpec.kind !== 'rowboat') {
+              for (let pass = 0; pass < 4; pass++) {
+                for (const wz of destWaterV) pushOutOfWaterZone(startPos, wz, 1.15);
+                for (const col of destColsV) pushOutOfCollider(startPos, col, 1.15);
+              }
+            }
+            root.position.set(startPos.x, vSpec.baseY, startPos.z);
+            root.rotation.y = vSpec.yaw;
+            vGroup.add(root);
+
+            vehiclesRuntimeRef.current.push({
+              spec: vSpec,
+              group: root,
+              pos: startPos,
+              yaw: vSpec.yaw,
+              altitude: 0,
+              targetAltitude: 0,
+              speed: 0,
+              turnRate: 0,
+              oarPhase: 0,
+              wakePhase: 0,
+              wheelFront,
+              wheelRear,
+              handlebar,
+              oarLeft,
+              oarRight,
+              burnerFlame,
+              wakeRing,
+            });
+            vLoadedCount++;
+            if (vLoadedCount >= vSpecs.length) {
+              loadedVehiclesDestRef.current = destinationId;
+            }
+          },
+          undefined,
+          (err) => console.warn('Failed to load vehicle GLB:', vSpec.modelUrl, err),
+        );
+      }
     }
 
     // Spawn Real 3D Blender World Items + Random Roaming Companions for this Explore visit!

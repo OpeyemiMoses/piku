@@ -3,6 +3,7 @@ import { apiFetch, getStoredToken, setStoredToken } from './api.ts';
 import { ThreeMeadowHero } from './components/ThreeMeadowHero.tsx';
 import {
   ThreeStage,
+  type ActiveVehicleUiState,
   type ExploreCameraPreset,
   type HomeInteractKind,
   type NearbyWorldTarget,
@@ -273,6 +274,8 @@ export function App() {
   const [bookshelfModalOpen, setBookshelfModalOpen] = useState(false);
   const [exploreModalOpen, setExploreModalOpen] = useState(false);
   const [chatModalOpen, setChatModalOpen] = useState(false);
+  const [activeVehicle, setActiveVehicle] = useState<ActiveVehicleUiState | null>(null);
+  const [vehicleAltDelta, setVehicleAltDelta] = useState(0);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -1899,6 +1902,27 @@ export function App() {
             }}
             onManualMove={() => setAutoExplore(false)}
             onNearbyTargetChange={(t) => setNearbyTarget(t)}
+            vehicleAltitudeDelta={vehicleAltDelta}
+            onVehicleStateChange={(nextVeh) => {
+              setActiveVehicle((prev) => {
+                if (nextVeh && (!prev || prev.id !== nextVeh.id)) {
+                  const line =
+                    nextVeh.kind === 'balloon'
+                      ? 'Whoa!! Up, up, and away in the Storybook Hot-Air Balloon!!'
+                      : nextVeh.kind === 'rowboat'
+                        ? 'Row, row, row out across the sparkling turquoise sea~'
+                        : 'Wheee!! Cruising around on the Pastel Mint Scooter!!';
+                  setSpeechOverride(line);
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
+                  showNotice(`${nextVeh.emoji} Boarded ${nextVeh.name}! Use the joystick or WASD to steer.`);
+                } else if (!nextVeh && prev) {
+                  setVehicleAltDelta(0);
+                  showNotice(`🐾 ${companion.profile.name} hopped out of ${prev.name}!`);
+                }
+                return nextVeh;
+              });
+            }}
             onLandmarkInteract={(spec) => {
               setSpeechOverride(spec.text);
               window.clearTimeout((window as any).__pikuSpeech);
@@ -2074,7 +2098,35 @@ export function App() {
 
           {activeStageDest !== 'home' && (
             <div className="explore-actions-right">
-                {companion.activeAdventure && (
+                {activeVehicle?.kind === 'balloon' && !activeVehicle.landing && (
+                  <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="auto-explore-btn active"
+                      onPointerDown={() => setVehicleAltDelta(1)}
+                      onPointerUp={() => setVehicleAltDelta(0)}
+                      onPointerLeave={() => setVehicleAltDelta(0)}
+                      onPointerCancel={() => setVehicleAltDelta(0)}
+                      title="Hold to climb higher (or press E)"
+                    >
+                      <span>🔥</span>
+                      <span>Climb ({activeVehicle.altitude.toFixed(1)}m)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="auto-explore-btn"
+                      onPointerDown={() => setVehicleAltDelta(-1)}
+                      onPointerUp={() => setVehicleAltDelta(0)}
+                      onPointerLeave={() => setVehicleAltDelta(0)}
+                      onPointerCancel={() => setVehicleAltDelta(0)}
+                      title="Hold to lower altitude (or press Q)"
+                    >
+                      <span>⬇️</span>
+                      <span>Lower</span>
+                    </button>
+                  </div>
+                )}
+                {companion.activeAdventure && !activeVehicle && (
                   <button
                     type="button"
                     className={`auto-explore-btn ${autoExplore ? 'active' : ''}`}
