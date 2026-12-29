@@ -35,6 +35,7 @@ Base URL (local dev): `http://localhost:4000`
 - `POST /api/auth/login` -> Issues session token (`200`)
 - `POST /api/auth/logout` -> Revokes active session token
 - `GET /api/account` -> Returns user profile + `user_settings` (including `home_decor_theme`)
+- `GET /api/account/export` -> Authoritative JSON export of account profile, settings, egg, companion, snapshot, traits, preferences, habits, events, memories, diary, conversations, inventory, placements, adventures, relationships, encounters, photos metadata, and notifications (never includes `password_hash`)
 - `PATCH /api/account/settings` -> Updates `presenceVisibility`, `notificationsEnabled`, `diaryNotifications`, `socialNotifications`, `homeDecorTheme`
 - `GET /api/notifications` -> Lists latest 40 notifications + `unreadCount`
 - `POST /api/notifications/read-all` -> Marks all user notifications read
@@ -49,8 +50,10 @@ Base URL (local dev): `http://localhost:4000`
 - `GET /api/companion/events` -> Latest 50 verified timeline events
 - `GET /api/companion/memories` -> Top 50 memories ranked by importance and recency
 - `GET /api/companion/preferences` -> Learned preference scores
+- `GET /api/companion/habits` -> Learned recurring activity and time-of-day habits (`companion_habits`)
 - `GET /api/companion/traces` -> Latest 20 autonomous decision traces
-- `POST /api/companion/interact` -> Care action (`feed`, `play`, `rest`, `pet`, `comfort`)
+- `PATCH /api/companion/outfit` -> Persists active 5-state companion outfit (`bare`, `hat`, `top`, `bottoms`, `full`) in Postgres so outfits sync across devices, Open World presence, and Friend Home Visits
+- `POST /api/companion/interact` -> Care action (`feed`, `play`, `rest`, `pet`, `comfort`), idempotency-protected via `idempotency_keys` and tracked in `companion_habits`
 - `POST /api/companion/idle-heartbeat` -> Passive system idle/tab-return hook for autonomous companion behavior
 - `GET /api/companion/catchup` -> "While You Were Away" summary (away duration, latest diary, highlights, finds, friends met)
 - `POST /api/companion/catchup/ack` -> Updates `last_player_seen_at`

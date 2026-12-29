@@ -160,6 +160,89 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({ ok: true });
   });
 
+  app.get('/api/account/export', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const compId = await getCompanionIdForUser(db, userId);
+
+    const [userRes, settingsRes, eggRes, notifsRes] = await Promise.all([
+      db.query<Record<string, unknown>>(
+        'SELECT id, email, display_name, accepted_privacy_terms, created_at FROM users WHERE id = $1',
+        [userId],
+      ),
+      db.query<Record<string, unknown>>('SELECT * FROM user_settings WHERE user_id = $1', [userId]),
+      db.query<Record<string, unknown>>('SELECT * FROM eggs WHERE owner_user_id = $1', [userId]),
+      db.query<Record<string, unknown>>(
+        'SELECT id, type, title, body, read_at, created_at FROM notification_jobs WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+        [userId],
+      ),
+    ]);
+
+    let companionData: Record<string, unknown> | null = null;
+    if (compId) {
+      const [
+        compRes,
+        snapRes,
+        traitsRes,
+        prefsRes,
+        habitsRes,
+        eventsRes,
+        memsRes,
+        diaryRes,
+        chatRes,
+        invRes,
+        plcRes,
+        advRes,
+        relRes,
+        encRes,
+        photoRes,
+      ] = await Promise.all([
+        db.query('SELECT * FROM companions WHERE id = $1', [compId]),
+        db.query('SELECT * FROM companion_state_snapshots WHERE companion_id = $1', [compId]),
+        db.query('SELECT * FROM companion_traits WHERE companion_id = $1', [compId]),
+        db.query('SELECT * FROM companion_preferences WHERE companion_id = $1', [compId]),
+        db.query('SELECT * FROM companion_habits WHERE companion_id = $1 ORDER BY strength DESC', [compId]),
+        db.query('SELECT * FROM companion_events WHERE companion_id = $1 ORDER BY occurred_at DESC LIMIT 200', [compId]),
+        db.query('SELECT * FROM companion_memories WHERE companion_id = $1 ORDER BY occurred_at DESC LIMIT 200', [compId]),
+        db.query('SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC', [compId]),
+        db.query('SELECT * FROM conversations WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 200', [compId]),
+        db.query('SELECT * FROM inventory_items WHERE companion_id = $1', [compId]),
+        db.query('SELECT * FROM home_placements WHERE companion_id = $1', [compId]),
+        db.query('SELECT * FROM adventures WHERE companion_id = $1 ORDER BY started_at DESC', [compId]),
+        db.query('SELECT * FROM companion_relationships WHERE companion_a_id = $1 OR companion_b_id = $1', [compId]),
+        db.query('SELECT * FROM companion_encounters WHERE companion_a_id = $1 OR companion_b_id = $1 ORDER BY occurred_at DESC LIMIT 100', [compId]),
+        db.query('SELECT id, source, destination_id, caption, friend_name, friend_species, hung_on_wall, created_at FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC', [compId]),
+      ]);
+      companionData = {
+        profile: compRes.rows[0] ?? null,
+        snapshot: snapRes.rows[0] ?? null,
+        traits: traitsRes.rows,
+        preferences: prefsRes.rows,
+        habits: habitsRes.rows,
+        events: eventsRes.rows,
+        memories: memsRes.rows,
+        diaryEntries: diaryRes.rows,
+        conversations: chatRes.rows,
+        inventory: invRes.rows,
+        homePlacements: plcRes.rows,
+        adventures: advRes.rows,
+        relationships: relRes.rows,
+        encounters: encRes.rows,
+        photos: photoRes.rows,
+      };
+    }
+
+    c.header('Content-Disposition', `attachment; filename="piku-export-${userId}.json"`);
+    return c.json({
+      exportedAt: new Date().toISOString(),
+      version: '1.0.0',
+      account: userRes.rows[0] ?? null,
+      settings: settingsRes.rows[0] ?? null,
+      egg: eggRes.rows[0] ?? null,
+      companion: companionData,
+      notifications: notifsRes.rows,
+    });
+  });
+
   app.delete('/api/account', requireAuth, async (c) => {
     const userId = c.get('userId');
     const spriteCleanup = await cleanupUserSprites(db, userId).catch(() => []);

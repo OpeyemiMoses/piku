@@ -376,4 +376,63 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
       true,
     );
   });
+
+  it('persists companion outfits across presence/visits, records habits, enforces idempotency keys, and exports full account data', async () => {
+    const owner = await registerAndHatch('export-outfit@piku.test', 'Ada', 'Pip');
+    const friend = await registerAndHatch('export-friend@piku.test', 'Ben', 'Nori');
+
+    // 1C & 5C: Persist outfit in Postgres and verify it surfaces on companion, presence & friend home visit
+    const outfitPatch = await req('/api/companion/outfit', {
+      method: 'PATCH',
+      token: owner.token,
+      body: { outfitState: 'full' },
+    });
+    expect(outfitPatch.status).toBe(200);
+    expect(outfitPatch.json.activeOutfitState).toBe('full');
+
+    const compAfter = await req('/api/companion', { token: owner.token });
+    expect(compAfter.json.companion.profile.activeOutfitState).toBe('full');
+
+    const presAfter = await req('/api/social/presence', { token: friend.token });
+    const pipPresence = presAfter.json.companions.find(
+      (c: { companionId: string }) => c.companionId === owner.companionId,
+    );
+    expect(pipPresence?.activeOutfitState).toBe('full');
+
+    const visitSnap = await req(`/api/social/visit/${owner.companionId}`, { token: friend.token });
+    expect(visitSnap.status).toBe(200);
+    expect(visitSnap.json.visit.activeOutfitState).toBe('full');
+
+    // 1B: Care interaction records idempotency_keys replay and upserts companion_habits
+    const careKey = 'care_feed_idem_001';
+    const firstFeed = await req('/api/companion/interact', {
+      method: 'POST',
+      token: owner.token,
+      body: { type: 'feed', idempotencyKey: careKey },
+    });
+    expect(firstFeed.status).toBe(200);
+
+    const replayFeed = await req('/api/companion/interact', {
+      method: 'POST',
+      token: owner.token,
+      body: { type: 'feed', idempotencyKey: careKey },
+    });
+    expect(replayFeed.status).toBe(200);
+    expect(replayFeed.json.event?.id).toBe(firstFeed.json.event?.id);
+
+    const habitsRes = await req('/api/companion/habits', { token: owner.token });
+    expect(habitsRes.status).toBe(200);
+    expect(habitsRes.json.habits.some((h: { activity_id: string }) => h.activity_id === 'care_feed')).toBe(true);
+
+    // 1A: Authoritative GET /api/account/export includes all user & companion data without password_hash
+    const exp = await req('/api/account/export', { token: owner.token });
+    expect(exp.status).toBe(200);
+    expect(exp.json.account?.email).toBe('export-outfit@piku.test');
+    expect(exp.json.account?.password_hash).toBeUndefined();
+    expect(exp.json.companion?.profile?.active_outfit_state).toBe('full');
+    expect(Array.isArray(exp.json.companion?.habits)).toBe(true);
+    expect(exp.json.companion.habits.length).toBeGreaterThanOrEqual(1);
+    expect(Array.isArray(exp.json.companion?.events)).toBe(true);
+    expect(Array.isArray(exp.json.companion?.inventory)).toBe(true);
+  });
 });

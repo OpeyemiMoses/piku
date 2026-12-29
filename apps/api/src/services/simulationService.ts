@@ -458,6 +458,24 @@ export async function commitSimulationJob(
       );
     }
 
+    // Reinforce emerging companion habits from completed autonomous activities
+    for (const ev of output.newEvents) {
+      if (!ev.activityId) continue;
+      const evHour = new Date(ev.occurredAt).getUTCHours();
+      const tod = evHour < 11 ? 'morning' : evHour < 17 ? 'afternoon' : evHour < 21 ? 'evening' : 'night';
+      await tx.query(
+        `INSERT INTO companion_habits (id, companion_id, activity_id, destination_id, preferred_time_of_day, strength, occurrences, updated_at)
+         VALUES ($1, $2, $3, $4, $5, 0.12, 1, $6)
+         ON CONFLICT (companion_id, activity_id, destination_id)
+         DO UPDATE SET
+           occurrences = companion_habits.occurrences + 1,
+           strength = LEAST(1.0, companion_habits.strength + 0.08),
+           preferred_time_of_day = EXCLUDED.preferred_time_of_day,
+           updated_at = EXCLUDED.updated_at`,
+        [generateId('hab'), companionId, ev.activityId, ev.destinationId ?? output.currentDestination ?? 'home', tod, ev.occurredAt],
+      );
+    }
+
     // 5. Grant discovered collectibles (idempotently by stacking)
     for (const itemDefId of output.discoveredItemIds) {
       const def = ITEM_CATALOGUE[itemDefId];

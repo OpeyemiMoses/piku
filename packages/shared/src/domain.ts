@@ -405,10 +405,13 @@ export type RelationshipStage =
   | 'friend'
   | 'close_friend';
 
+export type OutfitStateValue = 'bare' | 'hat' | 'top' | 'bottoms' | 'full';
+
 export interface CompanionPresence {
   companionId: string;
   companionName: string;
   speciesId: string;
+  activeOutfitState?: OutfitStateValue;
   destinationId: DestinationId;
   activityId: string | null;
   visibility: PresenceVisibility;
@@ -536,6 +539,7 @@ export interface CompanionProfile {
   eggId: string;
   name: string;
   speciesId: string;
+  activeOutfitState?: OutfitStateValue;
   rigId: string;
   assetId: string;
   personalitySeed: string;

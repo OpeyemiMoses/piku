@@ -23,7 +23,7 @@ export async function getVisibleCompanions(
   destinationFilter?: DestinationId,
 ): Promise<CompanionPresence[]> {
   const res = await db.query<Record<string, unknown>>(
-    `SELECT p.*, c.name AS companion_name, c.species_id, c.owner_user_id,
+    `SELECT p.*, c.name AS companion_name, c.species_id, c.active_outfit_state, c.owner_user_id,
             COALESCE(us.presence_visibility, p.visibility) AS effective_visibility
      FROM companion_presence p
      JOIN companions c ON c.id = p.companion_id
@@ -58,6 +58,7 @@ export async function getVisibleCompanions(
     companionId: String(r.companion_id),
     companionName: String(r.companion_name),
     speciesId: String(r.species_id),
+    activeOutfitState: (r.active_outfit_state as CompanionPresence['activeOutfitState']) ?? 'bare',
     destinationId: r.destination_id as DestinationId,
     activityId: r.activity_id ? String(r.activity_id) : null,
     visibility: r.visibility as CompanionPresence['visibility'],
@@ -368,7 +369,7 @@ async function assertSocialPairAccess(
       : [targetCompanionId, viewerCompanionId];
 
   const compRes = await db.query<Record<string, unknown>>(
-    `SELECT c.id, c.name, c.species_id, c.owner_user_id, s.emotion_json, s.needs_json, s.current_destination,
+    `SELECT c.id, c.name, c.species_id, c.active_outfit_state, c.owner_user_id, s.emotion_json, s.needs_json, s.current_destination,
             COALESCE(us.presence_visibility, 'public') AS visibility,
             COALESCE(us.home_decor_theme, 'meadow_sunbeam') AS home_decor_theme
      FROM companions c
@@ -417,6 +418,7 @@ export interface FriendHomeVisitSnapshot {
   companionId: string;
   companionName: string;
   speciesId: string;
+  activeOutfitState: string;
   homeDecorTheme: string;
   hostCurrentDestination: string;
   emotion: Record<string, unknown>;
@@ -629,6 +631,7 @@ export async function visitFriendHome(
     companionId: String(targetComp.id),
     companionName: hostName,
     speciesId: String(targetComp.species_id),
+    activeOutfitState: String(targetComp.active_outfit_state ?? 'bare'),
     homeDecorTheme: String(targetComp.home_decor_theme ?? 'meadow_sunbeam'),
     hostCurrentDestination: hostDest,
     emotion: (targetComp.emotion_json as Record<string, unknown>) ?? { primary: 'content' },

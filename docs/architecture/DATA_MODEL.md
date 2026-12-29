@@ -14,6 +14,7 @@
 | `002_photos_and_furniture_swaps.sql` | `companion_photos` table storing real Photo Booth / Field Camera snapshots and autonomous diary polaroids (`hung_on_wall`, `diary_entry_id`). |
 | `003_decor_and_notifications.sql` | Adds `home_decor_theme` to `user_settings`, adds `next_retry_at` and `max_attempts` to `simulation_jobs`, and indexes retry queues and `notification_jobs(user_id, created_at DESC)`. |
 | `004_diary_read_state.sql` | Adds `read_at TIMESTAMPTZ` and partial unread index on `diary_entries` to power accurate unread counts, per-page read marking, and `Read All`. |
+| `005_outfit_persistence.sql` | Adds `active_outfit_state TEXT NOT NULL DEFAULT 'bare'` on `companions` so modular outfit selection persists in Postgres and syncs to Open World presence and Friend Home Visits. |
 
 ## Core Relational Tables
 
@@ -24,9 +25,10 @@
 
 ### Companion & Life State
 - `eggs`: One starter egg per user (`INCUBATING` -> `READY_TO_HATCH` -> `HATCHED`) with `incubation_progress`.
-- `companions`: Enforces **one primary companion per user** via a unique DB constraint on `owner_user_id`.
+- `companions`: Enforces **one primary companion per user** via a unique DB constraint on `owner_user_id`, and stores `active_outfit_state` (`bare`, `hat`, `top`, `bottoms`, `full`).
 - `companion_state_snapshots`: Authoritative mutable state (`version` for optimistic concurrency, `needs_json`, `personality_json`, `emotion_json`, `current_destination`, `owner_bond`, `last_simulated_at`, `last_player_seen_at`).
-- `companion_traits` & `companion_preferences`: Evidence-tracked earned traits and activity/destination affinity scores.
+- `companion_traits`, `companion_preferences` & `companion_habits`: Evidence-tracked earned traits, activity/destination affinity scores, and recurring care/autonomous routine strengths by time of day.
+- `idempotency_keys`: Durable request deduplication table preventing duplicate egg/care mutations on retries.
 - `companion_events`: Append-only timeline of verified actions, finds, adventures, and social encounters.
 - `companion_memories`: Structured memories (`source_event_ids`, `importance`, `tags`, `privacy_scope`, `retention_class`) retrieved for grounded chat and diary writing.
 - `decision_traces`: Structured audit trail explaining why each autonomous activity was chosen.

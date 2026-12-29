@@ -3,6 +3,7 @@ import {
   DESTINATIONS,
   EggInteractSchema,
   HatchEggSchema,
+  UpdateOutfitSchema,
   type DestinationId,
 } from '@piku/shared';
 import {
@@ -13,6 +14,7 @@ import {
   interactWithEgg,
 } from '../services/companionService.js';
 import { runAutonomousCycleIfEligible } from '../services/autonomousScheduler.js';
+import { runWithIdempotency } from '../services/idempotencyService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
@@ -26,8 +28,14 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
   app.post('/api/egg/interact', requireAuth, async (c) => {
     const parsed = EggInteractSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
-    const egg = await interactWithEgg(db, c.get('userId'), parsed.data.action);
-    return c.json({ egg });
+    const userId = c.get('userId');
+    const { value } = await runWithIdempotency(
+      db,
+      `egg_interact:${userId}`,
+      parsed.data.idempotencyKey,
+      async () => ({ egg: await interactWithEgg(db, userId, parsed.data.action) }),
+    );
+    return c.json(value);
   });
 
   app.post('/api/egg/hatch', requireAuth, async (c) => {
@@ -87,6 +95,28 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({ preferences: res.rows });
   });
 
+  app.get('/api/companion/habits', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const res = await db.query(
+      'SELECT * FROM companion_habits WHERE companion_id = $1 ORDER BY strength DESC, occurrences DESC LIMIT 30',
+      [compId],
+    );
+    return c.json({ habits: res.rows });
+  });
+
+  app.patch('/api/companion/outfit', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const parsed = UpdateOutfitSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+    await db.query('UPDATE companions SET active_outfit_state = $1 WHERE id = $2', [
+      parsed.data.outfitState,
+      compId,
+    ]);
+    return c.json({ ok: true, activeOutfitState: parsed.data.outfitState });
+  });
+
   app.get('/api/companion/traces', requireAuth, async (c) => {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
@@ -103,8 +133,13 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
     const parsed = CompanionInteractionSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
 
-    const result = await handlePlayerInteraction(db, compId, parsed.data);
-    return c.json(result);
+    const { value } = await runWithIdempotency(
+      db,
+      `companion_interact:${compId}`,
+      parsed.data.idempotencyKey,
+      () => handlePlayerInteraction(db, compId, parsed.data),
+    );
+    return c.json(value);
   });
 
   app.post('/api/companion/idle-heartbeat', requireAuth, async (c) => {

@@ -13,6 +13,12 @@ export const DestinationIdSchema = z.enum([
 
 export const PresenceVisibilitySchema = z.enum(['public', 'friends', 'private']);
 
+export const OutfitStateSchema = z.enum(['bare', 'hat', 'top', 'bottoms', 'full']);
+
+export const UpdateOutfitSchema = z.object({
+  outfitState: OutfitStateSchema,
+});
+
 export const RegisterSchema = z.object({
   email: z.string().email().max(255),
   password: z.string().min(8).max(128),

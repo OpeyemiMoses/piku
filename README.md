@@ -18,14 +18,14 @@ Key product pillars:
 
 ## 2. Current Development Status
 
-- **Complete & Verified:** Core monorepo architecture, 6-module Hono API, 6-workspace TypeScript build & typecheck, 18 automated unit/integration/security/reliability tests, GitHub Actions CI, PWA manifest & icons, per-companion Sprite bundler & cleanup, Notification Center, wide 3D-flipping Fantasy Diary (newest-first + Read All + unread tracking), real-world audio design, and 202 published `.glb` models in `ASSET_MANIFEST`.
+- **Complete & Verified:** Core monorepo architecture, 6-module Hono API, 9 extracted web UI feature modules, Vite code-splitting + React ErrorBoundary + PWA service worker, 6-workspace TypeScript build & typecheck, 20 automated unit/integration/security/reliability tests, GitHub Actions CI, per-companion Sprite bundler & cleanup, Notification Center, Friend Home Visiting & Gift Exchange, persisted companion outfits & habit tracking, authoritative Account Export, wide 3D-flipping Fantasy Diary (newest-first + Read All + unread tracking), real-world audio design, and 212 published `.glb` models in `ASSET_MANIFEST`.
 - **In Progress / Deferred:** Final 7/48 wardrobe variants (Honey Red-Panda 3, Baby Snow Yeti 4), Admin/Ops dashboard UI, and Fly.io production deployment (`Dockerfile`s / `fly.toml`).
 
 ## 3. Technology Stack
 
 - **Runtime & Language:** Node.js 24+, TypeScript 5.7 (strict ESM monorepo via npm workspaces)
 - **Backend API:** Hono + `@hono/node-server`, Zod validation, sliding-window rate limiting, `X-Request-Id` request correlation
-- **Database:** PostgreSQL (`pg`) in production, embedded PostgreSQL (`@electric-sql/pglite`) zero-config in local development and tests, with versioned SQL migrations (`001` through `004`)
+- **Database:** PostgreSQL (`pg`) in production, embedded PostgreSQL (`@electric-sql/pglite`) zero-config in local development and tests, with versioned SQL migrations (`001` through `005`)
 - **Sprite Worker & AI:** `@piku/sprite-runtime` bundled via `esbuild` (`dist/bundle.mjs`) + Fly.io Sprites Connector for OpenRouter
 - **Frontend:** React 19, Vite 6, Three.js 0.172 (WebGL 2.5D world & companion renderer), Web Audio API real-world foley & biome ambience engine
 - **Testing & CI:** Vitest 3 + GitHub Actions (`.github/workflows/ci.yml`)
