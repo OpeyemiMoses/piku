@@ -167,7 +167,7 @@ const BOWL_REST_POS = new THREE.Vector3(1.45, 0.01, 2.85);
 const BOWL_STAND_POS = new THREE.Vector3(1.45, 0.0, 2.05);
 const DINING_EAT_POS = new THREE.Vector3(3.45, 0.0, 2.95);
 const CENTER_POS = new THREE.Vector3(0.0, 0.0, 0.4);
-const BALL_HOME_REST_POS = new THREE.Vector3(-1.65, 0.175, 2.25);
+const BALL_HOME_REST_POS = new THREE.Vector3(-1.65, 0.268, 2.25);
 const EXPLORE_WALK_LIMIT = 100.0;
 const HOME_X_LIMIT = 6.05;
 const HOME_Z_MIN = -4.65;
@@ -661,6 +661,119 @@ function stripStudioFloor(root: THREE.Object3D) {
   for (const obj of toRemove) {
     obj.parent?.remove(obj);
   }
+}
+
+/** Smooth floor surface height inside the 14m x 11m Home Sanctuary (accounts for the thick 2.2x center rug!). */
+function getHomeFloorY(x: number, z: number): number {
+  const d = Math.hypot(x, z - 0.3);
+  if (d <= 2.15) return 0.068;
+  if (d >= 2.55) return 0.016;
+  const u = (d - 2.15) / 0.4;
+  return 0.068 * (1 - u) + 0.016 * u;
+}
+
+/** Measures true non-eyelid world bounding box minY and shifts object vertically so it rests flush on targetY. */
+function groundObjectToY(root: THREE.Object3D, targetY = 0, ignoreEyelids = true): number {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  let found = false;
+  root.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (!m.isMesh || !m.visible) return;
+    const nm = (m.name || '').toLowerCase();
+    if (ignoreEyelids && (nm.includes('eyelid') || nm.includes('_lid_'))) return;
+    meshBox.setFromObject(m);
+    if (!meshBox.isEmpty()) {
+      box.union(meshBox);
+      found = true;
+    }
+  });
+  if (!found || !Number.isFinite(box.min.y)) return 0;
+  const delta = targetY - box.min.y;
+  root.position.y += delta;
+  root.updateMatrixWorld(true);
+  return delta;
+}
+
+/** Grounds a rigged companion/NPC/barista model cleanly so shoe soles / paws kiss the surface without sinking. */
+function groundCharacterModel(model: THREE.Object3D, clearance = 0.016): void {
+  groundObjectToY(model, clearance, true);
+}
+
+/** Centers a rolling toy mesh (like the Bouncy Ball) around local (0,0,0) and returns its visual radius. */
+function centerRollingMesh(obj: THREE.Object3D): number {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  if (box.isEmpty()) return 0.12;
+  const center = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  box.getCenter(center);
+  box.getSize(size);
+  obj.position.set(-center.x, -center.y, -center.z);
+  return Math.max(0.08, Math.max(size.x, size.y, size.z) * 0.5);
+}
+
+/** Collects low walkable terrain, stepping-stone, cobble, deck, and path meshes for open-world surface sampling. */
+function extractWalkableSurfaces(envRoot: THREE.Object3D): THREE.Mesh[] {
+  envRoot.updateMatrixWorld(true);
+  const surfaces: THREE.Mesh[] = [];
+  const box = new THREE.Box3();
+  envRoot.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (!m.isMesh || !m.visible) return;
+    const nm = (m.name || '').toLowerCase();
+    if (
+      nm.includes('water') ||
+      nm.includes('ocean') ||
+      nm.includes('river') ||
+      nm.includes('stream') ||
+      nm.includes('pond') ||
+      nm.includes('cloud') ||
+      nm.includes('sky') ||
+      nm.includes('leaf') ||
+      nm.includes('canopy') ||
+      nm.includes('trunk') ||
+      nm.includes('tree') ||
+      nm.includes('roof') ||
+      nm.includes('wall') ||
+      nm.includes('fence') ||
+      nm.includes('lamp') ||
+      nm.includes('lantern') ||
+      nm.includes('sign') ||
+      nm.includes('umbrella') ||
+      nm.includes('table') ||
+      nm.includes('bench') ||
+      nm.includes('chair') ||
+      nm.includes('stool') ||
+      nm.includes('stall') ||
+      nm.includes('mushroom')
+    ) {
+      return;
+    }
+    box.setFromObject(m);
+    if (box.isEmpty()) return;
+    // Include flat/low walkable surfaces (terrain, stepping stones, plaza slabs, boardwalks, cobble paths)
+    const isNamedGround =
+      nm.includes('ground') ||
+      nm.includes('stone') ||
+      nm.includes('step') ||
+      nm.includes('path') ||
+      nm.includes('cobble') ||
+      nm.includes('plaza') ||
+      nm.includes('deck') ||
+      nm.includes('pier') ||
+      nm.includes('boardwalk') ||
+      nm.includes('tile') ||
+      nm.includes('floor') ||
+      nm.includes('sand') ||
+      nm.includes('grass') ||
+      nm.includes('pad');
+    if (box.max.y <= 0.48 && box.max.y >= -0.05 && (isNamedGround || box.max.y - box.min.y <= 0.35)) {
+      surfaces.push(m);
+    }
+  });
+  return surfaces;
 }
 
 function isInBridgeCorridor(pos: THREE.Vector3, bridges: WorldBridgeSpec[]): boolean {
@@ -1399,6 +1512,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const npcsRuntimeRef = useRef<LiveNpcRuntime[]>([]);
   const baristasRuntimeRef = useRef<LiveBaristaRuntime[]>([]);
   const pickupNodesRef = useRef<Map<string, LivePickupRuntime>>(new Map());
+  const walkableSurfacesRef = useRef<THREE.Mesh[]>([]);
+  const groundRaycasterRef = useRef<THREE.Raycaster>(new THREE.Raycaster());
+  const groundRayOriginRef = useRef<THREE.Vector3>(new THREE.Vector3());
+  const groundRayDownRef = useRef<THREE.Vector3>(new THREE.Vector3(0, -1, 0));
+  const ballRadiusRef = useRef<number>(0.19);
   const activeInteractionRef = useRef<ActiveWorldInteraction | null>(null);
   const pendingLandmarkRef = useRef<WorldInteractableSpec | null>(null);
   const sitBonesRef = useRef<{
@@ -3159,7 +3277,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         }
       } else if (destRef.current === 'home') {
         // ============ GRAND 14m×11m WALKABLE 3D HOME SANCTUARY ENGINE ============
-        const baseY = 0.025;
+        const baseY = getHomeFloorY(posRef.current.x, posRef.current.z);
         const walkSpeed = 2.15;
         const phase = phaseRef.current;
         phaseTimerRef.current += dt;
@@ -3233,7 +3351,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             pikuSfx.footstep(getSurfaceForDestination('home', false, onRug), false);
           }
           if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
-          desiredY = baseY;
+          desiredY = getHomeFloorY(posRef.current.x, posRef.current.z) + 0.026;
         };
 
         if (hasHomeManual) {
@@ -3265,8 +3383,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             stepVfxTimerRef.current = 0;
             const onRug = Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
             pikuSfx.footstep(getSurfaceForDestination('home', false, onRug), sprinting);
-            spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.05, posRef.current.z), 1);
+            spawnVfx('dust', new THREE.Vector3(posRef.current.x, getHomeFloorY(posRef.current.x, posRef.current.z) + 0.03, posRef.current.z), 1);
           }
+          desiredY = getHomeFloorY(posRef.current.x, posRef.current.z) + (sprinting ? 0.04 : 0.026);
         } else if (phase === 'walk_to_bed') {
           walkToward(BED_POS, 'sleeping_in_bed', 'sleep', 'bed');
         } else if (phase === 'sleeping_in_bed') {
@@ -3654,6 +3773,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               if (prevAct && prevAct !== nextAct) prevAct.crossFadeTo(nextAct, 0.24, false);
               host.currentClip = hostClip;
             }
+            host.pos.y = getHomeFloorY(host.pos.x, host.pos.z);
             host.group.position.copy(host.pos);
             host.group.rotation.y = host.yaw;
           }
@@ -3689,8 +3809,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               if (currentPhaseNow !== 'catch_ball') {
                 bs.vel.y -= 9.2 * dt;
                 bs.pos.addScaledVector(bs.vel, dt);
-                if (bs.pos.y < 0.175) {
-                  bs.pos.y = 0.175;
+                const ballMinY = getHomeFloorY(bs.pos.x, bs.pos.z) + ballRadiusRef.current;
+                if (bs.pos.y < ballMinY) {
+                  bs.pos.y = ballMinY;
                   if (Math.abs(bs.vel.y) > 0.42) {
                     const impact = Math.min(1, Math.abs(bs.vel.y) / 3.2);
                     bs.vel.y = -bs.vel.y * 0.62;
@@ -4340,7 +4461,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             posRef.current.z *= EXPLORE_WALK_LIMIT / rNow;
           }
 
-          const groundY = evaluateBridgeElevation(posRef.current, bridges, false).y;
+          const bridgeGroundY = evaluateBridgeElevation(posRef.current, bridges, false).y;
+          let sampledSurfaceY = 0;
+          if (walkableSurfacesRef.current.length > 0) {
+            groundRayOriginRef.current.set(posRef.current.x, 1.5, posRef.current.z);
+            groundRaycasterRef.current.set(groundRayOriginRef.current, groundRayDownRef.current);
+            groundRaycasterRef.current.far = 2.0;
+            const gHits = groundRaycasterRef.current.intersectObjects(walkableSurfacesRef.current, false);
+            for (const gh of gHits) {
+              if (gh.point.y >= 0 && gh.point.y <= 0.45 && gh.point.y > sampledSurfaceY) {
+                sampledSurfaceY = gh.point.y;
+              }
+            }
+          }
+          const groundY = Math.max(bridgeGroundY, sampledSurfaceY, 0.015);
           phaseTimerRef.current += dt;
           const speedRatio = Math.min(1.0, speed / exploreSpeed);
           if (moving) {
@@ -4357,7 +4491,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               pikuSfx.footstep(getSurfaceForDestination(destRef.current, bridgeInfo.onBridge), sprinting);
               spawnVfx('dust', new THREE.Vector3(posRef.current.x, groundY + 0.05, posRef.current.z), 1);
             }
-            desiredY = groundY;
+            desiredY = groundY + (sprinting ? 0.045 : 0.028);
           } else if (phaseRef.current === 'celebrating') {
             switchClip(actionsRef.current.celebrate ? 'celebrate' : 'happy_bounce', 0.16);
             desiredY = groundY;
@@ -4729,7 +4863,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
           pickupNodesRef.current.forEach((entry) => {
             if (entry.collected) return;
-            entry.modelWrap.position.y = 0.12 + Math.sin(t * 3.0 + entry.spec.pos[0]) * 0.065;
+            entry.modelWrap.position.y = 0.16 + Math.sin(t * 3.0 + entry.spec.pos[0]) * 0.06;
             entry.modelWrap.rotation.y += dt * 1.35;
             const d = Math.hypot(posRef.current.x - entry.spec.pos[0], posRef.current.z - entry.spec.pos[1]);
             if (d < closestFarDist) closestFarDist = d;
@@ -4865,7 +4999,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               npc.currentClip = npcClip;
             }
           }
-          const npcGroundY = evaluateBridgeElevation(npc.pos, bridges, false).y;
+          const npcBridgeY = evaluateBridgeElevation(npc.pos, bridges, false).y;
+          let npcSurfY = 0;
+          if (walkableSurfacesRef.current.length > 0) {
+            groundRayOriginRef.current.set(npc.pos.x, 1.5, npc.pos.z);
+            groundRaycasterRef.current.set(groundRayOriginRef.current, groundRayDownRef.current);
+            groundRaycasterRef.current.far = 2.0;
+            const nHits = groundRaycasterRef.current.intersectObjects(walkableSurfacesRef.current, false);
+            for (const nh of nHits) {
+              if (nh.point.y >= 0 && nh.point.y <= 0.45 && nh.point.y > npcSurfY) {
+                npcSurfY = nh.point.y;
+              }
+            }
+          }
+          const npcGroundY = Math.max(npcBridgeY, npcSurfY, 0.015) + (npcClip === 'walk' ? 0.025 : 0);
           npc.group.position.set(npc.pos.x, npcGroundY, npc.pos.z);
           npc.group.rotation.y = npc.yaw;
         }
@@ -5701,6 +5848,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (!inDest) {
       loadedVehiclesDestRef.current = '';
       loadedSocialDestRef.current = '';
+      walkableSurfacesRef.current = [];
     }
     ridingVehicleRef.current = null;
     pendingVehicleRef.current = null;
@@ -5772,6 +5920,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               n.receiveShadow = true;
             }
           });
+          // Center the ball mesh around local (0,0,0) so rolling rotation NEVER plunges it into the floor!
+          const unitR = centerRollingMesh(obj);
+          ballRadiusRef.current = unitR * 1.55 + 0.008;
+          BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
+          ballStateRef.current.pos.y = BALL_HOME_REST_POS.y;
+          ballGroupRef.current.position.y = BALL_HOME_REST_POS.y;
           ballGroupRef.current.add(obj);
         });
       }
@@ -5865,10 +6019,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       const rugOverride = placementBySlot.get('slot_rug');
       const bedUrl = bedOverride && FURNITURE_MODEL_MAP[bedOverride] ? FURNITURE_MODEL_MAP[bedOverride].url : roomCfg.bedModelUrl;
       const rugUrl = rugOverride && FURNITURE_MODEL_MAP[rugOverride] ? FURNITURE_MODEL_MAP[rugOverride].url : roomCfg.rugModelUrl;
-      loadPiece(roomGroup, bedUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55);
+      loadPiece(roomGroup, bedUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55, (o) => groundObjectToY(o, 0.012, false));
       loadPiece(roomGroup, rugUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
       if (bowlGroup) {
-        loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25);
+        loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25, (o) => groundObjectToY(o, 0.012, false));
       }
     }
 
@@ -5891,6 +6045,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           });
           obj.position.set(0, 0, 0);
           envGroup.add(obj);
+          // Collect low walkable terrain, stepping stones, cobble paths, plazas & boardwalks for live surface height!
+          walkableSurfacesRef.current = extractWalkableSurfaces(obj);
           // Build exact solid 2D footprint colliders; when authored OBB/circle colliders exist, use them exclusively so NO invisible AABB walls block items!
           const boxes = extractEnvObstacles(obj);
           obstaclesRef.current = boxes;
@@ -5914,9 +6070,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 p.multiplyScalar((EXPLORE_WALK_LIMIT - 6.0) / r);
               }
             }
+            let surfY = 0;
+            if (walkableSurfacesRef.current.length > 0) {
+              groundRayOriginRef.current.set(p.x, 1.5, p.z);
+              groundRaycasterRef.current.set(groundRayOriginRef.current, groundRayDownRef.current);
+              groundRaycasterRef.current.far = 2.0;
+              const pHits = groundRaycasterRef.current.intersectObjects(walkableSurfacesRef.current, false);
+              for (const ph of pHits) {
+                if (ph.point.y >= 0 && ph.point.y <= 0.45 && ph.point.y > surfY) surfY = ph.point.y;
+              }
+            }
             entry.spec.pos[0] = p.x;
             entry.spec.pos[1] = p.z;
-            entry.group.position.set(p.x, 0, p.z);
+            entry.group.position.set(p.x, surfY, p.z);
           });
         },
         undefined,
@@ -6167,6 +6333,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               }
             });
             obj.scale.setScalar(1.65);
+            groundObjectToY(obj, 0.04, false);
             modelWrap.add(obj);
           },
           undefined,
@@ -6279,6 +6446,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 o.receiveShadow = true;
               }
             });
+            groundCharacterModel(model, 0.016);
             wrap.add(model);
             wrap.position.set(nSpec.pos[0], 0, nSpec.pos[1]);
             npcGroup.add(wrap);
@@ -6343,6 +6511,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 o.receiveShadow = true;
               }
             });
+            groundCharacterModel(model, 0.016);
             wrap.add(model);
             // Stand cleanly on the wooden barista step-deck right behind the open 0.72m coffee counter — 100% visible!
             wrap.position.set(bSpec.pos[0], bSpec.y ?? 0.25, bSpec.pos[1]);
@@ -6494,11 +6663,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             o.receiveShadow = true;
           }
         });
+        groundCharacterModel(model, 0.016);
         wrap.add(model);
         const hostX = 1.05;
         const hostZ = -0.35;
+        const hostY = getHomeFloorY(hostX, hostZ);
         const initYaw = Math.atan2(-0.95 - hostX, 1.15 - hostZ);
-        wrap.position.set(hostX, 0, hostZ);
+        wrap.position.set(hostX, hostY, hostZ);
         wrap.rotation.y = initYaw;
         npcGroupRef.current.add(wrap);
 
@@ -6631,6 +6802,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         obj.position.set(...spec.pos);
         obj.rotation.y = spec.rotY;
         if (spec.scale && spec.scale !== 1.0) obj.scale.setScalar(spec.scale);
+        // Ensure floor-resting toys & furniture never sink below the wooden floor (leave wall clock at elevated Y)
+        if (spec.pos[1] < 0.4) {
+          groundObjectToY(obj, Math.max(spec.pos[1], 0.012), false);
+        }
         furnGroup.add(obj);
       });
     }
@@ -6726,6 +6901,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const s = 0.72 / maxH;
           model.scale.setScalar(s);
           model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+        } else {
+          // Ground EVERY rigged companion & wardrobe variant cleanly so feet/shoes kiss y = 0 without sinking!
+          groundCharacterModel(model, 0.016);
         }
 
         holder.add(model);
