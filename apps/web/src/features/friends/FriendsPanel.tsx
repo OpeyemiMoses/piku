@@ -5,6 +5,7 @@ export interface FriendHomeVisitState {
   companionId: string;
   companionName: string;
   speciesId: string;
+  activeOutfitState?: string;
   homeDecorTheme: string;
   placements: any[];
   wallPhotos: any[];

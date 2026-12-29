@@ -889,13 +889,14 @@ export interface LivePresenceEntry {
   companionId: string;
   companionName: string;
   speciesId?: string;
+  activeOutfitState?: OutfitStateId;
   destinationId: string;
   activityId?: string | null;
 }
 
 const LIVE_GREETINGS = [
   'Hey! Fancy bumping into you out here right now!',
-  'I was just exploring this side of the map — glad to see a friendly face!',
+  'I was just exploring this side of the map, glad to see a friendly face!',
   'Look how huge this place is! I think there are treasures hidden way out past the trees!',
   'Hi friend! Want to wander around together for a bit?',
   'Ooh, what a nice surprise seeing you here today!',
@@ -1003,13 +1004,13 @@ export function generateRandomWorldSession(
   const greetings = shuffleArray(LIVE_GREETINGS);
   const npcs: WorldNpcSpec[] = livePresenceAtDest.map((p, i) => {
     const sp = resolveSpeciesForPresence(p);
-    const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
+    const chosenOutfit = getOutfitOption(sp.slug, p.activeOutfitState ?? 'bare');
     return {
       id: `live_${p.companionId}`,
       companionId: p.companionId,
       speciesSlug: sp.slug,
       name: p.companionName,
-      modelUrl: fullOpt ? fullOpt.modelUrl : sp.baseModelUrl,
+      modelUrl: chosenOutfit.modelUrl,
       pos: npcSpots[i % npcSpots.length],
       greeting: greetings[i % greetings.length],
     };

@@ -4,6 +4,8 @@ import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
 import { ChatPanel } from './features/chat/ChatPanel.tsx';
+import { ClosetPanel } from './features/closet/ClosetPanel.tsx';
+import { ExplorePanel } from './features/explore/ExplorePanel.tsx';
 import { FriendsPanel, type FriendHomeVisitState, type VisitChatState } from './features/friends/FriendsPanel.tsx';
 import { GiftExchangeModal } from './features/friends/GiftExchangeModal.tsx';
 import { SpriteLabPanel } from './features/lab/SpriteLabPanel.tsx';
@@ -27,7 +29,7 @@ import {
   type OutingBagItem,
 } from './components/AdventureKitOverlay.tsx';
 import { FantasyDiaryBook } from './components/FantasyDiaryBook.tsx';
-import { CollectionEncyclopedia, FURNITURE_SLOTS, MASTER_COLLECTION } from './components/CollectionEncyclopedia.tsx';
+import { CollectionEncyclopedia, MASTER_COLLECTION } from './components/CollectionEncyclopedia.tsx';
 import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './lib/photoRenderer.ts';
 import {
   getAmbienceVolume,
@@ -218,13 +220,16 @@ export function App() {
       speciesId: visitingHome.speciesId,
       destinationId: 'home',
     });
-    const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
+    const hostOutfit = getOutfitOption(
+      sp.slug,
+      (visitingHome.activeOutfitState as OutfitStateId) ?? 'bare',
+    );
     return {
       id: `host_${visitingHome.companionId}`,
       companionId: visitingHome.companionId,
       speciesSlug: sp.slug,
       name: visitingHome.companionName,
-      modelUrl: fullOpt ? fullOpt.modelUrl : sp.baseModelUrl,
+      modelUrl: hostOutfit.modelUrl,
       pos: [1.05, -0.35],
       greeting: 'Welcome to my home!! Make yourself cozy!',
     };
@@ -355,6 +360,12 @@ export function App() {
       // Putting on clothes does a proud friendly wave, not a jump!
       triggerChoreo('wave', sp.defaultLines.outfit);
       showNotice(`Equipped: ${opt.label}`);
+      apiFetch('/api/companion/outfit', {
+        method: 'PATCH',
+        body: { outfitState: stateId },
+      }).catch(() => {
+        // best-effort server outfit sync
+      });
     },
     [selectedSpecies, showNotice, triggerChoreo],
   );
@@ -582,18 +593,19 @@ export function App() {
       setCompanion(compRes.companion);
       setDestinations(worldRes.destinations ?? []);
 
-      // Lock the companion's hatched species cleanly per companion ID
+      // Lock the companion's hatched species cleanly per companion ID & hydrate persisted outfit state
       if (compRes.companion?.profile?.id) {
         const compKey = `piku_companion_species_${compRes.companion.profile.id}`;
         const locked = localStorage.getItem(compKey);
-        if (locked) {
-          setSelectedSpecies(locked);
-          setOutfitState(loadSavedOutfit(locked));
+        const serverOutfit = compRes.companion.profile.activeOutfitState as OutfitStateId | undefined;
+        const resolvedSpecies = locked || loadSavedSpecies();
+        if (!locked) localStorage.setItem(compKey, resolvedSpecies);
+        setSelectedSpecies(resolvedSpecies);
+        if (serverOutfit) {
+          setOutfitState(serverOutfit);
+          localStorage.setItem(OUTFIT_KEY_PREFIX + resolvedSpecies, serverOutfit);
         } else {
-          const cur = loadSavedSpecies();
-          localStorage.setItem(compKey, cur);
-          setSelectedSpecies(cur);
-          setOutfitState(loadSavedOutfit(cur));
+          setOutfitState(loadSavedOutfit(resolvedSpecies));
         }
       }
 
@@ -1430,26 +1442,21 @@ export function App() {
               setBusy(false);
             }
           }}
-          onExportData={() => {
-            const payload = {
-              exportedAt: new Date().toISOString(),
-              account: accountInfo,
-              settings: accountSettings,
-              companion,
-              diaries,
-              memories,
-              inventory: inventory.items,
-              relationships,
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `piku-${companion.profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-export.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            pikuSfx.tap();
-            showNotice('📦 Exported your PIKU companion data!');
+          onExportData={async () => {
+            try {
+              const payload = await apiFetch('/api/account/export', { token });
+              const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `piku-${companion.profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-export.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+              pikuSfx.tap();
+              showNotice('📦 Exported your complete PIKU companion data!');
+            } catch (err) {
+              showNotice(err instanceof Error ? err.message : 'Could not export data', true);
+            }
           }}
           onDeleteAccount={async () => {
             setBusy(true);
@@ -3343,554 +3350,103 @@ export function App() {
 
           {/* ---------------- CLOSET, COLLECTION & FURNITURE TAB ---------------- */}
           {tab === 'closet' && (
-            <>
-              {/* Clean Sub-Nav inside Closet/Inventory: Wardrobe & Shop | All Game Inventory (3D) | Room Furniture Swap */}
-              <div className="clean-card" style={{ padding: '10px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {(
-                  [
-                    ['wardrobe', '🚪 Wardrobe & Shop'],
-                    ['collection', '🎒 All Inventory (3D)'],
-                    ['furniture', '🛋️ Room Furniture'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={closetSubTab === key ? 'btn-black' : 'btn-mist'}
-                    style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
-                    onClick={() => setClosetSubTab(key)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {closetSubTab === 'collection' && (
-                <div className="clean-card">
-                  <CollectionEncyclopedia
-                    inventoryItems={inventory.items}
-                    roomPlacements={placements}
-                    busy={busy}
-                    onEatFood={(id, name) => void handleEatInventoryFood(id, name)}
-                    onSwapFurniture={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
-                  />
-                </div>
-              )}
-
-              {closetSubTab === 'furniture' && (
-                <div className="clean-card">
-                  <div className="section-kicker">Base vs. Shop Furniture</div>
-                  <h2 className="section-heading" style={{ marginBottom: 6 }}>
-                    Swap Furniture in {homeRoomCfg.roomName}
-                  </h2>
-                  <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 12px' }}>
-                    Switch any room slot between your original base furniture and any furniture you own from the Star Coin Shop!
-                  </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {FURNITURE_SLOTS.map((slot) => {
-                      const ownedForSlot = MASTER_COLLECTION.filter(
-                        (it) =>
-                          it.roomSlotId === slot.slotId &&
-                          inventory.items.some((inv: any) => inv.item_definition_id === it.id && Number(inv.quantity) > 0),
-                      );
-                      const activeOverride = placements.find((p: any) => p.room_id === slot.slotId)?.item_definition_id ?? 'base';
-                      return (
-                        <div key={slot.slotId} style={{ padding: '10px 12px', borderRadius: 16, background: 'var(--mist)' }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 900, marginBottom: 6 }}>
-                            {slot.emoji} {slot.label}
-                          </div>
-                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button
-                              type="button"
-                              disabled={busy}
-                              className={activeOverride === 'base' ? 'btn-black' : 'btn-mist'}
-                              style={{ padding: '6px 10px', fontSize: 11.5, background: activeOverride === 'base' ? undefined : '#fff' }}
-                              onClick={() => void handleSwapFurnitureSlot(slot.slotId, 'base', slot.baseLabel)}
-                            >
-                              {slot.baseLabel} {activeOverride === 'base' ? '✓' : ''}
-                            </button>
-                            {ownedForSlot.map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                disabled={busy}
-                                className={activeOverride === opt.id ? 'btn-black' : 'btn-mist'}
-                                style={{ padding: '6px 10px', fontSize: 11.5, background: activeOverride === opt.id ? undefined : '#fff' }}
-                                onClick={() => void handleSwapFurnitureSlot(slot.slotId, opt.id, opt.name)}
-                              >
-                                {opt.emoji} {opt.name} {activeOverride === opt.id ? '✓' : ''}
-                              </button>
-                            ))}
-                            {ownedForSlot.length === 0 && (
-                              <span style={{ fontSize: 11.5, color: 'var(--muted)', alignSelf: 'center' }}>
-                                Buy alternate styles in Star Coin Shop
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {closetSubTab === 'wardrobe' && (
-                <>
-              {/* Owned Pantry Meals & Treats bought from Shop -> Serve & Eat Directly! */}
-              {(() => {
-                const ownedFoods = inventory.items.filter((it: any) =>
-                  String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0,
-                );
-                if (ownedFoods.length === 0) return null;
-                return (
-                  <div className="clean-card">
-                    <div className="section-kicker">Your Pantry · Ready to Eat</div>
-                    <h2 className="section-heading" style={{ marginBottom: 10 }}>
-                      🍽️ Serve Bought Meals & Treats
-                    </h2>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                      {ownedFoods.map((it: any) => {
-                        const def = inventory.catalogue?.[it.item_definition_id];
-                        const colItem = MASTER_COLLECTION.find((m) => m.id === it.item_definition_id);
-                        return (
-                          <button
-                            key={it.instance_id}
-                            type="button"
-                            disabled={busy}
-                            className="btn-mist"
-                            style={{ padding: '8px 12px', fontSize: 12.5, gap: 6 }}
-                            onClick={() => void handleEatInventoryFood(it.item_definition_id, def?.name ?? it.item_definition_id)}
-                          >
-                            <span>{colItem?.emoji ?? '🍽️'}</span>
-                            <span>{def?.name ?? it.item_definition_id}</span>
-                            <span style={{ fontWeight: 900, opacity: 0.7 }}>×{it.quantity}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="clean-card">
-                <h2 className="section-heading" style={{ marginBottom: 14 }}>
-                  {speciesInfo.outfitThemeName ?? 'Wardrobe'}
-                </h2>
-
-                {/* 5-State Modular Outfit Tiles for YOUR companion only */}
-                <div className="outfit-grid">
-                  {speciesInfo.outfitStates.map((opt) => (
-                    <button
-                      key={opt.id}
-                      className={`outfit-tile ${outfitState === opt.id ? 'active' : ''}`}
-                      onClick={() => selectOutfitState(opt.id)}
-                    >
-                      <span style={{ fontSize: 20 }}>{OUTFIT_ICONS[opt.id]}</span>
-                      <span className="outfit-tile-label">{opt.shortLabel}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div style={{ marginTop: 14, padding: '12px 14px', borderRadius: 18, background: 'var(--mist)' }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 800 }}>{currentOutfitOption.label}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                    {currentOutfitOption.description}
-                  </div>
-                </div>
-
-                {/* Video 4's Iconic Jet-Black 'Wear it' & Soft Mist 'Take it off' */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
-                  <button
-                    className="btn-black"
-                    onClick={() => {
-                      triggerChoreo('wave', speciesInfo.defaultLines.outfit);
-                      showNotice(`Saved ${currentOutfitOption.label}!`);
-                    }}
-                  >
-                    Wear {currentOutfitOption.label}
-                  </button>
-                  {outfitState !== 'bare' && (
-                    <button
-                      className="btn-mist"
-                      onClick={() => selectOutfitState('bare')}
-                    >
-                      Take it off (Natural Fur)
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Swappable Home Wallpaper & Floor Finish Palette */}
-              <div className="clean-card">
-                <div className="section-kicker">Room Customisation</div>
-                <h2 className="section-heading" style={{ marginBottom: 10 }}>
-                  Wallpaper & Floor Style
-                </h2>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 8 }}>
-                  {HOME_DECOR_THEMES.map((th) => (
-                    <button
-                      key={th.id}
-                      type="button"
-                      className={`outfit-tile ${homeDecorThemeId === th.id ? 'active' : ''}`}
-                      style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '9px 10px', gap: 8 }}
-                      onClick={() => selectHomeDecorTheme(th.id, th.label)}
-                    >
-                      <span
-                        style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: '50%',
-                          background: th.swatch,
-                          border: '1.5px solid rgba(0,0,0,0.12)',
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span style={{ fontSize: 11.5, fontWeight: 800, textAlign: 'left' }}>{th.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Star Coin Shop — Spend Earned Coins on Real 3D Snacks, Toys & Home Furniture! */}
-              <div className="clean-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <div>
-                    <div className="section-kicker">Spend Earned Coins</div>
-                    <h2 className="section-heading">Star Coin Shop</h2>
-                  </div>
-                  <span className="star-coins-pill">🪙 {starCoins}</span>
-                </div>
-                <div className="shop-grid">
-                  {shopItems.map((entry: any) => {
-                    const def = entry.definition;
-                    const canAfford = starCoins >= Number(entry.priceCoins);
-                    return (
-                      <div key={entry.itemDefinitionId} className="shop-card">
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                          <span style={{ fontSize: 22 }}>{entry.emoji}</span>
-                          <span className="shop-tag">{entry.tag}</span>
-                        </div>
-                        <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{def?.name ?? entry.itemDefinitionId}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.35, flex: 1 }}>
-                          {def?.description}
-                        </div>
-                        <button
-                          className={canAfford ? 'btn-black' : 'btn-mist'}
-                          style={{ padding: '7px 10px', fontSize: 12, marginTop: 8, width: '100%' }}
-                          disabled={busy || !canAfford}
-                          onClick={() => void handleBuyShopItem(entry.itemDefinitionId)}
-                        >
-                          {canAfford ? `Buy · 🪙 ${entry.priceCoins}` : `Need 🪙 ${entry.priceCoins}`}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Belongings & Sanctuary Room Decor */}
-              <div className="clean-card">
-                <div className="section-kicker">Belongings & Home Sanctuary Decor</div>
-                <h2 className="section-heading" style={{ marginBottom: 8 }}>
-                  Keepsakes ({inventory.items.length})
-                </h2>
-                {inventory.items.map((item) => {
-                  const def = inventory.catalogue[item.item_definition_id];
-                  const isEquip = Boolean(def?.slot);
-                  const isFurniture = def?.category === 'furniture' || def?.category === 'decoration';
-                  return (
-                    <div key={item.instance_id} className="list-row">
-                      <div>
-                        <div style={{ fontSize: 13.5, fontWeight: 700 }}>
-                          {def?.name ?? item.item_definition_id} ×{item.quantity}
-                        </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{def?.description}</div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        {isEquip && (
-                          <button
-                            className={item.equipped_slot ? 'btn-mist' : 'btn-black'}
-                            style={{ padding: '8px 14px', fontSize: 12 }}
-                            disabled={busy}
-                            onClick={() =>
-                              runAction(
-                                () =>
-                                  apiFetch('/api/inventory/equip', {
-                                    method: 'POST',
-                                    body: { itemInstanceId: item.instance_id, equip: !item.equipped_slot },
-                                  }),
-                                item.equipped_slot ? 'Put away.' : `${companion.profile.name} put it on!`,
-                              )
-                            }
-                          >
-                            {item.equipped_slot ? 'Take off' : 'Wear'}
-                          </button>
-                        )}
-                        {isFurniture && (
-                          <button
-                            className="btn-mist"
-                            style={{ padding: '8px 14px', fontSize: 12 }}
-                            disabled={busy}
-                            onClick={() =>
-                              runAction(
-                                () =>
-                                  apiFetch('/api/home/placements', {
-                                    method: 'POST',
-                                    body: {
-                                      itemInstanceId: item.instance_id,
-                                      position: { x: Math.round((Math.random() * 3 - 1.5) * 10) / 10, y: 0, z: 0 },
-                                    },
-                                  }),
-                                `Placed ${def?.name} in Sanctuary!`,
-                              )
-                            }
-                          >
-                            Place
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-                {placements.length > 0 && (
-                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                    <div className="section-kicker" style={{ marginBottom: 6 }}>
-                      Placed in Sanctuary ({placements.length})
-                    </div>
-                    {placements.map((p) => (
-                      <div key={p.id} className="list-row">
-                        <span style={{ fontSize: 13, fontWeight: 700 }}>
-                          {inventory.catalogue[p.item_definition_id]?.name ?? p.item_definition_id}
-                        </span>
-                        <button
-                          className="btn-mist danger"
-                          style={{ padding: '6px 12px', fontSize: 11.5 }}
-                          disabled={busy}
-                          onClick={() =>
-                            runAction(() => apiFetch(`/api/home/placements/${p.id}`, { method: 'DELETE' }), 'Packed away.')
-                          }
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-                </>
-              )}
-            </>
+            <ClosetPanel
+              companionName={companion.profile.name}
+              speciesInfo={speciesInfo}
+              homeRoomName={homeRoomCfg.roomName}
+              closetSubTab={closetSubTab}
+              onChangeSubTab={setClosetSubTab}
+              outfitState={outfitState}
+              currentOutfitOption={currentOutfitOption}
+              outfitIcons={OUTFIT_ICONS}
+              homeDecorThemeId={homeDecorThemeId}
+              starCoins={starCoins}
+              shopItems={shopItems}
+              inventory={inventory}
+              placements={placements}
+              busy={busy}
+              onSelectOutfit={selectOutfitState}
+              onWearConfirm={() => {
+                triggerChoreo('wave', speciesInfo.defaultLines.outfit);
+                showNotice(`Saved ${currentOutfitOption.label}!`);
+              }}
+              onSelectHomeDecorTheme={selectHomeDecorTheme}
+              onEatInventoryFood={(id, name) => void handleEatInventoryFood(id, name)}
+              onSwapFurnitureSlot={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
+              onBuyShopItem={(itemDefinitionId) => void handleBuyShopItem(itemDefinitionId)}
+              onToggleEquipItem={(itemInstanceId, equip) =>
+                runAction(
+                  () =>
+                    apiFetch('/api/inventory/equip', {
+                      method: 'POST',
+                      body: { itemInstanceId, equip },
+                    }),
+                  equip ? `${companion.profile.name} put it on!` : 'Put away.',
+                )
+              }
+              onPlaceFurniture={(itemInstanceId, itemName) =>
+                runAction(
+                  () =>
+                    apiFetch('/api/home/placements', {
+                      method: 'POST',
+                      body: {
+                        itemInstanceId,
+                        position: { x: Math.round((Math.random() * 3 - 1.5) * 10) / 10, y: 0, z: 0 },
+                      },
+                    }),
+                  `Placed ${itemName} in Sanctuary!`,
+                )
+              }
+              onRemovePlacement={(placementId) =>
+                runAction(() => apiFetch(`/api/home/placements/${placementId}`, { method: 'DELETE' }), 'Packed away.')
+              }
+            />
           )}
 
           {/* ---------------- EXPLORE (ADVENTURES) TAB ---------------- */}
           {tab === 'explore' && (
-            <>
-              {activeStageDest !== 'home' && activeSession && (
-                <div className="clean-card">
-                  <div className="section-kicker">Live Open-World Exploration</div>
-                  <h2 className="section-heading" style={{ marginBottom: 4 }}>
-                    {destInfo.emoji} {destInfo.label}
-                  </h2>
-                  <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>
-                    Use the round joystick (or WASD) to roam smoothly in 360°, tap Interact to play arcade games, shop stalls, sit or inspect landmarks, and collect real 3D treasures!
-                  </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {activeSession.pickups.map((p) => {
-                      const got = foundPickups.some((f) => f.id === p.id);
-                      return (
-                        <span
-                          key={p.id}
-                          style={{
-                            padding: '5px 10px',
-                            borderRadius: 999,
-                            background: got ? '#111114' : 'var(--mist)',
-                            color: got ? '#FFFFFF' : 'var(--muted)',
-                            fontSize: 11.5,
-                            fontWeight: 700,
-                          }}
-                        >
-                          {got ? '✓ ' : ''}
-                          {p.emoji} {p.name}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  {worldMetFriends.length > 0 && (
-                    <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>
-                      🐾 Friends met here: {worldMetFriends.map((f) => f.name).join(', ')}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="clean-card">
-                <div className="section-kicker">Fantasy World Outings</div>
-                <h2 className="section-heading" style={{ marginBottom: 12 }}>
-                  Choose a Destination
-                </h2>
-
-                <div className="dest-stack">
-                  {destinations
-                    .filter((d) => d.id !== 'home')
-                    .map((d) => {
-                      const theme = DEST_THEME[d.id] ?? DEST_THEME.park;
-                      const isActive = activeStageDest === d.id;
-                      const hereNow = presence.filter((p) => p.destinationId === d.id);
-                      return (
-                        <div
-                          key={d.id}
-                          className={`dest-stack-card ${advDest === d.id ? 'selected' : ''}`}
-                          style={{ background: theme.cardBg, color: theme.cardText }}
-                          onClick={() => {
-                            enterExploreDestination(d.id);
-                            triggerChoreo('wave', `Ooh! Look at ${theme.label}!`);
-                          }}
-                        >
-                          <div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: 15, fontWeight: 900 }}>
-                                {theme.emoji} {d.name}
-                              </span>
-                              {hereNow.length > 0 && (
-                                <span
-                                  style={{
-                                    fontSize: 10.5,
-                                    fontWeight: 800,
-                                    padding: '2px 8px',
-                                    borderRadius: 999,
-                                    background: 'rgba(255,255,255,0.22)',
-                                  }}
-                                >
-                                  🐾 {Array.from(new Set(hereNow.map((p) => p.companionName))).join(', ')} here now
-                                </span>
-                              )}
-                            </div>
-                            <div style={{ fontSize: 12, opacity: 0.85, marginTop: 2 }}>{d.description}</div>
-                          </div>
-                          <span
-                            style={{
-                              width: 30,
-                              height: 30,
-                              borderRadius: '50%',
-                              background: 'rgba(255,255,255,0.22)',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontWeight: 900,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {isActive ? '✓' : '→'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
-                  <select className="piku-select" value={advKit} onChange={(e) => setAdvKit(e.target.value)}>
-                    <option value="">Travel Light (No Kit)</option>
-                    {kits.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {k.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    className="piku-input"
-                    value={advObjective}
-                    onChange={(e) => setAdvObjective(e.target.value)}
-                    placeholder="Optional wish or goal..."
-                  />
-                  <button
-                    className="btn-black"
-                    disabled={busy || Boolean(companion.activeAdventure)}
-                    onClick={() => {
-                      setStageDestOverride(null);
-                      setAutoExplore(true);
-                      triggerChoreo('walk', `Heading off to ${DEST_THEME[advDest]?.label ?? advDest}!`);
-                      runAction(
-                        () =>
-                          apiFetch('/api/adventures', {
-                            method: 'POST',
-                            body: { destinationId: advDest, kitId: advKit || undefined, objective: advObjective || undefined },
-                          }),
-                        `${companion.profile.name} headed out to explore ${DEST_THEME[advDest]?.label ?? advDest}!`,
-                      );
-                    }}
-                  >
-                    {companion.activeAdventure ? 'Outing Currently In Progress' : `Send ${companion.profile.name} Out →`}
-                  </button>
-                  {isExploring && (
-                    <button
-                      className="btn-mist"
-                      disabled={busy}
-                      onClick={() => handleReturnHome(true)}
-                    >
-                      🏡 Stop Exploring & Return Home
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="clean-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <div>
-                    <div className="section-kicker">Saved Forever</div>
-                    <h2 className="section-heading">Treasure Bag ({savedWorldTreasures.length})</h2>
-                  </div>
-                  <span className="star-coins-pill">🪙 {starCoins} Coins</span>
-                </div>
-                {savedWorldTreasures.length === 0 ? (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-                    Walk up to glittering 3D items in any world to save them permanently to {companion.profile.name}’s bag and earn Star Coins!
-                  </p>
-                ) : (
-                  <div className="treasure-bag-grid">
-                    {savedWorldTreasures.map((it: any) => {
-                      const defId = String(it.item_definition_id || '');
-                      const rawId = resolveTrophy3dSlug(defId) ?? 'diamond';
-                      const def = inventory.catalogue?.[defId];
-                      return (
-                        <div key={it.instance_id} className="treasure-bag-tile" title={def?.description ?? rawId}>
-                          <img src={`/item-icons/${rawId}.png`} alt={def?.name ?? rawId} className="treasure-bag-img" />
-                          <span className="treasure-bag-qty">×{it.quantity}</span>
-                          <span className="treasure-bag-name">{def?.name ?? rawId}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="clean-card">
-                <div className="section-kicker">Travel Log</div>
-                <h2 className="section-heading" style={{ marginBottom: 8 }}>
-                  Past & Active Outings ({adventures.length})
-                </h2>
-                {adventures.length === 0 && (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>No outings yet — pick a destination above!</p>
-                )}
-                {adventures.map((a) => (
-                  <div key={a.id} className="list-row" style={{ display: 'block' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontSize: 14 }}>
-                        {DEST_THEME[a.destination_id]?.emoji} {DEST_THEME[a.destination_id]?.label ?? a.destination_id}
-                      </strong>
-                      <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: 'var(--mist)' }}>
-                        {a.status}
-                      </span>
-                    </div>
-                    {a.objective && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>{a.objective}</div>}
-                    {Array.isArray(a.discoveries) && a.discoveries.length > 0 && (
-                      <div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 6 }}>
-                        ✦ Brought back: {a.discoveries.join(', ')}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </>
+            <ExplorePanel
+              companionName={companion.profile.name}
+              hasActiveAdventure={Boolean(companion.activeAdventure)}
+              activeStageDest={activeStageDest}
+              activeSession={activeSession}
+              destInfo={destInfo}
+              foundPickups={foundPickups}
+              worldMetFriends={worldMetFriends}
+              destinations={destinations}
+              presence={presence}
+              advDest={advDest}
+              advKit={advKit}
+              advObjective={advObjective}
+              kits={kits}
+              isExploring={isExploring}
+              starCoins={starCoins}
+              savedWorldTreasures={savedWorldTreasures}
+              inventoryCatalogue={inventory.catalogue ?? {}}
+              adventures={adventures}
+              busy={busy}
+              resolveTrophy3dSlug={resolveTrophy3dSlug}
+              onSelectDestination={(destinationId, label) => {
+                enterExploreDestination(destinationId);
+                triggerChoreo('wave', `Ooh! Look at ${label}!`);
+              }}
+              onChangeKit={setAdvKit}
+              onChangeObjective={setAdvObjective}
+              onSendOut={() => {
+                setStageDestOverride(null);
+                setAutoExplore(true);
+                triggerChoreo('walk', `Heading off to ${DEST_THEME[advDest]?.label ?? advDest}!`);
+                runAction(
+                  () =>
+                    apiFetch('/api/adventures', {
+                      method: 'POST',
+                      body: { destinationId: advDest, kitId: advKit || undefined, objective: advObjective || undefined },
+                    }),
+                  `${companion.profile.name} headed out to explore ${DEST_THEME[advDest]?.label ?? advDest}!`,
+                );
+              }}
+              onReturnHome={() => handleReturnHome(true)}
+            />
           )}
 
           {/* ---------------- DIARY (FULL-PAGE WIDE FANTASY STORYBOOK JOURNAL) TAB ---------------- */}

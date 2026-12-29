@@ -3,6 +3,18 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) return 'three-vendor';
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) return 'react-vendor';
+          if (id.includes('/src/lib/worldLandmarks')) return 'world-landmarks';
+          if (id.includes('/src/components/ThreeStage')) return 'three-stage';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {
