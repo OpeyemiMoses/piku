@@ -19,7 +19,7 @@ QC_DIR = os.path.join(PROJECT_ROOT, "assets", "blender", "renders", "sprint_qc")
 os.makedirs(QC_DIR, exist_ok=True)
 
 
-def purge_duplicate_actions_and_fix_sprint(blend_path, render_qc=False):
+def purge_duplicate_actions_and_fix_sprint(blend_path, render_qc=False, skip_export=False):
     asset_id = os.path.splitext(os.path.basename(blend_path))[0]
     bpy.ops.wm.open_mainfile(filepath=blend_path)
 
@@ -68,7 +68,10 @@ def purge_duplicate_actions_and_fix_sprint(blend_path, render_qc=False):
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.mode_set(mode="POSE")
+    try:
+        bpy.ops.object.mode_set(mode="POSE")
+    except Exception:
+        pass
 
     for pb in arm.pose.bones:
         pb.rotation_mode = "XYZ"
@@ -179,8 +182,13 @@ def purge_duplicate_actions_and_fix_sprint(blend_path, render_qc=False):
     track.mute = True
     arm.animation_data.action = None
 
-    bpy.ops.object.mode_set(mode="OBJECT")
+    try:
+        bpy.ops.object.mode_set(mode="OBJECT")
+    except Exception:
+        pass
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    if skip_export:
+        return {"asset_id": asset_id, "skipped_export": True, "tracks": len(seen) + 1}
 
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)

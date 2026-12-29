@@ -113,8 +113,9 @@ def sample_face_eyes(mesh_obj, head_z0, head_z1, skull_cx, asset_id=""):
     mw_inv = mw.inverted()
     ray_dir_local = (mw_inv.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
 
-    z_lo = head_z0 + 0.050
-    z_hi = head_z0 + 0.175
+    aid_up = asset_id.upper()
+    z_lo = head_z0 + (0.072 if "ANCIENT_GRIFFIN" in aid_up else 0.050)
+    z_hi = head_z0 + (0.146 if "OCEAN_OTTER" in aid_up else 0.175)
     xs = np.linspace(skull_cx - 0.165, skull_cx + 0.165, 75)
     zs = np.linspace(z_lo, z_hi, 44)
 
@@ -172,22 +173,29 @@ def sample_face_eyes(mesh_obj, head_z0, head_z1, skull_cx, asset_id=""):
         cz_R = 0.5 * (zR_min + zR_max)
         # Symmetrical eye centers covering the FULL curved eye width (including outer lash & lower iris rim!)
         eye_x = 0.5 * (abs(cx_L - skull_cx) + abs(cx_R - skull_cx)) + 0.006
-        eye_z = 0.5 * (cz_L + cz_R) - 0.012
+        eye_z = 0.5 * (cz_L + cz_R) + (0.014 if "ANCIENT_GRIFFIN" in aid_up else -0.012)
         w_eye = 0.5 * ((xL_max - xL_min) + (xR_max - xR_min))
         h_eye = 0.5 * ((zL_max - zL_min) + (zR_max - zR_min))
         # Outer dome radius includes the soft alpha-feathered skirt (inner 84% is 100% opaque over full eye!)
         rx = float(np.clip(0.5 * w_eye * 1.72, 0.084, 0.110))
         rz = float(np.clip(0.5 * h_eye * 1.66, 0.078, 0.102))
+        if "OCEAN_OTTER" in aid_up:
+            eye_z = head_z0 + 0.036
+            eye_x = max(eye_x, 0.080)
+            rx = max(rx, 0.095)
+            rz = max(rz, 0.096)
     else:
         eye_z = head_z0 + 0.114
         eye_x = 0.084
         rx, rz = 0.086, 0.078
 
-    # sRGB fur fallback overrides for dark-faced species (where nose bridge has gold moon or dark scales)
+    # sRGB fur fallback overrides for dark-faced / beaked / sailor-hat species
     DARK_FACE_SRGB = {
         "DRAGON_LAVA": (0.36, 0.28, 0.32),
         "GALAXY_CAT":  (0.26, 0.24, 0.42),
         "MOSS_BEAR":   (0.52, 0.38, 0.26),
+        "ANCIENT_GRIFFIN": (0.89, 0.80, 0.67),
+        "OCEAN_OTTER": (0.88, 0.90, 0.85),
     }
     override_srgb = next((rgb for key, rgb in DARK_FACE_SRGB.items() if key in asset_id.upper()), None)
 

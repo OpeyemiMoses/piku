@@ -97,8 +97,12 @@ COMPANION_REGISTRY = {
 
 
 def clear_scene():
-    if bpy.context.active_object and bpy.context.active_object.mode != "OBJECT":
-        bpy.ops.object.mode_set(mode="OBJECT")
+    ao = getattr(bpy.context, "active_object", None)
+    if ao and ao.mode != "OBJECT":
+        try:
+            bpy.ops.object.mode_set(mode="OBJECT")
+        except Exception:
+            pass
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     for col in list(bpy.data.collections):
@@ -340,6 +344,46 @@ def rig_companion(slug, raw_glb_path):
                     bsdf.inputs["Roughness"].default_value = 0.72
 
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+    # Strip any flat AI-generated ground shadow square plate baked under the boots!
+    import bmesh as _bm
+    bm = _bm.new()
+    bm.from_mesh(mesh_obj.data)
+    bm.verts.ensure_lookup_table()
+    if bm.verts:
+        zmin_all = min(v.co.z for v in bm.verts)
+        zmax_all = max(v.co.z for v in bm.verts)
+        h_all = max(zmax_all - zmin_all, 1e-4)
+        visited = set()
+        drop_verts = []
+        for v in bm.verts:
+            if v.index in visited:
+                continue
+            stack = [v]
+            comp = []
+            visited.add(v.index)
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for e in cur.link_edges:
+                    oth = e.other_vert(cur)
+                    if oth.index not in visited:
+                        visited.add(oth.index)
+                        stack.append(oth)
+            iz0 = min(x.co.z for x in comp)
+            iz1 = max(x.co.z for x in comp)
+            ix0 = min(x.co.x for x in comp)
+            ix1 = max(x.co.x for x in comp)
+            iy0 = min(x.co.y for x in comp)
+            iy1 = max(x.co.y for x in comp)
+            if (iz1 - iz0) < h_all * 0.03 and iz1 < zmin_all + h_all * 0.05 and max(ix1 - ix0, iy1 - iy0) > h_all * 0.42:
+                drop_verts.extend(comp)
+        if drop_verts:
+            _bm.ops.delete(bm, geom=drop_verts, context="VERTS")
+            bm.to_mesh(mesh_obj.data)
+            mesh_obj.data.update()
+            print(f"[CLEANUP] Stripped baked floor shadow plate ({len(drop_verts)} verts) from {asset_id}", flush=True)
+    bm.free()
 
     # Normalize to target_h, feet at Z=0, centered X=0, torso centered Y=0
     verts = np.array([[v.co.x, v.co.y, v.co.z] for v in mesh_obj.data.vertices], dtype=np.float64)

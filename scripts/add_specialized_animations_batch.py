@@ -29,7 +29,7 @@ os.makedirs(PREVIEWS_DIR, exist_ok=True)
 NEW_CLIPS = ("roll", "shake", "dig", "swim", "glide", "sad", "shy", "angry")
 
 
-def add_specialized_anims_in_blend(blend_path, render_qc=False):
+def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=False):
     asset_id = os.path.splitext(os.path.basename(blend_path))[0]
     bpy.ops.wm.open_mainfile(filepath=blend_path)
 
@@ -40,7 +40,10 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False):
     bpy.ops.object.select_all(action="DESELECT")
     arm.select_set(True)
     bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.mode_set(mode="POSE")
+    try:
+        bpy.ops.object.mode_set(mode="POSE")
+    except Exception:
+        pass
 
     for pb in arm.pose.bones:
         pb.rotation_mode = "XYZ"
@@ -290,7 +293,10 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False):
     build_clip("angry", 24, pose_angry)
 
     reset_pose()
-    bpy.ops.object.mode_set(mode="OBJECT")
+    try:
+        bpy.ops.object.mode_set(mode="OBJECT")
+    except Exception:
+        pass
 
     qc_paths = []
     if render_qc:
@@ -318,6 +324,8 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False):
         tr.mute = False
 
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    if skip_export:
+        return {"asset_id": asset_id, "skipped_export": True, "clips": len(arm.animation_data.nla_tracks)}
 
     glb_exp = os.path.join(EXPORTS_DIR, f"{asset_id}.glb")
     glb_pub = os.path.join(PUBLIC_DIR, f"{asset_id}.glb")
