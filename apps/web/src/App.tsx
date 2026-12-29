@@ -1586,13 +1586,35 @@ export function App() {
         </div>
       </div>
 
-      {/* Main Responsive Two-Column Sanctuary (3D Hero + Active Screen) */}
-      <div className="sanctuary-grid">
-        {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (EXPANDABLE TO FULLSCREEN — AUTO-LANDSCAPE ON MOBILE!) */}
+      {/* Main Responsive Two-Column Sanctuary (3D Hero + Active Screen; Diary tab uses full page without the pet home stage) */}
+      <div className={`sanctuary-grid ${tab === 'diary' && !stageFullscreen ? 'diary-only-page' : ''}`}>
+        {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (Sticky on both desktop & mobile; hidden on Diary page!) */}
+        {!(tab === 'diary' && !stageFullscreen) && (
         <div
-          ref={stageCardRef}
-          className={`stage-card ${stageFullscreen ? 'fullscreen' : ''} ${mobileLandscapeFallback ? 'mobile-landscape' : ''}`}
+          className={`stage-sticky-col ${stageFullscreen ? 'is-fullscreen' : ''} ${
+            !stageFullscreen &&
+            Boolean(
+              activeMiniGame ||
+                noticeboardOpen ||
+                exploreModalOpen ||
+                chatModalOpen ||
+                closetModalOpen ||
+                bookshelfModalOpen ||
+                collectionModalOpen ||
+                viewedWallPhoto ||
+                shelfShowcaseOpen ||
+                (unpackModalItems && unpackModalItems.length > 0) ||
+                postcardDataUrl,
+            )
+              ? 'has-modal'
+              : ''
+          }`}
         >
+          <div className="stage-sticky-shield" aria-hidden="true" />
+          <div
+            ref={stageCardRef}
+            className={`stage-card ${stageFullscreen ? 'fullscreen' : ''} ${mobileLandscapeFallback ? 'mobile-landscape' : ''}`}
+          >
           <div className="stage-fs-controls">
             {stageFullscreen ? (
               <>
@@ -2706,6 +2728,19 @@ export function App() {
                   companionName={companion.profile.name}
                   speciesSlug={selectedSpecies}
                   entries={diaries}
+                  moodyNote={
+                    String(companion.emotion?.context ?? '').toLowerCase().includes('moody')
+                      ? String(companion.emotion?.context)
+                      : null
+                  }
+                  onComfort={() =>
+                    void handleCareAction(
+                      'comfort',
+                      'comfort',
+                      'Thank you for comforting me! I feel so much warmer now!',
+                      `${companion.profile.name} cheered right up after your warm comfort!`,
+                    )
+                  }
                   compact
                 />
               </div>
@@ -2843,9 +2878,13 @@ export function App() {
           )}
           </div>
         </div>
+        <div className="stage-scroll-fade-veil" aria-hidden="true" />
+      </div>
+        )}
 
         {/* RIGHT COLUMN: ACTIVE TAB CONTENT */}
         <div className="panel-stack">
+          {tab !== 'diary' && <div className="desktop-scroll-fade-veil" aria-hidden="true" />}
           {/* ---------------- HOME TAB ---------------- */}
           {tab === 'home' && (
             <>
@@ -3066,7 +3105,7 @@ export function App() {
                     await apiFetch('/api/ops/simulate', {
                       method: 'POST',
                       token,
-                      body: { simulatedElapsedMinutes: simMinutes, forceDiary: true },
+                      body: { simulatedElapsedMinutes: simMinutes, forceDiary: false },
                     });
                     await loadAll();
                     const freshCatchUp = await apiFetch('/api/companion/catchup', { token });
@@ -3575,7 +3614,7 @@ export function App() {
                                     background: 'rgba(255,255,255,0.22)',
                                   }}
                                 >
-                                  🐾 {hereNow.map((p) => p.companionName).join(', ')} here now
+                                  🐾 {Array.from(new Set(hereNow.map((p) => p.companionName))).join(', ')} here now
                                 </span>
                               )}
                             </div>
@@ -3707,10 +3746,10 @@ export function App() {
             </>
           )}
 
-          {/* ---------------- DIARY (FANTASY STORYBOOK JOURNAL) TAB ---------------- */}
+          {/* ---------------- DIARY (FULL-PAGE WIDE FANTASY STORYBOOK JOURNAL) TAB ---------------- */}
           {tab === 'diary' && (
-            <div className="clean-card" style={{ padding: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            <div className="clean-card diary-page-stage">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                 <div>
                   <div className="section-kicker">Written strictly by {companion.profile.name}</div>
                   <h2 className="section-heading">{companion.profile.name}&apos;s Fantasy Diary</h2>
@@ -3733,6 +3772,19 @@ export function App() {
                 companionName={companion.profile.name}
                 speciesSlug={selectedSpecies}
                 entries={diaries}
+                moodyNote={
+                  String(companion.emotion?.context ?? '').toLowerCase().includes('moody')
+                    ? String(companion.emotion?.context)
+                    : null
+                }
+                onComfort={() =>
+                  void handleCareAction(
+                    'comfort',
+                    'comfort',
+                    'Thank you for comforting me! I feel so much warmer now!',
+                    `${companion.profile.name} cheered right up after your warm comfort!`,
+                  )
+                }
               />
             </div>
           )}

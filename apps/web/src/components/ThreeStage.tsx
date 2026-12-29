@@ -7034,9 +7034,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
   }, [kitToolTrigger?.key]);
 
-  // 14. 3D Framed Home Photo Wall — hangs player snapshots & autonomous pet photos right on the Sanctuary walls!
-  const wallPhotosKey = wallPhotos
-    .filter((p) => p.hung_on_wall !== false)
+  // 14. 3D Framed Home Photo Wall: ONLY hangs REAL photos captured in Photo Booth / Field Camera (zero empty frames if none taken yet!)
+  const realWallPhotos = wallPhotos.filter(
+    (p) => p.hung_on_wall !== false && Boolean(p.image_data_url && p.image_data_url.startsWith('data:image/')),
+  );
+  const wallPhotosKey = realWallPhotos
     .slice(0, 6)
     .map((p) => `${p.id}:${p.caption}`)
     .join('|');
@@ -7048,7 +7050,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     grp.visible = inRoom;
     if (!inRoom) return;
 
-    const photosToHang = wallPhotos.filter((p) => p.hung_on_wall !== false).slice(0, 6);
+    const photosToHang = realWallPhotos.slice(0, 6);
     if (loadedPhotoWallKeyRef.current === wallPhotosKey && grp.children.length === photosToHang.length) {
       return;
     }

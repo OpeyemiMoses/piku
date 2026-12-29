@@ -801,11 +801,11 @@ export function createApp(db: DbClient, config: AppConfig) {
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     const [res, picRes] = await Promise.all([
       db.query<Record<string, unknown>>(
-        'SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 30',
+        'SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC',
         [compId],
       ),
       db.query<Record<string, unknown>>(
-        'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 60',
+        'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC',
         [compId],
       ),
     ]);
@@ -1271,7 +1271,7 @@ export function createApp(db: DbClient, config: AppConfig) {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     const res = await db.query(
-      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 40',
+      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC',
       [compId],
     );
     return c.json({ photos: res.rows });
@@ -1314,7 +1314,7 @@ export function createApp(db: DbClient, config: AppConfig) {
       ],
     );
     const res = await db.query(
-      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 40',
+      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC',
       [compId],
     );
     return c.json({ ok: true, id, photos: res.rows }, 201);

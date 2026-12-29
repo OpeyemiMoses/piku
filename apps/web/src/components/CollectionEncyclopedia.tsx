@@ -391,7 +391,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
           </h3>
         </div>
         <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)' }}>
-          Click owned items to inspect in 3D
+          Click any item to inspect in 3D
         </span>
       </div>
 
@@ -419,7 +419,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
         ))}
       </div>
 
-      {/* Full Color (Owned, Clickable) vs Grayscale Locked (Unowned, Non-Interactive) Grid */}
+      {/* Full Color (Owned) vs Grayscale (Locked) Grid - ALL items inspectable in 3D space! */}
       <div className="collection-grid">
         {visibleItems.map((item) => {
           const qty = getOwnedQty(item);
@@ -429,13 +429,9 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
             <button
               key={item.id}
               type="button"
-              disabled={!owned}
-              aria-disabled={!owned}
               className={`collection-card ${owned ? 'owned' : 'locked'}`}
-              onClick={() => {
-                if (owned) setInspectItem(item);
-              }}
-              title={owned ? `Inspect ${item.name} in 3D` : `${item.name} (Locked - discover or buy in Shop)`}
+              onClick={() => setInspectItem(item)}
+              title={owned ? `Inspect ${item.name} in 3D` : `Preview ${item.name} in 3D (Not yet owned)`}
             >
               <div className="collection-card-top">
                 <span className={`collection-rarity ${item.rarity}`}>{item.rarity}</span>
@@ -449,19 +445,23 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
                 <img src={item.iconUrl} alt={item.name} className="collection-thumb" />
               </div>
               <div className="collection-name">{item.name}</div>
-              <div className="collection-hint">{owned ? 'Tap for 3D View' : 'Undiscovered'}</div>
+              <div className="collection-hint">{owned ? 'Tap for 3D View' : '🔒 Preview 3D'}</div>
             </button>
           );
         })}
       </div>
 
-      {/* Interactive 3D Space Model Inspector Modal */}
-      {inspectItem && (
+      {/* Interactive 3D Space Model Inspector Modal (Works for BOTH Owned & Unowned Preview!) */}
+      {inspectItem && (() => {
+        const inspectOwned = getOwnedQty(inspectItem) > 0;
+        return (
         <div className="modal-backdrop" onClick={() => setInspectItem(null)}>
           <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div>
-                <div className="section-kicker">3D Item Inspector · {inspectItem.rarity}</div>
+                <div className="section-kicker">
+                  3D Item Inspector · {inspectItem.rarity} {inspectOwned ? '· Owned' : '· Preview Only'}
+                </div>
                 <h2 className="section-heading">
                   {inspectItem.emoji} {inspectItem.name}
                 </h2>
@@ -477,8 +477,24 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
               {inspectItem.description}
             </p>
 
+            {!inspectOwned && (
+              <div
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 14,
+                  background: '#f3f4f6',
+                  color: '#4b5563',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  marginBottom: 12,
+                }}
+              >
+                🔒 You do not own this item yet. Discover it while exploring open worlds or unlock it in the Star Coin Shop!
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {inspectItem.edible && onEatFood && getOwnedQty(inspectItem) > 0 && (
+              {inspectOwned && inspectItem.edible && onEatFood && (
                 <button
                   type="button"
                   className="btn-black"
@@ -493,7 +509,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
                 </button>
               )}
 
-              {inspectItem.roomSlotId && onSwapFurniture && (
+              {inspectOwned && inspectItem.roomSlotId && onSwapFurniture && (
                 placedBySlot.get(inspectItem.roomSlotId) === inspectItem.id ? (
                   <button
                     type="button"
@@ -529,7 +545,8 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

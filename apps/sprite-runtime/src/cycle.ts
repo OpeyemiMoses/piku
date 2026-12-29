@@ -365,7 +365,71 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
     ...newEvents.filter((e) => e.importanceHint >= 0.45),
     ...notableRecent,
   ];
-  if ((meaningfulEvents.length > 0 || input.forceDiary) && (newEvents.length > 0 || notableRecent.length > 0)) {
+  const maxEventImportance = meaningfulEvents.reduce((acc, e) => Math.max(acc, e.importanceHint ?? 0), 0);
+  const hadNotableOuting =
+    meaningfulEvents.some(
+      (e) =>
+        e.type === 'SOCIAL_ENCOUNTER' ||
+        e.type === 'ITEM_DISCOVERED' ||
+        e.type === 'WORLD_ITEM_COLLECTED' ||
+        e.type === 'WORLD_ACTIVITY_COMPLETED',
+    ) || currentDestination !== 'home';
+
+  // Genuine Companion Journaling Agency:
+  // Pets do NOT mechanically write a diary page every single cycle!
+  // 1) Feeling moody/low comfort/tired -> chooses NOT to write & needs gentle comfort from caretaker.
+  // 2) Uneventful routine -> decides it was not worth writing down and keeps it to themselves.
+  let skipDiaryReason: 'moody' | 'uneventful' | null = null;
+  if (!input.forceDiary) {
+    const diaryRng = createSeededRng(`${input.profile.personalitySeed}:${input.jobId}:diary`);
+    const isLowMood =
+      needs.comfort < 48 ||
+      emotion.primary === 'tired' ||
+      emotion.primary === 'bored' ||
+      emotion.primary === 'lonely';
+    const moodyRoll = diaryRng.next();
+    const quietRoll = diaryRng.next();
+
+    if (isLowMood || (needs.comfort < 78 && moodyRoll < 0.24)) {
+      skipDiaryReason = 'moody';
+      emotion = {
+        ...emotion,
+        primary: 'lonely',
+        secondary: 'tired',
+        context: 'Feeling a bit moody and chose not to write in the diary today. Could really use some comfort.',
+      };
+      newTraces.push({
+        id: makeId('trc'),
+        companionId: input.profile.id,
+        jobId: input.jobId,
+        ruleVersion: DECISION_RULE_VERSION,
+        candidates: [],
+        selectedActivityId: 'skip_diary_moody',
+        selectedDestinationId: currentDestination,
+        outcomeEventId: newEvents[newEvents.length - 1]?.id ?? makeId('evt'),
+        createdAt: new Date().toISOString(),
+      });
+    } else if ((!hadNotableOuting && maxEventImportance < 0.62) || quietRoll < 0.44) {
+      skipDiaryReason = 'uneventful';
+      newTraces.push({
+        id: makeId('trc'),
+        companionId: input.profile.id,
+        jobId: input.jobId,
+        ruleVersion: DECISION_RULE_VERSION,
+        candidates: [],
+        selectedActivityId: 'skip_diary_uneventful',
+        selectedDestinationId: currentDestination,
+        outcomeEventId: newEvents[newEvents.length - 1]?.id ?? makeId('evt'),
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  if (
+    skipDiaryReason === null &&
+    (meaningfulEvents.length > 0 || input.forceDiary) &&
+    (newEvents.length > 0 || notableRecent.length > 0)
+  ) {
     const sourceEvents = meaningfulEvents.length > 0 ? meaningfulEvents : newEvents;
     const composed = await composeDiaryWithConnector({
       companion: input.profile,

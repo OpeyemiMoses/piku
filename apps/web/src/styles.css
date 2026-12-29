@@ -46,7 +46,7 @@ select {
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 240;
+  z-index: 350;
   background: #14131a;
   color: #ffffff;
   padding: 10px 18px;
@@ -315,9 +315,10 @@ select {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 220;
-  background: rgba(17, 17, 22, 0.38);
-  backdrop-filter: blur(10px);
+  z-index: 260;
+  background: rgba(14, 15, 22, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -328,7 +329,7 @@ select {
 .stage-card.fullscreen .modal-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 220;
+  z-index: 260;
   padding: 14px;
 }
 
@@ -539,11 +540,24 @@ select {
 }
 
 .app-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 18px;
+  padding: 12px 0 12px;
+  margin: -16px 0 12px;
+  background: linear-gradient(
+    to bottom,
+    var(--bg) 0%,
+    rgba(251, 251, 251, 0.96) 72%,
+    rgba(251, 251, 251, 0.78) 88%,
+    rgba(251, 251, 251, 0) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .topbar-title-sub {
@@ -603,6 +617,146 @@ select {
   .sanctuary-grid {
     grid-template-columns: minmax(380px, 1.05fr) minmax(380px, 1fr);
     gap: 28px;
+  }
+  .sanctuary-grid.diary-only-page {
+    grid-template-columns: 1fr;
+    max-width: 1040px;
+    margin: 0 auto;
+  }
+}
+
+.sanctuary-grid.diary-only-page {
+  grid-template-columns: 1fr;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.diary-page-stage {
+  padding: 20px 24px 26px;
+}
+
+/* ==================== STICKY 3D STAGE & PROGRESSIVE TOP BLUR + OPACITY FADE ==================== */
+.stage-sticky-col {
+  position: sticky;
+  top: 76px;
+  align-self: start;
+  z-index: 35;
+}
+
+.stage-sticky-col.is-fullscreen {
+  position: static !important;
+  z-index: auto !important;
+}
+
+/* Lift sticky stage above topbar (60) & bottom nav (40) whenever ANY modal is open inside it so nav/topbar NEVER bleed over modals! */
+.stage-sticky-col.has-modal,
+.stage-sticky-col:has(.modal-backdrop),
+.stage-sticky-col:has(.minigame-backdrop) {
+  z-index: 300 !important;
+}
+
+.stage-sticky-col.has-modal .stage-sticky-shield,
+.stage-sticky-col.has-modal .stage-scroll-fade-veil,
+.stage-sticky-col:has(.modal-backdrop) .stage-sticky-shield,
+.stage-sticky-col:has(.modal-backdrop) .stage-scroll-fade-veil,
+.stage-sticky-col:has(.minigame-backdrop) .stage-sticky-shield,
+.stage-sticky-col:has(.minigame-backdrop) .stage-scroll-fade-veil {
+  display: none !important;
+}
+
+.stage-sticky-shield,
+.stage-scroll-fade-veil {
+  display: none;
+  pointer-events: none;
+}
+
+.stage-sticky-col.is-fullscreen .stage-sticky-shield,
+.stage-sticky-col.is-fullscreen .stage-scroll-fade-veil {
+  display: none !important;
+}
+
+.desktop-scroll-fade-veil {
+  display: none;
+  pointer-events: none;
+}
+
+@media (min-width: 900px) {
+  .panel-stack {
+    position: relative;
+  }
+  .desktop-scroll-fade-veil {
+    display: block;
+    position: sticky;
+    top: 66px;
+    height: 52px;
+    margin-bottom: -52px;
+    margin-left: -10px;
+    margin-right: -10px;
+    z-index: 30;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      rgba(251, 251, 251, 0.86) 28%,
+      rgba(251, 251, 251, 0.42) 62%,
+      rgba(251, 251, 251, 0) 100%
+    );
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.85) 36%, rgba(0, 0, 0, 0.32) 72%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.85) 36%, rgba(0, 0, 0, 0.32) 72%, transparent 100%);
+  }
+}
+
+@media (max-width: 899px) {
+  .stage-sticky-col {
+    position: sticky;
+    top: 60px;
+    z-index: 40;
+  }
+  .stage-sticky-col .stage-card:not(.fullscreen) {
+    position: relative;
+    z-index: 2;
+  }
+  .stage-sticky-shield {
+    display: block;
+    position: absolute;
+    top: -18px;
+    left: -18px;
+    right: -18px;
+    bottom: 6px;
+    background: var(--bg);
+    z-index: 0;
+  }
+  .stage-card:not(.fullscreen) .three-stage-wrap {
+    height: clamp(248px, 37vh, 315px) !important;
+  }
+  /* Progressive frosted blur + gradual opacity fade below sticky pet stage so lower elements dissolve smoothly underneath! */
+  .stage-scroll-fade-veil {
+    display: block;
+    position: absolute;
+    left: -18px;
+    right: -18px;
+    top: calc(100% - 16px);
+    height: 88px;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      rgba(251, 251, 251, 0.95) 18%,
+      rgba(251, 251, 251, 0.72) 45%,
+      rgba(251, 251, 251, 0.34) 72%,
+      rgba(251, 251, 251, 0) 100%
+    );
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.92) 30%, rgba(0, 0, 0, 0.48) 65%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.92) 30%, rgba(0, 0, 0, 0.48) 65%, transparent 100%);
+  }
+  .panel-stack {
+    position: relative;
+    padding-top: 8px;
   }
 }
 
@@ -1092,15 +1246,22 @@ select {
 
 /* ==================== INTERACTIVE WORLD MINI-GAMES & MARKET STALL OVERLAY ==================== */
 .minigame-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 25;
+  z-index: 260;
   background: rgba(14, 15, 30, 0.56);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 14px;
+}
+
+.stage-card.fullscreen .minigame-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 260;
 }
 
 .minigame-sheet {
@@ -3118,19 +3279,21 @@ select {
 
 /* ==================== FANTASY LEATHER DIARY BOOK & REAL LINED DIARY PAPER ==================== */
 .fantasy-diary-modal {
-  width: min(760px, 95%) !important;
-  max-height: 90% !important;
+  width: min(920px, 96%) !important;
+  max-height: 92% !important;
 }
 
 .fantasy-diary-shell {
   width: 100%;
-  perspective: 1400px;
+  max-width: 960px;
+  margin: 0 auto;
+  perspective: 1600px;
 }
 
 .fantasy-book-closed {
   position: relative;
-  width: min(320px, 92%);
-  margin: 8px auto;
+  width: min(340px, 86%);
+  margin: 14px auto;
   display: flex;
   cursor: pointer;
   border-radius: 10px 20px 20px 10px;
@@ -3296,12 +3459,102 @@ select {
 .fantasy-leather-spread {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 10px 1fr;
+  grid-template-columns: 1fr 12px 1fr;
+  width: 100%;
   background: linear-gradient(135deg, #1a4d38 0%, #103526 100%);
-  padding: 10px;
+  padding: 12px;
   border-radius: 18px;
   border: 2px solid #c9a148;
   box-shadow: 0 18px 36px rgba(16, 36, 26, 0.26);
+  perspective: 1800px;
+  transform-style: preserve-3d;
+}
+
+/* TRUE 3D DOUBLE-SIDED TURNING PARCHMENT LEAF (Sweeps full 0deg -> -180deg / +180deg!) */
+.diary-turning-leaf {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: calc(50% - 18px);
+  z-index: 12;
+  transform-style: preserve-3d;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.diary-turning-leaf.turn-next {
+  left: calc(50% + 6px);
+  transform-origin: left center;
+  animation: diaryLeafTurnNext 0.56s cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
+}
+
+.diary-turning-leaf.turn-prev {
+  left: 12px;
+  transform-origin: right center;
+  animation: diaryLeafTurnPrev 0.56s cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
+}
+
+.diary-leaf-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  padding: 20px 22px 34px 30px;
+  background-color: #fbf5e6;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 23px,
+      rgba(155, 178, 205, 0.32) 23px,
+      rgba(155, 178, 205, 0.32) 24px
+    );
+  color: #2f251d;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 12px 30px rgba(32, 22, 12, 0.26);
+  animation: diaryLeafMotionBlur 0.56s ease-in-out forwards;
+  will-change: filter, opacity;
+}
+
+.diary-leaf-face.back {
+  transform: rotateY(180deg);
+}
+
+@keyframes diaryLeafTurnNext {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(-180deg); }
+}
+
+@keyframes diaryLeafTurnPrev {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(180deg); }
+}
+
+/* Smooth motion blur on the turning page faces (preserves 3D backface-visibility without Chromium flattening!) */
+@keyframes diaryLeafMotionBlur {
+  0% {
+    filter: blur(0px) brightness(1);
+    opacity: 1;
+  }
+  20% {
+    filter: blur(3px) brightness(0.95);
+    opacity: 0.96;
+  }
+  50% {
+    filter: blur(6px) brightness(0.88);
+    opacity: 0.9;
+  }
+  80% {
+    filter: blur(2.6px) brightness(0.96);
+    opacity: 0.97;
+  }
+  100% {
+    filter: blur(0px) brightness(1);
+    opacity: 1;
+  }
 }
 
 .fantasy-ribbon-bookmark {
@@ -3320,11 +3573,11 @@ select {
   background: linear-gradient(90deg, rgba(84, 62, 38, 0.24) 0%, rgba(45, 32, 18, 0.36) 50%, rgba(84, 62, 38, 0.22) 100%);
 }
 
-/* Authentic cream lined diary notebook paper! */
+/* Authentic cream lined diary notebook paper - true wide open book proportion! */
 .diary-paper-page {
   position: relative;
-  min-height: 320px;
-  padding: 18px 18px 34px 26px;
+  height: clamp(390px, 56vh, 480px);
+  padding: 20px 22px 34px 30px;
   background-color: #fbf5e6;
   background-image:
     repeating-linear-gradient(
@@ -3398,8 +3651,10 @@ select {
   padding: 8px 8px 10px;
   border-radius: 6px;
   box-shadow: 0 8px 18px rgba(48, 35, 22, 0.18);
-  transform: rotate(-1.5deg);
-  margin: 6px 2px 10px;
+  transform: rotate(-1.2deg);
+  width: 92%;
+  max-width: 310px;
+  margin: auto;
 }
 
 .diary-tape {
@@ -3416,6 +3671,7 @@ select {
 .diary-polaroid-img {
   width: 100%;
   aspect-ratio: 4 / 3;
+  max-height: 205px;
   object-fit: cover;
   border-radius: 3px;
   display: block;
@@ -3474,11 +3730,13 @@ select {
 
 .diary-entry-body {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 24px;
   color: #32261c;
   white-space: pre-wrap;
   flex: 1;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .diary-signature {
@@ -3487,15 +3745,15 @@ select {
   font-size: 12.5px;
   font-weight: 700;
   color: #6f4d32;
-  margin-top: 12px;
+  margin-top: 8px;
   text-align: right;
 }
 
 .diary-page-footer {
   position: absolute;
   bottom: 8px;
-  left: 26px;
-  right: 14px;
+  left: 30px;
+  right: 16px;
   display: flex;
   justify-content: space-between;
   font-size: 10px;
@@ -3503,19 +3761,103 @@ select {
   color: #937d66;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 680px) {
+  .diary-page-stage {
+    padding: 10px 8px 14px;
+  }
   .fantasy-leather-spread {
-    grid-template-columns: 1fr;
-    gap: 8px;
+    grid-template-columns: 1fr 6px 1fr;
+    padding: 6px;
+    border-radius: 14px;
   }
-  .diary-center-crease,
   .fantasy-ribbon-bookmark {
-    display: none;
+    left: calc(50% + 2px);
+    width: 9px;
+    height: 22px;
   }
-  .diary-paper-page.left-page,
-  .diary-paper-page.right-page {
-    border-radius: 10px;
-    min-height: 220px;
+  .diary-turning-leaf {
+    top: 6px;
+    bottom: 6px;
+    width: calc(50% - 9px);
+  }
+  .diary-turning-leaf.turn-next {
+    left: calc(50% + 3px);
+  }
+  .diary-turning-leaf.turn-prev {
+    left: 6px;
+  }
+  .diary-paper-page,
+  .diary-leaf-face {
+    height: clamp(275px, 46vh, 355px);
+    min-height: 0;
+    padding: 10px 9px 24px 14px;
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 17px,
+        rgba(155, 178, 205, 0.32) 17px,
+        rgba(155, 178, 205, 0.32) 18px
+      );
+  }
+  .diary-margin-line {
+    left: 9px;
+  }
+  .diary-date-stamp {
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+  .diary-wax-seal {
+    width: 17px;
+    height: 17px;
+    font-size: 9px;
+  }
+  .diary-polaroid-pin {
+    padding: 4px 4px 6px;
+    margin: auto;
+    max-width: 155px;
+  }
+  .diary-tape {
+    width: 22px;
+    height: 8px;
+    top: -5px;
+  }
+  .diary-polaroid-img {
+    max-height: 98px;
+  }
+  .diary-polaroid-caption,
+  .diary-polaroid-note {
+    font-size: 8.5px;
+  }
+  .diary-entry-kicker {
+    font-size: 9.5px;
+    margin-bottom: 2px;
+  }
+  .diary-entry-title {
+    font-size: 12px;
+    margin-bottom: 5px;
+  }
+  .diary-entry-body {
+    font-size: 10.5px;
+    line-height: 18px;
+  }
+  .diary-signature {
+    font-size: 9.5px;
+    margin-top: 6px;
+  }
+  .diary-page-footer {
+    left: 14px;
+    right: 8px;
+    bottom: 5px;
+    font-size: 8.5px;
+  }
+  .diary-empty-sketch img {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .diary-sketch-note {
+    font-size: 9.5px;
+    line-height: 1.35;
   }
 }
 
@@ -3554,11 +3896,16 @@ select {
 }
 
 .collection-card.locked {
-  cursor: not-allowed;
+  cursor: pointer;
   background: #f1f2f4;
-  border-color: rgba(17, 17, 24, 0.05);
+  border-color: rgba(17, 17, 24, 0.08);
   filter: grayscale(1);
-  opacity: 0.56;
+  opacity: 0.64;
+}
+
+.collection-card.locked:hover {
+  transform: translateY(-2px);
+  opacity: 0.82;
 }
 
 .collection-card-top {

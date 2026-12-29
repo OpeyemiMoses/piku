@@ -81,14 +81,16 @@ export async function runAutonomousCycleIfEligible(
     const minsSinceDiary = lastDiaryMs > 0 ? (nowMs - lastDiaryMs) / 60_000 : 999;
     const eligibleForDiary = minsSinceDiary >= DEFAULT_DIARY_COOLDOWN_MINUTES;
 
-    // Simulate a realistic autonomous slice (e.g. 30–60 in-world minutes of doing their own thing)
+    // Simulate a realistic autonomous slice (30-45 in-world minutes).
+    // Do NOT force diary writing: the companion decides for themselves if it was worth documenting
+    // or if they are feeling moody and want comfort instead!
     const simMinutes = options.reason === 'offline_scheduler' ? 45 : 30;
     const bucket = Math.floor(nowMs / (Math.max(1, minIdleMin) * 60_000));
     const idempotencyKey = `auto:${companionId}:${options.reason}:${bucket}`;
 
     const result = await enqueueAndRunSimulation(db, companionId, {
       simulatedElapsedMinutes: simMinutes,
-      forceDiary: eligibleForDiary,
+      forceDiary: false,
       idempotencyKey,
       authSecret: config.authSecret,
       apiBaseUrl: config.apiBaseUrl,

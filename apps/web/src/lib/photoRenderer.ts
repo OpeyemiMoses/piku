@@ -227,10 +227,27 @@ export function drawPhotoIntoWallFrameCanvas(
   const srcUrl = getStorybookPhotoUrl(photo, companionName, companionSpeciesSlug);
   const img = new Image();
   img.onload = () => {
-    // Cream Polaroid mat around the inner photograph
+    // Cream Polaroid mat around the inner photograph (aspect-preserving center cover crop)
     ctx.fillStyle = '#FFFDF7';
     ctx.fillRect(0, 0, 512, 384);
-    ctx.drawImage(img, 18, 16, 476, 310);
+    const dstX = 18;
+    const dstY = 16;
+    const dstW = 476;
+    const dstH = 310;
+    const srcRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+    const dstRatio = dstW / dstH;
+    let sx = 0;
+    let sy = 0;
+    let sw = img.naturalWidth;
+    let sh = img.naturalHeight;
+    if (srcRatio > dstRatio) {
+      sw = img.naturalHeight * dstRatio;
+      sx = (img.naturalWidth - sw) * 0.5;
+    } else {
+      sh = img.naturalWidth / dstRatio;
+      sy = (img.naturalHeight - sh) * 0.42;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, dstX, dstY, dstW, dstH);
     ctx.fillStyle = '#3B2F23';
     ctx.font = 'bold 17px Georgia, serif';
     ctx.textAlign = 'center';
