@@ -2283,8 +2283,8 @@ select {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 14%;
-  transform: scale(1.24);
+  object-position: center 18%;
+  transform: scale(1.22);
   display: block;
 }
 
@@ -3863,6 +3863,67 @@ select {
   box-shadow: 0 2px 6px rgba(120, 22, 34, 0.32);
 }
 
+.diary-polaroid-stack {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.diary-polaroid-stack.multi .diary-polaroid-pin {
+  max-width: 265px;
+  padding: 6px 6px 7px;
+}
+
+.diary-polaroid-stack.multi .diary-polaroid-img {
+  max-height: 125px;
+}
+
+.diary-polaroid-pin.is-mini {
+  transform: rotate(1.6deg);
+}
+
+.diary-polaroid-frame {
+  position: relative;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #f5ecdc;
+}
+
+.diary-polaroid-frame.discovery-bg,
+.diary-read-all-photo.discovery-bg {
+  background: radial-gradient(circle at 50% 42%, #fffdf6 0%, #f7ebd2 62%, #e8d5b0 100%);
+}
+
+.diary-polaroid-img.discovery-img,
+.diary-read-all-photo img.discovery-img {
+  object-fit: contain;
+  padding: 12px;
+  filter: drop-shadow(0 6px 10px rgba(48, 35, 20, 0.22));
+}
+
+.diary-photo-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: rgba(255, 250, 236, 0.92);
+  color: #6b4815;
+  box-shadow: 0 2px 6px rgba(40, 26, 10, 0.16);
+}
+
+.diary-photo-badge.cam {
+  background: rgba(20, 20, 26, 0.8);
+  color: #ffffff;
+}
+
 .diary-polaroid-pin {
   position: relative;
   background: #ffffff;
@@ -4029,6 +4090,9 @@ select {
     width: 17px;
     height: 17px;
     font-size: 9px;
+  }
+  .diary-polaroid-stack.multi .diary-polaroid-img {
+    max-height: 76px;
   }
   .diary-polaroid-pin {
     padding: 4px 4px 6px;

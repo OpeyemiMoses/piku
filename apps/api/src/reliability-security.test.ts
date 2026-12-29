@@ -434,5 +434,30 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(exp.json.companion.habits.length).toBeGreaterThanOrEqual(1);
     expect(Array.isArray(exp.json.companion?.events)).toBe(true);
     expect(Array.isArray(exp.json.companion?.inventory)).toBe(true);
+
+    // Diary pins BOTH real taken photos AND discovered items cleanly
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: owner.token,
+      body: { itemId: 'compass', itemName: 'Brass Explorer Compass', destinationId: 'forest' },
+    });
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const snapRes = await req('/api/photos', {
+      method: 'POST',
+      token: owner.token,
+      body: { source: 'player_photobooth', destinationId: 'forest', caption: 'Mosslight Snapshot!', imageDataUrl: tinyPng },
+    });
+    expect(snapRes.status).toBe(201);
+
+    await req('/api/ops/simulate', {
+      method: 'POST',
+      token: owner.token,
+      body: { simulatedElapsedMinutes: 60, forceDiary: true, idempotencyKey: 'diary_pin_photos_test' },
+    });
+    const pinnedDiary = await req('/api/diary', { token: owner.token });
+    const latestEntry = pinnedDiary.json.entries[0];
+    expect(Array.isArray(latestEntry.photos)).toBe(true);
+    expect(latestEntry.photos.some((p: { image_data_url?: string }) => p.image_data_url === tinyPng)).toBe(true);
+    expect(latestEntry.photos.some((p: { source?: string; image_data_url?: string }) => p.source === 'discovery' && p.image_data_url?.startsWith('/item-icons/'))).toBe(true);
   });
 });

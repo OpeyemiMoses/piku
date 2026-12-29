@@ -1,6 +1,7 @@
 import {
   ConversationRequestSchema,
   DESTINATIONS,
+  ITEM_CATALOGUE,
   type ConversationMessage,
   type DestinationId,
   type DiaryEntry,
@@ -10,6 +11,7 @@ import { retrieveRelevantMemories } from '@piku/engine';
 import { converseWithConnector, loadConnectorConfigFromEnv } from '@piku/sprite-runtime';
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
+import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
@@ -18,7 +20,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
   app.get('/api/diary', requireAuth, async (c) => {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
-    const [res, picRes] = await Promise.all([
+    const [res, picRes, discEvRes] = await Promise.all([
       db.query<Record<string, unknown>>(
         'SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC, id DESC',
         [compId],
@@ -27,15 +29,83 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC',
         [compId],
       ),
+      db.query<Record<string, unknown>>(
+        `SELECT id, type, destination_id, facts_json, occurred_at
+         FROM companion_events
+         WHERE companion_id = $1 AND type IN ('ITEM_DISCOVERED', 'WORLD_ITEM_COLLECTED')
+         ORDER BY occurred_at DESC
+         LIMIT 200`,
+        [compId],
+      ),
     ]);
-    const photoByDiary = new Map<string, Record<string, unknown>>();
+
+    const photoPriority = (p: Record<string, unknown>): number => {
+      const img = typeof p.image_data_url === 'string' ? p.image_data_url : '';
+      if (img.startsWith('data:image/')) return 0; // Real taken camera / photo booth picture first
+      if (String(p.source) === 'discovery') return 1; // Real 3D discovered item photo second
+      if (String(p.source) === 'autonomous_friend') return 2;
+      return 3;
+    };
+
+    const photosByDiary = new Map<string, Array<Record<string, unknown>>>();
     for (const p of picRes.rows) {
-      if (p.diary_entry_id) photoByDiary.set(String(p.diary_entry_id), p);
+      if (!p.diary_entry_id) continue;
+      const key = String(p.diary_entry_id);
+      const list = photosByDiary.get(key) ?? [];
+      list.push(p);
+      photosByDiary.set(key, list);
     }
-    const entries = res.rows.map((row) => ({
-      ...row,
-      photo: photoByDiary.get(String(row.id)) ?? null,
-    }));
+
+    const discEvById = new Map<string, Record<string, unknown>>();
+    for (const ev of discEvRes.rows) {
+      discEvById.set(String(ev.id), ev);
+    }
+
+    const entries = res.rows.map((row) => {
+      const diaryId = String(row.id);
+      const attached = [...(photosByDiary.get(diaryId) ?? [])];
+      const hasDiscoveryAlready = attached.some((p) => String(p.source) === 'discovery');
+
+      // Backfill discovery polaroids on the fly for any diary entry referencing discovered items
+      if (!hasDiscoveryAlready && Array.isArray(row.source_event_ids)) {
+        for (const evId of row.source_event_ids as string[]) {
+          const ev = discEvById.get(String(evId));
+          if (!ev) continue;
+          const facts = (ev.facts_json ?? {}) as Record<string, unknown>;
+          const itemDefId = typeof facts.itemDefinitionId === 'string' ? facts.itemDefinitionId : '';
+          if (!itemDefId) continue;
+          const itemName =
+            typeof facts.itemName === 'string'
+              ? facts.itemName
+              : (ITEM_CATALOGUE[itemDefId]?.name ?? itemDefId.replace(/^(world_|item_)/, '').replace(/_/g, ' '));
+          const destId = String(ev.destination_id ?? 'park');
+          const destTitle = DESTINATIONS[destId as DestinationId]?.name ?? destId;
+          attached.push({
+            id: `disc_${diaryId}_${evId}`,
+            companion_id: compId,
+            source: 'discovery',
+            destination_id: destId,
+            caption: `Discovered ${itemName} at ${destTitle}!`,
+            friend_name: null,
+            friend_species: null,
+            image_data_url: resolveDiscoveryPhotoUrl(itemDefId),
+            diary_entry_id: diaryId,
+            hung_on_wall: false,
+            created_at: ev.occurred_at ?? row.created_at,
+          });
+          break;
+        }
+      }
+
+      attached.sort((a, b) => photoPriority(a) - photoPriority(b));
+      // Keep at most 2 cleanest pins per page (e.g., real photo + discovery, or discovery + friend)
+      const trimmed = attached.slice(0, 2);
+      return {
+        ...row,
+        photo: trimmed[0] ?? null,
+        photos: trimmed,
+      };
+    });
     const unreadCount = res.rows.filter((row) => !row.read_at).length;
     return c.json({ entries, unreadCount });
   });
@@ -241,10 +311,30 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         ? body.imageDataUrl.slice(0, 2_500_000)
         : null;
 
+    // If this is a real taken picture and there is a recent diary entry from the last 12h without a real camera photo,
+    // pin it right into that diary entry automatically (otherwise leave NULL so the next diary entry pins it!).
+    let targetDiaryId: string | null = null;
+    if (imgUrl) {
+      const recentDiaryRes = await db.query<{ id: string }>(
+        `SELECT d.id
+         FROM diary_entries d
+         WHERE d.companion_id = $1
+           AND d.created_at > NOW() - INTERVAL '12 hours'
+           AND NOT EXISTS (
+             SELECT 1 FROM companion_photos p
+             WHERE p.diary_entry_id = d.id AND p.image_data_url LIKE 'data:image/%'
+           )
+         ORDER BY d.created_at DESC
+         LIMIT 1`,
+        [compId],
+      );
+      targetDiaryId = recentDiaryRes.rows[0]?.id ?? null;
+    }
+
     await db.query(
       `INSERT INTO companion_photos
         (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, NOW())`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
       [
         id,
         compId,
@@ -254,6 +344,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         body.friendName ?? null,
         body.friendSpecies ?? null,
         imgUrl,
+        targetDiaryId,
         body.hungOnWall !== false,
       ],
     );

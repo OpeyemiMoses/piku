@@ -178,6 +178,8 @@ interface PlayOpts {
   gainJitter?: number;
   minGapMs?: number;
   delaySec?: number;
+  lowpassFreq?: number;
+  fadeInSec?: number;
   key?: string;
 }
 
@@ -219,11 +221,30 @@ function playSamplePool(urls: readonly string[], opts: PlayOpts = {}): void {
     const baseGain = opts.gain ?? 0.65;
     const gJitter = opts.gainJitter ?? 0.08;
     const finalGain = Math.max(0.01, baseGain * (1 + (Math.random() * 2 - 1) * gJitter));
-    gNode.gain.value = finalGain;
-
-    src.connect(gNode);
-    gNode.connect(sfxBus);
     const startAt = audioCtx.currentTime + (opts.delaySec ?? 0);
+
+    if (opts.fadeInSec && opts.fadeInSec > 0) {
+      gNode.gain.setValueAtTime(0.001, startAt);
+      gNode.gain.linearRampToValueAtTime(finalGain, startAt + opts.fadeInSec);
+      const dur = buf.duration / src.playbackRate.value;
+      const tailStart = Math.max(startAt + opts.fadeInSec, startAt + dur - 0.045);
+      gNode.gain.setValueAtTime(finalGain, tailStart);
+      gNode.gain.linearRampToValueAtTime(0.0005, startAt + dur);
+    } else {
+      gNode.gain.value = finalGain;
+    }
+
+    if (opts.lowpassFreq && opts.lowpassFreq > 0) {
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = opts.lowpassFreq;
+      lp.Q.value = 0.7;
+      src.connect(lp);
+      lp.connect(gNode);
+    } else {
+      src.connect(gNode);
+    }
+    gNode.connect(sfxBus);
     src.start(startAt);
   };
 
@@ -272,7 +293,6 @@ const POOLS = {
   eatCrunch: [
     '/audio/sfx/eat_crunch_01.m4a',
     '/audio/sfx/eat_crunch_02.m4a',
-    '/audio/sfx/eat_crunch_03.m4a',
   ],
   petWarm: ['/audio/sfx/pet_warm.m4a'],
   lullaby: ['/audio/sfx/lullaby_chime.m4a'],
@@ -557,9 +577,18 @@ export const pikuSfx = {
     playSamplePool(POOLS.cloth, { gain: 0.24, delaySec: 0.04, key: 'petCloth' });
   },
 
-  /** Real crisp bite & munch foley when eating meals/snacks */
+  /** Soft, gentle natural nibbling foley when eating meals/snacks */
   snack() {
-    playSamplePool(POOLS.eatCrunch, { gain: 0.78, rate: 1.04, rateJitter: 0.08, minGapMs: 260, key: 'snack' });
+    playSamplePool(POOLS.eatCrunch, {
+      gain: 0.16,
+      rate: 0.92,
+      rateJitter: 0.06,
+      gainJitter: 0.12,
+      lowpassFreq: 1750,
+      fadeInSec: 0.025,
+      minGapMs: 560,
+      key: 'snack',
+    });
   },
 
   /** Real hot coffee/tea pouring into ceramic mug at Whisker Cafe */

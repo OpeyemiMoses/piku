@@ -18,6 +18,32 @@ import { getCompanionSnapshot } from './companionService.js';
 import { createSharedEncounter, getVisibleCompanions } from './socialService.js';
 import { provisionCompanionSprite, wakeFlySpriteForJob } from '../spritesClient.js';
 
+const DISCOVERY_ICON_MAP: Record<string, string> = {
+  item_pressed_clover: '/item-icons/book.png',
+  item_striped_feather: '/item-icons/paintbrush.png',
+  item_cafe_coaster: '/item-icons/mug.png',
+  item_pinecone_charm: '/item-icons/lantern.png',
+  item_glow_pebble: '/item-icons/diamond.png',
+  item_spiral_shell: '/item-icons/seashell.png',
+  item_sea_glass: '/item-icons/potion.png',
+  item_brass_button: '/item-icons/gold_coin.png',
+  item_star_token: '/item-icons/mini_crown.png',
+  item_ribbon_spool: '/item-icons/gift_box.png',
+  item_explorer_hat: '/item-icons/compass.png',
+  item_trail_pack: '/item-icons/backpack.png',
+  item_berry_tart: '/item-icons/croissant.png',
+  item_warm_lamp: '/item-icons/moonstone_lamp.png',
+};
+
+export function resolveDiscoveryPhotoUrl(itemDefId: string): string {
+  if (DISCOVERY_ICON_MAP[itemDefId]) return DISCOVERY_ICON_MAP[itemDefId];
+  if (itemDefId.startsWith('world_')) {
+    const slug = itemDefId.slice('world_'.length).replace(/[^a-z0-9_]/gi, '');
+    if (slug) return `/item-icons/${slug}.png`;
+  }
+  return '/item-icons/diamond.png';
+}
+
 export async function enqueueAndRunSimulation(
   db: DbClient,
   companionId: string,
@@ -556,8 +582,73 @@ export async function commitSimulationJob(
         }
       }
 
-      // Autonomous Diary Photo: only pin an outing/friend memory card in the diary when they actually went out
-      // (and keep hung_on_wall = FALSE so the Home Sanctuary wall ONLY frames real camera/photo-booth photographs!).
+      // 7b. Pin any recent real taken camera/photo-booth pictures to this new diary entry!
+      const pinnedRealRes = await tx.query<{ id: string }>(
+        `UPDATE companion_photos
+         SET diary_entry_id = $1
+         WHERE id IN (
+           SELECT id FROM companion_photos
+           WHERE companion_id = $2
+             AND diary_entry_id IS NULL
+             AND image_data_url LIKE 'data:image/%'
+             AND created_at > NOW() - INTERVAL '12 hours'
+           ORDER BY created_at DESC
+           LIMIT 2
+         )
+         RETURNING id`,
+        [d.id, companionId],
+      );
+      const pinnedRealCount = pinnedRealRes.rows.length;
+
+      // 7c. Pin any discovered items from this cycle (or referenced world finds) as real 3D discovery polaroids!
+      const discoveredEntries: Array<{ itemDefId: string; itemName: string; destinationId: string }> = [];
+      const seenDiscIds = new Set<string>();
+      for (const ev of output.newEvents) {
+        if (ev.type !== 'ITEM_DISCOVERED' && ev.type !== 'WORLD_ITEM_COLLECTED') continue;
+        const facts = (ev.facts ?? {}) as Record<string, unknown>;
+        const itemDefId = typeof facts.itemDefinitionId === 'string' ? facts.itemDefinitionId : '';
+        if (!itemDefId || seenDiscIds.has(itemDefId)) continue;
+        seenDiscIds.add(itemDefId);
+        const itemName =
+          typeof facts.itemName === 'string'
+            ? facts.itemName
+            : (ITEM_CATALOGUE[itemDefId]?.name ?? itemDefId.replace(/^(world_|item_)/, '').replace(/_/g, ' '));
+        discoveredEntries.push({
+          itemDefId,
+          itemName,
+          destinationId: String(ev.destinationId ?? output.currentDestination ?? 'park'),
+        });
+      }
+      for (const itemDefId of output.discoveredItemIds) {
+        if (seenDiscIds.has(itemDefId)) continue;
+        seenDiscIds.add(itemDefId);
+        const itemName = ITEM_CATALOGUE[itemDefId]?.name ?? itemDefId.replace(/^(world_|item_)/, '').replace(/_/g, ' ');
+        discoveredEntries.push({
+          itemDefId,
+          itemName,
+          destinationId: String(output.currentDestination ?? 'park'),
+        });
+      }
+
+      for (const disc of discoveredEntries.slice(0, 2)) {
+        const destTitle = DESTINATIONS[disc.destinationId as DestinationId]?.name ?? disc.destinationId;
+        await tx.query(
+          `INSERT INTO companion_photos
+            (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
+           VALUES ($1, $2, 'discovery', $3, $4, NULL, NULL, $5, $6, FALSE, $7)`,
+          [
+            generateId('pic'),
+            companionId,
+            disc.destinationId,
+            `Discovered ${disc.itemName} at ${destTitle}!`,
+            resolveDiscoveryPhotoUrl(disc.itemDefId),
+            d.id,
+            d.createdAt,
+          ],
+        );
+      }
+
+      // 7d. Autonomous Diary Photo: pin a friend memory card if they met someone, or a solo outing card if no real/discovery photo was pinned
       const encEvent = output.newEvents.find(
         (ev) => ev.type === 'SOCIAL_ENCOUNTER' || (ev.facts && typeof ev.facts === 'object' && 'otherCompanionName' in ev.facts),
       );
@@ -571,7 +662,7 @@ export async function commitSimulationJob(
         encEvent && encEvent.facts && typeof encEvent.facts === 'object' && typeof (encEvent.facts as Record<string, unknown>).otherSpeciesSlug === 'string'
           ? String((encEvent.facts as Record<string, unknown>).otherSpeciesSlug)
           : null;
-      if (friendName || photoDest !== 'home') {
+      if (friendName || (photoDest !== 'home' && pinnedRealCount === 0 && discoveredEntries.length === 0)) {
         const destTitle = DESTINATIONS[photoDest as DestinationId]?.name ?? photoDest;
         const photoCaption = friendName
           ? `Snapped a memory with ${friendName} at ${destTitle}!`

@@ -3,7 +3,7 @@ import { DEST_THEME } from './models.ts';
 export interface CompanionPhotoRecord {
   id: string;
   companion_id?: string;
-  source: 'player_camera' | 'player_photobooth' | 'autonomous_solo' | 'autonomous_friend' | string;
+  source: 'player_camera' | 'player_photobooth' | 'discovery' | 'autonomous_solo' | 'autonomous_friend' | string;
   destination_id: string;
   caption: string;
   friend_name?: string | null;
@@ -16,17 +16,17 @@ export interface CompanionPhotoRecord {
 
 const SPECIES_EMOJI: Record<string, string> = {
   easter_bunny: '🐰',
-  starlight_cat: '🐱',
-  alicorn_pony: '🦄',
-  cloud_pup: '🐶',
-  woodland_fawn: '🦌',
-  sea_otter: '🦦',
-  honey_panda: '🐼',
-  griffin_owl: '🦉',
-  diamond_fox: '🦊',
+  mythical_unicorn: '🦄',
   dragon_lava: '🐉',
-  frost_penguin: '🐧',
-  crystal_bear: '🐻',
+  diamond_fox: '🦊',
+  galaxy_cat: '🐱',
+  cloud_pup: '🐶',
+  elf_fawn: '🦌',
+  yeti_snow: '❄️',
+  moss_bear: '🐻',
+  ocean_otter: '🦦',
+  honey_panda: '🐼',
+  ancient_griffin: '🦉',
 };
 
 const BIOME_GRADIENTS: Record<string, [string, string, string]> = {
@@ -52,7 +52,10 @@ export function getStorybookPhotoUrl(
   companionName: string,
   companionSpeciesSlug: string,
 ): string {
-  if (photo.image_data_url && photo.image_data_url.startsWith('data:image/')) {
+  if (
+    photo.image_data_url &&
+    (photo.image_data_url.startsWith('data:image/') || photo.image_data_url.startsWith('/'))
+  ) {
     return photo.image_data_url;
   }
   const cacheKey = `${photo.id}|${companionName}|${companionSpeciesSlug}|${photo.friend_name ?? ''}`;

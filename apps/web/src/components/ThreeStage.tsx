@@ -3446,9 +3446,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         } else if (phase === 'eating_bowl') {
           switchClip('eat', 0.2);
           yawRef.current += shortestAngleDelta(yawRef.current, 0.56) * Math.min(1, dt * 6);
-          // Rhythmic real crisp munching bites while chewing!
+          // Gentle, natural nibbling cadence while eating
           stepVfxTimerRef.current += dt;
-          if (stepVfxTimerRef.current >= 0.88) {
+          if (stepVfxTimerRef.current >= 1.45) {
             stepVfxTimerRef.current = 0;
             pikuSfx.snack();
           }

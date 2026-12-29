@@ -13,6 +13,7 @@ export interface DiaryEntryRecord {
   created_at: string;
   read_at?: string | null;
   photo?: CompanionPhotoRecord | null;
+  photos?: CompanionPhotoRecord[];
 }
 
 interface FantasyDiaryBookProps {
@@ -119,12 +120,46 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
       minute: '2-digit',
     });
 
+  const getEntryPhotos = (e: DiaryEntryRecord | null): CompanionPhotoRecord[] => {
+    if (!e) return [];
+    if (Array.isArray(e.photos) && e.photos.length > 0) return e.photos;
+    return e.photo ? [e.photo] : [];
+  };
+
+  const renderPolaroidCard = (photo: CompanionPhotoRecord, mini = false) => {
+    const photoUrl = getStorybookPhotoUrl(photo, companionName, speciesSlug);
+    const pinnedDest = DEST_THEME[photo.destination_id] ?? DEST_THEME.park;
+    const isDiscovery = photo.source === 'discovery';
+    const isRealSnapshot = Boolean(photo.image_data_url?.startsWith('data:image/'));
+    return (
+      <div
+        key={photo.id}
+        className={`diary-polaroid-pin ${isDiscovery ? 'is-discovery' : ''} ${mini ? 'is-mini' : ''}`}
+      >
+        <span className="diary-tape tl" />
+        <span className="diary-tape tr" />
+        <div className={`diary-polaroid-frame ${isDiscovery ? 'discovery-bg' : ''}`}>
+          <img
+            src={photoUrl}
+            alt={photo.caption}
+            className={`diary-polaroid-img ${isDiscovery ? 'discovery-img' : ''}`}
+          />
+          {isDiscovery && <span className="diary-photo-badge">✦ Discovered</span>}
+          {isRealSnapshot && <span className="diary-photo-badge cam">📸 Snapshot</span>}
+        </div>
+        <div className="diary-polaroid-caption">
+          {photo.friend_name ? `🐾 With ${photo.friend_name} · ` : ''}
+          {pinnedDest ? `${pinnedDest.emoji} ${pinnedDest.label}` : ''}
+        </div>
+        <div className="diary-polaroid-note">“{photo.caption}”</div>
+      </div>
+    );
+  };
+
   const renderLeftContent = (idx: number) => {
     const e = sortedEntries[idx] ?? null;
     const formattedDate = e ? formatEntryDate(e.created_at) : '';
-    const pinnedPhoto = e?.photo ?? null;
-    const pinnedPhotoUrl = pinnedPhoto ? getStorybookPhotoUrl(pinnedPhoto, companionName, speciesSlug) : null;
-    const pinnedDest = pinnedPhoto ? (DEST_THEME[pinnedPhoto.destination_id] ?? DEST_THEME.park) : null;
+    const entryPhotos = getEntryPhotos(e);
 
     return (
       <>
@@ -134,16 +169,9 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
           <span className="diary-wax-seal" title="Verified Pet-Written Page">✦</span>
         </div>
 
-        {pinnedPhoto && pinnedPhotoUrl ? (
-          <div className="diary-polaroid-pin">
-            <span className="diary-tape tl" />
-            <span className="diary-tape tr" />
-            <img src={pinnedPhotoUrl} alt={pinnedPhoto.caption} className="diary-polaroid-img" />
-            <div className="diary-polaroid-caption">
-              {pinnedPhoto.friend_name ? `🐾 With ${pinnedPhoto.friend_name} · ` : ''}
-              {pinnedDest ? `${pinnedDest.emoji} ${pinnedDest.label}` : ''}
-            </div>
-            <div className="diary-polaroid-note">“{pinnedPhoto.caption}”</div>
+        {entryPhotos.length > 0 ? (
+          <div className={`diary-polaroid-stack ${entryPhotos.length > 1 ? 'multi' : ''}`}>
+            {entryPhotos.slice(0, 2).map((p, pIdx) => renderPolaroidCard(p, entryPhotos.length > 1 && pIdx > 0))}
           </div>
         ) : (
           <div className="diary-empty-sketch">
@@ -151,7 +179,7 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
             <div className="diary-sketch-note">
               {e
                 ? `${companionName} penned this memory while resting quietly.`
-                : `${companionName} writes here on their own when an outing feels memorable, and pins photos when out exploring or meeting friends!`}
+                : `${companionName} writes here on their own when an outing feels memorable, and pins photos and discoveries from their adventures!`}
             </div>
           </div>
         )}
@@ -341,13 +369,7 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
           {readAllView ? (
             <div className="diary-read-all-board">
               {sortedEntries.map((entry, idx) => {
-                const pinnedPhoto = entry.photo ?? null;
-                const pinnedPhotoUrl = pinnedPhoto
-                  ? getStorybookPhotoUrl(pinnedPhoto, companionName, speciesSlug)
-                  : null;
-                const pinnedDest = pinnedPhoto
-                  ? (DEST_THEME[pinnedPhoto.destination_id] ?? DEST_THEME.park)
-                  : null;
+                const entryPhotos = getEntryPhotos(entry);
                 const isUnread = !entry.read_at;
                 return (
                   <article key={entry.id} className="diary-read-all-card">
@@ -372,13 +394,24 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
                     </div>
 
                     <div className="diary-read-all-grid">
-                      {pinnedPhoto && pinnedPhotoUrl && (
-                        <div className="diary-read-all-photo">
-                          <img src={pinnedPhotoUrl} alt={pinnedPhoto.caption} />
-                          <div className="diary-read-all-photo-cap">
-                            {pinnedPhoto.friend_name ? `🐾 With ${pinnedPhoto.friend_name} · ` : ''}
-                            {pinnedDest ? `${pinnedDest.emoji} ${pinnedDest.label}` : ''}
-                          </div>
+                      {entryPhotos.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {entryPhotos.slice(0, 2).map((p) => {
+                            const pUrl = getStorybookPhotoUrl(p, companionName, speciesSlug);
+                            const pDest = DEST_THEME[p.destination_id] ?? DEST_THEME.park;
+                            const isDisc = p.source === 'discovery';
+                            return (
+                              <div key={p.id} className={`diary-read-all-photo ${isDisc ? 'discovery-bg' : ''}`}>
+                                <img src={pUrl} alt={p.caption} className={isDisc ? 'discovery-img' : ''} />
+                                <div className="diary-read-all-photo-cap">
+                                  {isDisc ? '✦ ' : ''}
+                                  {p.friend_name ? `🐾 With ${p.friend_name} · ` : ''}
+                                  {pDest ? `${pDest.emoji} ${pDest.label}` : ''}
+                                  {isDisc ? ` · ${p.caption}` : ''}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                       <div className="diary-read-all-text">
