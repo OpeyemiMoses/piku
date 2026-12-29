@@ -732,7 +732,7 @@ interface LiveFountainFx {
 }
 
 interface ActiveWorldInteraction {
-  kind: 'sitting' | 'coffee_order' | 'coffee_walk_seat' | 'coffee_sipping' | 'inspecting';
+  kind: 'sitting' | 'lying_in_tent' | 'coffee_order' | 'coffee_walk_seat' | 'coffee_sipping' | 'inspecting';
   spec: WorldInteractableSpec;
   timer: number;
   seatPos?: THREE.Vector3;
@@ -1369,6 +1369,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }>
   >([]);
   const pendingSocialPropRef = useRef<(typeof socialPropsRuntimeRef.current)[number] | null>(null);
+  const deployedPropsRuntimeRef = useRef<
+    Array<{
+      toolId: string;
+      kind: 'tent' | 'blanket' | 'umbrella';
+      label: string;
+      emoji: string;
+      pos: THREE.Vector3;
+      yaw: number;
+      radius: number;
+    }>
+  >([]);
+  const pendingDeployedPropRef = useRef<(typeof deployedPropsRuntimeRef.current)[number] | null>(null);
   const weatherPointsRef = useRef<THREE.Points | null>(null);
   const weatherSeedsRef = useRef<Float32Array | null>(null);
   const weatherTexCacheRef = useRef<Record<string, THREE.CanvasTexture>>({});
@@ -1728,10 +1740,80 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     };
 
     const clearWorldInteraction = () => {
+      const prev = activeInteractionRef.current;
+      if (prev && prev.kind === 'lying_in_tent' && prev.seatPos) {
+        const exitYaw = prev.seatYaw ?? yawRef.current;
+        posRef.current.set(
+          prev.seatPos.x + Math.sin(exitYaw) * 1.45,
+          0,
+          prev.seatPos.z + Math.cos(exitYaw) * 1.45,
+        );
+        yawRef.current = exitYaw;
+      }
       activeInteractionRef.current = null;
       pendingLandmarkRef.current = null;
+      pendingDeployedPropRef.current = null;
       if (heldMugRef.current) heldMugRef.current.visible = false;
-    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+      if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+    };
+
+    const startDeployedPropInteraction = (dp: (typeof deployedPropsRuntimeRef.current)[number]) => {
+      pendingDeployedPropRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+
+      if (dp.kind === 'tent') {
+        activeInteractionRef.current = {
+          kind: 'lying_in_tent',
+          spec: {
+            id: `deployed_${dp.toolId}`,
+            kind: 'seat',
+            label: dp.label,
+            emoji: dp.emoji,
+            pos: [dp.pos.x, dp.pos.z],
+            radius: dp.radius,
+            text: 'Curled up nice and cozy inside the Storybook Camping Tent~',
+            seatY: 0.08,
+            seatYaw: dp.yaw,
+          },
+          timer: 0,
+          seatPos: dp.pos.clone(),
+          seatY: 0.08,
+          seatYaw: dp.yaw,
+        };
+        pikuSfx.lullaby();
+        spawnVfx('zzz', new THREE.Vector3(dp.pos.x, 1.05, dp.pos.z), 3);
+      } else {
+        const seatY = dp.kind === 'blanket' ? 0.06 : 0.08;
+        const offsetX = dp.kind === 'umbrella' ? Math.sin(dp.yaw) * 0.55 : 0;
+        const offsetZ = dp.kind === 'umbrella' ? Math.cos(dp.yaw) * 0.55 : 0;
+        const seatWorld = new THREE.Vector3(dp.pos.x + offsetX, 0, dp.pos.z + offsetZ);
+        activeInteractionRef.current = {
+          kind: 'sitting',
+          spec: {
+            id: `deployed_${dp.toolId}`,
+            kind: 'seat',
+            label: dp.label,
+            emoji: dp.emoji,
+            pos: [seatWorld.x, seatWorld.z],
+            radius: dp.radius,
+            text:
+              dp.kind === 'blanket'
+                ? 'Relaxing on the cozy Quilted Picnic Blanket!'
+                : 'Lounging in the cool shade under the Striped Beach Umbrella!',
+            seatY,
+            seatYaw: dp.yaw,
+          },
+          timer: 0,
+          seatPos: seatWorld,
+          seatY,
+          seatYaw: dp.yaw,
+        };
+        pikuSfx.cloth();
+        spawnVfx('heart', new THREE.Vector3(seatWorld.x, 0.95, seatWorld.z), 4);
+      }
+      onLandmarkRef.current?.(activeInteractionRef.current.spec);
     };
 
     const startLandmarkInteraction = (spec: WorldInteractableSpec) => {
@@ -1749,8 +1831,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           seatY: spec.seatY ?? 0.46,
           seatYaw: spec.seatYaw ?? yawRef.current,
         };
+        pikuSfx.cloth();
         if (heldMugRef.current) heldMugRef.current.visible = false;
-    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+        if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
         onLandmarkRef.current?.(spec);
       } else if (spec.kind === 'coffee_shop') {
         // Trigger Barista wave & greeting!
@@ -2416,6 +2499,31 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
 
+          // 0c. Tapped a Deployed Kit Prop (Camping Tent, Picnic Blanket, Beach Umbrella) -> walk right over & lie/sit!
+          if (!ridingVehicleRef.current && deployedKitGroupRef.current && deployedPropsRuntimeRef.current.length > 0) {
+            const depHits = raycaster.intersectObject(deployedKitGroupRef.current, true);
+            if (depHits.length > 0) {
+              let cur: THREE.Object3D | null = depHits[0].object;
+              while (cur && !cur.userData?.deployedToolId) cur = cur.parent;
+              const dp = deployedPropsRuntimeRef.current.find((d) => d.toolId === cur?.userData?.deployedToolId);
+              if (dp) {
+                clearWorldInteraction();
+                const dist = Math.hypot(posRef.current.x - dp.pos.x, posRef.current.z - dp.pos.z);
+                if (dist <= dp.radius + 0.6) {
+                  startDeployedPropInteraction(dp);
+                } else {
+                  pendingDeployedPropRef.current = dp;
+                  exploreTargetRef.current = dp.pos.clone();
+                  if (waypointRingRef.current) {
+                    waypointRingRef.current.position.set(dp.pos.x, 0.04, dp.pos.z);
+                    waypointRingRef.current.visible = true;
+                  }
+                }
+                return;
+              }
+            }
+          }
+
           // 4. Tapped self -> cycle location-aware companion reactions!
           const selfHits = raycaster.intersectObject(holder, true);
           if (selfHits.length > 0) {
@@ -2436,19 +2544,28 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               clearWorldInteraction();
               const lm = WORLD_LANDMARKS[destRef.current];
               let tappedSpec: WorldInteractableSpec | null = null;
-              let bestD = 2.65;
+              let bestD = 3.25;
+              let bestMeD = Infinity;
               if (lm && envHits.length > 0 && !(envHits[0].object.name || '').toLowerCase().includes('ground')) {
                 for (const spec of lm.interactables) {
                   const d = Math.hypot(hitPt.x - spec.pos[0], hitPt.z - spec.pos[1]);
-                  if (d < bestD) {
-                    bestD = d;
-                    tappedSpec = spec;
+                  const maxSearch = spec.kind === 'seat' ? 3.25 : 2.65;
+                  if (d < maxSearch) {
+                    const meD = Math.hypot(posRef.current.x - spec.pos[0], posRef.current.z - spec.pos[1]);
+                    // When clicking a 2-sided picnic table, prefer the side closest to the companion!
+                    const score = d + (spec.kind === 'seat' ? meD * 0.14 : 0);
+                    const bestScore = bestD + (tappedSpec?.kind === 'seat' ? bestMeD * 0.14 : 0);
+                    if (!tappedSpec || score < bestScore) {
+                      bestD = d;
+                      bestMeD = meD;
+                      tappedSpec = spec;
+                    }
                   }
                 }
               }
               if (tappedSpec) {
                 const distMe = Math.hypot(posRef.current.x - tappedSpec.pos[0], posRef.current.z - tappedSpec.pos[1]);
-                if (distMe <= tappedSpec.radius) {
+                if (distMe <= Math.max(tappedSpec.radius, tappedSpec.kind === 'seat' ? 2.85 : tappedSpec.radius)) {
                   startLandmarkInteraction(tappedSpec);
                 } else {
                   pendingLandmarkRef.current = tappedSpec;
@@ -3884,6 +4001,25 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             leanRollRef.current = vehRoll;
             emitVehicleUi(activeVeh);
           }
+        } else if (actInt && actInt.kind === 'lying_in_tent') {
+          // Curled up peacefully lying inside the pitched 3D Storybook Camping Tent!
+          isSeatedNow = true;
+          actInt.timer += dt;
+          if (actInt.seatPos) {
+            posRef.current.x += (actInt.seatPos.x - posRef.current.x) * Math.min(1, dt * 8);
+            posRef.current.z += (actInt.seatPos.z - posRef.current.z) * Math.min(1, dt * 8);
+          }
+          if (actInt.seatYaw !== undefined) {
+            yawRef.current += shortestAngleDelta(yawRef.current, actInt.seatYaw) * Math.min(1, dt * 8);
+          }
+          desiredY = actInt.seatY ?? 0.08;
+          switchClip('sleep', 0.24);
+          sleepVfxTimerRef.current += dt;
+          if (sleepVfxTimerRef.current >= 1.05) {
+            sleepVfxTimerRef.current = 0;
+            spawnVfx('zzz', new THREE.Vector3(posRef.current.x, 1.15, posRef.current.z), 1);
+          }
+          velRef.current.set(0, 0);
         } else if (actInt && (actInt.kind === 'sitting' || actInt.kind === 'coffee_sipping')) {
           // Cozy seated ON TOP of a bench, picnic table, wooden stool, or beach lounger using our visually QC'd Blender `sit` clip!
           isSeatedNow = true;
@@ -3997,9 +4133,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 ? Math.max(1.45, pendingVehicleRef.current.spec.interactRadius * 0.82)
                 : pendingSocialPropRef.current
                   ? Math.max(1.35, pendingSocialPropRef.current.spec.interactRadius * 0.75)
-                  : pendingLandmarkRef.current
-                    ? Math.max(0.85, pendingLandmarkRef.current.radius * 0.65)
-                    : 0.24;
+                  : pendingDeployedPropRef.current
+                    ? Math.max(1.45, pendingDeployedPropRef.current.radius * 0.88)
+                    : pendingLandmarkRef.current
+                      ? Math.max(1.45, pendingLandmarkRef.current.radius * 0.94)
+                      : 0.24;
               if (dist < arriveDist) {
                 exploreTargetRef.current = null;
                 if (waypointRingRef.current) waypointRingRef.current.visible = false;
@@ -4007,6 +4145,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   boardVehicle(pendingVehicleRef.current);
                 } else if (pendingSocialPropRef.current) {
                   triggerSocialPropInteraction(pendingSocialPropRef.current);
+                } else if (pendingDeployedPropRef.current) {
+                  startDeployedPropInteraction(pendingDeployedPropRef.current);
                 } else if (pendingLandmarkRef.current) {
                   startLandmarkInteraction(pendingLandmarkRef.current);
                 } else {
@@ -4480,7 +4620,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         } else if (isSeatedNow) {
           nearestTarget = {
             kind: 'stand_up',
-            label: actInt?.kind === 'coffee_sipping' ? `Stand Up (Sipping ${actInt.spec.drinkName ?? 'Coffee'})` : 'Stand Up',
+            label:
+              actInt?.kind === 'lying_in_tent'
+                ? 'Exit Camping Tent'
+                : actInt?.kind === 'coffee_sipping'
+                  ? `Stand Up (Sipping ${actInt.spec.drinkName ?? 'Coffee'})`
+                  : 'Stand Up',
             emoji: '🧍',
           };
           nearestDist = 0;
@@ -4524,6 +4669,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             if (d <= 2.85 && d < nearestDist) {
               nearestDist = d;
               nearestTarget = { kind: 'dig_spot', id: ds.spec.id, label: 'Dig Buried Spot', emoji: '⛏️' };
+            }
+          }
+
+          // Check nearby Deployed Kit Props (Camping Tent, Picnic Blanket, Beach Umbrella!)
+          for (const dp of deployedPropsRuntimeRef.current) {
+            const d = Math.hypot(posRef.current.x - dp.pos.x, posRef.current.z - dp.pos.z);
+            if (d <= dp.radius && d < nearestDist) {
+              nearestDist = d;
+              nearestTarget = {
+                kind: 'landmark',
+                id: `deployed_${dp.toolId}`,
+                label: dp.label,
+                emoji: dp.emoji,
+              };
             }
           }
 
@@ -5149,16 +5308,98 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       return;
     }
 
-    // 0c. If currently seated or sipping coffee, stand right back up!
+    // 0c. If currently seated, lying inside a tent, or sipping coffee, stand right back up!
     if (
       activeInteractionRef.current &&
-      (activeInteractionRef.current.kind === 'sitting' || activeInteractionRef.current.kind === 'coffee_sipping')
+      (activeInteractionRef.current.kind === 'sitting' ||
+        activeInteractionRef.current.kind === 'lying_in_tent' ||
+        activeInteractionRef.current.kind === 'coffee_sipping')
     ) {
+      if (activeInteractionRef.current.kind === 'lying_in_tent' && activeInteractionRef.current.seatPos) {
+        const exitYaw = activeInteractionRef.current.seatYaw ?? yawRef.current;
+        posRef.current.set(
+          activeInteractionRef.current.seatPos.x + Math.sin(exitYaw) * 1.45,
+          0,
+          activeInteractionRef.current.seatPos.z + Math.cos(exitYaw) * 1.45,
+        );
+        yawRef.current = exitYaw;
+      }
       activeInteractionRef.current = null;
       if (heldMugRef.current) heldMugRef.current.visible = false;
-    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+      if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
       phaseRef.current = 'idle_center';
       switchClip('idle', 0.22);
+      pikuSfx.cloth();
+      return;
+    }
+
+    // 0d. If close to a Deployed Kit Prop (Camping Tent, Picnic Blanket, Beach Umbrella), lie inside or sit!
+    let bestDep: (typeof deployedPropsRuntimeRef.current)[number] | null = null;
+    let bestDepD = Infinity;
+    for (const dp of deployedPropsRuntimeRef.current) {
+      const d = Math.hypot(posRef.current.x - dp.pos.x, posRef.current.z - dp.pos.z);
+      if (d <= dp.radius && d < bestDepD) {
+        bestDepD = d;
+        bestDep = dp;
+      }
+    }
+    if (bestDep) {
+      pendingLandmarkRef.current = null;
+      pendingDeployedPropRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+      if (bestDep.kind === 'tent') {
+        activeInteractionRef.current = {
+          kind: 'lying_in_tent',
+          spec: {
+            id: `deployed_${bestDep.toolId}`,
+            kind: 'seat',
+            label: bestDep.label,
+            emoji: bestDep.emoji,
+            pos: [bestDep.pos.x, bestDep.pos.z],
+            radius: bestDep.radius,
+            text: 'Curled up nice and cozy inside the Storybook Camping Tent~',
+            seatY: 0.08,
+            seatYaw: bestDep.yaw,
+          },
+          timer: 0,
+          seatPos: bestDep.pos.clone(),
+          seatY: 0.08,
+          seatYaw: bestDep.yaw,
+        };
+        pikuSfx.lullaby();
+        spawnVfx('zzz', new THREE.Vector3(bestDep.pos.x, 1.05, bestDep.pos.z), 3);
+      } else {
+        const seatY = bestDep.kind === 'blanket' ? 0.06 : 0.08;
+        const offsetX = bestDep.kind === 'umbrella' ? Math.sin(bestDep.yaw) * 0.55 : 0;
+        const offsetZ = bestDep.kind === 'umbrella' ? Math.cos(bestDep.yaw) * 0.55 : 0;
+        const seatWorld = new THREE.Vector3(bestDep.pos.x + offsetX, 0, bestDep.pos.z + offsetZ);
+        activeInteractionRef.current = {
+          kind: 'sitting',
+          spec: {
+            id: `deployed_${bestDep.toolId}`,
+            kind: 'seat',
+            label: bestDep.label,
+            emoji: bestDep.emoji,
+            pos: [seatWorld.x, seatWorld.z],
+            radius: bestDep.radius,
+            text:
+              bestDep.kind === 'blanket'
+                ? 'Relaxing on the cozy Quilted Picnic Blanket!'
+                : 'Lounging in the cool shade under the Striped Beach Umbrella!',
+            seatY,
+            seatYaw: bestDep.yaw,
+          },
+          timer: 0,
+          seatPos: seatWorld,
+          seatY,
+          seatYaw: bestDep.yaw,
+        };
+        pikuSfx.cloth();
+        spawnVfx('heart', new THREE.Vector3(seatWorld.x, 0.95, seatWorld.z), 4);
+      }
+      onLandmarkRef.current?.(activeInteractionRef.current.spec);
       return;
     }
 
@@ -5227,8 +5468,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           seatY: bestLm.seatY ?? 0.46,
           seatYaw: bestLm.seatYaw ?? yawRef.current,
         };
+        pikuSfx.cloth();
         if (heldMugRef.current) heldMugRef.current.visible = false;
-    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+        if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
         onLandmarkRef.current?.(bestLm);
       } else if (bestLm.kind === 'coffee_shop') {
         const bar = baristasRuntimeRef.current.find((b) => b.spec.id === bestLm!.baristaId);
@@ -5379,6 +5621,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         deployedKitGroupRef.current.remove(deployedKitGroupRef.current.children[0]);
       }
       deployedPopAnimsRef.current = [];
+      deployedPropsRuntimeRef.current = [];
+      pendingDeployedPropRef.current = null;
       deployedKitGroupRef.current.visible = inDest;
     }
     kitLanternTimerRef.current = 0;
@@ -6983,14 +7227,35 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
       const prev = grp.getObjectByName(`deployed_${toolId}`);
       if (prev) grp.remove(prev);
+      deployedPropsRuntimeRef.current = deployedPropsRuntimeRef.current.filter((d) => d.toolId !== toolId);
+
+      const propYaw = petYaw + Math.PI;
+      const depKind: 'tent' | 'blanket' | 'umbrella' =
+        toolId === 'camping_tent' ? 'tent' : toolId === 'picnic_blanket' ? 'blanket' : 'umbrella';
+      deployedPropsRuntimeRef.current.push({
+        toolId,
+        kind: depKind,
+        label:
+          depKind === 'tent'
+            ? 'Lie Inside Tent'
+            : depKind === 'blanket'
+              ? 'Sit on Picnic Blanket'
+              : 'Lounge Under Umbrella',
+        emoji: depKind === 'tent' ? '⛺' : depKind === 'blanket' ? '🧺' : '⛱️',
+        pos: new THREE.Vector3(placeX, placeY, placeZ),
+        yaw: propYaw,
+        radius: depKind === 'tent' ? 3.2 : 2.8,
+      });
 
       new GLTFLoader().load(modelUrl, (gltf) => {
         const prop = gltf.scene;
         prop.name = `deployed_${toolId}`;
+        prop.userData.deployedToolId = toolId;
         prop.position.set(placeX, placeY, placeZ);
-        prop.rotation.y = petYaw + Math.PI;
+        prop.rotation.y = propYaw;
         prop.scale.setScalar(0.05);
         prop.traverse((n) => {
+          n.userData.deployedToolId = toolId;
           if ((n as THREE.Mesh).isMesh) {
             n.castShadow = true;
             n.receiveShadow = true;
@@ -7003,7 +7268,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       onKitToolResultRef.current?.({
         toolId,
         deployedName: toolName,
-        message: `Set up your 3D ${toolName} right here! Cozy camp ready!`,
+        message:
+          depKind === 'tent'
+            ? `Pitched your 3D ${toolName}! Tap it or press Interact to curl up inside!`
+            : depKind === 'blanket'
+              ? `Spread out your 3D ${toolName}! Tap it or press Interact to sit down!`
+              : `Planted your 3D ${toolName}! Tap it or press Interact to lounge in the shade!`,
       });
       return;
     }
