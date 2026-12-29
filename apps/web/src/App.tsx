@@ -22,7 +22,18 @@ import {
 import { FantasyDiaryBook } from './components/FantasyDiaryBook.tsx';
 import { CollectionEncyclopedia, FURNITURE_SLOTS, MASTER_COLLECTION } from './components/CollectionEncyclopedia.tsx';
 import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './lib/photoRenderer.ts';
-import { isSfxEnabled, pikuSfx, setSfxEnabled } from './lib/sfx.ts';
+import {
+  getAmbienceVolume,
+  getSfxVolume,
+  isAmbienceEnabled,
+  isSfxEnabled,
+  pikuSfx,
+  setAmbienceEnabled,
+  setAmbienceVolume,
+  setAudioEnvironment,
+  setSfxEnabled,
+  setSfxVolume,
+} from './lib/sfx.ts';
 import { WEATHER_OPTIONS, type WeatherMode, type WorldSocialPropSpec } from './lib/socialWorld.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
@@ -159,6 +170,9 @@ export function App() {
     }
   });
   const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
+  const [sfxVol, setSfxVol] = useState<number>(() => getSfxVolume());
+  const [ambienceOn, setAmbienceOn] = useState<boolean>(() => isAmbienceEnabled());
+  const [ambVol, setAmbVol] = useState<number>(() => getAmbienceVolume());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string }>({
     email: '',
@@ -350,7 +364,8 @@ export function App() {
       localStorage.setItem(OUTFIT_KEY_PREFIX + selectedSpecies, stateId);
       const sp = getSpecies(selectedSpecies);
       const opt = getOutfitOption(selectedSpecies, stateId);
-      // Putting on clothes does a proud friendly wave — NOT a jump!
+      pikuSfx.cloth();
+      // Putting on clothes does a proud friendly wave, not a jump!
       triggerChoreo('wave', sp.defaultLines.outfit);
       showNotice(`Equipped: ${opt.label}`);
     },
@@ -567,6 +582,12 @@ export function App() {
       });
     }
   }, [stageDestOverride, companion?.currentDestination, selectedSpecies, presence]);
+
+  // Keep real-world biome & weather ambient soundscape smoothly crossfaded with active location & weather!
+  useEffect(() => {
+    const dest = !token || !companion ? 'park' : (stageDestOverride ?? companion.currentDestination ?? 'home');
+    setAudioEnvironment(dest, weatherMode);
+  }, [token, companion?.currentDestination, stageDestOverride, weatherMode]);
 
   // If user has NOT sent their pet out on an active outing, keep Auto-Explore turned OFF!
   useEffect(() => {
@@ -1021,6 +1042,8 @@ export function App() {
                           localStorage.setItem(OUTFIT_KEY_PREFIX + selectedSpecies, 'bare');
                           setOutfitState('bare');
                           // Kick off the live 3D Wobble -> Crack -> Burst -> Shell Pop -> Companion Reveal right away!
+                          pikuSfx.eggCrack();
+                          window.setTimeout(() => pikuSfx.eggCrack(), 520);
                           setHatchSequence('hatching');
                           setBusy(true);
                           try {
@@ -1137,6 +1160,7 @@ export function App() {
     setKitLanternActive(false);
     setKitDeployedCount(0);
     setStageDestOverride('home');
+    if (wasExploring) pikuSfx.doorOpen();
     setAutoExplore(false);
     setDpadVec({ x: 0, y: 0 });
     if (switchToHomeTab) setTab('home');
@@ -1405,11 +1429,26 @@ export function App() {
           companionName={companion.profile.name}
           settings={accountSettings}
           sfxEnabled={sfxOn}
+          sfxVolume={sfxVol}
+          ambienceEnabled={ambienceOn}
+          ambienceVolume={ambVol}
           busy={busy}
           onToggleSfx={(next) => {
             setSfxEnabled(next);
             setSfxOn(next);
             if (next) pikuSfx.tap();
+          }}
+          onChangeSfxVolume={(v) => {
+            setSfxVolume(v);
+            setSfxVol(v);
+          }}
+          onToggleAmbience={(next) => {
+            setAmbienceEnabled(next);
+            setAmbienceOn(next);
+          }}
+          onChangeAmbienceVolume={(v) => {
+            setAmbienceVolume(v);
+            setAmbVol(v);
           }}
           onSaveSettings={async (next) => {
             setBusy(true);
@@ -1555,15 +1594,17 @@ export function App() {
           <button
             className="icon-circle"
             onClick={() => {
-              const next = !sfxOn;
+              const next = !(sfxOn || ambienceOn);
               setSfxEnabled(next);
               setSfxOn(next);
+              setAmbienceEnabled(next);
+              setAmbienceOn(next);
               if (next) pikuSfx.tap();
             }}
-            title={sfxOn ? 'Mute Cozy Sound Effects' : 'Unmute Cozy Sound Effects'}
-            aria-label={sfxOn ? 'Mute sound effects' : 'Unmute sound effects'}
+            title={sfxOn || ambienceOn ? 'Mute Audio (Foley & Ambience)' : 'Unmute Audio (Foley & Ambience)'}
+            aria-label={sfxOn || ambienceOn ? 'Mute audio' : 'Unmute audio'}
           >
-            {sfxOn ? '🔊' : '🔇'}
+            {sfxOn || ambienceOn ? '🔊' : '🔇'}
           </button>
           <button
             className="icon-circle"

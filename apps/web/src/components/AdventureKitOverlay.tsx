@@ -245,7 +245,7 @@ export const AdventureUnpackModal: React.FC<AdventureUnpackModalProps> = ({
   const [phase, setPhase] = useState<'tipping' | 'pouring' | 'complete'>('tipping');
 
   useEffect(() => {
-    pikuSfx.tap();
+    pikuSfx.bagLeather();
     const t0 = window.setTimeout(() => {
       setPhase('pouring');
     }, 360);
@@ -257,13 +257,13 @@ export const AdventureUnpackModal: React.FC<AdventureUnpackModalProps> = ({
     if (revealedCount >= items.length) {
       const doneT = window.setTimeout(() => {
         setPhase('complete');
-        pikuSfx.sparkle();
+        pikuSfx.coinsBag();
       }, 320);
       return () => window.clearTimeout(doneT);
     }
     const stepT = window.setTimeout(() => {
       setRevealedCount((c) => c + 1);
-      pikuSfx.snack();
+      pikuSfx.sparkle();
     }, 220);
     return () => window.clearTimeout(stepT);
   }, [phase, revealedCount, items.length]);

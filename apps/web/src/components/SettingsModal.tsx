@@ -13,8 +13,14 @@ interface SettingsModalProps {
   companionName: string;
   settings: AccountSettingsState;
   sfxEnabled: boolean;
+  sfxVolume: number;
+  ambienceEnabled: boolean;
+  ambienceVolume: number;
   busy: boolean;
   onToggleSfx: (next: boolean) => void;
+  onChangeSfxVolume: (vol: number) => void;
+  onToggleAmbience: (next: boolean) => void;
+  onChangeAmbienceVolume: (vol: number) => void;
   onSaveSettings: (next: AccountSettingsState) => Promise<void>;
   onExportData: () => void;
   onDeleteAccount: () => Promise<void>;
@@ -27,8 +33,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   companionName,
   settings,
   sfxEnabled,
+  sfxVolume,
+  ambienceEnabled,
+  ambienceVolume,
   busy,
   onToggleSfx,
+  onChangeSfxVolume,
+  onToggleAmbience,
+  onChangeAmbienceVolume,
   onSaveSettings,
   onExportData,
   onDeleteAccount,
@@ -55,21 +67,72 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {displayName} ({userEmail}) · Companion: <b>{companionName}</b>
         </p>
 
-        {/* Audio Toggle */}
-        <div className="settings-block">
-          <div className="settings-row">
-            <div>
-              <div style={{ fontSize: 13.5, fontWeight: 800 }}>🔊 Cozy Sound Effects</div>
-              <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Warm chimes, ball bounces, lamp clicks & pickups</div>
+        {/* Real-World Foley & Biome Ambience Controls */}
+        <div className="settings-block" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div>
+            <div className="settings-row">
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800 }}>🔊 Real-World Foley SFX</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Footsteps, diary page flips, camera shutter, splashes & coins</div>
+              </div>
+              <button
+                type="button"
+                className={sfxEnabled ? 'btn-black' : 'btn-mist'}
+                style={{ padding: '7px 14px', fontSize: 12 }}
+                onClick={() => onToggleSfx(!sfxEnabled)}
+              >
+                {sfxEnabled ? 'On' : 'Muted'}
+              </button>
             </div>
-            <button
-              type="button"
-              className={sfxEnabled ? 'btn-black' : 'btn-mist'}
-              style={{ padding: '7px 14px', fontSize: 12 }}
-              onClick={() => onToggleSfx(!sfxEnabled)}
-            >
-              {sfxEnabled ? 'On' : 'Muted'}
-            </button>
+            {sfxEnabled && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(sfxVolume * 100)}
+                  onChange={(e) => onChangeSfxVolume(Number(e.target.value) / 100)}
+                  style={{ flex: 1, accentColor: '#111114' }}
+                  aria-label="Foley SFX volume"
+                />
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', minWidth: 34, textAlign: 'right' }}>
+                  {Math.round(sfxVolume * 100)}%
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+            <div className="settings-row">
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800 }}>🌿 Biome & Weather Ambience</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Forest birds, ocean waves, cozy cafe, rain & cottage warmth</div>
+              </div>
+              <button
+                type="button"
+                className={ambienceEnabled ? 'btn-black' : 'btn-mist'}
+                style={{ padding: '7px 14px', fontSize: 12 }}
+                onClick={() => onToggleAmbience(!ambienceEnabled)}
+              >
+                {ambienceEnabled ? 'On' : 'Muted'}
+              </button>
+            </div>
+            {ambienceEnabled && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(ambienceVolume * 100)}
+                  onChange={(e) => onChangeAmbienceVolume(Number(e.target.value) / 100)}
+                  style={{ flex: 1, accentColor: '#111114' }}
+                  aria-label="Biome ambience volume"
+                />
+                <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', minWidth: 34, textAlign: 'right' }}>
+                  {Math.round(ambienceVolume * 100)}%
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

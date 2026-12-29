@@ -59,7 +59,7 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
   const flipTo = (nextIdx: number, dir: 'next' | 'prev') => {
     if (turning) return;
     if (nextIdx < 0 || nextIdx >= total || nextIdx === safeIdx) return;
-    pikuSfx.tap();
+    pikuSfx.pageFlip();
     setTurning({ dir, fromIdx: safeIdx, toIdx: nextIdx });
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => {
@@ -199,7 +199,7 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
           role="button"
           tabIndex={0}
           onClick={() => {
-            pikuSfx.tap();
+            pikuSfx.bookOpen();
             setIsOpen(true);
           }}
           onKeyDown={(e) => {
@@ -227,7 +227,14 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
       ) : (
         <div className="fantasy-book-open-wrap">
           <div className="fantasy-open-topbar">
-            <button type="button" className="fantasy-mini-btn" onClick={() => setIsOpen(false)}>
+            <button
+              type="button"
+              className="fantasy-mini-btn"
+              onClick={() => {
+                pikuSfx.bookClose();
+                setIsOpen(false);
+              }}
+            >
               📘 Cover
             </button>
             <div className="fantasy-page-counter">

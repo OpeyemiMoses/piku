@@ -20,7 +20,7 @@ import {
   type WorldInteractableSpec,
   type WorldWaterZoneSpec,
 } from '../lib/worldLandmarks.ts';
-import { pikuSfx } from '../lib/sfx.ts';
+import { getSurfaceForDestination, pikuSfx } from '../lib/sfx.ts';
 import {
   getVehiclesForDestination,
   type VehicleKind,
@@ -1562,9 +1562,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       balloonLandingRef.current = false;
       if (veh.spec.kind === 'balloon') {
         veh.targetAltitude = Math.max(veh.altitude, 6.2);
+        pikuSfx.balloonBurner();
+      } else if (veh.spec.kind === 'rowboat') {
+        pikuSfx.waterSplash();
+      } else {
+        pikuSfx.scooterStart();
       }
       yawRef.current = veh.yaw;
-      pikuSfx.sparkle();
       spawnVfx('sparkle', new THREE.Vector3(veh.pos.x, veh.spec.baseY + veh.altitude + 0.9, veh.pos.z), 10);
       emitVehicleUi(veh);
     };
@@ -1644,7 +1648,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           seatY: ly,
           seatYaw,
         };
-        pikuSfx.petHeart();
+        pikuSfx.campfire();
         spawnVfx('heart', new THREE.Vector3(seatWorld.x, 1.05, seatWorld.z), 5);
         spawnVfx('sparkle', new THREE.Vector3(sp.pos.x, 0.95, sp.pos.z), 8);
         onSocialPropRef.current?.({ spec: sp.spec });
@@ -1660,7 +1664,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         phaseRef.current = 'celebrating';
         phaseTimerRef.current = 0;
         switchClip(actionsRef.current.celebrate ? 'celebrate' : 'wave', 0.12);
-        pikuSfx.sparkle();
+        pikuSfx.cameraShutter();
         spawnVfx('sparkle', new THREE.Vector3(poseWorld.x, 1.05, poseWorld.z), 12);
         let snapshotDataUrl: string | undefined;
         try {
@@ -1764,6 +1768,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         phaseRef.current = 'waving';
         phaseTimerRef.current = 0;
         switchClip('wave', 0.16);
+        pikuSfx.coffeePour();
         onLandmarkRef.current?.(spec);
       } else {
         // Locked House, Giant Mushroom, Tree, Signpost, Watchtower, Sandcastle, Arcade Cabinet, Claw Machine, Market Stall!
@@ -1783,6 +1788,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         phaseRef.current = 'waving';
         phaseTimerRef.current = 0;
         switchClip('wave', 0.16);
+        if (spec.kind === 'locked_house') pikuSfx.doorKnock();
+        else pikuSfx.tap();
         onLandmarkRef.current?.(spec);
       }
     };
@@ -2579,7 +2586,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('teddy');
                   } else if (furnKind === 'bubble_wand') {
-                    pikuSfx.sparkle();
+                    pikuSfx.bubblePop();
                     homeSpotTargetRef.current.set(-2.25, 0, 2.35);
                     homeSpotArrivePhaseRef.current = 'celebrating';
                     homeSpotArriveVfxRef.current = { kind: 'bubble', pos: new THREE.Vector3(-2.85, 0.65, 2.65), count: 16 };
@@ -2588,7 +2595,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('bubble_wand');
                   } else if (furnKind === 'drum') {
-                    pikuSfx.ballToss();
+                    pikuSfx.woodDrum();
                     homeSpotTargetRef.current.set(-3.55, 0, 3.15);
                     homeSpotArrivePhaseRef.current = 'playing_jump';
                     homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(-4.25, 0.52, 3.45), count: 10 };
@@ -2597,12 +2604,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('drum');
                   } else if (furnKind === 'armchair') {
-                    pikuSfx.tap();
+                    pikuSfx.cloth();
                     phaseRef.current = 'walk_to_armchair';
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('armchair');
                   } else if (furnKind === 'bookshelf') {
-                    pikuSfx.sparkle();
+                    pikuSfx.bookOpen();
                     homeSpotTargetRef.current.set(0.0, 0, -3.75);
                     homeSpotArrivePhaseRef.current = 'stretching';
                     homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(0.0, 1.35, -4.65), count: 8 };
@@ -2611,10 +2618,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('bookshelf');
                   } else if (furnKind === 'wardrobe') {
-                    pikuSfx.tap();
+                    pikuSfx.cloth();
                     onHomeObjectTapRef.current?.('wardrobe');
                   } else if (furnKind === 'clock') {
-                    pikuSfx.sparkle();
+                    pikuSfx.clockTick();
                     spawnVfx('sparkle', new THREE.Vector3(0.0, 2.55, -5.05), 7);
                     onHomeObjectTapRef.current?.('clock');
                   } else if (furnKind === 'hero_prop') {
@@ -3051,6 +3058,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           resolveHomeCollisions(posRef.current, 0.34, allowExempt);
           const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
           yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
+          stepVfxTimerRef.current += dt;
+          if (stepVfxTimerRef.current >= 0.34) {
+            stepVfxTimerRef.current = 0;
+            const onRug = Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
+            pikuSfx.footstep(getSurfaceForDestination('home', false, onRug), false);
+          }
           if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
           desiredY = baseY;
         };
@@ -3080,8 +3093,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           leanPitchRef.current += (0.04 * mag - leanPitchRef.current) * Math.min(1, dt * 10);
           leanRollRef.current += (THREE.MathUtils.clamp(-turnDelta * 0.15, -0.1, 0.1) - leanRollRef.current) * Math.min(1, dt * 10);
           stepVfxTimerRef.current += dt;
-          if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.32)) {
+          if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.34)) {
             stepVfxTimerRef.current = 0;
+            const onRug = Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
+            pikuSfx.footstep(getSurfaceForDestination('home', false, onRug), sprinting);
             spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.05, posRef.current.z), 1);
           }
         } else if (phase === 'walk_to_bed') {
@@ -3796,6 +3811,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 const sc = 0.75 + activeVeh.wakePhase * 1.95;
                 activeVeh.wakeRing.scale.set(sc, sc, 1);
                 (activeVeh.wakeRing.material as THREE.MeshBasicMaterial).opacity = (1.0 - activeVeh.wakePhase) * 0.55;
+                stepVfxTimerRef.current += dt;
+                if (stepVfxTimerRef.current >= 0.78) {
+                  stepVfxTimerRef.current = 0;
+                  pikuSfx.waterSplash();
+                }
               }
             }
           } else if (vKind === 'balloon') {
@@ -3805,6 +3825,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             if (keys.has('q')) altInput -= 1;
             if (altInput !== 0 && !balloonLandingRef.current) {
               activeVeh.targetAltitude = THREE.MathUtils.clamp(activeVeh.targetAltitude + altInput * dt * 3.4, 1.2, 12.5);
+              if (altInput > 0) {
+                stepVfxTimerRef.current += dt;
+                if (stepVfxTimerRef.current >= 0.95) {
+                  stepVfxTimerRef.current = 0;
+                  pikuSfx.balloonBurner();
+                }
+              }
             }
             const altSpeed = balloonLandingRef.current ? 2.6 : 2.2;
             activeVeh.altitude += (activeVeh.targetAltitude - activeVeh.altitude) * Math.min(1, dt * altSpeed);
@@ -4103,6 +4130,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             stepVfxTimerRef.current += dt;
             if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.34)) {
               stepVfxTimerRef.current = 0;
+              pikuSfx.footstep(getSurfaceForDestination(destRef.current, bridgeInfo.onBridge), sprinting);
               spawnVfx('dust', new THREE.Vector3(posRef.current.x, groundY + 0.05, posRef.current.z), 1);
             }
             desiredY = groundY;
@@ -5016,9 +5044,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       balloonLandingRef.current = false;
       if (bestVeh.spec.kind === 'balloon') {
         bestVeh.targetAltitude = Math.max(bestVeh.altitude, 6.2);
+        pikuSfx.balloonBurner();
+      } else if (bestVeh.spec.kind === 'rowboat') {
+        pikuSfx.waterSplash();
+      } else {
+        pikuSfx.scooterStart();
       }
       yawRef.current = bestVeh.yaw;
-      pikuSfx.sparkle();
       spawnVfx('sparkle', new THREE.Vector3(bestVeh.pos.x, bestVeh.spec.baseY + bestVeh.altitude + 0.9, bestVeh.pos.z), 10);
       lastVehicleUiKeyRef.current = '';
       onVehicleStateRef.current?.({
@@ -5064,7 +5096,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           seatY: ly,
           seatYaw,
         };
-        pikuSfx.petHeart();
+        pikuSfx.campfire();
         spawnVfx('heart', new THREE.Vector3(seatWorld.x, 1.05, seatWorld.z), 5);
         spawnVfx('sparkle', new THREE.Vector3(bestSoc.pos.x, 0.95, bestSoc.pos.z), 8);
         onSocialPropRef.current?.({ spec: bestSoc.spec });
@@ -5082,7 +5114,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         phaseRef.current = 'celebrating';
         phaseTimerRef.current = 0;
         switchClip(actionsRef.current.celebrate ? 'celebrate' : 'wave', 0.12);
-        pikuSfx.sparkle();
+        pikuSfx.cameraShutter();
         spawnVfx('sparkle', new THREE.Vector3(poseWorld.x, 1.05, poseWorld.z), 12);
         let snapshotDataUrl: string | undefined;
         try {
@@ -5155,7 +5187,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       nearDig.ring.visible = false;
       nearDig.hole.visible = true;
       kitDigTimerRef.current = 2.0;
-      pikuSfx.ballToss();
+      pikuSfx.dig();
       spawnVfx('dust', new THREE.Vector3(nearDig.spec.pos[0], 0.14, nearDig.spec.pos[1]), 12);
       spawnVfx('sparkle', new THREE.Vector3(nearDig.spec.pos[0], 0.58, nearDig.spec.pos[1]), 14);
       onKitToolResultRef.current?.({
@@ -6928,7 +6960,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       nearestUndug.ring.visible = false;
       nearestUndug.hole.visible = true;
       kitDigTimerRef.current = 2.0;
-      pikuSfx.ballToss();
+      pikuSfx.dig();
       spawnVfx('dust', new THREE.Vector3(nearestUndug.spec.pos[0], 0.14, nearestUndug.spec.pos[1]), 12);
       spawnVfx('sparkle', new THREE.Vector3(nearestUndug.spec.pos[0], 0.58, nearestUndug.spec.pos[1]), 14);
       onKitToolResultRef.current?.({
@@ -6976,7 +7008,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
 
     if (actionType === 'field_camera') {
-      pikuSfx.tap();
+      pikuSfx.cameraShutter();
       spawnVfx('sparkle', petPos.clone().add(new THREE.Vector3(0, 0.95, 0)), 8);
       let dataUrl: string | undefined;
       if (rendererRef.current && sceneRef.current && cameraRef.current) {
@@ -7011,7 +7043,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
 
     if (actionType === 'thermos') {
-      pikuSfx.snack();
+      pikuSfx.coffeePour();
       spawnVfx('heart', petPos.clone().add(new THREE.Vector3(0, 0.95, 0)), 7);
       onKitToolResultRef.current?.({
         toolId,
