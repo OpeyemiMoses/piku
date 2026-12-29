@@ -9,9 +9,10 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspaces --if-present",
+    "build": "npm run build --workspace=@piku/shared && npm run build --workspace=@piku/db && npm run build --workspace=@piku/engine && npm run build --workspace=@piku/sprite-runtime && npm run build --workspace=@piku/api && npm run build --workspace=@piku/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "check": "npm run build && npm run typecheck && npm run test",
     "dev:api": "npm run dev --workspace=@piku/api",
     "dev:web": "npm run dev --workspace=@piku/web",
     "dev:sprite": "npm run dev --workspace=@piku/sprite-runtime",

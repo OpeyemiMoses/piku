@@ -1,0 +1,155 @@
+import React from 'react';
+import { ThreeMeadowHero } from '../../components/ThreeMeadowHero.tsx';
+
+export interface AuthScreenProps {
+  token: string | null;
+  notice: { text: string; error?: boolean } | null;
+  authModalOpen: boolean;
+  authMode: 'register' | 'login';
+  displayName: string;
+  email: string;
+  password: string;
+  busy: boolean;
+  onShowNotice: (text: string, error?: boolean) => void;
+  onCloseMeadowPreview: () => void;
+  onOpenAuthModal: (mode: 'register' | 'login') => void;
+  onCloseAuthModal: () => void;
+  onChangeAuthMode: (mode: 'register' | 'login') => void;
+  onChangeDisplayName: (value: string) => void;
+  onChangeEmail: (value: string) => void;
+  onChangePassword: (value: string) => void;
+  onSubmitAuth: (e: React.FormEvent) => void;
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({
+  token,
+  notice,
+  authModalOpen,
+  authMode,
+  displayName,
+  email,
+  password,
+  busy,
+  onShowNotice,
+  onCloseMeadowPreview,
+  onOpenAuthModal,
+  onCloseAuthModal,
+  onChangeAuthMode,
+  onChangeDisplayName,
+  onChangeEmail,
+  onChangePassword,
+  onSubmitAuth,
+}) => {
+  return (
+    <div className="landing-root">
+      {notice && (
+        <div className={`dynamic-toast ${notice.error ? 'error' : ''}`}>
+          <span className="dot" />
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      <ThreeMeadowHero onPetTap={(line) => onShowNotice(line)} />
+
+      <div className="landing-overlay">
+        <div className="landing-header">
+          <h1 className="landing-title">PIKU</h1>
+          <p className="landing-subtitle">A little life of its own.</p>
+        </div>
+
+        <div className="landing-footer">
+          <button
+            className="btn-fantasy-start"
+            onClick={() => {
+              if (token) {
+                onCloseMeadowPreview();
+              } else {
+                onOpenAuthModal('register');
+              }
+            }}
+          >
+            <span>✦</span>
+            <span>{token ? 'ENTER SANCTUARY' : 'START'}</span>
+            <span>✦</span>
+          </button>
+          {!token && (
+            <button
+              className="landing-signin-link"
+              onClick={() => onOpenAuthModal('login')}
+            >
+              Already have a Piku? <span>Sign in</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {authModalOpen && !token && (
+        <div className="modal-backdrop" onClick={onCloseAuthModal}>
+          <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
+            <button className="icon-circle modal-close" onClick={onCloseAuthModal} aria-label="Close">
+              ✕
+            </button>
+            <div className="section-kicker">Welcome to PIKU</div>
+            <h2 className="section-heading" style={{ fontSize: 24, marginBottom: 6 }}>
+              {authMode === 'register' ? 'Receive your starter egg' : 'Welcome back'}
+            </h2>
+            <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>
+              Your companion gets its own persistent Fly.io Sprite and develops a life of its own.
+            </p>
+
+            <div className="seg-pills" style={{ marginBottom: 16 }}>
+              <button
+                type="button"
+                className={`seg-pill ${authMode === 'register' ? 'active' : ''}`}
+                onClick={() => onChangeAuthMode('register')}
+              >
+                Receive an Egg
+              </button>
+              <button
+                type="button"
+                className={`seg-pill ${authMode === 'login' ? 'active' : ''}`}
+                onClick={() => onChangeAuthMode('login')}
+              >
+                Sign In
+              </button>
+            </div>
+
+            <form onSubmit={onSubmitAuth} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {authMode === 'register' && (
+                <input
+                  className="piku-input"
+                  placeholder="Your name"
+                  value={displayName}
+                  onChange={(e) => onChangeDisplayName(e.target.value)}
+                  required
+                />
+              )}
+              <input
+                className="piku-input"
+                type="email"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => onChangeEmail(e.target.value)}
+                required
+              />
+              <input
+                className="piku-input"
+                type="password"
+                placeholder="Password (8+ characters)"
+                value={password}
+                onChange={(e) => onChangePassword(e.target.value)}
+                minLength={8}
+                required
+              />
+              <button className="btn-fantasy-start" disabled={busy} type="submit" style={{ marginTop: 8 }}>
+                <span>✦</span>
+                <span>{busy ? 'OPENING...' : authMode === 'register' ? 'BEGIN WITH AN EGG' : 'ENTER SANCTUARY'}</span>
+                <span>✦</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from './api.ts';
-import { ThreeMeadowHero } from './components/ThreeMeadowHero.tsx';
+import { AuthScreen } from './features/auth/AuthScreen.tsx';
+import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
+import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
+import { ChatPanel } from './features/chat/ChatPanel.tsx';
+import { FriendsPanel } from './features/friends/FriendsPanel.tsx';
+import { SpriteLabPanel } from './features/lab/SpriteLabPanel.tsx';
+import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
 import {
   ThreeStage,
   type ActiveVehicleUiState,
@@ -76,62 +82,6 @@ const OUTFIT_ICONS: Record<OutfitStateId, string> = {
   bottoms: '👟',
   full: '✨',
 };
-
-type DockTabKey = 'home' | 'closet' | 'explore' | 'diary' | 'chat' | 'friends';
-
-function DockSvgIcon({ kind, active }: { kind: DockTabKey; active: boolean }) {
-  const sw = active ? 2.25 : 1.95;
-  switch (kind) {
-    case 'home':
-      return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3.5 10.6 12 3.8l8.5 6.8" />
-          <path d="M5.5 9.8V19a1.5 1.5 0 0 0 1.5 1.5h10A1.5 1.5 0 0 0 18.5 19V9.8" />
-          <path d="M9.8 20.5v-5.2a1.2 1.2 0 0 1 1.2-1.2h2a1.2 1.2 0 0 1 1.2 1.2v5.2" />
-        </svg>
-      );
-    case 'closet':
-      return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M8.5 4.5 5 6.5 3.5 10.5l3 1.4 1.2-2.2V19.5h8.6V9.7l1.2 2.2 3-1.4L19 6.5l-3.5-2a3.6 3.6 0 0 1-7 0Z" />
-        </svg>
-      );
-    case 'explore':
-      return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.8" />
-          <polygon points="15.7 8.3 13.7 13.7 8.3 15.7 10.3 10.3 15.7 8.3" fill={active ? 'currentColor' : 'none'} />
-        </svg>
-      );
-    case 'diary':
-      return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4.5 5.8A2.3 2.3 0 0 1 6.8 3.5H19.5v16.5H6.8a2.3 2.3 0 0 0-2.3 2.3V5.8Z" />
-          <path d="M4.5 19.2A2.3 2.3 0 0 1 6.8 17H19.5" />
-          <path d="M9 8h6.5" />
-          <path d="M9 11.5h4.5" />
-        </svg>
-      );
-    case 'chat':
-      return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20.2 11.5c0 4.3-3.7 7.7-8.2 7.7a8.6 8.6 0 0 1-3.6-.8L4 20l1.3-3.8a7.4 7.4 0 0 1-1.5-4.7c0-4.3 3.7-7.7 8.2-7.7s8.2 3.4 8.2 7.7Z" />
-          <circle cx="9" cy="11.5" r="0.8" fill="currentColor" stroke="none" />
-          <circle cx="12" cy="11.5" r="0.8" fill="currentColor" stroke="none" />
-          <circle cx="15" cy="11.5" r="0.8" fill="currentColor" stroke="none" />
-        </svg>
-      );
-    case 'friends':
-      return (
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="9" cy="8.2" r="3.1" />
-          <path d="M3.8 18.8c0-2.8 2.3-4.8 5.2-4.8s5.2 2 5.2 4.8" />
-          <circle cx="16.4" cy="9.4" r="2.4" />
-          <path d="M16.4 14.3c2.2 0 4 1.5 4 4" />
-        </svg>
-      );
-  }
-}
 
 export function App() {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
@@ -830,125 +780,32 @@ export function App() {
   }
 
   // =========================================================================
-  // 1. FIRST SCREEN: LIVE 3D FANTASY MEADOW + OBSIDIAN & GOLD RUNE "START"
+  // 1. FIRST SCREEN: LIVE 3D FANTASY MEADOW + AUTH SHEET
   // =========================================================================
   if (!token || showMeadowPreview) {
     return (
-      <div className="landing-root">
-        {notice && (
-          <div className={`dynamic-toast ${notice.error ? 'error' : ''}`}>
-            <span className="dot" />
-            <span>{notice.text}</span>
-          </div>
-        )}
-
-        <ThreeMeadowHero onPetTap={(line) => showNotice(line)} />
-
-        <div className="landing-overlay">
-          <div className="landing-header">
-            <h1 className="landing-title">PIKU</h1>
-            <p className="landing-subtitle">A little life of its own.</p>
-          </div>
-
-          <div className="landing-footer">
-            <button
-              className="btn-fantasy-start"
-              onClick={() => {
-                if (token) {
-                  setShowMeadowPreview(false);
-                } else {
-                  setAuthMode('register');
-                  setAuthModalOpen(true);
-                }
-              }}
-            >
-              <span>✦</span>
-              <span>{token ? 'ENTER SANCTUARY' : 'START'}</span>
-              <span>✦</span>
-            </button>
-            {!token && (
-              <button
-                className="landing-signin-link"
-                onClick={() => {
-                  setAuthMode('login');
-                  setAuthModalOpen(true);
-                }}
-              >
-                Already have a Piku? <span>Sign in</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Clean Apple-style Auth Sheet over the live 3D Meadow */}
-        {authModalOpen && !token && (
-          <div className="modal-backdrop" onClick={() => setAuthModalOpen(false)}>
-            <div className="modal-sheet" onClick={(e) => e.stopPropagation()}>
-              <button className="icon-circle modal-close" onClick={() => setAuthModalOpen(false)} aria-label="Close">
-                ✕
-              </button>
-              <div className="section-kicker">Welcome to PIKU</div>
-              <h2 className="section-heading" style={{ fontSize: 24, marginBottom: 6 }}>
-                {authMode === 'register' ? 'Receive your starter egg' : 'Welcome back'}
-              </h2>
-              <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--muted)', fontWeight: 500 }}>
-                Your companion gets its own persistent Fly.io Sprite and develops a life of its own.
-              </p>
-
-              <div className="seg-pills" style={{ marginBottom: 16 }}>
-                <button
-                  type="button"
-                  className={`seg-pill ${authMode === 'register' ? 'active' : ''}`}
-                  onClick={() => setAuthMode('register')}
-                >
-                  Receive an Egg
-                </button>
-                <button
-                  type="button"
-                  className={`seg-pill ${authMode === 'login' ? 'active' : ''}`}
-                  onClick={() => setAuthMode('login')}
-                >
-                  Sign In
-                </button>
-              </div>
-
-              <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {authMode === 'register' && (
-                  <input
-                    className="piku-input"
-                    placeholder="Your name"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    required
-                  />
-                )}
-                <input
-                  className="piku-input"
-                  type="email"
-                  placeholder="Email address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-                <input
-                  className="piku-input"
-                  type="password"
-                  placeholder="Password (8+ characters)"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={8}
-                  required
-                />
-                <button className="btn-fantasy-start" disabled={busy} type="submit" style={{ marginTop: 8 }}>
-                  <span>✦</span>
-                  <span>{busy ? 'OPENING...' : authMode === 'register' ? 'BEGIN WITH AN EGG' : 'ENTER SANCTUARY'}</span>
-                  <span>✦</span>
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
+      <AuthScreen
+        token={token}
+        notice={notice}
+        authModalOpen={authModalOpen}
+        authMode={authMode}
+        displayName={displayName}
+        email={email}
+        password={password}
+        busy={busy}
+        onShowNotice={showNotice}
+        onCloseMeadowPreview={() => setShowMeadowPreview(false)}
+        onOpenAuthModal={(mode) => {
+          setAuthMode(mode);
+          setAuthModalOpen(true);
+        }}
+        onCloseAuthModal={() => setAuthModalOpen(false)}
+        onChangeAuthMode={setAuthMode}
+        onChangeDisplayName={setDisplayName}
+        onChangeEmail={setEmail}
+        onChangePassword={setPassword}
+        onSubmitAuth={handleAuth}
+      />
     );
   }
 
@@ -956,232 +813,76 @@ export function App() {
   // 2. LIVE 3D EGG INCUBATION & ANIMATED HATCHING REVEAL SCREEN
   // =========================================================================
   if (!companion || hatchSequence !== 'idle') {
-    const progress = egg?.incubationProgress ?? 0;
-    const ready = progress >= 100 || egg?.status === 'READY_TO_HATCH';
-    const isHatching = hatchSequence === 'hatching';
-    const isRevealed = hatchSequence === 'revealed';
-    const revealRoomName = getHomeRoomConfig(selectedSpecies).roomName;
-
     return (
-      <div className="app-shell">
-        {notice && (
-          <div className={`dynamic-toast ${notice.error ? 'error' : ''}`}>
-            <span className="dot" />
-            <span>{notice.text}</span>
-          </div>
-        )}
-
-        <div className="app-topbar">
-          <div>
-            <h1 className="topbar-title">
-              {isRevealed
-                ? `Welcome, ${hatchedPetName || companion?.profile?.name || speciesInfo.name}!`
-                : isHatching
-                  ? 'Something Magical Is Happening...'
-                  : 'Choose & Warm Your Egg'}
-            </h1>
-          </div>
-          <div className="topbar-actions">
-            <button className="btn-mist" onClick={handleLogout}>
-              Sign Out
-            </button>
-          </div>
-        </div>
-
-        <div className="sanctuary-grid">
-          {/* Left: Live 3D Cozy Incubation Nest + Progressive Cracks + Animated Hatch Reveal */}
-          <div className={`stage-card ${isRevealed ? 'hatch-revealed-glow' : ''}`}>
-            {isHatching && (
-              <div className="hatch-banner-float">✨ Cracking Open... ✨</div>
-            )}
-            {isRevealed && (
-              <div className="hatch-banner-float revealed">
-                ✦ {hatchedPetName || companion?.profile?.name || speciesInfo.name} Hatched! ✦
-              </div>
-            )}
-            <ThreeStage
-              mode="egg"
-              speciesSlug={selectedSpecies}
-              modelUrl={speciesInfo.eggModelUrl}
-              destinationId="home"
-              wobbleTriggerKey={wobbleKey}
-              eggProgress={progress}
-              hatchSequence={hatchSequence}
-              hatchCompanionModelUrl={speciesInfo.baseModelUrl}
-              onHatchRevealComplete={() => {
-                setHatchSequence('revealed');
-                showNotice(`✨ ${hatchedPetName || speciesInfo.name} hatched right out of the shell!`);
-              }}
-              height={440}
-              onTapModel={() => {
-                if (hatchSequence !== 'idle') return;
-                setWobbleKey((k) => k + 1);
-                showNotice(
-                  progress >= 70
-                    ? `The ${speciesInfo.eggName} glowed warmly and wiggled!`
-                    : `The ${speciesInfo.eggName} gave a gentle wiggle!`,
-                );
-              }}
-            />
-          </div>
-
-          {/* Right: Egg Care, Hatching Reveal Celebration, or Egg Selector */}
-          <div className="panel-stack">
-            {isRevealed ? (
-              <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="section-kicker">Brand-New Companion</div>
-                <h2 className="section-heading">
-                  Say hello to {hatchedPetName || companion?.profile?.name || speciesInfo.name}!
-                </h2>
-                <p style={{ margin: 0, fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.55 }}>
-                  Your {speciesInfo.name} just popped out of the {speciesInfo.eggName} in its natural fur, ready to settle into <b>{revealRoomName}</b> and start living a little life of its own!
-                </p>
-                <button
-                  className="btn-fantasy-start"
-                  onClick={() => {
-                    setHatchSequence('idle');
-                    triggerChoreo('wave', speciesInfo.defaultLines.greeting);
-                    void loadAll();
-                  }}
-                >
-                  <span>🏡</span>
-                  <span>ENTER {revealRoomName.toUpperCase()} →</span>
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="clean-card">
-                  <div className="section-kicker">
-                    {isHatching
-                      ? 'Hatching Right Now!'
-                      : ready
-                        ? 'Glowing Cracks Appeared — Ready to Hatch!'
-                        : progress >= 70
-                          ? 'Deep Golden Cracks Forming'
-                          : progress >= 35
-                            ? 'First Tiny Crack Appeared!'
-                            : 'Resting Warmly in the Nest'}
-                  </div>
-                  <h2 className="section-heading">
-                    {speciesInfo.eggName} → {speciesInfo.name}
-                  </h2>
-                  <p style={{ margin: '6px 0 14px', fontSize: 13, color: 'var(--muted)' }}>
-                    Spend a few gentle moments warming your egg in the cozy nest until it cracks open.
-                  </p>
-
-                  <div className="meter-row">
-                    <span>Warmth</span>
-                    <div className="meter-track">
-                      <div className="meter-fill" style={{ width: `${Math.min(100, progress)}%` }} />
-                    </div>
-                    <span>{Math.round(progress)}%</span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 16 }}>
-                    {(
-                      [
-                        ['warm', 'Keep Warm'],
-                        ['talk', 'Speak Softly'],
-                        ['gentle_rock', 'Gentle Rock'],
-                        ['music', 'Play Lullaby'],
-                      ] as const
-                    ).map(([action, label]) => (
-                      <button
-                        key={action}
-                        className="btn-mist"
-                        disabled={busy || ready || isHatching}
-                        onClick={() => {
-                          setWobbleKey((k) => k + 1);
-                          runAction(
-                            () => apiFetch('/api/egg/interact', { method: 'POST', body: { action } }),
-                            'The egg wobbled warmly in its nest!',
-                          );
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {ready && (
-                    <div style={{ marginTop: 20, paddingTop: 18, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div className="section-kicker">Your egg is glowing & ready!</div>
-                      <input
-                        className="piku-input"
-                        value={companionNameInput}
-                        disabled={isHatching}
-                        onChange={(e) => setCompanionNameInput(e.target.value)}
-                        placeholder="Name your companion"
-                      />
-                      <button
-                        className="btn-fantasy-start"
-                        disabled={busy || isHatching || !companionNameInput.trim()}
-                        onClick={async () => {
-                          const nameClean = companionNameInput.trim();
-                          if (!nameClean) return;
-                          setHatchedPetName(nameClean);
-                          // Always hatch completely bare (natural fur/coat)!
-                          localStorage.setItem(OUTFIT_KEY_PREFIX + selectedSpecies, 'bare');
-                          setOutfitState('bare');
-                          // Kick off the live 3D Wobble -> Crack -> Burst -> Shell Pop -> Companion Reveal right away!
-                          pikuSfx.eggCrack();
-                          window.setTimeout(() => pikuSfx.eggCrack(), 520);
-                          setHatchSequence('hatching');
-                          setBusy(true);
-                          try {
-                            const hatched = await apiFetch('/api/egg/hatch', {
-                              method: 'POST',
-                              token,
-                              body: { companionName: nameClean },
-                            });
-                            if (hatched?.companion?.profile?.id) {
-                              localStorage.setItem(
-                                `piku_companion_species_${hatched.companion.profile.id}`,
-                                selectedSpecies,
-                              );
-                            }
-                            await loadAll();
-                          } catch (err) {
-                            setHatchSequence('idle');
-                            showNotice(err instanceof Error ? err.message : 'Hatching failed', true);
-                          } finally {
-                            setBusy(false);
-                          }
-                        }}
-                      >
-                        <span>✦</span>
-                        <span>{isHatching ? 'HATCHING...' : `HATCH ${companionNameInput.toUpperCase() || 'PIKU'}`}</span>
-                        <span>✦</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Pick any of the 12 real 3D Eggs */}
-                {!isHatching && (
-                  <div className="clean-card">
-                    <div className="egg-grid">
-                      {SPECIES_CATALOGUE.map((sp) => (
-                        <button
-                          key={sp.slug}
-                          className={`egg-chip ${selectedSpecies === sp.slug ? 'active' : ''}`}
-                          onClick={() => {
-                            selectSpecies(sp.slug);
-                            setWobbleKey((k) => k + 1);
-                          }}
-                        >
-                          <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink)' }}>{sp.name}</div>
-                          <div style={{ fontSize: 11, color: 'var(--muted)' }}>{sp.eggName}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+      <EggIncubatorScreen
+        egg={egg}
+        companion={companion}
+        notice={notice}
+        selectedSpecies={selectedSpecies}
+        speciesInfo={speciesInfo}
+        hatchSequence={hatchSequence}
+        hatchedPetName={hatchedPetName}
+        companionNameInput={companionNameInput}
+        wobbleKey={wobbleKey}
+        busy={busy}
+        onLogout={handleLogout}
+        onTapEgg={(progress) => {
+          setWobbleKey((k) => k + 1);
+          showNotice(
+            progress >= 70
+              ? `The ${speciesInfo.eggName} glowed warmly and wiggled!`
+              : `The ${speciesInfo.eggName} gave a gentle wiggle!`,
+          );
+        }}
+        onEggAction={(action) => {
+          setWobbleKey((k) => k + 1);
+          runAction(
+            () => apiFetch('/api/egg/interact', { method: 'POST', body: { action } }),
+            'The egg wobbled warmly in its nest!',
+          );
+        }}
+        onChangeCompanionName={setCompanionNameInput}
+        onHatchEgg={async () => {
+          const nameClean = companionNameInput.trim();
+          if (!nameClean) return;
+          setHatchedPetName(nameClean);
+          localStorage.setItem(OUTFIT_KEY_PREFIX + selectedSpecies, 'bare');
+          setOutfitState('bare');
+          pikuSfx.eggCrack();
+          window.setTimeout(() => pikuSfx.eggCrack(), 520);
+          setHatchSequence('hatching');
+          setBusy(true);
+          try {
+            const hatched = await apiFetch('/api/egg/hatch', {
+              method: 'POST',
+              token,
+              body: { companionName: nameClean },
+            });
+            if (hatched?.companion?.profile?.id) {
+              localStorage.setItem(`piku_companion_species_${hatched.companion.profile.id}`, selectedSpecies);
+            }
+            await loadAll();
+          } catch (err) {
+            setHatchSequence('idle');
+            showNotice(err instanceof Error ? err.message : 'Hatching failed', true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+        onHatchRevealComplete={() => {
+          setHatchSequence('revealed');
+          showNotice(`✨ ${hatchedPetName || speciesInfo.name} hatched right out of the shell!`);
+        }}
+        onEnterRoom={() => {
+          setHatchSequence('idle');
+          triggerChoreo('wave', speciesInfo.defaultLines.greeting);
+          void loadAll();
+        }}
+        onSelectSpecies={(slug) => {
+          selectSpecies(slug);
+          setWobbleKey((k) => k + 1);
+        }}
+      />
     );
   }
 
@@ -1637,111 +1338,15 @@ export function App() {
       )}
 
       {notifOpen && (
-        <div className="modal-backdrop" onClick={() => setNotifOpen(false)}>
-          <div
-            className="modal-card"
-            style={{ maxWidth: 480, maxHeight: '82vh', display: 'flex', flexDirection: 'column', gap: 12 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <div>
-                <div className="section-kicker">Companion Updates</div>
-                <h2 className="section-heading">Notifications</h2>
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                {unreadNotifs > 0 && (
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ fontSize: 12, padding: '6px 11px' }}
-                    onClick={() => {
-                      pikuSfx.tap();
-                      void markAllNotificationsRead();
-                    }}
-                  >
-                    Mark all read
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="icon-circle"
-                  onClick={() => setNotifOpen(false)}
-                  aria-label="Close notifications"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 }}>
-              {notifications.length === 0 ? (
-                <div className="empty-state" style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--muted)' }}>
-                  No notifications yet. As {companion.profile.name} explores, writes diary pages, or meets friends, updates will appear here.
-                </div>
-              ) : (
-                notifications.map((n) => {
-                  const isUnread = n.status !== 'read' && !n.read_at;
-                  const icon =
-                    n.category === 'diary_entry'
-                      ? '📖'
-                      : n.category === 'social_encounter'
-                        ? '🐾'
-                        : '✨';
-                  return (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        pikuSfx.tap();
-                        if (isUnread) void markNotificationRead(n.id);
-                        setNotifOpen(false);
-                        if (n.category === 'diary_entry') setTab('diary');
-                        else if (n.category === 'social_encounter') setTab('friends');
-                      }}
-                      style={{
-                        textAlign: 'left',
-                        width: '100%',
-                        padding: '11px 13px',
-                        borderRadius: 14,
-                        border: isUnread ? '1.5px solid rgba(46, 134, 86, 0.35)' : '1px solid rgba(17,17,20,0.08)',
-                        background: isUnread ? 'rgba(235, 250, 241, 0.92)' : '#f8f8fa',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        gap: 10,
-                        alignItems: 'flex-start',
-                      }}
-                    >
-                      <span style={{ fontSize: 18, lineHeight: 1.2 }}>{icon}</span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                          <strong style={{ fontSize: 13.5, color: '#111114' }}>{n.title}</strong>
-                          {isUnread && (
-                            <span
-                              style={{
-                                width: 8,
-                                height: 8,
-                                borderRadius: '50%',
-                                background: '#1e8e54',
-                                flexShrink: 0,
-                              }}
-                              aria-label="Unread"
-                            />
-                          )}
-                        </div>
-                        <div style={{ fontSize: 12.5, color: '#454852', marginTop: 3, lineHeight: 1.4 }}>
-                          {n.body}
-                        </div>
-                        <div style={{ fontSize: 11, color: '#7a7e8a', marginTop: 4 }}>
-                          {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>
+        <NotificationDrawerModal
+          companionName={companion.profile.name}
+          notifications={notifications}
+          unreadCount={unreadNotifs}
+          onClose={() => setNotifOpen(false)}
+          onMarkRead={(id) => void markNotificationRead(id)}
+          onMarkAllRead={() => void markAllNotificationsRead()}
+          onNavigateTab={(nextTab) => setTab(nextTab)}
+        />
       )}
 
       {/* Clean Airy Top Bar - NO pet switcher once picked, NO clutter labels */}
@@ -4034,298 +3639,99 @@ export function App() {
 
           {/* ---------------- CHAT (TALK) TAB ---------------- */}
           {tab === 'chat' && (
-            <div className="clean-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid var(--line)', marginBottom: 12 }}>
-                <div>
-                  <div className="section-kicker">Grounded in verified memories</div>
-                  <h2 className="section-heading">Chat with {companion.profile.name}</h2>
-                </div>
-                <span style={{ fontSize: 11.5, fontWeight: 800, color: '#1A9859' }}>● Awake</span>
-              </div>
-
-              <div className="chat-stream">
-                {messages.length === 0 && (
-                  <div className="chat-bubble companion">
-                    Hi!! Say hello or ask me about my day, my outfit, or where I want to explore next!
-                  </div>
-                )}
-                {messages.map((m) => (
-                  <div key={m.id} className={`chat-bubble ${m.role}`}>
-                    <div>{m.content}</div>
-                    {m.role === 'companion' && (
-                      <div style={{ fontSize: 10.5, opacity: 0.6, marginTop: 4, fontWeight: 700 }}>
-                        {m.connector_used ? 'Fly.io OpenRouter Connector' : 'Local voice'}
-                        {Array.isArray(m.referenced_memory_ids) && m.referenced_memory_ids.length > 0
-                          ? ` · ${m.referenced_memory_ids.length} memories`
-                          : ''}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <form
-                className="chat-composer"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!chatInput.trim()) return;
-                  const msg = chatInput.trim();
-                  setChatInput('');
-                  triggerChoreo('wave');
-                  runAction(
-                    () => apiFetch('/api/conversation', { method: 'POST', body: { message: msg } }),
-                    undefined,
-                    `${companion.profile.name} is thinking...`,
-                  );
-                }}
-              >
-                <input
-                  placeholder={`Message ${companion.profile.name}...`}
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                />
-                <button className="chat-send-btn" disabled={busy} type="submit" aria-label="Send">
-                  ↑
-                </button>
-              </form>
-            </div>
+            <ChatPanel
+              companionName={companion.profile.name}
+              messages={messages}
+              chatInput={chatInput}
+              busy={busy}
+              onChangeInput={setChatInput}
+              onSendMessage={(msg) => {
+                triggerChoreo('wave');
+                runAction(
+                  () => apiFetch('/api/conversation', { method: 'POST', body: { message: msg } }),
+                  undefined,
+                  `${companion.profile.name} is thinking...`,
+                );
+              }}
+            />
           )}
 
           {/* ---------------- FRIENDS TAB ---------------- */}
           {tab === 'friends' && (
-            <>
-              <div className="clean-card">
-                <div className="section-kicker">Shared World Plaza</div>
-                <h2 className="section-heading" style={{ marginBottom: 8 }}>
-                  Companions Nearby ({presence.length})
-                </h2>
-                {presence.length === 0 && (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-                    No other companions nearby yet. Open a second browser tab, hatch another companion, and they’ll appear right here!
-                  </p>
-                )}
-                {presence.map((p) => (
-                  <div key={p.companionId} className="list-row">
-                    <div>
-                      <div style={{ fontSize: 14, fontWeight: 800 }}>{p.companionName}</div>
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                        At {DEST_THEME[p.destinationId]?.label ?? p.destinationId}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button
-                        className="btn-black"
-                        style={{ padding: '8px 14px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() =>
-                          runAction(
-                            () =>
-                              apiFetch('/api/social/interact', {
-                                method: 'POST',
-                                body: { targetCompanionId: p.companionId, destinationId: 'park' },
-                              }),
-                            `${companion.profile.name} met up with ${p.companionName}!`,
-                          )
-                        }
-                      >
-                        Say Hello
-                      </button>
-                      <button
-                        className="btn-mist"
-                        style={{ padding: '8px 11px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => {
-                          setReportReason('Inappropriate companion name or behavior');
-                          setReportTarget({ companionId: p.companionId, companionName: p.companionName });
-                        }}
-                      >
-                        Report
-                      </button>
-                      <button
-                        className="btn-mist danger"
-                        style={{ padding: '8px 12px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() =>
-                          runAction(
-                            () =>
-                              apiFetch('/api/social/block', {
-                                method: 'POST',
-                                body: { targetCompanionId: p.companionId, reason: 'Blocked by user' },
-                              }),
-                            `Blocked ${p.companionName}.`,
-                          )
-                        }
-                      >
-                        Block
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="clean-card">
-                <div className="section-kicker">Relationships</div>
-                <h2 className="section-heading" style={{ marginBottom: 8 }}>
-                  Friendships ({relationships.length})
-                </h2>
-                {relationships.length === 0 && (
-                  <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>No friendships recorded yet.</p>
-                )}
-                {relationships.map((r) => (
-                  <div key={r.id} className="list-row" style={{ display: 'block' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <strong>{r.otherCompanionName}</strong>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#157347' }}>{r.stage.replace('_', ' ')}</span>
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                      Familiarity {r.familiarity} · Comfort {r.comfort} · {r.sharedExperienceCount} shared outings
-                    </div>
-                  </div>
-                ))}
-                {encounters.slice(0, 4).map((e) => (
-                  <div key={e.id} className="list-row" style={{ display: 'block', fontSize: 12.5 }}>
-                    <b>{e.outcome}:</b> {e.summary}
-                  </div>
-                ))}
-              </div>
-            </>
+            <FriendsPanel
+              companionName={companion.profile.name}
+              presence={presence}
+              relationships={relationships}
+              encounters={encounters}
+              busy={busy}
+              onSayHello={(targetCompanionId, targetCompanionName) =>
+                runAction(
+                  () =>
+                    apiFetch('/api/social/interact', {
+                      method: 'POST',
+                      body: { targetCompanionId, destinationId: 'park' },
+                    }),
+                  `${companion.profile.name} met up with ${targetCompanionName}!`,
+                )
+              }
+              onOpenReport={(targetCompanionId, targetCompanionName) => {
+                setReportReason('Inappropriate companion name or behavior');
+                setReportTarget({ companionId: targetCompanionId, companionName: targetCompanionName });
+              }}
+              onBlock={(targetCompanionId, targetCompanionName) =>
+                runAction(
+                  () =>
+                    apiFetch('/api/social/block', {
+                      method: 'POST',
+                      body: { targetCompanionId, reason: 'Blocked by user' },
+                    }),
+                  `Blocked ${targetCompanionName}.`,
+                )
+              }
+            />
           )}
 
           {/* ---------------- SPRITE LAB (HACKATHON TELEMETRY) ---------------- */}
           {tab === 'lab' && (
-            <>
-              <div className="clean-card">
-                <div className="section-kicker">Fly.io Hack-mas Telemetry</div>
-                <h2 className="section-heading" style={{ marginBottom: 10 }}>
-                  Live Sprite & OpenRouter Connector
-                </h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>Simulation window (min):</span>
-                  <input
-                    className="piku-input"
-                    type="number"
-                    style={{ width: 96, padding: '8px 12px' }}
-                    value={simMinutes}
-                    min={15}
-                    max={240}
-                    onChange={(e) => setSimMinutes(Number(e.target.value))}
-                  />
-                </div>
-
-                {jobs.slice(0, 4).map((j) => (
-                  <div key={j.id} className="list-row" style={{ display: 'block' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-                      <code>{j.id}</code>
-                      <b style={{ color: '#157347' }}>{j.status}</b>
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-                      Sprite: {j.spriteId} · {j.eventsCreated} events · {j.durationMs ?? 0}ms
-                    </div>
-                  </div>
-                ))}
-
-                <div className="section-kicker" style={{ marginTop: 14, marginBottom: 6 }}>
-                  Connector Audit Calls ({connectorCalls.length})
-                </div>
-                {connectorCalls.slice(0, 4).map((c) => (
-                  <div key={c.id} className="list-row" style={{ display: 'block' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-                      <strong>
-                        {c.provider} ({c.task_type})
-                      </strong>
-                      <b style={{ color: c.status === 'success' ? '#157347' : '#B57A1A' }}>{c.status}</b>
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-                      Conn: {c.connection_id} · {c.latency_ms}ms · {c.model}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="clean-card">
-                <div className="section-kicker" style={{ marginBottom: 8 }}>
-                  Active 3D Blender Asset Contract
-                </div>
-                <div className="code-block">
-                  {JSON.stringify(
-                    {
-                      species: speciesInfo.slug,
-                      outfitState,
-                      activeGlb: currentOutfitOption.modelUrl,
-                      activeRoom: homeRoomCfg.roomName,
-                      choreography: choreo,
-                      latestDecision: traces[0]?.selected_activity_id ?? null,
-                      equippedSlots: equipped.map((i) => i.item_definition_id),
-                    },
-                    null,
-                    2,
-                  )}
-                </div>
-              </div>
-            </>
+            <SpriteLabPanel
+              simMinutes={simMinutes}
+              onChangeSimMinutes={setSimMinutes}
+              jobs={jobs}
+              connectorCalls={connectorCalls}
+              assetContract={{
+                species: speciesInfo.slug,
+                outfitState,
+                activeGlb: currentOutfitOption.modelUrl,
+                activeRoom: homeRoomCfg.roomName,
+                choreography: choreo,
+                latestDecision: traces[0]?.selected_activity_id ?? null,
+                equippedSlots: equipped.map((i) => i.item_definition_id),
+              }}
+            />
           )}
         </div>
       </div>
 
-      {/* iOS FLOATING LIQUID-GLASS SLIDING-PILL BOTTOM DOCK (Icon-Only on Mobile) */}
-      <nav className="floating-dock-wrap" aria-label="Main navigation">
-        <div className="floating-dock" ref={dockRef}>
-          <div
-            className="dock-active-pill"
-            aria-hidden="true"
-            style={{
-              transform: `translateX(${dockPill.left}px)`,
-              width: `${dockPill.width}px`,
-              opacity: dockPill.ready && dockPill.width > 0 ? 1 : 0,
-            }}
-          />
-          {(
-            [
-              ['home', 'Home'],
-              ['closet', 'Closet'],
-              ['explore', 'Explore'],
-              ['diary', 'Diary'],
-              ['chat', 'Chat'],
-              ['friends', 'Friends'],
-            ] as const
-          ).map(([key, label]) => {
-            const isActive = tab === key;
-            return (
-              <button
-                key={key}
-                ref={(el) => {
-                  dockBtnRefs.current[key] = el;
-                }}
-                type="button"
-                aria-label={label}
-                aria-current={isActive ? 'page' : undefined}
-                title={label}
-                className={`dock-btn ${isActive ? 'active' : ''}`}
-                onClick={() => {
-                  if (key === 'home') {
-                    handleReturnHome(true);
-                  } else {
-                    setTab(key);
-                    if (key === 'closet') {
-                      setStageDestOverride('home');
-                    } else if (key === 'explore' && activeStageDest === 'home') {
-                      enterExploreDestination(advDest);
-                    }
-                  }
-                }}
-              >
-                <span className="dock-icon">
-                  <DockSvgIcon kind={key} active={isActive} />
-                </span>
-                <span className="dock-label">
-                  {key === 'diary' && unreadDiaries > 0 ? `${label} (${unreadDiaries})` : label}
-                </span>
-                {key === 'diary' && unreadDiaries > 0 && <span className="dock-dot" aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* iOS FLOATING LIQUID-GLASS SLIDING-PILL BOTTOM DOCK */}
+      <BottomDock
+        activeTab={tab}
+        unreadDiaries={unreadDiaries}
+        dockRef={dockRef}
+        dockBtnRefs={dockBtnRefs}
+        dockPill={dockPill}
+        onSelectTab={(key) => {
+          if (key === 'home') {
+            handleReturnHome(true);
+          } else {
+            setTab(key);
+            if (key === 'closet') {
+              setStageDestOverride('home');
+            } else if (key === 'explore' && activeStageDest === 'home') {
+              enterExploreDestination(advDest);
+            }
+          }
+        }}
+      />
     </div>
   );
 }
