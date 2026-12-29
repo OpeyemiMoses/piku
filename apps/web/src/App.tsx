@@ -207,6 +207,25 @@ export function App() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [visitingHome, setVisitingHome] = useState<FriendHomeVisitState | null>(null);
+  const visitingHostSpec = useMemo<WorldNpcSpec | null>(() => {
+    if (!visitingHome) return null;
+    const sp = resolveSpeciesForPresence({
+      companionId: visitingHome.companionId,
+      companionName: visitingHome.companionName,
+      speciesId: visitingHome.speciesId,
+      destinationId: 'home',
+    });
+    const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
+    return {
+      id: `host_${visitingHome.companionId}`,
+      companionId: visitingHome.companionId,
+      speciesSlug: sp.slug,
+      name: visitingHome.companionName,
+      modelUrl: fullOpt ? fullOpt.modelUrl : sp.baseModelUrl,
+      pos: [1.05, -0.35],
+      greeting: 'Welcome to my home!! Make yourself cozy!',
+    };
+  }, [visitingHome]);
   const [giftTarget, setGiftTarget] = useState<{ companionId: string; companionName: string } | null>(null);
   const [activeRest, setActiveRest] = useState<{ active: boolean; kind: 'tent' | 'bed' | null }>({
     active: false,
@@ -984,26 +1003,6 @@ export function App() {
   // =========================================================================
   // 3. LIVING 3D COMPANION SANCTUARY (PIKU V2 PLAYFUL MINIMALISM)
   // =========================================================================
-  const visitingHostSpec = useMemo<WorldNpcSpec | null>(() => {
-    if (!visitingHome) return null;
-    const sp = resolveSpeciesForPresence({
-      companionId: visitingHome.companionId,
-      companionName: visitingHome.companionName,
-      speciesId: visitingHome.speciesId,
-      destinationId: 'home',
-    });
-    const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
-    return {
-      id: `host_${visitingHome.companionId}`,
-      companionId: visitingHome.companionId,
-      speciesSlug: sp.slug,
-      name: visitingHome.companionName,
-      modelUrl: fullOpt ? fullOpt.modelUrl : sp.baseModelUrl,
-      pos: [1.05, -0.35],
-      greeting: `Welcome to my home!! Make yourself cozy!`,
-    };
-  }, [visitingHome]);
-
   const activeStageDest = stageDestOverride ?? companion.currentDestination ?? 'home';
   const isExploring = activeStageDest !== 'home' || Boolean(companion.activeAdventure);
   const destInfo = DEST_THEME[activeStageDest] ?? DEST_THEME.home;
