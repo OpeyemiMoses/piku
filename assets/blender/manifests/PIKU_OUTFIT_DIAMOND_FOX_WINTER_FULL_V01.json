@@ -1,0 +1,96 @@
+{
+  "asset_id": "PIKU_OUTFIT_DIAMOND_FOX_WINTER_FULL_V01",
+  "asset_name": "Crystal Fox - Winter (Full)",
+  "category": "COMPANION_OUTFIT",
+  "parent_egg": "PIKU_EGG_DIAMOND_V01",
+  "version": "V01",
+  "blender_source": "PIKU_OUTFIT_DIAMOND_FOX_WINTER_FULL_V01.blend",
+  "runtime_export": "PIKU_OUTFIT_DIAMOND_FOX_WINTER_FULL_V01.glb",
+  "runtime_export_bytes": 2509696,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.499,
+    "y": 0.465,
+    "z": 1.04
+  },
+  "geometry": {
+    "vertices_before_weld": 24864,
+    "vertices_after_weld": 19064,
+    "triangles": 38043,
+    "non_manifold_edges_after_weld": 121,
+    "unweighted_vertices_repaired": 0
+  },
+  "rig": {
+    "armature_name": "PIKU_OUTFIT_DIAMOND_FOX_WINTER_FULL_V01_Rig",
+    "bone_count": 21,
+    "actions": [
+      {
+        "name": "idle",
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "walk",
+        "frames": 32,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "happy_bounce",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "wave",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "sleep",
+        "frames": 90,
+        "fps": 30,
+        "loop": true
+      }
+    ]
+  },
+  "attachment_sockets": [
+    "socket_head",
+    "socket_eyes",
+    "socket_neck",
+    "socket_chest",
+    "socket_back",
+    "socket_hand_L",
+    "socket_hand_R",
+    "socket_foot_L",
+    "socket_foot_R",
+    "socket_tail"
+  ],
+  "reimport_verification": {
+    "socket_count": 10,
+    "action_count": 5
+  },
+  "preview_renders": {
+    "rest_front": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_diamond_fox_winter_full_v01/piku_outfit_diamond_fox_winter_full_v01_rest_front.png",
+    "pose_wave": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_diamond_fox_winter_full_v01/piku_outfit_diamond_fox_winter_full_v01_pose_wave.png",
+    "pose_happy_jump": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_diamond_fox_winter_full_v01/piku_outfit_diamond_fox_winter_full_v01_pose_happy_jump.png",
+    "pose_walk": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_diamond_fox_winter_full_v01/piku_outfit_diamond_fox_winter_full_v01_pose_walk.png",
+    "rest_side": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_diamond_fox_winter_full_v01/piku_outfit_diamond_fox_winter_full_v01_rest_side.png",
+    "rest_back": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_diamond_fox_winter_full_v01/piku_outfit_diamond_fox_winter_full_v01_rest_back.png"
+  },
+  "species": "diamond_fox",
+  "theme": "winter",
+  "state": "full",
+  "parent_companion": "PIKU_COMP_DIAMOND_FOX_V01",
+  "facial_rig": {
+    "eyelid_bones": [
+      "eyelid_L",
+      "eyelid_R"
+    ],
+    "blinking_idle": true,
+    "closed_eyes_sleep": true,
+    "natural_v3": true
+  }
+}
