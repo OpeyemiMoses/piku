@@ -855,7 +855,7 @@ export function createApp(db: DbClient, config: AppConfig) {
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     const [res, picRes] = await Promise.all([
       db.query<Record<string, unknown>>(
-        'SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC',
+        'SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC, id DESC',
         [compId],
       ),
       db.query<Record<string, unknown>>(
@@ -871,7 +871,29 @@ export function createApp(db: DbClient, config: AppConfig) {
       ...row,
       photo: photoByDiary.get(String(row.id)) ?? null,
     }));
-    return c.json({ entries });
+    const unreadCount = res.rows.filter((row) => !row.read_at).length;
+    return c.json({ entries, unreadCount });
+  });
+
+  app.post('/api/diary/read-all', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    await db.query(
+      'UPDATE diary_entries SET read_at = NOW() WHERE companion_id = $1 AND read_at IS NULL',
+      [compId],
+    );
+    return c.json({ ok: true, unreadCount: 0 });
+  });
+
+  app.post('/api/diary/:id/read', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const entryId = c.req.param('id');
+    await db.query(
+      'UPDATE diary_entries SET read_at = COALESCE(read_at, NOW()) WHERE id = $1 AND companion_id = $2',
+      [entryId, compId],
+    );
+    return c.json({ ok: true });
   });
 
   app.get('/api/diary/:id', requireAuth, async (c) => {

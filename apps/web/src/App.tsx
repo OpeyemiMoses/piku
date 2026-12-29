@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch, getStoredToken, setStoredToken } from './api.ts';
 import { ThreeMeadowHero } from './components/ThreeMeadowHero.tsx';
 import {
@@ -223,9 +223,11 @@ export function App() {
     });
   }, [tab]);
 
+  const unreadDiaries = useMemo(() => diaries.filter((d) => !d.read_at).length, [diaries]);
+
   useLayoutEffect(() => {
     syncDockPill();
-  }, [syncDockPill, companion?.profile?.id, diaries.length]);
+  }, [syncDockPill, companion?.profile?.id, diaries.length, unreadDiaries]);
 
   useEffect(() => {
     const onResize = () => syncDockPill();
@@ -416,6 +418,29 @@ export function App() {
       // ignore
     }
   }, []);
+
+  const markDiaryRead = useCallback(async (entryId: string) => {
+    const now = new Date().toISOString();
+    setDiaries((prev) =>
+      prev.map((d) => (d.id === entryId && !d.read_at ? { ...d, read_at: now } : d)),
+    );
+    try {
+      await apiFetch(`/api/diary/${encodeURIComponent(entryId)}/read`, { method: 'POST' });
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const markAllDiariesRead = useCallback(async () => {
+    const now = new Date().toISOString();
+    setDiaries((prev) => prev.map((d) => (d.read_at ? d : { ...d, read_at: now })));
+    showNotice('All diary pages marked as read!');
+    try {
+      await apiFetch('/api/diary/read-all', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+  }, [showNotice]);
 
   const loadAll = useCallback(async () => {
     if (!token) return;
@@ -2973,6 +2998,8 @@ export function App() {
                       `${companion.profile.name} cheered right up after your warm comfort!`,
                     )
                   }
+                  onMarkRead={markDiaryRead}
+                  onMarkAllRead={markAllDiariesRead}
                   compact
                 />
               </div>
@@ -3999,6 +4026,8 @@ export function App() {
                     `${companion.profile.name} cheered right up after your warm comfort!`,
                   )
                 }
+                onMarkRead={markDiaryRead}
+                onMarkAllRead={markAllDiariesRead}
               />
             </div>
           )}
@@ -4289,9 +4318,9 @@ export function App() {
                   <DockSvgIcon kind={key} active={isActive} />
                 </span>
                 <span className="dock-label">
-                  {key === 'diary' && diaries.length ? `${label} (${diaries.length})` : label}
+                  {key === 'diary' && unreadDiaries > 0 ? `${label} (${unreadDiaries})` : label}
                 </span>
-                {key === 'diary' && diaries.length > 0 && <span className="dock-dot" aria-hidden="true" />}
+                {key === 'diary' && unreadDiaries > 0 && <span className="dock-dot" aria-hidden="true" />}
               </button>
             );
           })}

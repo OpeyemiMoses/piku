@@ -3456,6 +3456,110 @@ select {
   cursor: not-allowed;
 }
 
+.fantasy-mini-btn.active {
+  background: #174632;
+  color: #fffaf0;
+  border-color: #c9a148;
+}
+
+.fantasy-mini-btn.accent {
+  background: #e9f8ef;
+  color: #15623a;
+  border-color: rgba(21, 98, 58, 0.35);
+}
+
+.diary-read-all-board {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(68vh, 660px);
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #1a4d38 0%, #103526 100%);
+  border: 2px solid #c9a148;
+  box-shadow: 0 18px 36px rgba(16, 36, 26, 0.24);
+}
+
+.diary-read-all-card {
+  background-color: #fbf5e6;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 23px,
+    rgba(155, 178, 205, 0.24) 23px,
+    rgba(155, 178, 205, 0.24) 24px
+  );
+  border-radius: 12px;
+  padding: 16px 18px;
+  border: 1px solid rgba(155, 120, 56, 0.28);
+  box-shadow: 0 4px 12px rgba(24, 18, 10, 0.14);
+}
+
+.diary-read-all-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.diary-pill-latest {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #174632;
+  color: #fffaf0;
+}
+
+.diary-pill-new {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e53935;
+  color: #ffffff;
+}
+
+.diary-read-all-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.diary-read-all-photo {
+  background: #ffffff;
+  padding: 7px 7px 9px;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(24, 18, 10, 0.14);
+}
+
+.diary-read-all-photo img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 5px;
+  display: block;
+}
+
+.diary-read-all-photo-cap {
+  font-size: 11px;
+  font-weight: 800;
+  color: #4c3b27;
+  margin-top: 6px;
+}
+
+.diary-read-all-body {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #2f2419;
+  white-space: pre-wrap;
+}
+
 .fantasy-leather-spread {
   position: relative;
   display: grid;
