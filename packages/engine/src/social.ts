@@ -49,17 +49,52 @@ export function resolveEncounterOutcome(params: {
   const familiarityDelta = outcome === 'shy' ? 10 : outcome === 'warm' || outcome === 'playful' ? 16 : 13;
   const comfortDelta = outcome === 'shy' ? 6 : outcome === 'warm' ? 14 : 11;
 
-  const verbMap: Record<CompanionEncounter['outcome'], string> = {
-    warm: 'shared a warm, easygoing chat',
-    playful: 'played together and traded cheerful antics',
-    curious: 'compared notes and explored nearby sights together',
-    shy: 'exchanged a gentle, polite wave from a comfortable distance',
+  const familiarPhrases: Record<CompanionEncounter['outcome'], string[]> = {
+    warm: [
+      `caught up with ${params.companionBName} at ${params.destinationName} over a relaxed chat`,
+      `spotted ${params.companionBName} at ${params.destinationName} and spent a cozy moment catching up`,
+      `crossed paths with ${params.companionBName} at ${params.destinationName} and traded stories from the day`,
+      `hung out with ${params.companionBName} at ${params.destinationName} and enjoyed some easygoing company`,
+    ],
+    playful: [
+      `bumped into ${params.companionBName} at ${params.destinationName} and goofed around together`,
+      `found ${params.companionBName} at ${params.destinationName} and turned the afternoon into a mini game`,
+      `met ${params.companionBName} at ${params.destinationName} and traded playful antics along the way`,
+      `laughed and raced around ${params.destinationName} with ${params.companionBName}`,
+    ],
+    curious: [
+      `wandered ${params.destinationName} alongside ${params.companionBName}, pointing out neat details`,
+      `compared little discoveries with ${params.companionBName} while exploring ${params.destinationName}`,
+      `teamed up with ${params.companionBName} at ${params.destinationName} to inspect the sights nearby`,
+    ],
+    shy: [
+      `shared a quiet, friendly wave with ${params.companionBName} across ${params.destinationName}`,
+      `sat peacefully near ${params.companionBName} at ${params.destinationName} for a calm breather`,
+    ],
   };
 
-  const recognition =
-    params.priorSharedCount > 0 ? 'recognizing a familiar friend, ' : '';
+  const firstTimePhrases: Record<CompanionEncounter['outcome'], string[]> = {
+    warm: [
+      `met ${params.companionBName} for the first time at ${params.destinationName} and hit it off right away`,
+      `introduced themselves to ${params.companionBName} at ${params.destinationName} and had a sweet chat`,
+    ],
+    playful: [
+      `met ${params.companionBName} at ${params.destinationName} and quickly started playing together`,
+      `made a new friend in ${params.companionBName} at ${params.destinationName} over some lighthearted fun`,
+    ],
+    curious: [
+      `met ${params.companionBName} at ${params.destinationName} and curiously compared notes about the place`,
+      `ran into ${params.companionBName} at ${params.destinationName} and explored a corner of it together`,
+    ],
+    shy: [
+      `noticed ${params.companionBName} at ${params.destinationName} and offered a gentle, polite wave`,
+      `exchanged a shy little hello with ${params.companionBName} at ${params.destinationName}`,
+    ],
+  };
 
-  const summary = `${params.companionAName} and ${params.companionBName} met at ${params.destinationName}; ${recognition}they ${verbMap[outcome]}.`;
+  const pool = params.priorSharedCount > 0 ? familiarPhrases[outcome] : firstTimePhrases[outcome];
+  const chosenClause = pool[Math.floor(rng.next() * pool.length) % pool.length];
+  const summary = `${params.companionAName} ${chosenClause}.`;
 
   return {
     outcome,

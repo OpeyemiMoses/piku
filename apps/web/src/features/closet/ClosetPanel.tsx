@@ -34,13 +34,9 @@ export interface ClosetPanelProps {
   onEatInventoryFood: (itemDefinitionId: string, itemName: string) => void;
   onSwapFurnitureSlot: (slotId: string, itemId: string, label: string) => void;
   onBuyShopItem: (itemDefinitionId: string) => void;
-  onToggleEquipItem: (itemInstanceId: string, equip: boolean) => void;
-  onPlaceFurniture: (itemInstanceId: string, itemName: string) => void;
-  onRemovePlacement: (placementId: string) => void;
 }
 
 export const ClosetPanel: React.FC<ClosetPanelProps> = ({
-  companionName,
   speciesInfo,
   homeRoomName,
   closetSubTab,
@@ -60,9 +56,6 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
   onEatInventoryFood,
   onSwapFurnitureSlot,
   onBuyShopItem,
-  onToggleEquipItem,
-  onPlaceFurniture,
-  onRemovePlacement,
 }) => {
   const ownedFoods = inventory.items.filter(
     (it: any) => String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0,
@@ -293,75 +286,6 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                 );
               })}
             </div>
-          </div>
-
-          <div className="clean-card">
-            <div className="section-kicker">Belongings &amp; Home Sanctuary Decor</div>
-            <h2 className="section-heading" style={{ marginBottom: 8 }}>
-              Keepsakes ({inventory.items.length})
-            </h2>
-            {inventory.items.map((item) => {
-              const def = inventory.catalogue[item.item_definition_id];
-              const isEquip = Boolean(def?.slot);
-              const isFurniture = def?.category === 'furniture' || def?.category === 'decoration';
-              return (
-                <div key={item.instance_id} className="list-row">
-                  <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 700 }}>
-                      {def?.name ?? item.item_definition_id} ×{item.quantity}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>{def?.description}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {isEquip && (
-                      <button
-                        type="button"
-                        className={item.equipped_slot ? 'btn-mist' : 'btn-black'}
-                        style={{ padding: '8px 14px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => onToggleEquipItem(item.instance_id, !item.equipped_slot)}
-                      >
-                        {item.equipped_slot ? 'Take off' : 'Wear'}
-                      </button>
-                    )}
-                    {isFurniture && (
-                      <button
-                        type="button"
-                        className="btn-mist"
-                        style={{ padding: '8px 14px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => onPlaceFurniture(item.instance_id, def?.name ?? item.item_definition_id)}
-                      >
-                        Place
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            {placements.length > 0 && (
-              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                <div className="section-kicker" style={{ marginBottom: 6 }}>
-                  Placed in Sanctuary ({placements.length})
-                </div>
-                {placements.map((p) => (
-                  <div key={p.id} className="list-row">
-                    <span style={{ fontSize: 13, fontWeight: 700 }}>
-                      {inventory.catalogue[p.item_definition_id]?.name ?? p.item_definition_id}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn-mist danger"
-                      style={{ padding: '6px 12px', fontSize: 11.5 }}
-                      disabled={busy}
-                      onClick={() => onRemovePlacement(p.id)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </>
       )}

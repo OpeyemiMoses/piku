@@ -1,6 +1,6 @@
 import React from 'react';
 import { ThreeStage } from '../../components/ThreeStage.tsx';
-import { SPECIES_CATALOGUE, getHomeRoomConfig, type SpeciesEntry } from '../../lib/models.ts';
+import { getHomeRoomConfig, type SpeciesEntry } from '../../lib/models.ts';
 
 export interface EggIncubatorScreenProps {
   egg: any;
@@ -20,7 +20,6 @@ export interface EggIncubatorScreenProps {
   onHatchEgg: () => void;
   onHatchRevealComplete: () => void;
   onEnterRoom: () => void;
-  onSelectSpecies: (slug: string) => void;
 }
 
 export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
@@ -41,7 +40,6 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
   onHatchEgg,
   onHatchRevealComplete,
   onEnterRoom,
-  onSelectSpecies,
 }) => {
   const progress = egg?.incubationProgress ?? 0;
   const ready = progress >= 100 || egg?.status === 'READY_TO_HATCH';
@@ -65,7 +63,7 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
               ? `Welcome, ${hatchedPetName || companion?.profile?.name || speciesInfo.name}!`
               : isHatching
                 ? 'Something Magical Is Happening...'
-                : 'Choose & Warm Your Egg'}
+                : 'Warm Your Mystery Egg'}
           </h1>
         </div>
         <div className="topbar-actions">
@@ -131,10 +129,10 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
                           : 'Resting Warmly in the Nest'}
                 </div>
                 <h2 className="section-heading">
-                  {speciesInfo.eggName} → {speciesInfo.name}
+                  {isHatching ? 'Your Mystery Egg Is Hatching!' : 'A Mystery Egg Awaits...'}
                 </h2>
                 <p style={{ margin: '6px 0 14px', fontSize: 13, color: 'var(--muted)' }}>
-                  Spend a few gentle moments warming your egg in the cozy nest until it cracks open.
+                  Every caretaker receives one surprise egg. Spend a few gentle moments warming it in the cozy nest to discover who is tucked inside!
                 </p>
 
                 <div className="meter-row">
@@ -187,23 +185,6 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
                   </div>
                 )}
               </div>
-
-              {!isHatching && (
-                <div className="clean-card">
-                  <div className="egg-grid">
-                    {SPECIES_CATALOGUE.map((sp) => (
-                      <button
-                        key={sp.slug}
-                        className={`egg-chip ${selectedSpecies === sp.slug ? 'active' : ''}`}
-                        onClick={() => onSelectSpecies(sp.slug)}
-                      >
-                        <div style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--ink)' }}>{sp.name}</div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)' }}>{sp.eggName}</div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </>
           )}
         </div>

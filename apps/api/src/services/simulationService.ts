@@ -663,18 +663,52 @@ export async function commitSimulationJob(
     );
   });
 
-  // Coordinate an eligible shared-world encounter if the companion visited a public destination
+  // Coordinate an eligible shared-world encounter with strict cooldown & presence moderation
   if (output.shouldAttemptSocialEncounter && output.socialEncounterDestination && ownerUserId) {
-    const visible = await getVisibleCompanions(db, ownerUserId, companionId);
-    if (visible.length > 0) {
-      try {
-        await createSharedEncounter(db, {
-          companionOneId: companionId,
-          companionTwoId: visible[0].companionId,
-          destinationId: output.socialEncounterDestination,
-        });
-      } catch {
-        // Encounter skipped gracefully if blocked or private
+    // 1. Global autonomous encounter cooldown (at most once every 90 minutes per companion)
+    const recentEncRes = await db.query<{ occurred_at: string; companion_a_id: string; companion_b_id: string }>(
+      `SELECT occurred_at, companion_a_id, companion_b_id
+       FROM companion_encounters
+       WHERE (companion_a_id = $1 OR companion_b_id = $1)
+         AND occurred_at > NOW() - INTERVAL '6 hours'
+       ORDER BY occurred_at DESC
+       LIMIT 10`,
+      [companionId],
+    );
+    const latestEncMs = recentEncRes.rows[0]?.occurred_at
+      ? new Date(String(recentEncRes.rows[0].occurred_at)).getTime()
+      : 0;
+    const withinGlobalCooldown = latestEncMs > 0 && Date.now() - latestEncMs < 90 * 60_000;
+
+    if (!withinGlobalCooldown) {
+      const recentlyMetIds = new Set<string>();
+      for (const row of recentEncRes.rows) {
+        recentlyMetIds.add(String(row.companion_a_id) === companionId ? String(row.companion_b_id) : String(row.companion_a_id));
+      }
+
+      const selfNameRes = await db.query<{ name: string }>('SELECT name FROM companions WHERE id = $1', [companionId]);
+      const selfNameLower = String(selfNameRes.rows[0]?.name ?? '').trim().toLowerCase();
+
+      // Only match visible companions who are actually at this destination and not recently met
+      const visibleHere = await getVisibleCompanions(db, ownerUserId, companionId, output.socialEncounterDestination);
+      const freshCandidates = visibleHere.filter(
+        (c) =>
+          c.companionId !== companionId &&
+          !recentlyMetIds.has(c.companionId) &&
+          c.companionName.trim().toLowerCase() !== selfNameLower,
+      );
+
+      if (freshCandidates.length > 0) {
+        const picked = freshCandidates[Math.floor(Math.random() * freshCandidates.length)];
+        try {
+          await createSharedEncounter(db, {
+            companionOneId: companionId,
+            companionTwoId: picked.companionId,
+            destinationId: output.socialEncounterDestination,
+          });
+        } catch {
+          // Encounter skipped gracefully if blocked or private
+        }
       }
     }
   }

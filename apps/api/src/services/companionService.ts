@@ -28,8 +28,28 @@ import {
   updatePersonalityFromExperience,
   updatePreferenceScore,
 } from '@piku/engine';
+import crypto from 'node:crypto';
 import { generateId, type DbClient } from '@piku/db';
 import { provisionCompanionSprite } from '../spritesClient.js';
+
+export const PLAYABLE_SPECIES_SLUGS = [
+  'easter_bunny',
+  'mythical_unicorn',
+  'dragon_lava',
+  'diamond_fox',
+  'galaxy_cat',
+  'cloud_pup',
+  'elf_fawn',
+  'yeti_snow',
+  'moss_bear',
+  'ocean_otter',
+  'honey_panda',
+  'ancient_griffin',
+] as const;
+
+function pickRandomSpeciesSlug(): string {
+  return PLAYABLE_SPECIES_SLUGS[crypto.randomInt(0, PLAYABLE_SPECIES_SLUGS.length)];
+}
 
 export function mapEggRow(r: Record<string, unknown>): EggRecord {
   return {
@@ -53,6 +73,12 @@ export async function getOrCreateEggForUser(db: DbClient, userId: string): Promi
   const existing = await db.query('SELECT * FROM eggs WHERE owner_user_id = $1', [userId]);
   if (existing.rows.length > 0) {
     const egg = mapEggRow(existing.rows[0]);
+    // Upgrade legacy 'piku_sprout' unhatched eggs to a real random mystery species
+    if (egg.status !== 'HATCHED' && !PLAYABLE_SPECIES_SLUGS.includes(egg.speciesId as (typeof PLAYABLE_SPECIES_SLUGS)[number])) {
+      const randomSpecies = pickRandomSpeciesSlug();
+      await db.query('UPDATE eggs SET species_id = $1, updated_at = NOW() WHERE id = $2', [randomSpecies, egg.id]);
+      egg.speciesId = randomSpecies;
+    }
     // Non-punitive elapsed-time incubation progress
     if (egg.status === 'RECEIVED' || egg.status === 'INCUBATING') {
       const elapsedMinutes = Math.max(
@@ -76,11 +102,12 @@ export async function getOrCreateEggForUser(db: DbClient, userId: string): Promi
 
   const eggId = generateId('egg');
   const seed = generateId('seed');
+  const randomSpecies = pickRandomSpeciesSlug();
   const now = new Date().toISOString();
   await db.query(
     `INSERT INTO eggs (id, owner_user_id, status, incubation_progress, personality_seed, species_id, asset_id, lineage, interaction_count, created_at, updated_at)
-     VALUES ($1, $2, 'INCUBATING', 25, $3, 'piku_sprout', 'egg.starter.v1', 'gen1_origin', 0, $4, $4)`,
-    [eggId, userId, seed, now],
+     VALUES ($1, $2, 'INCUBATING', 25, $3, $4, 'egg.starter.v1', 'gen1_origin', 0, $5, $5)`,
+    [eggId, userId, seed, randomSpecies, now],
   );
   const created = await db.query('SELECT * FROM eggs WHERE id = $1', [eggId]);
   return mapEggRow(created.rows[0]);
@@ -152,7 +179,10 @@ export async function hatchEggForUser(
       [egg.id],
     );
 
-    const chosenSpeciesId = speciesIdOverride?.trim() || egg.speciesId;
+    const hasAssignedSpecies = PLAYABLE_SPECIES_SLUGS.includes(
+      egg.speciesId as (typeof PLAYABLE_SPECIES_SLUGS)[number],
+    );
+    const chosenSpeciesId = hasAssignedSpecies ? egg.speciesId : speciesIdOverride?.trim() || pickRandomSpeciesSlug();
     await tx.query(
       `INSERT INTO companions (id, owner_user_id, egg_id, name, species_id, rig_id, asset_id, personality_seed, hatched_at, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, 'creature.piku_sprout.v1', $7, $8, $8)`,

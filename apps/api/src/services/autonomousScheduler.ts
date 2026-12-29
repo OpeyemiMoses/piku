@@ -77,9 +77,11 @@ export async function runAutonomousCycleIfEligible(
       return { ran: false, wroteDiary: false, reason: 'cooldown_active' };
     }
 
-    // Only allow a fresh self-authored diary if enough time passed since the previous page
+    // Also skip if a diary entry was written very recently to keep life updates calm and unhurried
     const minsSinceDiary = lastDiaryMs > 0 ? (nowMs - lastDiaryMs) / 60_000 : 999;
-    const eligibleForDiary = minsSinceDiary >= DEFAULT_DIARY_COOLDOWN_MINUTES;
+    if (minsSinceDiary < DEFAULT_DIARY_COOLDOWN_MINUTES && options.reason !== 'offline_scheduler') {
+      return { ran: false, wroteDiary: false, reason: 'diary_cooldown_active' };
+    }
 
     // Simulate a realistic autonomous slice (30-45 in-world minutes).
     // Do NOT force diary writing: the companion decides for themselves if it was worth documenting

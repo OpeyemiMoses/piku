@@ -279,10 +279,14 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
       }
     }
 
-    // Check public social encounter eligibility
-    if (destDef.isPublic && (act.socialEligible || destDef.socialEncounterChance > 0.35)) {
-      shouldAttemptSocialEncounter = true;
-      socialEncounterDestination = destId;
+    // Check public social encounter eligibility with moderated probability so encounters feel organic, not spammy
+    if (!shouldAttemptSocialEncounter && destDef.isPublic && (act.socialEligible || destDef.socialEncounterChance > 0.35)) {
+      const socialRng = createSeededRng(`${input.profile.personalitySeed}:${input.jobId}:social:${step}`);
+      const chance = Math.min(0.28, (destDef.socialEncounterChance || 0.4) * 0.45);
+      if (socialRng.next() < chance) {
+        shouldAttemptSocialEncounter = true;
+        socialEncounterDestination = destId;
+      }
     }
 
     // Advance adventure lifecycle
@@ -349,6 +353,7 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
   let diaryEntry: DiaryEntry | null = null;
   const recentWindowMs = 6 * 60 * 60_000;
   const nowMs = Date.now();
+  let recentSocialCount = 0;
   const notableRecent = input.recentEvents
     .filter((e) => {
       const t = new Date(e.occurredAt).getTime();
@@ -358,7 +363,12 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
         e.type === 'WORLD_ACTIVITY_COMPLETED' ||
         e.type === 'SOCIAL_ENCOUNTER' ||
         e.type === 'ITEM_DISCOVERED';
-      return withinWindow && isNotableWorld;
+      if (!withinWindow || !isNotableWorld) return false;
+      if (e.type === 'SOCIAL_ENCOUNTER') {
+        if (recentSocialCount >= 1) return false;
+        recentSocialCount++;
+      }
+      return true;
     })
     .slice(0, 4);
   const meaningfulEvents = [

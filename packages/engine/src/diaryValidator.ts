@@ -71,7 +71,10 @@ function rewriteFactAsFirstPerson(summary: string, companionName: string): strin
   line = line.replace(new RegExp(`^${escaped}\\s+discovered\\s+`, 'i'), 'I discovered ');
   line = line.replace(new RegExp(`^${escaped}\\s+wrapped up\\s+`, 'i'), 'I finished ');
   line = line.replace(new RegExp(`^${escaped}\\s+developed\\s+`, 'i'), 'I noticed I have been feeling more ');
-  line = line.replace(new RegExp(`^${escaped}\\s+and\\s+`, 'i'), 'I met up with ');
+  // Legacy encounter format "<A> and <B> met at <Dest>; ..." -> "I met up with <B> at <Dest>; ..."
+  line = line.replace(new RegExp(`^${escaped}\\s+and\\s+([^;]+?)\\s+met\\s+at\\s+`, 'i'), 'I met up with $1 at ');
+  line = line.replace(new RegExp(`^${escaped}\\s+and\\s+`, 'i'), 'I hung out with ');
+  line = line.replace(new RegExp(`^${escaped}\\s+introduced themselves to\\s+`, 'i'), 'I introduced myself to ');
   line = line.replace(new RegExp(`^${escaped}\\s+`, 'i'), 'I ');
   return line;
 }
@@ -93,13 +96,21 @@ export function buildVerifiedFallbackDiary(params: {
         ? 'Dear Diary, it felt really lovely being out and about today.'
         : 'Dear Diary, I took today at my own cozy pace.';
 
+  let includedSocial = 0;
+  const seenSummaries = new Set<string>();
   const narrativeSentences = sourceEvents
     .filter((e) => {
-      // Skip malformed legacy self-encounters where companion name equals otherCompanionName
       const facts = e.facts as Record<string, unknown> | undefined;
       if (facts && typeof facts.otherCompanionName === 'string' && facts.otherCompanionName.toLowerCase() === companionName.toLowerCase()) {
         return false;
       }
+      if (e.type === 'SOCIAL_ENCOUNTER') {
+        if (includedSocial >= 1) return false;
+        includedSocial++;
+      }
+      const norm = e.summary.trim().toLowerCase();
+      if (seenSummaries.has(norm)) return false;
+      seenSummaries.add(norm);
       return true;
     })
     .slice(0, 5)

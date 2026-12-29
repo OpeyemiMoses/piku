@@ -338,18 +338,6 @@ export function App() {
     }
   }, []);
 
-  const selectSpecies = useCallback(
-    (slug: string) => {
-      setSelectedSpecies(slug);
-      localStorage.setItem(SPECIES_KEY, slug);
-      const nextOutfit = loadSavedOutfit(slug);
-      setOutfitState(nextOutfit);
-      const sp = getSpecies(slug);
-      triggerChoreo('wave', sp.defaultLines.greeting);
-    },
-    [triggerChoreo],
-  );
-
   const selectOutfitState = useCallback(
     (stateId: OutfitStateId) => {
       setOutfitState(stateId);
@@ -593,13 +581,16 @@ export function App() {
       setCompanion(compRes.companion);
       setDestinations(worldRes.destinations ?? []);
 
-      // Lock the companion's hatched species cleanly per companion ID & hydrate persisted outfit state
+      // Lock the companion's hatched species cleanly per companion ID & hydrate persisted outfit state,
+      // or sync the server-assigned random mystery egg species before hatching!
       if (compRes.companion?.profile?.id) {
         const compKey = `piku_companion_species_${compRes.companion.profile.id}`;
+        const serverSpecies = compRes.companion.profile.speciesId as string | undefined;
+        const validServerSpecies = serverSpecies && SPECIES_CATALOGUE.some((s) => s.slug === serverSpecies) ? serverSpecies : null;
         const locked = localStorage.getItem(compKey);
         const serverOutfit = compRes.companion.profile.activeOutfitState as OutfitStateId | undefined;
-        const resolvedSpecies = locked || loadSavedSpecies();
-        if (!locked) localStorage.setItem(compKey, resolvedSpecies);
+        const resolvedSpecies = validServerSpecies || locked || loadSavedSpecies();
+        localStorage.setItem(compKey, resolvedSpecies);
         setSelectedSpecies(resolvedSpecies);
         if (serverOutfit) {
           setOutfitState(serverOutfit);
@@ -607,6 +598,9 @@ export function App() {
         } else {
           setOutfitState(loadSavedOutfit(resolvedSpecies));
         }
+      } else if (eggRes.egg?.speciesId && SPECIES_CATALOGUE.some((s) => s.slug === eggRes.egg.speciesId)) {
+        setSelectedSpecies(eggRes.egg.speciesId);
+        localStorage.setItem(SPECIES_KEY, eggRes.egg.speciesId);
       }
 
       if (compRes.companion) {
@@ -932,7 +926,11 @@ export function App() {
       setToken(res.token);
       setAuthModalOpen(false);
       setShowMeadowPreview(false);
-      showNotice(authMode === 'register' ? 'Welcome to PIKU! Choose your egg.' : 'Welcome back to your Sanctuary!');
+      showNotice(
+        authMode === 'register'
+          ? 'Welcome to PIKU! A mystery egg just arrived in your nest!'
+          : 'Welcome back to your Sanctuary!',
+      );
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Auth failed', true);
     } finally {
@@ -1020,8 +1018,8 @@ export function App() {
           setWobbleKey((k) => k + 1);
           showNotice(
             progress >= 70
-              ? `The ${speciesInfo.eggName} glowed warmly and wiggled!`
-              : `The ${speciesInfo.eggName} gave a gentle wiggle!`,
+              ? 'The mystery egg glowed warmly and wiggled!'
+              : 'The mystery egg gave a gentle wiggle!',
           );
         }}
         onEggAction={(action) => {
@@ -1048,8 +1046,12 @@ export function App() {
               token,
               body: { companionName: nameClean, speciesId: selectedSpecies },
             });
+            const hatchedSpecies = hatched?.companion?.profile?.speciesId || selectedSpecies;
             if (hatched?.companion?.profile?.id) {
-              localStorage.setItem(`piku_companion_species_${hatched.companion.profile.id}`, selectedSpecies);
+              localStorage.setItem(`piku_companion_species_${hatched.companion.profile.id}`, hatchedSpecies);
+            }
+            if (SPECIES_CATALOGUE.some((s) => s.slug === hatchedSpecies)) {
+              setSelectedSpecies(hatchedSpecies);
             }
             await loadAll();
           } catch (err) {
@@ -1067,10 +1069,6 @@ export function App() {
           setHatchSequence('idle');
           triggerChoreo('wave', speciesInfo.defaultLines.greeting);
           void loadAll();
-        }}
-        onSelectSpecies={(slug) => {
-          selectSpecies(slug);
-          setWobbleKey((k) => k + 1);
         }}
       />
     );
@@ -2727,17 +2725,32 @@ export function App() {
                     ✕
                   </button>
                 </div>
-                <div className="chat-feed" style={{ maxHeight: 240, minHeight: 140, marginBottom: 10 }}>
+                <div className="chat-feed" style={{ maxHeight: 260, minHeight: 140, marginBottom: 10 }}>
                   {messages.length === 0 && (
-                    <div className="chat-bubble companion">
-                      Hi!! Say hello or ask me about my day, my outfit, or where I want to explore next!
+                    <div className="chat-row companion">
+                      <div className="chat-avatar" style={{ background: speciesInfo.accentBg }}>
+                        <img src={`/pet-avatars/${speciesInfo.slug}.png`} alt={companion.profile.name} />
+                      </div>
+                      <div className="chat-bubble companion">
+                        Hi!! Say hello or ask me about my day, my outfit, or where I want to explore next!
+                      </div>
                     </div>
                   )}
-                  {messages.slice(-8).map((m) => (
-                    <div key={m.id} className={`chat-bubble ${m.role}`}>
-                      <div>{m.content}</div>
-                    </div>
-                  ))}
+                  {messages.slice(-8).map((m) => {
+                    const isComp = m.role === 'companion';
+                    return (
+                      <div key={m.id} className={`chat-row ${isComp ? 'companion' : 'player'}`}>
+                        {isComp && (
+                          <div className="chat-avatar" style={{ background: speciesInfo.accentBg }}>
+                            <img src={`/pet-avatars/${speciesInfo.slug}.png`} alt={companion.profile.name} />
+                          </div>
+                        )}
+                        <div className={`chat-bubble ${isComp ? 'companion' : 'player'}`}>
+                          <div>{m.content}</div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
                 <form
                   className="chat-composer"
@@ -3257,48 +3270,6 @@ export function App() {
                 )}
               </div>
 
-              {/* Elo-style Vivid Lime Sprite Check-In Banner — opens the Storybook Catch-Up Modal on return! */}
-              <button
-                className="vivid-banner lime"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  setBusyLabel('Waking Fly.io Sprite...');
-                  try {
-                    await apiFetch('/api/ops/simulate', {
-                      method: 'POST',
-                      token,
-                      body: { simulatedElapsedMinutes: simMinutes, forceDiary: false },
-                    });
-                    await loadAll();
-                    const freshCatchUp = await apiFetch('/api/companion/catchup', { token });
-                    if (freshCatchUp) {
-                      setCatchUpData(freshCatchUp as CatchUpPayload);
-                      setCatchUpOpen(true);
-                    }
-                    showNotice(`${companion.profile.name} lived ${simMinutes}m on its Fly.io Sprite!`);
-                  } catch (err) {
-                    showNotice(err instanceof Error ? err.message : 'Sprite cycle failed', true);
-                  } finally {
-                    setBusy(false);
-                    setBusyLabel('');
-                  }
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.68, textTransform: 'uppercase' }}>
-                    Fly.io Sprite · {companion.runtime?.spriteId ?? 'piku-dev'}
-                  </div>
-                  <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>
-                    {busy && busyLabel ? busyLabel : `Check In Later (+${simMinutes}m)`}
-                  </div>
-                  <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.72, marginTop: 2 }}>
-                    Advance offline life & write a fresh first-person diary page
-                  </div>
-                </div>
-                <span className="icon-circle dark">→</span>
-              </button>
-
               {/* Personality & Recent Memories */}
               <div className="clean-card">
                 <div className="section-kicker">Who {companion.profile.name} Is Becoming</div>
@@ -3374,32 +3345,6 @@ export function App() {
               onEatInventoryFood={(id, name) => void handleEatInventoryFood(id, name)}
               onSwapFurnitureSlot={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
               onBuyShopItem={(itemDefinitionId) => void handleBuyShopItem(itemDefinitionId)}
-              onToggleEquipItem={(itemInstanceId, equip) =>
-                runAction(
-                  () =>
-                    apiFetch('/api/inventory/equip', {
-                      method: 'POST',
-                      body: { itemInstanceId, equip },
-                    }),
-                  equip ? `${companion.profile.name} put it on!` : 'Put away.',
-                )
-              }
-              onPlaceFurniture={(itemInstanceId, itemName) =>
-                runAction(
-                  () =>
-                    apiFetch('/api/home/placements', {
-                      method: 'POST',
-                      body: {
-                        itemInstanceId,
-                        position: { x: Math.round((Math.random() * 3 - 1.5) * 10) / 10, y: 0, z: 0 },
-                      },
-                    }),
-                  `Placed ${itemName} in Sanctuary!`,
-                )
-              }
-              onRemovePlacement={(placementId) =>
-                runAction(() => apiFetch(`/api/home/placements/${placementId}`, { method: 'DELETE' }), 'Packed away.')
-              }
             />
           )}
 
@@ -3498,6 +3443,8 @@ export function App() {
           {tab === 'chat' && (
             <ChatPanel
               companionName={companion.profile.name}
+              speciesSlug={speciesInfo.slug}
+              avatarBg={speciesInfo.accentBg}
               messages={messages}
               chatInput={chatInput}
               busy={busy}
