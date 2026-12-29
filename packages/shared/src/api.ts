@@ -95,6 +95,7 @@ export const SettingsUpdateSchema = z.object({
   notificationsEnabled: z.boolean().optional(),
   diaryNotifications: z.boolean().optional(),
   socialNotifications: z.boolean().optional(),
+  homeDecorTheme: z.string().min(1).max(64).optional(),
 });
 
 export const EnqueueSimulationSchema = z.object({

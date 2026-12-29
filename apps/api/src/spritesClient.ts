@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { RuntimeAssignment } from '@piku/shared';
 import { generateId, type DbClient } from '@piku/db';
 
@@ -8,6 +11,10 @@ export interface SpritesControlPlaneConfig {
   connectorProvider: string;
   connectorConnectionId: string | null;
 }
+
+const REMOTE_RUNTIME_DIR = '/home/sprite/piku-runtime';
+const REMOTE_BUNDLE_PATH = `${REMOTE_RUNTIME_DIR}/bundle.mjs`;
+const REMOTE_LEGACY_CLI_PATH = `${REMOTE_RUNTIME_DIR}/apps/sprite-runtime/dist/cli.js`;
 
 export function loadSpritesControlConfig(): SpritesControlPlaneConfig {
   return {
@@ -22,6 +29,133 @@ export function loadSpritesControlConfig(): SpritesControlPlaneConfig {
 export function sanitizeSpriteName(companionId: string): string {
   const short = companionId.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 16);
   return `piku-${short}`;
+}
+
+export function resolveLocalSpriteBundlePath(): string | null {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    process.env.PIKU_SPRITE_BUNDLE_PATH || '',
+    path.resolve(here, '../../sprite-runtime/dist/bundle.mjs'),
+    path.resolve(here, '../../../sprite-runtime/dist/bundle.mjs'),
+    path.resolve(process.cwd(), 'apps/sprite-runtime/dist/bundle.mjs'),
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+/**
+ * Uploads the self-contained @piku/sprite-runtime bundle.mjs onto a Fly.io Sprite
+ * so newly provisioned per-companion Sprites can run `run-cycle` immediately with
+ * zero missing workspace dependencies.
+ */
+export async function bootstrapFlySpriteRuntime(
+  spriteName: string,
+  config = loadSpritesControlConfig(),
+): Promise<{ ok: boolean; bytes?: number; error?: string }> {
+  if (!config.token) return { ok: false, error: 'SPRITES_TOKEN not configured' };
+  const bundlePath = resolveLocalSpriteBundlePath();
+  if (!bundlePath) {
+    return { ok: false, error: 'Local sprite-runtime dist/bundle.mjs not found; run npm run build --workspace=@piku/sprite-runtime' };
+  }
+
+  try {
+    const raw = fs.readFileSync(bundlePath);
+    const b64 = raw.toString('base64');
+    // Write in safe 48KB chunks so shell command length stays comfortably within limits
+    const chunkSize = 48_000;
+    const totalChunks = Math.ceil(b64.length / chunkSize);
+
+    for (let i = 0; i < totalChunks; i++) {
+      const slice = b64.slice(i * chunkSize, (i + 1) * chunkSize);
+      const redir = i === 0 ? '>' : '>>';
+      const cmd =
+        i === 0
+          ? `mkdir -p ${REMOTE_RUNTIME_DIR} && printf '%s' '${slice}' ${redir} ${REMOTE_RUNTIME_DIR}/bundle.b64`
+          : `printf '%s' '${slice}' ${redir} ${REMOTE_RUNTIME_DIR}/bundle.b64`;
+      const res = await fetch(`${config.apiBase}/v1/sprites/${spriteName}/exec`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.token}`,
+          'Sprites-Api-Version': config.apiVersion,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ command: cmd }),
+      });
+      if (!res.ok) {
+        return { ok: false, error: `Bootstrap chunk ${i + 1}/${totalChunks} HTTP ${res.status}` };
+      }
+    }
+
+    const finalize = await fetch(`${config.apiBase}/v1/sprites/${spriteName}/exec`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        'Sprites-Api-Version': config.apiVersion,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        command: `base64 -d ${REMOTE_RUNTIME_DIR}/bundle.b64 > ${REMOTE_BUNDLE_PATH} && rm -f ${REMOTE_RUNTIME_DIR}/bundle.b64 && chmod +x ${REMOTE_BUNDLE_PATH}`,
+      }),
+    });
+    if (!finalize.ok) {
+      return { ok: false, error: `Bootstrap finalize HTTP ${finalize.status}` };
+    }
+    return { ok: true, bytes: raw.length };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Sprite bootstrap failed' };
+  }
+}
+
+/**
+ * Destroys a provisioned Fly.io Sprite via the Sprites Control Plane API
+ * (invoked cleanly on account deletion per Spec §17.2).
+ */
+export async function deleteFlySprite(
+  spriteName: string,
+  config = loadSpritesControlConfig(),
+): Promise<{ deleted: boolean; status?: number; error?: string }> {
+  if (!config.token) return { deleted: false, error: 'SPRITES_TOKEN not configured' };
+  try {
+    const res = await fetch(`${config.apiBase}/v1/sprites/${encodeURIComponent(spriteName)}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${config.token}`,
+        'Sprites-Api-Version': config.apiVersion,
+      },
+    });
+    if (res.ok || res.status === 404) {
+      return { deleted: true, status: res.status };
+    }
+    return { deleted: false, status: res.status, error: `Sprite delete HTTP ${res.status}` };
+  } catch (err) {
+    return { deleted: false, error: err instanceof Error ? err.message : 'Sprite delete failed' };
+  }
+}
+
+export async function cleanupUserSprites(
+  db: DbClient,
+  userId: string,
+  config = loadSpritesControlConfig(),
+): Promise<Array<{ spriteName: string; deleted: boolean; error?: string }>> {
+  const res = await db.query<{ sprite_name: string; mode: string }>(
+    `SELECT ra.sprite_name, ra.mode
+     FROM companion_runtime_assignments ra
+     JOIN companions c ON c.id = ra.companion_id
+     WHERE c.owner_user_id = $1`,
+    [userId],
+  );
+  const results: Array<{ spriteName: string; deleted: boolean; error?: string }> = [];
+  for (const row of res.rows) {
+    if (row.mode === 'fly_sprite' && config.token) {
+      const del = await deleteFlySprite(row.sprite_name, config);
+      results.push({ spriteName: row.sprite_name, deleted: del.deleted, error: del.error });
+    } else {
+      results.push({ spriteName: row.sprite_name, deleted: true });
+    }
+  }
+  return results;
 }
 
 export async function provisionCompanionSprite(
@@ -96,6 +230,12 @@ export async function provisionCompanionSprite(
         mode = 'fly_sprite';
         spriteId = body.id || body.name || spriteName;
         status = 'sleeping';
+
+        // Auto-bootstrap self-contained runtime bundle onto the newly provisioned Sprite!
+        const boot = await bootstrapFlySpriteRuntime(spriteName, config);
+        if (!boot.ok) {
+          lastError = `Sprite created; bootstrap note: ${boot.error}`;
+        }
       } else {
         lastError = `Fly Sprites provision HTTP ${res.status}`;
       }
@@ -162,23 +302,41 @@ export async function wakeFlySpriteForJob(params: {
     `SPRITES_CONNECTOR_CONNECTION_ID=${JSON.stringify(config.connectorConnectionId ?? '')}`,
   ].join(' ');
 
+  // Support both newly bootstrapped self-contained bundle.mjs and legacy monorepo path cleanly
+  const runCmd = `if [ -f ${REMOTE_BUNDLE_PATH} ]; then ${envPrefix} node ${REMOTE_BUNDLE_PATH} run-cycle; elif [ -f ${REMOTE_LEGACY_CLI_PATH} ]; then ${envPrefix} node ${REMOTE_LEGACY_CLI_PATH} run-cycle; else echo "PIKU_RUNTIME_MISSING" >&2; exit 127; fi`;
+
   try {
-    const res = await fetch(`${config.apiBase}/v1/sprites/${params.assignment.spriteName}/exec`, {
+    let res = await fetch(`${config.apiBase}/v1/sprites/${params.assignment.spriteName}/exec`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${config.token}`,
         'Sprites-Api-Version': config.apiVersion,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        command: `${envPrefix} node /home/sprite/piku-runtime/dist/cli.js run-cycle`,
-      }),
+      body: JSON.stringify({ command: runCmd }),
     });
 
-    if (!res.ok) {
-      return { dispatched: false, error: `Sprite exec HTTP ${res.status}: ${(await res.text()).slice(0, 200)}` };
+    let text = await res.text();
+    // Self-heal once if the Sprite doesn't have bundle.mjs installed yet!
+    if (!res.ok && text.includes('PIKU_RUNTIME_MISSING')) {
+      const boot = await bootstrapFlySpriteRuntime(params.assignment.spriteName, config);
+      if (boot.ok) {
+        res = await fetch(`${config.apiBase}/v1/sprites/${params.assignment.spriteName}/exec`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${config.token}`,
+            'Sprites-Api-Version': config.apiVersion,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ command: `${envPrefix} node ${REMOTE_BUNDLE_PATH} run-cycle` }),
+        });
+        text = await res.text();
+      }
     }
-    const text = await res.text();
+
+    if (!res.ok) {
+      return { dispatched: false, error: `Sprite exec HTTP ${res.status}: ${text.slice(0, 200)}` };
+    }
     return { dispatched: true, stdout: text };
   } catch (err) {
     return { dispatched: false, error: err instanceof Error ? err.message : 'Sprite exec failed' };

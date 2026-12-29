@@ -1,6 +1,6 @@
 import { DESTINATIONS, type DestinationId } from '@piku/shared';
 import { type DbClient } from '@piku/db';
-import { enqueueAndRunSimulation } from './simulationService.js';
+import { enqueueAndRunSimulation, recoverExpiredLeasesAndProcessRetries } from './simulationService.js';
 
 const ROAMABLE_DESTINATIONS: DestinationId[] = [
   'cafe',
@@ -145,6 +145,14 @@ async function rotateRoamingCompanions(db: DbClient): Promise<void> {
 export function startAutonomousScheduler(db: DbClient, config: AutonomousConfig): () => void {
   const timer = setInterval(async () => {
     try {
+      // 0. Recover any expired simulation leases and retry due RETRY_PENDING jobs with exponential backoff
+      const recovery = await recoverExpiredLeasesAndProcessRetries(db, config);
+      if (recovery.recoveredLeases > 0 || recovery.retriedJobs > 0 || recovery.deadLettered > 0) {
+        console.log(
+          `[piku-scheduler] Recovery sweep: leases=${recovery.recoveredLeases}, retried=${recovery.retriedJobs}, deadLetter=${recovery.deadLettered}`,
+        );
+      }
+
       // 1. Rotate a couple of roaming shared-world companions
       await rotateRoamingCompanions(db);
 

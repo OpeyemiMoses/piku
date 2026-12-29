@@ -21,12 +21,26 @@ export async function getVisibleCompanions(
   destinationFilter?: DestinationId,
 ): Promise<CompanionPresence[]> {
   const res = await db.query<Record<string, unknown>>(
-    `SELECT p.*, c.name AS companion_name, c.species_id, c.owner_user_id
+    `SELECT p.*, c.name AS companion_name, c.species_id, c.owner_user_id,
+            COALESCE(us.presence_visibility, p.visibility) AS effective_visibility
      FROM companion_presence p
      JOIN companions c ON c.id = p.companion_id
      LEFT JOIN user_settings us ON us.user_id = c.owner_user_id
      WHERE p.companion_id != $1
        AND COALESCE(us.presence_visibility, p.visibility) != 'private'
+       AND (
+         COALESCE(us.presence_visibility, p.visibility) = 'public'
+         OR (
+           COALESCE(us.presence_visibility, p.visibility) = 'friends'
+           AND EXISTS (
+             SELECT 1 FROM companion_relationships r
+             WHERE ((r.companion_a_id = $1 AND r.companion_b_id = p.companion_id)
+                 OR (r.companion_a_id = p.companion_id AND r.companion_b_id = $1))
+               AND r.muted = FALSE
+               AND r.stage != 'stranger'
+           )
+         )
+       )
        AND NOT EXISTS (
          SELECT 1 FROM user_blocks b
          WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = c.owner_user_id)
@@ -104,6 +118,14 @@ export async function createSharedEncounter(
     'SELECT * FROM companion_relationships WHERE companion_a_id = $1 AND companion_b_id = $2',
     [aId, bId],
   );
+  // Enforce true friends-only visibility: if either companion is set to 'friends', require an established non-stranger relationship
+  const isFriendConnected =
+    existingRel.rows.length > 0 &&
+    !Boolean(existingRel.rows[0].muted) &&
+    String(existingRel.rows[0].stage) !== 'stranger';
+  if ((compA.visibility === 'friends' || compB.visibility === 'friends') && !isFriendConnected) {
+    throw new Error('ENCOUNTER_FORBIDDEN: This companion is currently visible to existing friends only.');
+  }
   const priorShared = existingRel.rows[0] ? Number(existingRel.rows[0].shared_experience_count) : 0;
   const priorFam = existingRel.rows[0] ? Number(existingRel.rows[0].familiarity) : 0;
   const priorComfort = existingRel.rows[0] ? Number(existingRel.rows[0].comfort) : 20;
@@ -228,6 +250,34 @@ export async function createSharedEncounter(
          updated_at = EXCLUDED.updated_at`,
       [relId, aId, bId, nextStage, nextFam, nextComfort, nextShared, now],
     );
+
+    // Enqueue gentle non-coercive social encounter notifications for owners who have them enabled
+    for (const [ownerUid, myCompId, otherName] of [
+      [String(compA.owner_user_id), aId, String(compB.name)],
+      [String(compB.owner_user_id), bId, String(compA.name)],
+    ] as const) {
+      if (ownerUid.startsWith('seed_')) continue;
+      const prefRes = await tx.query<{ notifications_enabled: boolean; social_notifications: boolean }>(
+        'SELECT notifications_enabled, social_notifications FROM user_settings WHERE user_id = $1',
+        [ownerUid],
+      );
+      const allowNotif =
+        prefRes.rows.length === 0 ||
+        (Boolean(prefRes.rows[0].notifications_enabled) && Boolean(prefRes.rows[0].social_notifications));
+      if (allowNotif) {
+        await tx.query(
+          `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
+           VALUES ($1, $2, $3, 'social_encounter', $4, $5, NOW())`,
+          [
+            generateId('notif'),
+            ownerUid,
+            myCompId,
+            `Met ${otherName} at ${destName}`,
+            resolved.summary,
+          ],
+        );
+      }
+    }
   });
 
   const isOneA = params.companionOneId === aId;

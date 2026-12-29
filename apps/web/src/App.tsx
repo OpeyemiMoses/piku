@@ -249,6 +249,9 @@ export function App() {
   const [encounters, setEncounters] = useState<any[]>([]);
   const [jobs, setJobs] = useState<any[]>([]);
   const [connectorCalls, setConnectorCalls] = useState<any[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
 
   const [advDest, setAdvDest] = useState('forest');
   const [stageDestOverride, setStageDestOverride] = useState<string | null>(null);
@@ -372,6 +375,48 @@ export function App() {
     [selectedSpecies, showNotice, triggerChoreo],
   );
 
+  const selectHomeDecorTheme = useCallback(
+    (themeId: string, label: string) => {
+      setHomeDecorThemeId(themeId);
+      try {
+        localStorage.setItem('piku_home_decor_theme_v1', themeId);
+      } catch {
+        // ignore storage errors
+      }
+      pikuSfx.tap();
+      showNotice(`🎨 Room Style: ${label}`);
+      apiFetch('/api/account/settings', {
+        method: 'PATCH',
+        body: { homeDecorTheme: themeId },
+      }).catch(() => {
+        // best-effort persistence
+      });
+    },
+    [showNotice],
+  );
+
+  const markNotificationRead = useCallback(async (notifId: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notifId ? { ...n, status: 'read', read_at: new Date().toISOString() } : n)),
+    );
+    setUnreadNotifs((c) => Math.max(0, c - 1));
+    try {
+      await apiFetch(`/api/notifications/${encodeURIComponent(notifId)}/read`, { method: 'POST' });
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const markAllNotificationsRead = useCallback(async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, status: 'read', read_at: new Date().toISOString() })));
+    setUnreadNotifs(0);
+    try {
+      await apiFetch('/api/notifications/read-all', { method: 'POST' });
+    } catch {
+      // ignore
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
     if (!token) return;
     try {
@@ -418,6 +463,7 @@ export function App() {
           shopRes,
           acctRes,
           photosRes,
+          notifRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -436,6 +482,7 @@ export function App() {
           apiFetch('/api/shop', { token }),
           apiFetch('/api/account', { token }),
           apiFetch('/api/photos', { token }).catch(() => ({ photos: [] })),
+          apiFetch('/api/notifications', { token }).catch(() => ({ notifications: [], unreadCount: 0 })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -452,6 +499,8 @@ export function App() {
         setConnectorCalls(connRes.calls ?? []);
         setShopItems(shopRes.items ?? []);
         setWallPhotos(photosRes?.photos ?? []);
+        setNotifications(notifRes?.notifications ?? []);
+        setUnreadNotifs(Number(notifRes?.unreadCount ?? 0));
         if (acctRes?.user) {
           setAccountInfo({
             email: String(acctRes.user.email ?? ''),
@@ -465,6 +514,14 @@ export function App() {
             diaryNotifications: Boolean(acctRes.settings.diary_notifications ?? true),
             socialNotifications: Boolean(acctRes.settings.social_notifications ?? true),
           });
+          if (typeof acctRes.settings.home_decor_theme === 'string' && acctRes.settings.home_decor_theme) {
+            setHomeDecorThemeId(acctRes.settings.home_decor_theme);
+            try {
+              localStorage.setItem('piku_home_decor_theme_v1', acctRes.settings.home_decor_theme);
+            } catch {
+              // ignore
+            }
+          }
         }
         if (catchUpRes) {
           setCatchUpData(catchUpRes as CatchUpPayload);
@@ -1554,7 +1611,115 @@ export function App() {
         </div>
       )}
 
-      {/* Clean Airy Top Bar — NO pet switcher once picked, NO clutter labels */}
+      {notifOpen && (
+        <div className="modal-backdrop" onClick={() => setNotifOpen(false)}>
+          <div
+            className="modal-card"
+            style={{ maxWidth: 480, maxHeight: '82vh', display: 'flex', flexDirection: 'column', gap: 12 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <div>
+                <div className="section-kicker">Companion Updates</div>
+                <h2 className="section-heading">Notifications</h2>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {unreadNotifs > 0 && (
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ fontSize: 12, padding: '6px 11px' }}
+                    onClick={() => {
+                      pikuSfx.tap();
+                      void markAllNotificationsRead();
+                    }}
+                  >
+                    Mark all read
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="icon-circle"
+                  onClick={() => setNotifOpen(false)}
+                  aria-label="Close notifications"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2 }}>
+              {notifications.length === 0 ? (
+                <div className="empty-state" style={{ padding: '24px 12px', textAlign: 'center', color: 'var(--muted)' }}>
+                  No notifications yet. As {companion.profile.name} explores, writes diary pages, or meets friends, updates will appear here.
+                </div>
+              ) : (
+                notifications.map((n) => {
+                  const isUnread = n.status !== 'read' && !n.read_at;
+                  const icon =
+                    n.category === 'diary_entry'
+                      ? '📖'
+                      : n.category === 'social_encounter'
+                        ? '🐾'
+                        : '✨';
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        pikuSfx.tap();
+                        if (isUnread) void markNotificationRead(n.id);
+                        setNotifOpen(false);
+                        if (n.category === 'diary_entry') setTab('diary');
+                        else if (n.category === 'social_encounter') setTab('friends');
+                      }}
+                      style={{
+                        textAlign: 'left',
+                        width: '100%',
+                        padding: '11px 13px',
+                        borderRadius: 14,
+                        border: isUnread ? '1.5px solid rgba(46, 134, 86, 0.35)' : '1px solid rgba(17,17,20,0.08)',
+                        background: isUnread ? 'rgba(235, 250, 241, 0.92)' : '#f8f8fa',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        gap: 10,
+                        alignItems: 'flex-start',
+                      }}
+                    >
+                      <span style={{ fontSize: 18, lineHeight: 1.2 }}>{icon}</span>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <strong style={{ fontSize: 13.5, color: '#111114' }}>{n.title}</strong>
+                          {isUnread && (
+                            <span
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                background: '#1e8e54',
+                                flexShrink: 0,
+                              }}
+                              aria-label="Unread"
+                            />
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12.5, color: '#454852', marginTop: 3, lineHeight: 1.4 }}>
+                          {n.body}
+                        </div>
+                        <div style={{ fontSize: 11, color: '#7a7e8a', marginTop: 4 }}>
+                          {n.created_at ? new Date(n.created_at).toLocaleString() : ''}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clean Airy Top Bar - NO pet switcher once picked, NO clutter labels */}
       <div className="app-topbar">
         <div>
           <div className="topbar-title-sub">{roomDisplayTitle}</div>
@@ -1605,6 +1770,41 @@ export function App() {
             aria-label={sfxOn || ambienceOn ? 'Mute audio' : 'Unmute audio'}
           >
             {sfxOn || ambienceOn ? '🔊' : '🔇'}
+          </button>
+          <button
+            className="icon-circle"
+            style={{ position: 'relative' }}
+            onClick={() => {
+              pikuSfx.tap();
+              setNotifOpen(true);
+            }}
+            title={unreadNotifs > 0 ? `Notifications (${unreadNotifs} unread)` : 'Notifications'}
+            aria-label={unreadNotifs > 0 ? `Open notifications (${unreadNotifs} unread)` : 'Open notifications'}
+          >
+            🔔
+            {unreadNotifs > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: -3,
+                  right: -3,
+                  minWidth: 17,
+                  height: 17,
+                  padding: '0 4px',
+                  borderRadius: 999,
+                  background: '#e53935',
+                  color: '#ffffff',
+                  fontSize: 10,
+                  fontWeight: 900,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 2px 6px rgba(229,57,53,0.4)',
+                }}
+              >
+                {unreadNotifs > 9 ? '9+' : unreadNotifs}
+              </span>
+            )}
           </button>
           <button
             className="icon-circle"
@@ -2672,16 +2872,7 @@ export function App() {
                       <button
                         key={theme.id}
                         type="button"
-                        onClick={() => {
-                          setHomeDecorThemeId(theme.id);
-                          try {
-                            localStorage.setItem('piku_home_decor_theme_v1', theme.id);
-                          } catch {
-                            // ignore
-                          }
-                          pikuSfx.tap();
-                          showNotice(`🎨 Room Style: ${theme.label}`);
-                        }}
+                        onClick={() => selectHomeDecorTheme(theme.id, theme.label)}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -3108,16 +3299,7 @@ export function App() {
                           key={th.id}
                           type="button"
                           title={`Room Style: ${th.label}`}
-                          onClick={() => {
-                            setHomeDecorThemeId(th.id);
-                            try {
-                              localStorage.setItem('piku_home_decor_theme_v1', th.id);
-                            } catch {
-                              // ignore
-                            }
-                            pikuSfx.tap();
-                            showNotice(`🎨 Room Style: ${th.label}`);
-                          }}
+                          onClick={() => selectHomeDecorTheme(th.id, th.label)}
                           style={{
                             width: 24,
                             height: 24,
@@ -3418,16 +3600,7 @@ export function App() {
                       type="button"
                       className={`outfit-tile ${homeDecorThemeId === th.id ? 'active' : ''}`}
                       style={{ flexDirection: 'row', justifyContent: 'flex-start', padding: '9px 10px', gap: 8 }}
-                      onClick={() => {
-                        setHomeDecorThemeId(th.id);
-                        try {
-                          localStorage.setItem('piku_home_decor_theme_v1', th.id);
-                        } catch {
-                          // ignore
-                        }
-                        pikuSfx.tap();
-                        showNotice(`🎨 Switched room style to ${th.label}!`);
-                      }}
+                      onClick={() => selectHomeDecorTheme(th.id, th.label)}
                     >
                       <span
                         style={{

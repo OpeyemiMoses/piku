@@ -94,6 +94,14 @@ export function buildVerifiedFallbackDiary(params: {
         : 'Dear Diary, I took today at my own cozy pace.';
 
   const narrativeSentences = sourceEvents
+    .filter((e) => {
+      // Skip malformed legacy self-encounters where companion name equals otherCompanionName
+      const facts = e.facts as Record<string, unknown> | undefined;
+      if (facts && typeof facts.otherCompanionName === 'string' && facts.otherCompanionName.toLowerCase() === companionName.toLowerCase()) {
+        return false;
+      }
+      return true;
+    })
     .slice(0, 5)
     .map((e) => rewriteFactAsFirstPerson(e.summary, companionName));
 
@@ -107,7 +115,7 @@ export function buildVerifiedFallbackDiary(params: {
     '',
     narrativeSentences.join(' '),
     '',
-    `I can't wait to tell you all about it next time we hang out! — ${companionName}`,
+    `I can't wait to tell you all about it next time we hang out! - ${companionName}`,
   ].join('\n');
 
   return {

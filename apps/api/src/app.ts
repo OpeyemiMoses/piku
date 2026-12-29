@@ -63,6 +63,8 @@ import {
   enqueueAndRunSimulation,
   mapJobRow,
 } from './services/simulationService.js';
+import { cleanupUserSprites } from './spritesClient.js';
+import { rateLimit } from './middleware/rateLimit.js';
 
 export interface AppConfig {
   authSecret: string;
@@ -87,6 +89,13 @@ export function createApp(db: DbClient, config: AppConfig) {
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
+
+  // Sliding-window API rate limits (Spec §21)
+  app.use('/api/auth/*', rateLimit({ bucketName: 'auth', windowMs: 15 * 60_000, maxRequests: 25 }));
+  app.use('/api/conversation', rateLimit({ bucketName: 'chat', windowMs: 60_000, maxRequests: 30 }));
+  app.use('/api/ops/simulate', rateLimit({ bucketName: 'sim', windowMs: 60_000, maxRequests: 25 }));
+  app.use('/api/social/*', rateLimit({ bucketName: 'social', windowMs: 60_000, maxRequests: 45 }));
+  app.use('/api/reports', rateLimit({ bucketName: 'reports', windowMs: 15 * 60_000, maxRequests: 20 }));
 
   // Health
   app.get('/health', (c) =>
@@ -207,13 +216,15 @@ export function createApp(db: DbClient, config: AppConfig) {
            notifications_enabled = COALESCE($2, notifications_enabled),
            diary_notifications = COALESCE($3, diary_notifications),
            social_notifications = COALESCE($4, social_notifications),
+           home_decor_theme = COALESCE($5, home_decor_theme),
            updated_at = NOW()
-       WHERE user_id = $5`,
+       WHERE user_id = $6`,
       [
         d.presenceVisibility ?? null,
         d.notificationsEnabled ?? null,
         d.diaryNotifications ?? null,
         d.socialNotifications ?? null,
+        d.homeDecorTheme ?? null,
         userId,
       ],
     );
@@ -230,10 +241,53 @@ export function createApp(db: DbClient, config: AppConfig) {
     return c.json({ settings: updated.rows[0] });
   });
 
+  app.get('/api/notifications', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const [listRes, countRes] = await Promise.all([
+      db.query<Record<string, unknown>>(
+        `SELECT id, companion_id, type, title, body, read_at, created_at
+         FROM notification_jobs
+         WHERE user_id = $1
+         ORDER BY created_at DESC
+         LIMIT 40`,
+        [userId],
+      ),
+      db.query<{ cnt: string }>(
+        'SELECT COUNT(*)::text AS cnt FROM notification_jobs WHERE user_id = $1 AND read_at IS NULL',
+        [userId],
+      ),
+    ]);
+    return c.json({
+      notifications: listRes.rows,
+      unreadCount: Number(countRes.rows[0]?.cnt ?? 0),
+    });
+  });
+
+  app.post('/api/notifications/:id/read', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const notifId = c.req.param('id');
+    await db.query(
+      'UPDATE notification_jobs SET read_at = COALESCE(read_at, NOW()) WHERE id = $1 AND user_id = $2',
+      [notifId, userId],
+    );
+    return c.json({ ok: true });
+  });
+
+  app.post('/api/notifications/read-all', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    await db.query(
+      'UPDATE notification_jobs SET read_at = NOW() WHERE user_id = $1 AND read_at IS NULL',
+      [userId],
+    );
+    return c.json({ ok: true });
+  });
+
   app.delete('/api/account', requireAuth, async (c) => {
     const userId = c.get('userId');
+    // Best-effort destroy provisioned Fly.io Sprites for this account before deleting user data (Spec §17.2)
+    const spriteCleanup = await cleanupUserSprites(db, userId).catch(() => []);
     await db.query('DELETE FROM users WHERE id = $1', [userId]);
-    return c.json({ ok: true, deleted: true });
+    return c.json({ ok: true, deleted: true, spriteCleanup });
   });
 
   // ==========================================

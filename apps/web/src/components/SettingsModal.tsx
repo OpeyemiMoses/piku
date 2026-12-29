@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 
 export interface AccountSettingsState {
-  presenceVisibility: 'public' | 'friends_only' | 'private';
+  presenceVisibility: 'public' | 'friends' | 'private';
   notificationsEnabled: boolean;
   diaryNotifications: boolean;
   socialNotifications: boolean;
@@ -146,7 +146,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             {(
               [
                 ['public', 'Public'],
-                ['friends_only', 'Friends Only'],
+                ['friends', 'Friends Only'],
                 ['private', 'Private'],
               ] as const
             ).map(([val, label]) => (

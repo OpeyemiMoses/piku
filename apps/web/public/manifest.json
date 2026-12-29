@@ -1,0 +1,21 @@
+{
+  "name": "PIKU: A little life of its own",
+  "short_name": "PIKU",
+  "description": "A living 3D fantasy companion living on its own Fly.io Sprite.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfbfb",
+  "theme_color": "#111114",
+  "icons": [
+    {
+      "src": "/icons/piku-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/piku-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

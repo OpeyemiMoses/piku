@@ -88,13 +88,129 @@ export async function enqueueAndRunSimulation(
     return { job, output };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    await db.query(
-      `UPDATE simulation_jobs SET status = 'FAILED', error_message = $1, completed_at = NOW() WHERE id = $2`,
-      [msg, jobId],
+    const curJob = await db.query<{ attempt_count: number; max_attempts: number }>(
+      'SELECT attempt_count, COALESCE(max_attempts, 3) AS max_attempts FROM simulation_jobs WHERE id = $1',
+      [jobId],
     );
+    const attempts = Number(curJob.rows[0]?.attempt_count ?? 1);
+    const maxAttempts = Number(curJob.rows[0]?.max_attempts ?? 3);
+    if (attempts < maxAttempts) {
+      const backoffSec = Math.min(900, Math.pow(2, Math.max(0, attempts)) * 30);
+      const nextRetry = new Date(Date.now() + backoffSec * 1000).toISOString();
+      await db.query(
+        `UPDATE simulation_jobs
+         SET status = 'RETRY_PENDING', error_message = $1, next_retry_at = $2
+         WHERE id = $3`,
+        [msg, nextRetry, jobId],
+      );
+    } else {
+      await db.query(
+        `UPDATE simulation_jobs
+         SET status = 'DEAD_LETTER', error_message = $1, completed_at = NOW()
+         WHERE id = $2`,
+        [msg, jobId],
+      );
+    }
     await db.query('DELETE FROM simulation_leases WHERE job_id = $1', [jobId]);
     throw err;
   }
+}
+
+/**
+ * Sweeps expired simulation leases back into RETRY_PENDING (or DEAD_LETTER when max_attempts
+ * is reached) and automatically retries due RETRY_PENDING jobs with exponential backoff.
+ */
+export async function recoverExpiredLeasesAndProcessRetries(
+  db: DbClient,
+  config: { authSecret: string; apiBaseUrl: string },
+): Promise<{ recoveredLeases: number; retriedJobs: number; deadLettered: number }> {
+  let recoveredLeases = 0;
+  let retriedJobs = 0;
+  let deadLettered = 0;
+
+  // 1. Reclaim expired leases and reschedule stuck RUNNING jobs
+  const expired = await db.query<{ job_id: string; attempt_count: number; max_attempts: number }>(
+    `SELECT l.job_id, j.attempt_count, COALESCE(j.max_attempts, 3) AS max_attempts
+     FROM simulation_leases l
+     JOIN simulation_jobs j ON j.id = l.job_id
+     WHERE l.expires_at < NOW()`,
+  );
+  for (const row of expired.rows) {
+    await db.query('DELETE FROM simulation_leases WHERE job_id = $1', [row.job_id]);
+    const attempts = Number(row.attempt_count ?? 1);
+    const maxAttempts = Number(row.max_attempts ?? 3);
+    if (attempts < maxAttempts) {
+      const backoffSec = Math.min(900, Math.pow(2, Math.max(0, attempts)) * 30);
+      const nextRetry = new Date(Date.now() + backoffSec * 1000).toISOString();
+      await db.query(
+        `UPDATE simulation_jobs
+         SET status = 'RETRY_PENDING',
+             error_message = COALESCE(error_message, 'lease_expired_recovered'),
+             next_retry_at = $1
+         WHERE id = $2 AND status IN ('RUNNING', 'COMMITTING')`,
+        [nextRetry, row.job_id],
+      );
+      recoveredLeases++;
+    } else {
+      await db.query(
+        `UPDATE simulation_jobs
+         SET status = 'DEAD_LETTER',
+             error_message = COALESCE(error_message, 'max_attempts_exceeded'),
+             completed_at = NOW()
+         WHERE id = $1 AND status IN ('RUNNING', 'COMMITTING')`,
+        [row.job_id],
+      );
+      deadLettered++;
+    }
+  }
+
+  // 2. Process due RETRY_PENDING jobs cleanly (bounded to 3 per sweep)
+  const due = await db.query<{ id: string; companion_id: string; sprite_id: string }>(
+    `SELECT id, companion_id, sprite_id
+     FROM simulation_jobs
+     WHERE status = 'RETRY_PENDING'
+       AND (next_retry_at IS NULL OR next_retry_at <= NOW())
+     ORDER BY created_at ASC
+     LIMIT 3`,
+  );
+
+  for (const job of due.rows) {
+    const started = Date.now();
+    try {
+      const context = await claimSimulationJob(db, job.id, job.sprite_id, false);
+      const output = await executeSimulationCycle({
+        ...context,
+        connectorConfig: loadConnectorConfigFromEnv(),
+      });
+      await commitSimulationJob(db, job.id, job.sprite_id, output, Date.now() - started);
+      retriedJobs++;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const cur = await db.query<{ attempt_count: number; max_attempts: number }>(
+        'SELECT attempt_count, COALESCE(max_attempts, 3) AS max_attempts FROM simulation_jobs WHERE id = $1',
+        [job.id],
+      );
+      const attempts = Number(cur.rows[0]?.attempt_count ?? 1);
+      const maxAttempts = Number(cur.rows[0]?.max_attempts ?? 3);
+      if (attempts >= maxAttempts) {
+        await db.query(
+          `UPDATE simulation_jobs SET status = 'DEAD_LETTER', error_message = $1, completed_at = NOW() WHERE id = $2`,
+          [msg, job.id],
+        );
+        deadLettered++;
+      } else {
+        const backoffSec = Math.min(900, Math.pow(2, attempts) * 30);
+        const nextRetry = new Date(Date.now() + backoffSec * 1000).toISOString();
+        await db.query(
+          `UPDATE simulation_jobs SET status = 'RETRY_PENDING', error_message = $1, next_retry_at = $2 WHERE id = $3`,
+          [msg, nextRetry, job.id],
+        );
+      }
+      await db.query('DELETE FROM simulation_leases WHERE job_id = $1', [job.id]);
+    }
+  }
+
+  return { recoveredLeases, retriedJobs, deadLettered };
 }
 
 export async function claimSimulationJob(
@@ -405,12 +521,21 @@ export async function commitSimulationJob(
           d.createdAt,
         ],
       );
-      if (ownerUserId) {
-        await tx.query(
-          `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
-           VALUES ($1, $2, $3, 'new_diary', $4, $5, NOW())`,
-          [generateId('notif'), ownerUserId, companionId, 'New Diary Entry', d.title],
+      if (ownerUserId && !ownerUserId.startsWith('seed_')) {
+        const prefRes = await tx.query<{ notifications_enabled: boolean; diary_notifications: boolean }>(
+          'SELECT notifications_enabled, diary_notifications FROM user_settings WHERE user_id = $1',
+          [ownerUserId],
         );
+        const allowNotif =
+          prefRes.rows.length === 0 ||
+          (Boolean(prefRes.rows[0].notifications_enabled) && Boolean(prefRes.rows[0].diary_notifications));
+        if (allowNotif) {
+          await tx.query(
+            `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
+             VALUES ($1, $2, $3, 'new_diary', $4, $5, NOW())`,
+            [generateId('notif'), ownerUserId, companionId, 'New Diary Page', d.title],
+          );
+        }
       }
 
       // Autonomous Diary Photo: only pin an outing/friend memory card in the diary when they actually went out
