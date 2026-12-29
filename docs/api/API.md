@@ -91,6 +91,8 @@ Base URL (local dev): `http://localhost:4000`
 - `GET /api/social/relationships` -> Pairwise companion friendships
 - `GET /api/social/encounters` -> Recent shared-world encounters
 - `POST /api/social/interact` -> Runs a personality-driven encounter between two visible companions
+- `GET /api/social/visit/:companionId` -> Fetches a visible friend's home snapshot (room style, placements, wall photos, trophies) for live 3D visiting
+- `POST /api/social/gift` -> Transfers Star Coins (5 to 50) or an owned unequipped inventory item to a friend, updating relationships, memories, and notifications
 - `POST /api/social/block` -> Bidirectionally blocks another user/companion
 - `POST /api/social/report` -> Submits a safety report
 - `POST /api/ops/simulate` -> Enqueues and runs an idempotent simulation job

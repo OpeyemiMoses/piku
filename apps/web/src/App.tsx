@@ -4,7 +4,8 @@ import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
 import { ChatPanel } from './features/chat/ChatPanel.tsx';
-import { FriendsPanel } from './features/friends/FriendsPanel.tsx';
+import { FriendsPanel, type FriendHomeVisitState } from './features/friends/FriendsPanel.tsx';
+import { GiftExchangeModal } from './features/friends/GiftExchangeModal.tsx';
 import { SpriteLabPanel } from './features/lab/SpriteLabPanel.tsx';
 import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
 import {
@@ -204,6 +205,14 @@ export function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [visitingHome, setVisitingHome] = useState<FriendHomeVisitState | null>(null);
+  const [giftTarget, setGiftTarget] = useState<{ companionId: string; companionName: string } | null>(null);
+  const [activeRest, setActiveRest] = useState<{ active: boolean; kind: 'tent' | 'bed' | null }>({
+    active: false,
+    kind: null,
+  });
+  const [restPulseCount, setRestPulseCount] = useState(0);
+  const lastRestApiSyncRef = useRef<number>(0);
 
   const [advDest, setAdvDest] = useState('forest');
   const [stageDestOverride, setStageDestOverride] = useState<string | null>(null);
@@ -391,6 +400,85 @@ export function App() {
       // ignore
     }
   }, [showNotice]);
+
+  // Visual energy & comfort recovery feedback + stateful rest sync when curled up in Tent or Bed!
+  useEffect(() => {
+    if (!activeRest.active) {
+      setRestPulseCount(0);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastRestApiSyncRef.current > 15_000) {
+      lastRestApiSyncRef.current = now;
+      apiFetch('/api/companion/interact', {
+        method: 'POST',
+        body: { type: 'rest' },
+      })
+        .then((res: any) => {
+          if (res?.snapshot) {
+            setCompanion((prev: any) => (prev ? { ...prev, ...res.snapshot } : prev));
+          }
+        })
+        .catch(() => {
+          // non-blocking rest sync
+        });
+    }
+    const iv = window.setInterval(() => {
+      setRestPulseCount((c) => c + 1);
+    }, 3200);
+    return () => window.clearInterval(iv);
+  }, [activeRest.active, activeRest.kind]);
+
+  const handleVisitFriendHome = useCallback(
+    async (targetCompanionId: string) => {
+      setBusy(true);
+      try {
+        const res = await apiFetch(`/api/social/visit/${encodeURIComponent(targetCompanionId)}`);
+        if (res?.visit) {
+          setVisitingHome(res.visit as FriendHomeVisitState);
+          setStageDestOverride('home');
+          pikuSfx.doorOpen();
+          triggerChoreo('wave', `Visiting ${res.visit.companionName}'s cozy home!`);
+          showNotice(`🏡 Visiting ${res.visit.companionName}'s Home!`);
+        }
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Unable to visit home right now', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [showNotice, triggerChoreo],
+  );
+
+  const handleSendFriendGift = useCallback(
+    async (payload: {
+      targetCompanionId: string;
+      giftKind: 'coins' | 'item';
+      coinsAmount?: number;
+      itemDefinitionId?: string;
+      note?: string;
+    }) => {
+      setBusy(true);
+      try {
+        const res = await apiFetch('/api/social/gift', {
+          method: 'POST',
+          body: payload,
+        });
+        setGiftTarget(null);
+        if (Array.isArray(res?.items)) {
+          setInventory((prev) => ({ ...prev, items: res.items }));
+        }
+        triggerChoreo('celebrate', `Sent ${res?.giftLabel ?? 'a cozy gift'}!`);
+        showNotice(`🎁 ${res?.summary ?? 'Gift sent!'}`);
+        await loadAll();
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not send gift', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [showNotice, triggerChoreo],
+  );
 
   const loadAll = useCallback(async () => {
     if (!token) return;
@@ -1349,6 +1437,19 @@ export function App() {
         />
       )}
 
+      {giftTarget && (
+        <GiftExchangeModal
+          targetCompanionId={giftTarget.companionId}
+          targetCompanionName={giftTarget.companionName}
+          starCoins={starCoins}
+          inventoryItems={inventory.items}
+          catalogue={inventory.catalogue}
+          busy={busy}
+          onClose={() => setGiftTarget(null)}
+          onSendGift={(payload) => void handleSendFriendGift(payload)}
+        />
+      )}
+
       {/* Clean Airy Top Bar - NO pet switcher once picked, NO clutter labels */}
       <div className="app-topbar">
         <div>
@@ -1663,6 +1764,45 @@ export function App() {
             “{bubbleText}”
           </div>
 
+          {visitingHome && activeStageDest === 'home' && (
+            <div className="visiting-home-banner">
+              <span>🏡 Visiting {visitingHome.companionName}&apos;s Home</span>
+              <button
+                type="button"
+                style={{ background: '#111114', color: '#ffffff' }}
+                onClick={() =>
+                  setGiftTarget({
+                    companionId: visitingHome.companionId,
+                    companionName: visitingHome.companionName,
+                  })
+                }
+              >
+                🎁 Gift
+              </button>
+              <button
+                type="button"
+                style={{ background: 'rgba(17,17,20,0.09)', color: '#111114' }}
+                onClick={() => {
+                  pikuSfx.tap();
+                  setVisitingHome(null);
+                  showNotice(`Back home in ${homeRoomCfg.roomName}!`);
+                }}
+              >
+                ↩ Leave
+              </button>
+            </div>
+          )}
+
+          {activeRest.active && !visitingHome && (
+            <div className="rest-recovery-pill" role="status" aria-live="polite">
+              <span>{activeRest.kind === 'tent' ? '🏕️ Resting in Camping Tent' : '🛏️ Napping in Bed'}</span>
+              <span>·</span>
+              <span>⚡ {Math.min(100, Math.round((companion.needs?.energy ?? 70) + restPulseCount * 2))}%</span>
+              <span>💛 {Math.min(100, Math.round((companion.needs?.comfort ?? 75) + restPulseCount * 2))}%</span>
+              <span className="rest-delta">+Recovering</span>
+            </div>
+          )}
+
           {/* Floating Left-Side Cloud-Shaped Thought Bubble showing crisp 3D image of the inspected landmark! */}
           {activeStageDest !== 'home' && inspectedBubble && (
             <button
@@ -1695,14 +1835,14 @@ export function App() {
             mode="companion"
             speciesSlug={selectedSpecies}
             modelUrl={currentOutfitOption.modelUrl}
-            destinationId={activeStageDest}
+            destinationId={visitingHome ? 'home' : activeStageDest}
             choreography={choreo}
             choreographyKey={choreoKey}
-            trophyItemIds={trophyItemIds}
+            trophyItemIds={visitingHome ? visitingHome.trophyItemIds : trophyItemIds}
             ballTossTriggerKey={ballTossKey}
             activeFoodAssetUrl={activeFoodAssetUrl}
-            homeDecorThemeId={homeDecorThemeId}
-            roomPlacements={placements}
+            homeDecorThemeId={visitingHome ? visitingHome.homeDecorTheme : homeDecorThemeId}
+            roomPlacements={visitingHome ? visitingHome.placements : placements}
             worldNpcs={activeSession?.npcs ?? []}
             worldPickups={activeSession?.pickups ?? []}
             worldDigSpots={activeSession?.digSpots ?? []}
@@ -1964,9 +2104,10 @@ export function App() {
             onManualMove={() => setAutoExplore(false)}
             onNearbyTargetChange={(t) => setNearbyTarget(t)}
             weatherMode={weatherMode}
-            wallPhotos={wallPhotos}
-            companionName={companion.profile.name}
+            wallPhotos={visitingHome ? (visitingHome.wallPhotos as CompanionPhotoRecord[]) : wallPhotos}
+            companionName={visitingHome ? visitingHome.companionName : companion.profile.name}
             onWallPhotoTap={(pic) => setViewedWallPhoto(pic)}
+            onRestStateChange={(rest) => setActiveRest(rest)}
             onSocialPropInteract={({ spec, snapshotDataUrl }) => {
               if (spec.kind === 'photobooth') {
                 setCameraFlashKey((k) => k + 1);
@@ -3663,6 +3804,7 @@ export function App() {
               presence={presence}
               relationships={relationships}
               encounters={encounters}
+              visitingHome={visitingHome}
               busy={busy}
               onSayHello={(targetCompanionId, targetCompanionName) =>
                 runAction(
@@ -3673,6 +3815,15 @@ export function App() {
                     }),
                   `${companion.profile.name} met up with ${targetCompanionName}!`,
                 )
+              }
+              onVisitHome={(targetCompanionId) => void handleVisitFriendHome(targetCompanionId)}
+              onLeaveFriendHome={() => {
+                pikuSfx.tap();
+                setVisitingHome(null);
+                showNotice(`Back home in ${homeRoomCfg.roomName}!`);
+              }}
+              onOpenGift={(targetCompanionId, targetCompanionName) =>
+                setGiftTarget({ companionId: targetCompanionId, companionName: targetCompanionName })
               }
               onOpenReport={(targetCompanionId, targetCompanionName) => {
                 setReportReason('Inappropriate companion name or behavior');
@@ -3720,6 +3871,9 @@ export function App() {
         dockBtnRefs={dockBtnRefs}
         dockPill={dockPill}
         onSelectTab={(key) => {
+          if (key !== 'friends' && visitingHome) {
+            setVisitingHome(null);
+          }
           if (key === 'home') {
             handleReturnHome(true);
           } else {

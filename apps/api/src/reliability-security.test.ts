@@ -295,4 +295,63 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
       process.env.PIKU_DISABLE_RATE_LIMIT = '1';
     }
   });
+
+  it('supports friend home visiting and Star Coin / inventory gift exchange with visibility enforcement', async () => {
+    const host = await registerAndHatch('visit-host@piku.test', 'Host', 'Willow');
+    const guest = await registerAndHatch('visit-guest@piku.test', 'Guest', 'Acorn');
+
+    // Host sets custom room theme and private visibility first -> guest blocked (403)
+    await req('/api/account/settings', {
+      method: 'PATCH',
+      token: host.token,
+      body: { homeDecorTheme: 'moonlit_cove', presenceVisibility: 'private' },
+    });
+    const privateVisit = await req(`/api/social/visit/${host.companionId}`, { token: guest.token });
+    expect(privateVisit.status).toBe(403);
+
+    // Host opens home to public -> guest can visit and see persisted decor theme
+    await req('/api/account/settings', {
+      method: 'PATCH',
+      token: host.token,
+      body: { presenceVisibility: 'public' },
+    });
+    const okVisit = await req(`/api/social/visit/${host.companionId}`, { token: guest.token });
+    expect(okVisit.status).toBe(200);
+    expect(okVisit.json.visit.companionName).toBe('Willow');
+    expect(okVisit.json.visit.homeDecorTheme).toBe('moonlit_cove');
+
+    // Guest collects an open-world treasure (earning 10 Star Coins + treasure) and sends a 10-coin gift + item gift
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: guest.token,
+      body: { itemId: 'diamond', itemName: 'Sparkling Diamond', destinationId: 'forest' },
+    });
+    const coinGift = await req('/api/social/gift', {
+      method: 'POST',
+      token: guest.token,
+      body: { targetCompanionId: host.companionId, giftKind: 'coins', coinsAmount: 10, note: 'For your cozy home!' },
+    });
+    expect(coinGift.status).toBe(201);
+    expect(coinGift.json.giftLabel).toBe('10 Star Coins');
+    expect(coinGift.json.relationship.familiarity).toBeGreaterThanOrEqual(8);
+
+    const itemGift = await req('/api/social/gift', {
+      method: 'POST',
+      token: guest.token,
+      body: { targetCompanionId: host.companionId, giftKind: 'item', itemDefinitionId: 'world_diamond' },
+    });
+    expect(itemGift.status).toBe(201);
+
+    // Host received both the Star Coins, the diamond, and gift notifications
+    const hostInv = await req('/api/inventory', { token: host.token });
+    const hostDiamond = hostInv.json.items.find(
+      (i: { item_definition_id: string }) => i.item_definition_id === 'world_diamond',
+    );
+    expect(Number(hostDiamond?.quantity ?? 0)).toBeGreaterThanOrEqual(1);
+
+    const hostNotifs = await req('/api/notifications', { token: host.token });
+    expect(hostNotifs.json.notifications.some((n: { title: string }) => n.title.includes('Gift from Acorn'))).toBe(
+      true,
+    );
+  });
 });

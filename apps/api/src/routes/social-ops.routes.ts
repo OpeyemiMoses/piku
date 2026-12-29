@@ -1,6 +1,7 @@
 import {
   BlockReportSchema,
   EnqueueSimulationSchema,
+  SendGiftSchema,
   SocialInteractionRequestSchema,
   type DestinationId,
 } from '@piku/shared';
@@ -10,6 +11,8 @@ import {
   createSharedEncounter,
   getVisibleCompanions,
   listRelationshipsForCompanion,
+  sendCompanionGift,
+  visitFriendHome,
 } from '../services/socialService.js';
 import {
   claimSimulationJob,
@@ -67,6 +70,55 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
         return c.json({ error: msg.split(':')[0], message: msg }, 403);
       }
       return c.json({ error: 'ENCOUNTER_ERROR', message: msg }, 400);
+    }
+  });
+
+  app.get('/api/social/visit/:companionId', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    try {
+      const visit = await visitFriendHome(db, compId, c.req.param('companionId'));
+      return c.json({ visit });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to visit home';
+      if (msg.startsWith('ENCOUNTER_BLOCKED') || msg.startsWith('ENCOUNTER_FORBIDDEN')) {
+        return c.json({ error: msg.split(':')[0], message: msg }, 403);
+      }
+      if (msg.startsWith('TARGET_NOT_FOUND')) {
+        return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
+      }
+      return c.json({ error: 'VISIT_ERROR', message: msg }, 400);
+    }
+  });
+
+  app.post('/api/social/gift', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const parsed = SendGiftSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+    try {
+      const result = await sendCompanionGift(db, {
+        senderCompanionId: compId,
+        targetCompanionId: parsed.data.targetCompanionId,
+        giftKind: parsed.data.giftKind,
+        coinsAmount: parsed.data.coinsAmount,
+        itemDefinitionId: parsed.data.itemDefinitionId,
+        note: parsed.data.note,
+      });
+      const updatedInv = await db.query(
+        'SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC',
+        [compId],
+      );
+      return c.json({ ...result, items: updatedInv.rows }, 201);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gift failed';
+      if (msg.startsWith('ENCOUNTER_BLOCKED') || msg.startsWith('ENCOUNTER_FORBIDDEN')) {
+        return c.json({ error: msg.split(':')[0], message: msg }, 403);
+      }
+      if (msg.startsWith('TARGET_NOT_FOUND')) {
+        return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
+      }
+      return c.json({ error: msg.split(':')[0] || 'GIFT_ERROR', message: msg }, 400);
     }
   });
 

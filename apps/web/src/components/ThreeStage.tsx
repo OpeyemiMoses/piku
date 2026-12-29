@@ -148,6 +148,7 @@ interface ThreeStageProps {
   wallPhotos?: CompanionPhotoRecord[];
   companionName?: string;
   onWallPhotoTap?: (photo: CompanionPhotoRecord) => void;
+  onRestStateChange?: (rest: { active: boolean; kind: 'tent' | 'bed' | null }) => void;
   onKitToolResult?: (result: {
     toolId: string;
     message: string;
@@ -1083,6 +1084,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   wallPhotos = [],
   companionName = 'Piku',
   onWallPhotoTap,
+  onRestStateChange,
   onKitToolResult,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1118,6 +1120,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   wallPhotosRef.current = wallPhotos;
   const onWallPhotoTapRef = useRef(onWallPhotoTap);
   onWallPhotoTapRef.current = onWallPhotoTap;
+  const onRestStateChangeRef = useRef(onRestStateChange);
+  onRestStateChangeRef.current = onRestStateChange;
+  const lastRestKindRef = useRef<'tent' | 'bed' | null>(null);
   const photoWallGroupRef = useRef<THREE.Group | null>(null);
   const loadedPhotoWallKeyRef = useRef<string>('');
 
@@ -3226,6 +3231,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           if (sleepVfxTimerRef.current >= 0.95) {
             sleepVfxTimerRef.current = 0;
             spawnVfx('zzz', new THREE.Vector3(posRef.current.x + 0.08, 0.78, posRef.current.z + 0.04), 1);
+            spawnVfx('sparkle', new THREE.Vector3(posRef.current.x - 0.16, 0.65, posRef.current.z + 0.12), 1);
           }
         } else if (phase === 'walk_to_armchair') {
           walkToward(ARMCHAIR_SEAT_POS, 'sitting_armchair', 'sit', 'armchair');
@@ -4018,6 +4024,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           if (sleepVfxTimerRef.current >= 1.05) {
             sleepVfxTimerRef.current = 0;
             spawnVfx('zzz', new THREE.Vector3(posRef.current.x, 1.15, posRef.current.z), 1);
+            spawnVfx('heart', new THREE.Vector3(posRef.current.x + 0.24, 0.92, posRef.current.z + 0.14), 1);
           }
           velRef.current.set(0, 0);
         } else if (actInt && (actInt.kind === 'sitting' || actInt.kind === 'coffee_sipping')) {
@@ -5023,6 +5030,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           p.sprite.scale.setScalar(p.baseScale * popScale);
           (p.sprite.material as THREE.SpriteMaterial).opacity = u > 0.6 ? Math.max(0, 1 - (u - 0.6) / 0.4) : 0.95;
         }
+      }
+
+      const curRestKind: 'tent' | 'bed' | null =
+        activeInteractionRef.current?.kind === 'lying_in_tent'
+          ? 'tent'
+          : phaseRef.current === 'sleeping_in_bed'
+            ? 'bed'
+            : null;
+      if (curRestKind !== lastRestKindRef.current) {
+        lastRestKindRef.current = curRestKind;
+        onRestStateChangeRef.current?.({ active: curRestKind !== null, kind: curRestKind });
       }
 
       renderer.render(scene, camera);

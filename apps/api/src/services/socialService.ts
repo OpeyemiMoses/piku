@@ -1,5 +1,6 @@
 import {
   DESTINATIONS,
+  ITEM_CATALOGUE,
   type CompanionEncounter,
   type CompanionEvent,
   type CompanionPresence,
@@ -344,4 +345,413 @@ export async function listRelationshipsForCompanion(
       muted: Boolean(r.muted),
     };
   });
+}
+
+async function assertSocialPairAccess(
+  db: DbClient,
+  viewerCompanionId: string,
+  targetCompanionId: string,
+): Promise<{
+  aId: string;
+  bId: string;
+  viewerComp: Record<string, unknown>;
+  targetComp: Record<string, unknown>;
+  existingRel: Record<string, unknown> | null;
+}> {
+  if (viewerCompanionId === targetCompanionId) {
+    throw new Error('SELF_NOT_ALLOWED: Cannot interact with your own companion here.');
+  }
+  const [aId, bId] =
+    viewerCompanionId < targetCompanionId
+      ? [viewerCompanionId, targetCompanionId]
+      : [targetCompanionId, viewerCompanionId];
+
+  const compRes = await db.query<Record<string, unknown>>(
+    `SELECT c.id, c.name, c.species_id, c.owner_user_id, s.emotion_json, s.needs_json,
+            COALESCE(us.presence_visibility, 'public') AS visibility,
+            COALESCE(us.home_decor_theme, 'meadow_sunbeam') AS home_decor_theme
+     FROM companions c
+     JOIN companion_state_snapshots s ON s.companion_id = c.id
+     LEFT JOIN user_settings us ON us.user_id = c.owner_user_id
+     WHERE c.id IN ($1, $2)`,
+    [aId, bId],
+  );
+  if (compRes.rows.length !== 2) {
+    throw new Error('TARGET_NOT_FOUND: Companion does not exist.');
+  }
+
+  const viewerComp = compRes.rows.find((r) => String(r.id) === viewerCompanionId)!;
+  const targetComp = compRes.rows.find((r) => String(r.id) === targetCompanionId)!;
+
+  if (targetComp.visibility === 'private') {
+    throw new Error('ENCOUNTER_FORBIDDEN: This companion has private visibility enabled.');
+  }
+
+  const blockCheck = await db.query(
+    `SELECT 1 FROM user_blocks
+     WHERE (blocker_user_id = $1 AND blocked_user_id = $2)
+        OR (blocker_user_id = $2 AND blocked_user_id = $1)`,
+    [viewerComp.owner_user_id, targetComp.owner_user_id],
+  );
+  if (blockCheck.rows.length > 0) {
+    throw new Error('ENCOUNTER_BLOCKED: Social interaction is blocked between these accounts.');
+  }
+
+  const relRes = await db.query<Record<string, unknown>>(
+    'SELECT * FROM companion_relationships WHERE companion_a_id = $1 AND companion_b_id = $2',
+    [aId, bId],
+  );
+  const existingRel = relRes.rows[0] ?? null;
+  const isFriendConnected =
+    existingRel !== null && !Boolean(existingRel.muted) && String(existingRel.stage) !== 'stranger';
+
+  if (targetComp.visibility === 'friends' && !isFriendConnected) {
+    throw new Error('ENCOUNTER_FORBIDDEN: This companion home is open to existing friends only.');
+  }
+
+  return { aId, bId, viewerComp, targetComp, existingRel };
+}
+
+export interface FriendHomeVisitSnapshot {
+  companionId: string;
+  companionName: string;
+  speciesId: string;
+  homeDecorTheme: string;
+  emotion: Record<string, unknown>;
+  placements: Array<Record<string, unknown>>;
+  wallPhotos: Array<Record<string, unknown>>;
+  trophyItemIds: string[];
+  relationshipStage: string;
+  familiarity: number;
+  comfort: number;
+}
+
+export async function visitFriendHome(
+  db: DbClient,
+  viewerCompanionId: string,
+  targetCompanionId: string,
+): Promise<FriendHomeVisitSnapshot> {
+  const { targetComp, existingRel } = await assertSocialPairAccess(db, viewerCompanionId, targetCompanionId);
+
+  const [plcRes, photoRes, invRes] = await Promise.all([
+    db.query<Record<string, unknown>>('SELECT * FROM home_placements WHERE companion_id = $1', [targetCompanionId]),
+    db.query<Record<string, unknown>>(
+      `SELECT id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, hung_on_wall, created_at
+       FROM companion_photos
+       WHERE companion_id = $1 AND hung_on_wall = TRUE AND image_data_url IS NOT NULL
+       ORDER BY created_at DESC
+       LIMIT 6`,
+      [targetCompanionId],
+    ),
+    db.query<{ item_definition_id: string }>(
+      `SELECT item_definition_id FROM inventory_items
+       WHERE companion_id = $1 AND item_definition_id LIKE 'world_%'
+       ORDER BY acquired_at DESC
+       LIMIT 8`,
+      [targetCompanionId],
+    ),
+  ]);
+
+  return {
+    companionId: String(targetComp.id),
+    companionName: String(targetComp.name),
+    speciesId: String(targetComp.species_id),
+    homeDecorTheme: String(targetComp.home_decor_theme ?? 'meadow_sunbeam'),
+    emotion: (targetComp.emotion_json as Record<string, unknown>) ?? { primary: 'content' },
+    placements: plcRes.rows,
+    wallPhotos: photoRes.rows,
+    trophyItemIds: invRes.rows.map((r) => String(r.item_definition_id).replace(/^world_/, '')),
+    relationshipStage: existingRel ? String(existingRel.stage) : 'stranger',
+    familiarity: existingRel ? Number(existingRel.familiarity) : 0,
+    comfort: existingRel ? Number(existingRel.comfort) : 20,
+  };
+}
+
+export async function sendCompanionGift(
+  db: DbClient,
+  params: {
+    senderCompanionId: string;
+    targetCompanionId: string;
+    giftKind: 'coins' | 'item';
+    coinsAmount?: number;
+    itemDefinitionId?: string;
+    note?: string;
+  },
+): Promise<{
+  ok: true;
+  giftLabel: string;
+  summary: string;
+  remainingCoins: number;
+  relationship: CompanionRelationship;
+}> {
+  const { aId, bId, viewerComp, targetComp, existingRel } = await assertSocialPairAccess(
+    db,
+    params.senderCompanionId,
+    params.targetCompanionId,
+  );
+
+  const senderName = String(viewerComp.name);
+  const targetName = String(targetComp.name);
+  const now = new Date().toISOString();
+  const encounterId = generateId('enc');
+  const relId = existingRel ? String(existingRel.id) : generateId('rel');
+  const priorShared = existingRel ? Number(existingRel.shared_experience_count) : 0;
+  const priorFam = existingRel ? Number(existingRel.familiarity) : 0;
+  const priorComfort = existingRel ? Number(existingRel.comfort) : 20;
+  const nextFam = Math.min(100, priorFam + 8);
+  const nextComfort = Math.min(100, priorComfort + 6);
+  const nextShared = priorShared + 1;
+  const nextStage = deriveRelationshipStage(nextFam, nextComfort, nextShared);
+
+  let giftLabel = '';
+  let remainingCoins = 0;
+
+  await db.transaction(async (tx) => {
+    if (params.giftKind === 'coins') {
+      const amount = Math.max(5, Math.min(50, Math.round(params.coinsAmount ?? 15)));
+      const senderCoins = await tx.query<{ instance_id: string; quantity: number }>(
+        `SELECT instance_id, quantity FROM inventory_items
+         WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+        [params.senderCompanionId],
+      );
+      const have = Number(senderCoins.rows[0]?.quantity ?? 0);
+      if (have < amount) {
+        throw new Error(`INSUFFICIENT_COINS: You have ${have} Star Coins, but need ${amount} to send this gift.`);
+      }
+      remainingCoins = have - amount;
+      await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
+        remainingCoins,
+        now,
+        senderCoins.rows[0].instance_id,
+      ]);
+
+      const targetCoins = await tx.query<{ instance_id: string; quantity: number }>(
+        `SELECT instance_id, quantity FROM inventory_items
+         WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+        [params.targetCompanionId],
+      );
+      if (targetCoins.rows.length > 0) {
+        await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
+          Number(targetCoins.rows[0].quantity) + amount,
+          now,
+          targetCoins.rows[0].instance_id,
+        ]);
+      } else {
+        await tx.query(
+          `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
+           VALUES ($1, $2, 'currency_star_coin', $3, 'friend_gift', $4)`,
+          [generateId('inv'), params.targetCompanionId, amount, now],
+        );
+      }
+      giftLabel = `${amount} Star Coins`;
+    } else {
+      const defId = String(params.itemDefinitionId ?? '').trim();
+      if (!defId || defId === 'currency_star_coin') {
+        throw new Error('INVALID_GIFT_ITEM: Choose a valid treat or collectible item to gift.');
+      }
+      const def = ITEM_CATALOGUE[defId];
+      const senderItem = await tx.query<{ instance_id: string; quantity: number; equipped_slot: string | null }>(
+        `SELECT instance_id, quantity, equipped_slot FROM inventory_items
+         WHERE companion_id = $1 AND item_definition_id = $2`,
+        [params.senderCompanionId, defId],
+      );
+      if (senderItem.rows.length === 0 || Number(senderItem.rows[0].quantity) <= 0) {
+        throw new Error('ITEM_NOT_OWNED: You do not own this item to gift.');
+      }
+      if (senderItem.rows[0].equipped_slot) {
+        throw new Error('ITEM_EQUIPPED: Unequip this item before gifting it.');
+      }
+      const nextSenderQty = Number(senderItem.rows[0].quantity) - 1;
+      if (nextSenderQty <= 0) {
+        await tx.query('DELETE FROM inventory_items WHERE instance_id = $1', [senderItem.rows[0].instance_id]);
+      } else {
+        await tx.query('UPDATE inventory_items SET quantity = $1 WHERE instance_id = $2', [
+          nextSenderQty,
+          senderItem.rows[0].instance_id,
+        ]);
+      }
+
+      const targetItem = await tx.query<{ instance_id: string; quantity: number }>(
+        `SELECT instance_id, quantity FROM inventory_items
+         WHERE companion_id = $1 AND item_definition_id = $2`,
+        [params.targetCompanionId, defId],
+      );
+      if (targetItem.rows.length > 0) {
+        await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
+          Number(targetItem.rows[0].quantity) + 1,
+          now,
+          targetItem.rows[0].instance_id,
+        ]);
+      } else {
+        await tx.query(
+          `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
+           VALUES ($1, $2, $3, 1, 'friend_gift', $4)`,
+          [generateId('inv'), params.targetCompanionId, defId, now],
+        );
+      }
+
+      const coinRow = await tx.query<{ quantity: number }>(
+        `SELECT quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+        [params.senderCompanionId],
+      );
+      remainingCoins = Number(coinRow.rows[0]?.quantity ?? 0);
+      giftLabel = def?.name ?? defId.replace(/^world_/, '').replace(/_/g, ' ');
+    }
+
+    const noteText = params.note?.trim() ? ` "${params.note.trim()}"` : '';
+    const summary = `${senderName} gifted ${giftLabel} to ${targetName}!${noteText}`;
+    const eventAId = generateId('evt');
+    const eventBId = generateId('evt');
+
+    const makeGiftEv = (id: string, compId: string, otherId: string, otherName: string): CompanionEvent => ({
+      id,
+      companionId: compId,
+      type: 'SOCIAL_ENCOUNTER',
+      actor: 'player',
+      destinationId: 'home',
+      activityId: 'socialize_gift',
+      summary,
+      facts: {
+        encounterId,
+        giftLabel,
+        otherCompanionId: otherId,
+        otherCompanionName: otherName,
+        participants: [senderName, targetName],
+        relationshipStage: nextStage,
+      },
+      emotionImpact: 'happy',
+      importanceHint: 0.78,
+      idempotencyKey: `gift:${encounterId}:${compId}`,
+      occurredAt: now,
+      simulationTime: now,
+      createdAt: now,
+    });
+
+    const evA = makeGiftEv(eventAId, aId, bId, aId === params.senderCompanionId ? targetName : senderName);
+    const evB = makeGiftEv(eventBId, bId, aId, bId === params.senderCompanionId ? targetName : senderName);
+
+    for (const ev of [evA, evB]) {
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, idempotency_key, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $12, $12)`,
+        [
+          ev.id,
+          ev.companionId,
+          ev.type,
+          ev.actor,
+          ev.destinationId,
+          ev.activityId,
+          ev.summary,
+          JSON.stringify(ev.facts),
+          ev.emotionImpact,
+          ev.importanceHint,
+          ev.idempotencyKey,
+          now,
+        ],
+      );
+
+      const mem = buildMemoryRecord(generateId('mem'), ev, 'happy', priorShared === 0);
+      await tx.query(
+        `INSERT INTO companion_memories
+          (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)`,
+        [
+          mem.id,
+          ev.companionId,
+          mem.category,
+          JSON.stringify(mem.sourceEventIds),
+          mem.occurredAt,
+          JSON.stringify(mem.participants),
+          mem.destinationId,
+          mem.summary,
+          mem.emotionalContext,
+          mem.importance,
+          mem.confidence,
+          JSON.stringify(mem.tags),
+          mem.privacyScope,
+          mem.retentionClass,
+          now,
+        ],
+      );
+    }
+
+    await tx.query(
+      `INSERT INTO companion_encounters
+        (id, companion_a_id, companion_b_id, destination_id, activity_id, outcome, summary, event_a_id, event_b_id, occurred_at)
+       VALUES ($1, $2, $3, 'home', 'socialize_gift', 'warm', $4, $5, $6, $7)`,
+      [encounterId, aId, bId, summary, eventAId, eventBId, now],
+    );
+
+    await tx.query(
+      `INSERT INTO companion_relationships
+        (id, companion_a_id, companion_b_id, stage, familiarity, comfort, shared_experience_count, positive_evidence, negative_evidence, last_encounter_at, muted, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, 0, $8, FALSE, $8)
+       ON CONFLICT (companion_a_id, companion_b_id)
+       DO UPDATE SET
+         stage = EXCLUDED.stage,
+         familiarity = EXCLUDED.familiarity,
+         comfort = EXCLUDED.comfort,
+         shared_experience_count = EXCLUDED.shared_experience_count,
+         positive_evidence = companion_relationships.positive_evidence + 1,
+         last_encounter_at = EXCLUDED.last_encounter_at,
+         updated_at = EXCLUDED.updated_at`,
+      [relId, aId, bId, nextStage, nextFam, nextComfort, nextShared, now],
+    );
+
+    // Gentle bond boost on both companions
+    await tx.query(
+      `UPDATE companion_state_snapshots
+       SET owner_bond = LEAST(100, owner_bond + 1.5), updated_at = NOW()
+       WHERE companion_id IN ($1, $2)`,
+      [params.senderCompanionId, params.targetCompanionId],
+    );
+
+    // Notify recipient if social notifications are enabled
+    const recipientOwnerId = String(targetComp.owner_user_id);
+    if (!recipientOwnerId.startsWith('seed_')) {
+      const prefRes = await tx.query<{ notifications_enabled: boolean; social_notifications: boolean }>(
+        'SELECT notifications_enabled, social_notifications FROM user_settings WHERE user_id = $1',
+        [recipientOwnerId],
+      );
+      const allowNotif =
+        prefRes.rows.length === 0 ||
+        (Boolean(prefRes.rows[0].notifications_enabled) && Boolean(prefRes.rows[0].social_notifications));
+      if (allowNotif) {
+        await tx.query(
+          `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
+           VALUES ($1, $2, $3, 'social_encounter', $4, $5, NOW())`,
+          [
+            generateId('notif'),
+            recipientOwnerId,
+            params.targetCompanionId,
+            `Gift from ${senderName}!`,
+            summary,
+          ],
+        );
+      }
+    }
+  });
+
+  return {
+    ok: true,
+    giftLabel,
+    summary: `${senderName} gifted ${giftLabel} to ${targetName}!`,
+    remainingCoins,
+    relationship: {
+      id: relId,
+      companionAId: aId,
+      companionBId: bId,
+      otherCompanionId: params.targetCompanionId,
+      otherCompanionName: targetName,
+      stage: nextStage,
+      familiarity: nextFam,
+      comfort: nextComfort,
+      sharedExperienceCount: nextShared,
+      positiveEvidence: (existingRel ? Number(existingRel.positive_evidence) : 0) + 1,
+      negativeEvidence: existingRel ? Number(existingRel.negative_evidence) : 0,
+      lastEncounterAt: now,
+      muted: false,
+    },
+  };
 }

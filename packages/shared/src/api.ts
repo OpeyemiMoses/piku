@@ -84,6 +84,14 @@ export const SocialInteractionRequestSchema = z.object({
   activityId: z.string().default('socialize_greet'),
 });
 
+export const SendGiftSchema = z.object({
+  targetCompanionId: z.string().min(1),
+  giftKind: z.enum(['coins', 'item']).default('coins'),
+  coinsAmount: z.number().int().min(5).max(50).optional(),
+  itemDefinitionId: z.string().min(1).max(80).optional(),
+  note: z.string().max(140).optional(),
+});
+
 export const BlockReportSchema = z.object({
   targetUserId: z.string().optional(),
   targetCompanionId: z.string().optional(),
