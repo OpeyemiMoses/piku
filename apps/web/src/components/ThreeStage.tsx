@@ -690,7 +690,7 @@ function groundObjectToY(root: THREE.Object3D, targetY = 0, ignoreEyelids = true
     }
   });
   if (!found || !Number.isFinite(box.min.y)) return 0;
-  const delta = targetY - box.min.y;
+  const delta = THREE.MathUtils.clamp(targetY - box.min.y, -0.45, 0.45);
   root.position.y += delta;
   root.updateMatrixWorld(true);
   return delta;
@@ -698,7 +698,25 @@ function groundObjectToY(root: THREE.Object3D, targetY = 0, ignoreEyelids = true
 
 /** Grounds a rigged companion/NPC/barista model cleanly so shoe soles / paws kiss the surface without sinking. */
 function groundCharacterModel(model: THREE.Object3D, clearance = 0.016): void {
-  groundObjectToY(model, clearance, true);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  let found = false;
+  model.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (!m.isMesh || !m.visible) return;
+    const nm = (m.name || '').toLowerCase();
+    if (nm.includes('eyelid') || nm.includes('_lid_')) return;
+    meshBox.setFromObject(m);
+    if (!meshBox.isEmpty()) {
+      box.union(meshBox);
+      found = true;
+    }
+  });
+  if (!found || !Number.isFinite(box.min.y)) return;
+  const delta = THREE.MathUtils.clamp(clearance - box.min.y, -0.12, 0.22);
+  model.position.y += delta;
+  model.updateMatrixWorld(true);
 }
 
 /** Centers a rolling toy mesh (like the Bouncy Ball) around local (0,0,0) and returns its visual radius. */
@@ -5958,7 +5976,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const roomKey = `${roomCfg.roomModelUrl}|${roomCfg.bedModelUrl}|${roomCfg.rugModelUrl}|${roomPlacements.map((p) => `${p.room_id ?? ''}:${p.item_definition_id}`).sort().join(',')}`;
     let cancelled = false;
 
-    if (inRoom && roomGroup && loadedRoomKeyRef.current !== roomKey) {
+    if (inRoom && roomGroup && (loadedRoomKeyRef.current !== roomKey || roomGroup.children.length === 0)) {
       loadedRoomKeyRef.current = roomKey;
       while (roomGroup.children.length > 0) roomGroup.remove(roomGroup.children[0]);
       if (bowlGroup) {
@@ -6026,7 +6044,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       }
     }
 
-    if (hasEnvModel && envGroup && destTheme.envModelUrl && loadedEnvUrlRef.current !== destTheme.envModelUrl) {
+    if (
+      hasEnvModel &&
+      envGroup &&
+      destTheme.envModelUrl &&
+      (loadedEnvUrlRef.current !== destTheme.envModelUrl || envGroup.children.length === 0)
+    ) {
       const targetUrl = destTheme.envModelUrl;
       loadedEnvUrlRef.current = targetUrl;
       while (envGroup.children.length > 0) envGroup.remove(envGroup.children[0]);
@@ -6625,8 +6648,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     return () => {
       cancelled = true;
+      if (roomGroup && roomGroup.children.length === 0) loadedRoomKeyRef.current = '';
+      if (envGroup && envGroup.children.length === 0) loadedEnvUrlRef.current = '';
     };
-  }, [destinationId, mode, speciesSlug, roomSpeciesSlug, visitingHost?.id, worldSessionKey, roomPlacements]);
+  }, [destinationId, mode, speciesSlug, roomSpeciesSlug, worldSessionKey, placementKey]);
 
   // 2b. Spawn or clear the live 3D Friend Host standing right inside their Home during a Friend Visit!
   useEffect(() => {
