@@ -1652,10 +1652,14 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       balloonLandingRef.current = false;
       velRef.current.set(0, 0);
       if (veh.spec.kind === 'rowboat') {
-        // Step safely back onto the pier deck or dry shoreline!
+        // Step safely onto the nearest dry riverbank, pond shore, or ocean pier!
         const destLm = WORLD_LANDMARKS[destRef.current];
+        const stream = destLm?.waterZones.find((w) => w.kind === 'stream');
         const ocean = destLm?.waterZones.find((w) => w.kind === 'ocean');
-        if (veh.spec.dismountPos) {
+        if (stream && stream.kind === 'stream') {
+          const riverZ = -(stream.baseY + stream.amp * Math.sin(veh.pos.x * stream.freq));
+          posRef.current.set(veh.pos.x, 0, riverZ + stream.halfWidth + 1.45);
+        } else if (veh.spec.dismountPos) {
           posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
         } else if (ocean && ocean.kind === 'ocean') {
           const shoreZ = -(ocean.baseY + ocean.amp * Math.sin(veh.pos.x * ocean.freq));
@@ -3522,6 +3526,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           keyLightRef.current.position.set(4.5, 9.8, 7.5);
           keyLightRef.current.target.position.set(0, 0.5, 0);
         }
+        // Strictly NEVER render outdoor weather or drifting outdoor motes inside the pet's indoor house!
+        if (weatherPointsRef.current) weatherPointsRef.current.visible = false;
+        motes.visible = false;
       } else {
         // ============ 90m OPEN-WORLD PHYSICS, BRIDGE CROSSING, SITTING, COFFEE SHOP & BARISTA ENGINE ============
         const destLm = WORLD_LANDMARKS[destRef.current];
@@ -3657,26 +3664,45 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               }
             }
           } else if (vKind === 'rowboat') {
-            // Unlock turquoise ocean water for Rowboat! Keep gently off dry sand & inside open ocean bounds!
+            // Unlock Ocean, Winding River (`stream`), AND Park Pond (`oval_pond`) for Rowboat!
             const ocean = waterZones.find((w) => w.kind === 'ocean');
-            activeVeh.pos.x = THREE.MathUtils.clamp(activeVeh.pos.x, -44, 44);
+            const stream = waterZones.find((w) => w.kind === 'stream');
+            const pond = waterZones.find((w) => w.kind === 'oval_pond');
             if (ocean && ocean.kind === 'ocean') {
+              activeVeh.pos.x = THREE.MathUtils.clamp(activeVeh.pos.x, -44, 44);
               const shoreZ = -(ocean.baseY + ocean.amp * Math.sin(activeVeh.pos.x * ocean.freq));
               const maxBoatZ = shoreZ - 0.95;
               if (activeVeh.pos.z > maxBoatZ) activeVeh.pos.z = maxBoatZ;
               if (activeVeh.pos.z < -42.0) activeVeh.pos.z = -42.0;
-            }
-            // Gently keep clear of pier wooden decks so the hull doesn't clip through pilings
-            for (const b of bridges) {
-              const dx = activeVeh.pos.x - b.pos[0];
-              const dz = activeVeh.pos.z - b.pos[1];
-              const along = dx * b.dir[0] + dz * b.dir[1];
-              const across = dx * -b.dir[1] + dz * b.dir[0];
-              if (Math.abs(along) < b.halfLen + 1.15 && Math.abs(across) < b.halfWidth + 1.05) {
-                const pushSign = across >= 0 ? 1 : -1;
-                const push = b.halfWidth + 1.05 - Math.abs(across);
-                activeVeh.pos.x += -b.dir[1] * pushSign * push;
-                activeVeh.pos.z += b.dir[0] * pushSign * push;
+              // Gently keep clear of pier wooden decks so the hull doesn't clip through pilings
+              for (const b of bridges) {
+                const dx = activeVeh.pos.x - b.pos[0];
+                const dz = activeVeh.pos.z - b.pos[1];
+                const along = dx * b.dir[0] + dz * b.dir[1];
+                const across = dx * -b.dir[1] + dz * b.dir[0];
+                if (Math.abs(along) < b.halfLen + 1.15 && Math.abs(across) < b.halfWidth + 1.05) {
+                  const pushSign = across >= 0 ? 1 : -1;
+                  const push = b.halfWidth + 1.05 - Math.abs(across);
+                  activeVeh.pos.x += -b.dir[1] * pushSign * push;
+                  activeVeh.pos.z += b.dir[0] * pushSign * push;
+                }
+              }
+            } else if (stream && stream.kind === 'stream') {
+              // Glide smoothly up and down the winding Mosslight Forest River!
+              activeVeh.pos.x = THREE.MathUtils.clamp(activeVeh.pos.x, -44, 44);
+              const riverZ = -(stream.baseY + stream.amp * Math.sin(activeVeh.pos.x * stream.freq));
+              const channelHalf = Math.max(0.65, stream.halfWidth - 0.65);
+              activeVeh.pos.z = THREE.MathUtils.clamp(activeVeh.pos.z, riverZ - channelHalf, riverZ + channelHalf);
+            } else if (pond && pond.kind === 'oval_pond') {
+              // Row gently around Sunbeam Park's oval turquoise pond!
+              const rx = Math.max(1.2, pond.rx - 0.95);
+              const rz = Math.max(1.0, pond.rz - 0.95);
+              const nx = (activeVeh.pos.x - pond.cx) / rx;
+              const nz = (activeVeh.pos.z - pond.cz) / rz;
+              const nd = Math.hypot(nx, nz);
+              if (nd > 1.0) {
+                activeVeh.pos.x = pond.cx + (nx / nd) * rx;
+                activeVeh.pos.z = pond.cz + (nz / nd) * rz;
               }
             }
             const waveBob = Math.sin(t * 2.3 + activeVeh.pos.x * 0.4) * 0.055;
@@ -4708,6 +4734,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           keyLightRef.current.position.set(holder.position.x + 6.5, 11.5, holder.position.z + 7.5);
           keyLightRef.current.target.position.set(holder.position.x, holder.position.y, holder.position.z);
         }
+        motes.visible = true;
       }
 
       const posAttr = motes.geometry.attributes.position as THREE.BufferAttribute;
@@ -4834,8 +4861,15 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       ridingVehicleRef.current = null;
       balloonLandingRef.current = false;
       velRef.current.set(0, 0);
-      if (veh.spec.kind === 'rowboat' && veh.spec.dismountPos) {
-        posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
+      if (veh.spec.kind === 'rowboat') {
+        const destLm = WORLD_LANDMARKS[destRef.current];
+        const stream = destLm?.waterZones.find((w) => w.kind === 'stream');
+        if (stream && stream.kind === 'stream') {
+          const riverZ = -(stream.baseY + stream.amp * Math.sin(veh.pos.x * stream.freq));
+          posRef.current.set(veh.pos.x, 0, riverZ + stream.halfWidth + 1.45);
+        } else if (veh.spec.dismountPos) {
+          posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
+        }
       } else {
         posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.48, 0, veh.pos.z - Math.sin(veh.yaw) * 1.48);
       }
