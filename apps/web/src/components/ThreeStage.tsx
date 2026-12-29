@@ -31,6 +31,10 @@ import {
   type WeatherMode,
   type WorldSocialPropSpec,
 } from '../lib/socialWorld.ts';
+import {
+  drawPhotoIntoWallFrameCanvas,
+  type CompanionPhotoRecord,
+} from '../lib/photoRenderer.ts';
 
 export type HomeInteractKind =
   | 'bed'
@@ -56,6 +60,7 @@ export type HomeInteractKind =
 
 export interface RoomPlacementItem {
   id: string;
+  room_id?: string;
   item_definition_id: string;
 }
 
@@ -140,6 +145,9 @@ interface ThreeStageProps {
   onVehicleStateChange?: (state: ActiveVehicleUiState | null) => void;
   weatherMode?: WeatherMode;
   onSocialPropInteract?: (payload: { spec: WorldSocialPropSpec; snapshotDataUrl?: string }) => void;
+  wallPhotos?: CompanionPhotoRecord[];
+  companionName?: string;
+  onWallPhotoTap?: (photo: CompanionPhotoRecord) => void;
   onKitToolResult?: (result: {
     toolId: string;
     message: string;
@@ -424,6 +432,34 @@ const FURNITURE_MODEL_MAP: Record<
     rotY: -0.55,
     scale: 1.45,
     interact: 'armchair',
+  },
+  item_velvet_armchair: {
+    url: '/models/PIKU_FURN_VELVET_ARMCHAIR_V01.glb',
+    pos: [1.95, 0.0, -3.15],
+    rotY: -0.55,
+    scale: 1.22,
+    interact: 'armchair',
+  },
+  item_moonstone_lamp: {
+    url: '/models/PIKU_FURN_MOONSTONE_LAMP_V01.glb',
+    pos: [-5.85, 0.0, -4.35],
+    rotY: 0.65,
+    scale: 1.05,
+    interact: 'lamp',
+  },
+  item_royal_bed: {
+    url: '/models/PIKU_FURN_ROYAL_PET_BED_V01.glb',
+    pos: [BED_POS.x, 0.0, BED_POS.z],
+    rotY: 0.52,
+    scale: 1.55,
+    interact: 'bed',
+  },
+  item_starlight_rug: {
+    url: '/models/PIKU_FURN_STARLIGHT_RUG_V01.glb',
+    pos: [0.0, 0.012, 0.3],
+    rotY: 0.0,
+    scale: 2.2,
+    interact: 'floor',
   },
   item_bookshelf: {
     url: '/models/PIKU_FURN_BOOKSHELF_V01.glb',
@@ -1044,6 +1080,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onVehicleStateChange,
   weatherMode = 'auto',
   onSocialPropInteract,
+  wallPhotos = [],
+  companionName = 'Piku',
+  onWallPhotoTap,
   onKitToolResult,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1075,6 +1114,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   weatherModeRef.current = weatherMode;
   const onSocialPropRef = useRef(onSocialPropInteract);
   onSocialPropRef.current = onSocialPropInteract;
+  const wallPhotosRef = useRef<CompanionPhotoRecord[]>(wallPhotos);
+  wallPhotosRef.current = wallPhotos;
+  const onWallPhotoTapRef = useRef(onWallPhotoTap);
+  onWallPhotoTapRef.current = onWallPhotoTap;
+  const photoWallGroupRef = useRef<THREE.Group | null>(null);
+  const loadedPhotoWallKeyRef = useRef<string>('');
 
   const eggProgressRef = useRef(eggProgress);
   eggProgressRef.current = eggProgress;
@@ -1780,6 +1825,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     furnGroupRef.current = furnGroup;
     scene.add(furnGroup);
 
+    // 3D Framed Photo Gallery Wall hanging right inside the Pet's Home Sanctuary!
+    const photoWallGroup = new THREE.Group();
+    photoWallGroup.visible = false;
+    photoWallGroupRef.current = photoWallGroup;
+    scene.add(photoWallGroup);
+
     const bowlGroup = new THREE.Group();
     bowlGroup.position.copy(BOWL_REST_POS);
     bowlRef.current = bowlGroup;
@@ -2420,7 +2471,23 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
           raycaster.setFromCamera(ndc, camera);
 
-          // 1. Clicked the Companion directly -> warm wave + floating pink hearts!
+          // 1. Clicked a Framed Photo hanging on the Home Sanctuary wall -> open Photo Memory Viewer!
+          const wallHits =
+            photoWallGroupRef.current && photoWallGroupRef.current.visible
+              ? raycaster.intersectObject(photoWallGroupRef.current, true)
+              : [];
+          if (wallHits.length > 0) {
+            let cur: THREE.Object3D | null = wallHits[0].object;
+            while (cur && !cur.userData?.wallPhotoId) cur = cur.parent;
+            const foundPic = wallPhotosRef.current.find((p) => p.id === cur?.userData?.wallPhotoId);
+            if (foundPic) {
+              pikuSfx.sparkle();
+              onWallPhotoTapRef.current?.(foundPic);
+              return;
+            }
+          }
+
+          // 1b. Clicked the Companion directly -> warm wave + floating pink hearts!
           const petHits = raycaster.intersectObject(holder, true);
           if (petHits.length > 0) {
             pikuSfx.petHeart();
@@ -5245,6 +5312,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (eggCrackGroupRef.current && mode !== 'egg') eggCrackGroupRef.current.visible = false;
     if (roomGroupRef.current) roomGroupRef.current.visible = inRoom;
     if (furnGroupRef.current) furnGroupRef.current.visible = inRoom;
+    if (photoWallGroupRef.current) photoWallGroupRef.current.visible = inRoom;
     if (bowlRef.current) bowlRef.current.visible = inRoom;
     if (trophyShelfGroupRef.current && !inRoom) trophyShelfGroupRef.current.visible = false;
     if (bowlFoodGroupRef.current && !inRoom) bowlFoodGroupRef.current.visible = false;
@@ -5362,7 +5430,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const npcGroup = npcGroupRef.current;
     const baristaGroup = baristaGroupRef.current;
     const pickupGroup = pickupGroupRef.current;
-    const roomKey = `${roomCfg.roomModelUrl}|${roomCfg.bedModelUrl}|${roomCfg.rugModelUrl}`;
+    const roomKey = `${roomCfg.roomModelUrl}|${roomCfg.bedModelUrl}|${roomCfg.rugModelUrl}|${roomPlacements.map((p) => `${p.room_id ?? ''}:${p.item_definition_id}`).sort().join(',')}`;
     let cancelled = false;
 
     if (inRoom && roomGroup && loadedRoomKeyRef.current !== roomKey) {
@@ -5418,8 +5486,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           else if (nm.includes('floor') || mnm.includes('floor') || nm.includes('plank')) mat.color.copy(fCol);
         });
       });
-      loadPiece(roomGroup, roomCfg.bedModelUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55);
-      loadPiece(roomGroup, roomCfg.rugModelUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
+      const placementBySlot = new Map<string, string>();
+      for (const p of roomPlacements) {
+        if (p.room_id) placementBySlot.set(p.room_id, p.item_definition_id);
+      }
+      const bedOverride = placementBySlot.get('slot_bed');
+      const rugOverride = placementBySlot.get('slot_rug');
+      const bedUrl = bedOverride && FURNITURE_MODEL_MAP[bedOverride] ? FURNITURE_MODEL_MAP[bedOverride].url : roomCfg.bedModelUrl;
+      const rugUrl = rugOverride && FURNITURE_MODEL_MAP[rugOverride] ? FURNITURE_MODEL_MAP[rugOverride].url : roomCfg.rugModelUrl;
+      loadPiece(roomGroup, bedUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55);
+      loadPiece(roomGroup, rugUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
       if (bowlGroup) {
         loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25);
       }
@@ -6010,7 +6086,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [destinationId, mode, speciesSlug, worldSessionKey]);
+  }, [destinationId, mode, speciesSlug, worldSessionKey, roomPlacements]);
 
   // Keep collectible visibility synced with collectedPickupIds prop
   useEffect(() => {
@@ -6035,18 +6111,29 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const loader = new GLTFLoader();
     const roomCfg = getHomeRoomConfig(speciesSlug);
 
+    const slotMap = new Map<string, string>();
+    for (const p of roomPlacements) {
+      if (p.room_id) slotMap.set(p.room_id, p.item_definition_id);
+    }
+    const swappedArmchair = slotMap.get('slot_armchair');
+    const swappedLamp = slotMap.get('slot_lamp');
+
     // 3A. Load THIS SPECIES' unique bespoke furnishing set (Chair, Dining Table, Wardrobe, Bookcase, Lamp & Hero Centerpiece!)
     loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
       if (cancelled) return;
       const setRoot = gltf.scene;
       setRoot.traverse((n) => {
         const nm = n.name || '';
-        if (nm.startsWith('FurnSeat')) n.userData.homeInteract = 'armchair';
-        else if (nm.startsWith('FurnTable')) n.userData.homeInteract = 'dining_table';
+        if (nm.startsWith('FurnSeat')) {
+          n.userData.homeInteract = 'armchair';
+          if (swappedArmchair) n.visible = false;
+        } else if (nm.startsWith('FurnTable')) n.userData.homeInteract = 'dining_table';
         else if (nm.startsWith('FurnWardrobe')) n.userData.homeInteract = 'wardrobe';
         else if (nm.startsWith('FurnBookshelf')) n.userData.homeInteract = 'bookshelf';
-        else if (nm.startsWith('FurnLamp')) n.userData.homeInteract = 'lamp';
-        else if (nm.startsWith('FurnHero')) n.userData.homeInteract = 'hero_prop';
+        else if (nm.startsWith('FurnLamp')) {
+          n.userData.homeInteract = 'lamp';
+          if (swappedLamp) n.visible = false;
+        } else if (nm.startsWith('FurnHero')) n.userData.homeInteract = 'hero_prop';
         if ((n as THREE.Mesh).isMesh) {
           n.castShadow = true;
           n.receiveShadow = true;
@@ -6059,14 +6146,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       furnGroup.add(pt);
     });
 
-    // 3B. Load Shared Toys (Teddy, Bubble Wand, Drum), Wall Clock, Potted Fern & Floor Cushion
+    // 3B. Load Shared Toys (Teddy, Bubble Wand, Drum), Wall Clock, Potted Fern, Cushion + Swapped Shop Furniture!
     const skipReplacedBySpeciesSet = new Set([
       'item_woven_rug',
-      'item_warm_lamp',
-      'item_cozy_armchair',
+      'item_royal_bed',
+      'item_starlight_rug',
       'item_bookshelf',
       'item_wardrobe',
     ]);
+    if (!swappedLamp) skipReplacedBySpeciesSet.add('item_warm_lamp');
+    if (!swappedArmchair) skipReplacedBySpeciesSet.add('item_cozy_armchair');
+
     const placedIds = new Set([
       ...HOME_ALWAYS_SHOWCASE_IDS,
       ...roomPlacements.map((p) => p.item_definition_id),
@@ -6943,6 +7033,87 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       });
     }
   }, [kitToolTrigger?.key]);
+
+  // 14. 3D Framed Home Photo Wall — hangs player snapshots & autonomous pet photos right on the Sanctuary walls!
+  const wallPhotosKey = wallPhotos
+    .filter((p) => p.hung_on_wall !== false)
+    .slice(0, 6)
+    .map((p) => `${p.id}:${p.caption}`)
+    .join('|');
+
+  useEffect(() => {
+    const grp = photoWallGroupRef.current;
+    if (!grp) return;
+    const inRoom = mode === 'companion' && destinationId === 'home';
+    grp.visible = inRoom;
+    if (!inRoom) return;
+
+    const photosToHang = wallPhotos.filter((p) => p.hung_on_wall !== false).slice(0, 6);
+    if (loadedPhotoWallKeyRef.current === wallPhotosKey && grp.children.length === photosToHang.length) {
+      return;
+    }
+
+    while (grp.children.length > 0) grp.remove(grp.children[0]);
+    if (photosToHang.length === 0) {
+      loadedPhotoWallKeyRef.current = wallPhotosKey;
+      return;
+    }
+
+    // 6 curated museum-gallery wall slots strictly on open cream wall panels (100% clear of BOTH back windows & clock!)
+    const frameSlots: Array<{ pos: [number, number, number]; rotY: number }> = [
+      { pos: [-1.18, 2.68, -5.22], rotY: 0.0 },
+      { pos: [1.18, 2.68, -5.22], rotY: 0.0 },
+      { pos: [6.72, 2.48, -2.15], rotY: -Math.PI / 2 },
+      { pos: [6.72, 2.48, 0.45], rotY: -Math.PI / 2 },
+      { pos: [-6.72, 2.48, 1.85], rotY: Math.PI / 2 },
+      { pos: [6.72, 2.48, 2.85], rotY: -Math.PI / 2 },
+    ];
+
+    let cancelled = false;
+    const frameWoodMat = new THREE.MeshStandardMaterial({ color: '#7D4F28', roughness: 0.56 });
+    const frameBrassMat = new THREE.MeshStandardMaterial({ color: '#DFB048', roughness: 0.32, metalness: 0.65 });
+
+    photosToHang.forEach((photo, idx) => {
+      const slot = frameSlots[idx];
+      if (!slot) return;
+      const frameRoot = new THREE.Group();
+      frameRoot.userData.wallPhotoId = photo.id;
+      frameRoot.position.set(...slot.pos);
+      frameRoot.rotation.y = slot.rotY;
+
+      const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.92, 0.06), frameWoodMat);
+      outerFrame.castShadow = true;
+      frameRoot.add(outerFrame);
+
+      const brassRim = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.80, 0.072), frameBrassMat);
+      frameRoot.add(brassRim);
+
+      const picMat = new THREE.MeshStandardMaterial({ color: '#FAF5E8', roughness: 0.45 });
+      const picPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.72), picMat);
+      picPlane.position.z = 0.04;
+      frameRoot.add(picPlane);
+
+      const nail = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), frameBrassMat);
+      nail.position.set(0, 0.54, 0.02);
+      frameRoot.add(nail);
+
+      grp.add(frameRoot);
+
+      drawPhotoIntoWallFrameCanvas(photo, companionName, speciesSlug, (canvas) => {
+        if (cancelled) return;
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        picMat.map = tex;
+        picMat.needsUpdate = true;
+      });
+    });
+
+    loadedPhotoWallKeyRef.current = wallPhotosKey;
+    return () => {
+      cancelled = true;
+    };
+  }, [wallPhotosKey, mode, destinationId, companionName, speciesSlug]);
 
   return (
     <div

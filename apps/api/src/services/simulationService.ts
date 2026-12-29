@@ -1,4 +1,5 @@
 import {
+  DESTINATIONS,
   ITEM_CATALOGUE,
   type CompanionEvent,
   type DestinationId,
@@ -411,6 +412,42 @@ export async function commitSimulationJob(
           [generateId('notif'), ownerUserId, companionId, 'New Diary Entry', d.title],
         );
       }
+
+      // Autonomous Pet Photography: whenever the companion writes a diary entry while you are away,
+      // automatically snap a solo or friend keepsake photo and pin it right into that diary page & hang on home wall!
+      const encEvent = output.newEvents.find(
+        (ev) => ev.type === 'SOCIAL_ENCOUNTER' || (ev.facts && typeof ev.facts === 'object' && 'otherCompanionName' in ev.facts),
+      );
+      const lastEvent = output.newEvents[output.newEvents.length - 1];
+      const photoDest = String(encEvent?.destinationId ?? lastEvent?.destinationId ?? output.currentDestination ?? 'park');
+      const friendName =
+        encEvent && encEvent.facts && typeof encEvent.facts === 'object' && typeof (encEvent.facts as Record<string, unknown>).otherCompanionName === 'string'
+          ? String((encEvent.facts as Record<string, unknown>).otherCompanionName)
+          : null;
+      const friendSpecies =
+        encEvent && encEvent.facts && typeof encEvent.facts === 'object' && typeof (encEvent.facts as Record<string, unknown>).otherSpeciesSlug === 'string'
+          ? String((encEvent.facts as Record<string, unknown>).otherSpeciesSlug)
+          : null;
+      const destTitle = DESTINATIONS[photoDest as DestinationId]?.name ?? photoDest;
+      const photoCaption = friendName
+        ? `Snapped a memory with ${friendName} at ${destTitle}!`
+        : `${d.title} (${destTitle})`;
+      await tx.query(
+        `INSERT INTO companion_photos
+          (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, TRUE, $9)`,
+        [
+          generateId('pic'),
+          companionId,
+          friendName ? 'autonomous_friend' : 'autonomous_solo',
+          photoDest,
+          photoCaption,
+          friendName,
+          friendSpecies,
+          d.id,
+          d.createdAt,
+        ],
+      );
     }
 
     // 8. Persist connector call records

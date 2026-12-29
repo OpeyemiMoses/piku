@@ -19,6 +19,9 @@ import {
   PhotoPostcardModal,
   type OutingBagItem,
 } from './components/AdventureKitOverlay.tsx';
+import { FantasyDiaryBook } from './components/FantasyDiaryBook.tsx';
+import { CollectionEncyclopedia, FURNITURE_SLOTS, MASTER_COLLECTION } from './components/CollectionEncyclopedia.tsx';
+import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './lib/photoRenderer.ts';
 import { isSfxEnabled, pikuSfx, setSfxEnabled } from './lib/sfx.ts';
 import { WEATHER_OPTIONS, type WeatherMode, type WorldSocialPropSpec } from './lib/socialWorld.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
@@ -275,6 +278,10 @@ export function App() {
   const [bookshelfModalOpen, setBookshelfModalOpen] = useState(false);
   const [exploreModalOpen, setExploreModalOpen] = useState(false);
   const [chatModalOpen, setChatModalOpen] = useState(false);
+  const [collectionModalOpen, setCollectionModalOpen] = useState(false);
+  const [closetSubTab, setClosetSubTab] = useState<'wardrobe' | 'collection' | 'furniture'>('wardrobe');
+  const [wallPhotos, setWallPhotos] = useState<CompanionPhotoRecord[]>([]);
+  const [viewedWallPhoto, setViewedWallPhoto] = useState<CompanionPhotoRecord | null>(null);
   const [activeVehicle, setActiveVehicle] = useState<ActiveVehicleUiState | null>(null);
   const [vehicleAltDelta, setVehicleAltDelta] = useState(0);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('auto');
@@ -395,6 +402,7 @@ export function App() {
           catchUpRes,
           shopRes,
           acctRes,
+          photosRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -412,6 +420,7 @@ export function App() {
           apiFetch('/api/companion/catchup', { token }),
           apiFetch('/api/shop', { token }),
           apiFetch('/api/account', { token }),
+          apiFetch('/api/photos', { token }).catch(() => ({ photos: [] })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -427,6 +436,7 @@ export function App() {
         setJobs(jobRes.jobs ?? []);
         setConnectorCalls(connRes.calls ?? []);
         setShopItems(shopRes.items ?? []);
+        setWallPhotos(photosRes?.photos ?? []);
         if (acctRes?.user) {
           setAccountInfo({
             email: String(acctRes.user.email ?? ''),
@@ -1221,6 +1231,76 @@ export function App() {
       .catch(() => {});
   };
 
+  const savePhotoToHomeWall = (payload: {
+    source: 'player_camera' | 'player_photobooth';
+    destinationId: string;
+    caption: string;
+    imageDataUrl?: string;
+  }) => {
+    if (!token) return;
+    apiFetch('/api/photos', {
+      method: 'POST',
+      token,
+      body: {
+        source: payload.source,
+        destinationId: payload.destinationId,
+        caption: payload.caption,
+        imageDataUrl: payload.imageDataUrl ?? null,
+        hungOnWall: true,
+      },
+    })
+      .then((res: any) => {
+        if (Array.isArray(res?.photos)) setWallPhotos(res.photos);
+      })
+      .catch(() => {
+        // non-blocking wall sync
+      });
+  };
+
+  const handleEatInventoryFood = async (itemDefinitionId: string, itemName: string) => {
+    setBusy(true);
+    try {
+      const colItem = MASTER_COLLECTION.find((m) => m.id === itemDefinitionId);
+      if (colItem?.modelUrl) setActiveFoodAssetUrl(colItem.modelUrl);
+      const res: any = await apiFetch('/api/companion/eat-item', {
+        method: 'POST',
+        token,
+        body: { itemDefinitionId },
+      });
+      if (Array.isArray(res?.items)) setInventory((prev) => ({ ...prev, items: res.items }));
+      if (res?.companion) setCompanion(res.companion);
+      pikuSfx.snack();
+      triggerChoreo('eat', `Mmm!! Eating my ${itemName}!`);
+      showNotice(`🍽️ ${companion.profile.name} enjoyed ${itemName} from the pantry!`);
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Could not eat item right now', true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSwapFurnitureSlot = async (slotId: string, itemDefinitionId: string | 'base', label: string) => {
+    setBusy(true);
+    try {
+      const res: any = await apiFetch('/api/home/swap-slot', {
+        method: 'POST',
+        token,
+        body: { slotId, itemDefinitionId },
+      });
+      if (Array.isArray(res?.placements)) setPlacements(res.placements);
+      pikuSfx.sparkle();
+      showNotice(
+        itemDefinitionId === 'base'
+          ? `↩️ Restored your base room furniture!`
+          : `🏡 Placed ${label} right into ${homeRoomCfg.roomName}!`,
+      );
+    } catch (err) {
+      showNotice(err instanceof Error ? err.message : 'Could not swap furniture', true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleBuyShopItem = async (itemDefinitionId: string) => {
     setBusy(true);
     try {
@@ -1232,8 +1312,17 @@ export function App() {
       if (Array.isArray(res?.items)) {
         setInventory((prev) => ({ ...prev, items: res.items }));
       }
+      if (Array.isArray(res?.placements)) {
+        setPlacements(res.placements);
+      }
       pikuSfx.sparkle();
-      showNotice(`🛍️ Bought ${res?.purchased ?? 'item'}! (${res?.remainingCoins ?? 0} 🪙 left)`);
+      const destMsg =
+        res?.category === 'consumable'
+          ? 'Added to your Pantry (ready to serve & eat)!'
+          : res?.autoPlaced
+            ? 'Placed straight into your Home Sanctuary!'
+            : 'Added to your Furniture Inventory (swap anytime)!';
+      showNotice(`🛍️ Bought ${res?.purchased ?? 'item'}! ${destMsg} (${res?.remainingCoins ?? 0} 🪙 left)`);
       await loadAll();
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Purchase failed', true);
@@ -1565,6 +1654,14 @@ export function App() {
                     </button>
                     <button
                       className="stage-glass-btn"
+                      title="Open Complete Game Collection & 3D Inspector"
+                      onClick={() => setCollectionModalOpen(true)}
+                    >
+                      <span>🎒</span>
+                      <span>Items</span>
+                    </button>
+                    <button
+                      className="stage-glass-btn"
                       title="Open Storybook Diary & Memories"
                       onClick={() => setBookshelfModalOpen(true)}
                     >
@@ -1734,6 +1831,12 @@ export function App() {
               }
               if (res.snapshotDataUrl) {
                 setPostcardDataUrl(res.snapshotDataUrl);
+                savePhotoToHomeWall({
+                  source: 'player_camera',
+                  destinationId: activeStageDest,
+                  caption: `${companion.profile.name}'s Field Snap at ${destInfo.label}`,
+                  imageDataUrl: res.snapshotDataUrl,
+                });
               }
               setSpeechOverride(res.message);
               window.clearTimeout((window as any).__pikuSpeech);
@@ -1968,14 +2071,25 @@ export function App() {
             onManualMove={() => setAutoExplore(false)}
             onNearbyTargetChange={(t) => setNearbyTarget(t)}
             weatherMode={weatherMode}
+            wallPhotos={wallPhotos}
+            companionName={companion.profile.name}
+            onWallPhotoTap={(pic) => setViewedWallPhoto(pic)}
             onSocialPropInteract={({ spec, snapshotDataUrl }) => {
               if (spec.kind === 'photobooth') {
                 setCameraFlashKey((k) => k + 1);
-                if (snapshotDataUrl) setPostcardDataUrl(snapshotDataUrl);
-                setSpeechOverride('Cheese!! Look at our Photo Booth keepsake!!');
+                if (snapshotDataUrl) {
+                  setPostcardDataUrl(snapshotDataUrl);
+                  savePhotoToHomeWall({
+                    source: 'player_photobooth',
+                    destinationId: activeStageDest,
+                    caption: `${companion.profile.name} at ${destInfo.label} Photo Booth`,
+                    imageDataUrl: snapshotDataUrl,
+                  });
+                }
+                setSpeechOverride('Cheese!! I hung our Photo Booth keepsake right on our home wall!!');
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
-                showNotice(`📸 Snapped a Photo Booth postcard at ${destInfo.label}!`);
+                showNotice(`📸 Snapped & hung Photo Booth keepsake on ${companion.profile.name}'s home wall!`);
               } else if (spec.kind === 'campfire') {
                 setSpeechOverride('Mmm~ Toasting a golden marshmallow by the crackling campfire!');
                 window.clearTimeout((window as any).__pikuSpeech);
@@ -2578,32 +2692,78 @@ export function App() {
 
           {bookshelfModalOpen && (
             <div className="modal-backdrop" onClick={() => setBookshelfModalOpen(false)}>
-              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="fs-interactive-modal fantasy-diary-modal" onClick={(e) => e.stopPropagation()}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <div>
-                    <div className="section-kicker">Storybook Bookcase</div>
-                    <h2 className="section-heading">{companion.profile.name}&apos;s Diary & Memories</h2>
+                    <div className="section-kicker">Fantasy Storybook Journal</div>
+                    <h2 className="section-heading">{companion.profile.name}&apos;s Diary</h2>
                   </div>
                   <button type="button" className="icon-circle" onClick={() => setBookshelfModalOpen(false)} aria-label="Close storybook">
                     ✕
                   </button>
                 </div>
-                {diaries.length === 0 ? (
-                  <p style={{ fontSize: 13, color: 'var(--muted)' }}>
-                    {companion.profile.name} will write first-person journal pages here on their own when resting or out exploring!
-                  </p>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 300, overflowY: 'auto' }}>
-                    {diaries.slice(0, 6).map((d: any) => (
-                      <div key={d.id} className="settings-block" style={{ marginBottom: 0 }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 900, marginBottom: 4 }}>{d.title}</div>
-                        <div style={{ fontSize: 12.5, lineHeight: 1.48, color: 'var(--ink)' }}>{d.body}</div>
-                      </div>
-                    ))}
+                <FantasyDiaryBook
+                  companionName={companion.profile.name}
+                  speciesSlug={selectedSpecies}
+                  entries={diaries}
+                  compact
+                />
+              </div>
+            </div>
+          )}
+
+          {collectionModalOpen && (
+            <div className="modal-backdrop" onClick={() => setCollectionModalOpen(false)}>
+              <div className="fs-interactive-modal" style={{ width: 'min(640px, 94%)' }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div>
+                    <div className="section-kicker">Full Game Inventory & 3D Inspector</div>
+                    <h2 className="section-heading">🎒 {companion.profile.name}&apos;s Collection</h2>
                   </div>
-                )}
-                <button type="button" className="btn-black" style={{ width: '100%', marginTop: 12 }} onClick={() => setBookshelfModalOpen(false)}>
-                  Close Storybook
+                  <button type="button" className="icon-circle" onClick={() => setCollectionModalOpen(false)} aria-label="Close collection">
+                    ✕
+                  </button>
+                </div>
+                <CollectionEncyclopedia
+                  inventoryItems={inventory.items}
+                  roomPlacements={placements}
+                  busy={busy}
+                  onEatFood={(id, name) => void handleEatInventoryFood(id, name)}
+                  onSwapFurniture={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
+                />
+              </div>
+            </div>
+          )}
+
+          {viewedWallPhoto && (
+            <div className="modal-backdrop" onClick={() => setViewedWallPhoto(null)}>
+              <div className="fs-interactive-modal" style={{ width: 'min(460px, 92%)' }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div>
+                    <div className="section-kicker">Framed Home Wall Memory</div>
+                    <h2 className="section-heading">
+                      🖼️ {viewedWallPhoto.friend_name ? `With ${viewedWallPhoto.friend_name}` : `${companion.profile.name}'s Snapshot`}
+                    </h2>
+                  </div>
+                  <button type="button" className="icon-circle" onClick={() => setViewedWallPhoto(null)} aria-label="Close framed photo">
+                    ✕
+                  </button>
+                </div>
+                <div className="postcard-frame" style={{ marginBottom: 12 }}>
+                  <img
+                    src={getStorybookPhotoUrl(viewedWallPhoto, companion.profile.name, selectedSpecies)}
+                    alt={viewedWallPhoto.caption}
+                    className="postcard-img"
+                  />
+                  <div className="postcard-caption">
+                    <span>{viewedWallPhoto.caption}</span>
+                    <span className="postcard-stamp">
+                      {new Date(viewedWallPhoto.created_at).toLocaleDateString()}
+                    </span>
+                  </div>
+                </div>
+                <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setViewedWallPhoto(null)}>
+                  Back to {homeRoomCfg.roomName}
                 </button>
               </div>
             </div>
@@ -2986,9 +3146,137 @@ export function App() {
             </>
           )}
 
-          {/* ---------------- CLOSET (WARDROBE & ROOM) TAB ---------------- */}
+          {/* ---------------- CLOSET, COLLECTION & FURNITURE TAB ---------------- */}
           {tab === 'closet' && (
             <>
+              {/* Clean Sub-Nav inside Closet/Inventory: Wardrobe & Shop | All Game Inventory (3D) | Room Furniture Swap */}
+              <div className="clean-card" style={{ padding: '10px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {(
+                  [
+                    ['wardrobe', '🚪 Wardrobe & Shop'],
+                    ['collection', '🎒 All Inventory (3D)'],
+                    ['furniture', '🛋️ Room Furniture'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={closetSubTab === key ? 'btn-black' : 'btn-mist'}
+                    style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+                    onClick={() => setClosetSubTab(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {closetSubTab === 'collection' && (
+                <div className="clean-card">
+                  <CollectionEncyclopedia
+                    inventoryItems={inventory.items}
+                    roomPlacements={placements}
+                    busy={busy}
+                    onEatFood={(id, name) => void handleEatInventoryFood(id, name)}
+                    onSwapFurniture={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
+                  />
+                </div>
+              )}
+
+              {closetSubTab === 'furniture' && (
+                <div className="clean-card">
+                  <div className="section-kicker">Base vs. Shop Furniture</div>
+                  <h2 className="section-heading" style={{ marginBottom: 6 }}>
+                    Swap Furniture in {homeRoomCfg.roomName}
+                  </h2>
+                  <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 12px' }}>
+                    Switch any room slot between your original base furniture and any furniture you own from the Star Coin Shop!
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {FURNITURE_SLOTS.map((slot) => {
+                      const ownedForSlot = MASTER_COLLECTION.filter(
+                        (it) =>
+                          it.roomSlotId === slot.slotId &&
+                          inventory.items.some((inv: any) => inv.item_definition_id === it.id && Number(inv.quantity) > 0),
+                      );
+                      const activeOverride = placements.find((p: any) => p.room_id === slot.slotId)?.item_definition_id ?? 'base';
+                      return (
+                        <div key={slot.slotId} style={{ padding: '10px 12px', borderRadius: 16, background: 'var(--mist)' }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 900, marginBottom: 6 }}>
+                            {slot.emoji} {slot.label}
+                          </div>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className={activeOverride === 'base' ? 'btn-black' : 'btn-mist'}
+                              style={{ padding: '6px 10px', fontSize: 11.5, background: activeOverride === 'base' ? undefined : '#fff' }}
+                              onClick={() => void handleSwapFurnitureSlot(slot.slotId, 'base', slot.baseLabel)}
+                            >
+                              {slot.baseLabel} {activeOverride === 'base' ? '✓' : ''}
+                            </button>
+                            {ownedForSlot.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={busy}
+                                className={activeOverride === opt.id ? 'btn-black' : 'btn-mist'}
+                                style={{ padding: '6px 10px', fontSize: 11.5, background: activeOverride === opt.id ? undefined : '#fff' }}
+                                onClick={() => void handleSwapFurnitureSlot(slot.slotId, opt.id, opt.name)}
+                              >
+                                {opt.emoji} {opt.name} {activeOverride === opt.id ? '✓' : ''}
+                              </button>
+                            ))}
+                            {ownedForSlot.length === 0 && (
+                              <span style={{ fontSize: 11.5, color: 'var(--muted)', alignSelf: 'center' }}>
+                                Buy alternate styles in Star Coin Shop
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {closetSubTab === 'wardrobe' && (
+                <>
+              {/* Owned Pantry Meals & Treats bought from Shop -> Serve & Eat Directly! */}
+              {(() => {
+                const ownedFoods = inventory.items.filter((it: any) =>
+                  String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0,
+                );
+                if (ownedFoods.length === 0) return null;
+                return (
+                  <div className="clean-card">
+                    <div className="section-kicker">Your Pantry · Ready to Eat</div>
+                    <h2 className="section-heading" style={{ marginBottom: 10 }}>
+                      🍽️ Serve Bought Meals & Treats
+                    </h2>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {ownedFoods.map((it: any) => {
+                        const def = inventory.catalogue?.[it.item_definition_id];
+                        const colItem = MASTER_COLLECTION.find((m) => m.id === it.item_definition_id);
+                        return (
+                          <button
+                            key={it.instance_id}
+                            type="button"
+                            disabled={busy}
+                            className="btn-mist"
+                            style={{ padding: '8px 12px', fontSize: 12.5, gap: 6 }}
+                            onClick={() => void handleEatInventoryFood(it.item_definition_id, def?.name ?? it.item_definition_id)}
+                          >
+                            <span>{colItem?.emoji ?? '🍽️'}</span>
+                            <span>{def?.name ?? it.item_definition_id}</span>
+                            <span style={{ fontWeight: 900, opacity: 0.7 }}>×{it.quantity}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="clean-card">
                 <h2 className="section-heading" style={{ marginBottom: 14 }}>
                   {speciesInfo.outfitThemeName ?? 'Wardrobe'}
@@ -3203,6 +3491,8 @@ export function App() {
                   </div>
                 )}
               </div>
+                </>
+              )}
             </>
           )}
 
@@ -3417,66 +3707,33 @@ export function App() {
             </>
           )}
 
-          {/* ---------------- DIARY (JOURNAL) TAB ---------------- */}
+          {/* ---------------- DIARY (FANTASY STORYBOOK JOURNAL) TAB ---------------- */}
           {tab === 'diary' && (
-            <div className="clean-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+            <div className="clean-card" style={{ padding: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                 <div>
                   <div className="section-kicker">Written strictly by {companion.profile.name}</div>
-                  <h2 className="section-heading">{companion.profile.name}’s Diary</h2>
+                  <h2 className="section-heading">{companion.profile.name}&apos;s Fantasy Diary</h2>
                 </div>
                 <span
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 11,
                     fontWeight: 800,
-                    padding: '6px 12px',
+                    padding: '5px 11px',
                     borderRadius: 999,
                     background: 'var(--mist)',
                     color: 'var(--muted)',
                   }}
                 >
-                  🌙 Self-written when idle or away
+                  🌙 Self-written · Photos pinned automatically
                 </span>
               </div>
 
-              {diaries.length === 0 && (
-                <p style={{ fontSize: 13.5, color: 'var(--muted)', margin: 0, lineHeight: 1.55 }}>
-                  No diary pages yet. {companion.profile.name} writes here entirely on their own whenever the page is idle or when you close the app and they wander off doing their own thing.
-                </p>
-              )}
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {diaries.map((d) => (
-                  <div key={d.id} style={{ padding: 16, borderRadius: 22, background: 'var(--mist)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                      <strong style={{ fontSize: 14 }}>{d.title}</strong>
-                      <span
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 800,
-                          padding: '3px 9px',
-                          borderRadius: 999,
-                          background: d.connector_used ? '#E3F7EC' : '#FFFFFF',
-                          color: d.connector_used ? '#157347' : 'var(--muted)',
-                        }}
-                      >
-                        {d.connector_used ? '● Fly.io Connector' : 'Verified'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 13.5, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.body}</div>
-                    <details style={{ marginTop: 10 }}>
-                      <summary style={{ cursor: 'pointer', fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>
-                        Verified Sprite experiences ({Array.isArray(d.source_event_ids) ? d.source_event_ids.length : 0})
-                      </summary>
-                      <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, color: 'var(--muted)' }}>
-                        {(d.verified_claims ?? []).map((claim: string, idx: number) => (
-                          <li key={idx}>{claim}</li>
-                        ))}
-                      </ul>
-                    </details>
-                  </div>
-                ))}
-              </div>
+              <FantasyDiaryBook
+                companionName={companion.profile.name}
+                speciesSlug={selectedSpecies}
+                entries={diaries}
+              />
             </div>
           )}
 

@@ -799,10 +799,25 @@ export function createApp(db: DbClient, config: AppConfig) {
   app.get('/api/diary', requireAuth, async (c) => {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
-    const res = await db.query('SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 30', [
-      compId,
+    const [res, picRes] = await Promise.all([
+      db.query<Record<string, unknown>>(
+        'SELECT * FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 30',
+        [compId],
+      ),
+      db.query<Record<string, unknown>>(
+        'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 60',
+        [compId],
+      ),
     ]);
-    return c.json({ entries: res.rows });
+    const photoByDiary = new Map<string, Record<string, unknown>>();
+    for (const p of picRes.rows) {
+      if (p.diary_entry_id) photoByDiary.set(String(p.diary_entry_id), p);
+    }
+    const entries = res.rows.map((row) => ({
+      ...row,
+      photo: photoByDiary.get(String(row.id)) ?? null,
+    }));
+    return c.json({ entries });
   });
 
   app.get('/api/diary/:id', requireAuth, async (c) => {
@@ -835,13 +850,17 @@ export function createApp(db: DbClient, config: AppConfig) {
     const snap = await getCompanionSnapshot(db, compId);
     if (!snap) return c.json({ error: 'NO_COMPANION' }, 404);
 
-    const [memRes, histRes] = await Promise.all([
+    const [memRes, histRes, diaryRes] = await Promise.all([
       db.query<Record<string, unknown>>(
         'SELECT * FROM companion_memories WHERE companion_id = $1 ORDER BY importance DESC, occurred_at DESC LIMIT 30',
         [compId],
       ),
       db.query<Record<string, unknown>>(
-        'SELECT * FROM conversations WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 10',
+        'SELECT * FROM conversations WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 12',
+        [compId],
+      ),
+      db.query<Record<string, unknown>>(
+        'SELECT title FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 4',
         [compId],
       ),
     ]);
@@ -886,8 +905,10 @@ export function createApp(db: DbClient, config: AppConfig) {
       personality: snap.personality,
       traits: snap.traits,
       emotion: snap.emotion,
+      needs: snap.needs,
       currentDestination: DESTINATIONS[snap.currentDestination]?.name ?? snap.currentDestination,
       relevantMemories,
+      recentDiaryTitles: diaryRes.rows.map((r) => String(r.title)),
       recentMessages,
       playerMessage: parsed.data.message,
       config: loadConnectorConfigFromEnv(),
@@ -1031,6 +1052,27 @@ export function createApp(db: DbClient, config: AppConfig) {
 
     const now = new Date().toISOString();
     let remainingCoins = 0;
+    let purchasedInstanceId = '';
+    let autoPlaced = false;
+
+    const slotByFurnitureId: Record<string, string> = {
+      item_royal_bed: 'slot_bed',
+      item_starlight_rug: 'slot_rug',
+      item_woven_rug: 'slot_rug',
+      item_velvet_armchair: 'slot_armchair',
+      item_cozy_armchair: 'slot_armchair',
+      item_moonstone_lamp: 'slot_lamp',
+      item_warm_lamp: 'slot_lamp',
+      item_potted_fern: 'slot_plant',
+      item_floor_cushion: 'slot_cushion',
+      item_bookshelf: 'slot_bookshelf',
+      item_wardrobe: 'slot_wardrobe',
+      item_wall_clock: 'slot_clock',
+      item_trophy_shelf: 'slot_trophy_shelf',
+      toy_plush_teddy: 'slot_teddy',
+      toy_bubble_wand: 'slot_bubble_wand',
+      toy_wooden_drum: 'slot_drum',
+    };
 
     try {
       await db.transaction(async (tx) => {
@@ -1054,17 +1096,38 @@ export function createApp(db: DbClient, config: AppConfig) {
           [compId, itemId],
         );
         if (existing.rows.length > 0) {
+          purchasedInstanceId = existing.rows[0].instance_id;
           await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
             Number(existing.rows[0].quantity) + 1,
             now,
             existing.rows[0].instance_id,
           ]);
         } else {
+          purchasedInstanceId = generateId('inv');
           await tx.query(
             `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
              VALUES ($1, $2, $3, 1, 'star_coin_shop', $4)`,
-            [generateId('inv'), compId, itemId, now],
+            [purchasedInstanceId, compId, itemId, now],
           );
+        }
+
+        // If it's furniture or decor and not yet in the room, place it directly into the companion's room!
+        const roomSlot = slotByFurnitureId[itemId];
+        if (roomSlot && (def.category === 'furniture' || def.category === 'decoration')) {
+          const alreadyPlaced = await tx.query(
+            'SELECT id FROM home_placements WHERE companion_id = $1 AND room_id = $2',
+            [compId, roomSlot],
+          );
+          if (alreadyPlaced.rows.length === 0) {
+            await tx.query(
+              `INSERT INTO home_placements (id, companion_id, room_id, item_instance_id, item_definition_id, position_json, rotation_json, scale, asset_version, updated_at)
+               VALUES ($1, $2, $3, $4, $5, '{"x":0,"y":0,"z":0}'::jsonb, '{"x":0,"y":0,"z":0}'::jsonb, 1, $6, NOW())
+               ON CONFLICT (item_instance_id)
+               DO UPDATE SET room_id = EXCLUDED.room_id, updated_at = NOW()`,
+              [generateId('plc'), compId, roomSlot, purchasedInstanceId, def.id, def.assetVersion],
+            );
+            autoPlaced = true;
+          }
         }
 
         const evtId = generateId('evt');
@@ -1073,7 +1136,7 @@ export function createApp(db: DbClient, config: AppConfig) {
           `INSERT INTO companion_events
             (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
            VALUES ($1, $2, 'PLAYER_CARE', 'player', 'home', NULL, $3, $4::jsonb, 'happy', 0.45, $5, $5, $5)`,
-          [evtId, compId, summary, JSON.stringify({ shopPurchase: itemId, priceCoins: shopEntry.priceCoins }), now],
+          [evtId, compId, summary, JSON.stringify({ shopPurchase: itemId, priceCoins: shopEntry.priceCoins, autoPlaced }), now],
         );
       });
     } catch (err) {
@@ -1088,10 +1151,173 @@ export function createApp(db: DbClient, config: AppConfig) {
       throw err;
     }
 
-    const updated = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
-      compId,
+    const [updated, placementsRes] = await Promise.all([
+      db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [compId]),
+      db.query('SELECT * FROM home_placements WHERE companion_id = $1', [compId]),
     ]);
-    return c.json({ ok: true, purchased: def.name, remainingCoins, items: updated.rows }, 201);
+    return c.json(
+      {
+        ok: true,
+        purchased: def.name,
+        category: def.category,
+        autoPlaced,
+        remainingCoins,
+        items: updated.rows,
+        placements: placementsRes.rows,
+      },
+      201,
+    );
+  });
+
+  // Eat an owned Food/Treat item from inventory (decrements quantity & boosts companion needs!)
+  app.post('/api/companion/eat-item', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { itemDefinitionId?: string };
+    const itemId = String(body.itemDefinitionId ?? '').trim();
+    const def = ITEM_CATALOGUE[itemId];
+    if (!def || def.category !== 'consumable') {
+      return c.json({ error: 'NOT_EDIBLE', message: 'This item cannot be eaten.' }, 400);
+    }
+
+    const invRes = await db.query<{ instance_id: string; quantity: number }>(
+      'SELECT instance_id, quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
+      [compId, itemId],
+    );
+    if (invRes.rows.length === 0 || Number(invRes.rows[0].quantity) <= 0) {
+      return c.json({ error: 'NOT_OWNED', message: `You don't have any ${def.name} left in your pantry!` }, 400);
+    }
+
+    const snap = await getCompanionSnapshot(db, compId);
+    if (!snap) return c.json({ error: 'NO_COMPANION' }, 404);
+    const boost = def.needBoost ?? { hunger: 32, comfort: 14, energy: 8 };
+    const clampNeed = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+    const nextNeeds = {
+      hunger: clampNeed(snap.needs.hunger + (boost.hunger ?? 0)),
+      energy: clampNeed(snap.needs.energy + (boost.energy ?? 0)),
+      comfort: clampNeed(snap.needs.comfort + (boost.comfort ?? 0)),
+      stimulation: clampNeed(snap.needs.stimulation + (boost.stimulation ?? 0)),
+    };
+    const now = new Date().toISOString();
+
+    await db.transaction(async (tx) => {
+      const nextQty = Number(invRes.rows[0].quantity) - 1;
+      if (nextQty <= 0) {
+        await tx.query('DELETE FROM inventory_items WHERE instance_id = $1', [invRes.rows[0].instance_id]);
+      } else {
+        await tx.query('UPDATE inventory_items SET quantity = $1 WHERE instance_id = $2', [
+          nextQty,
+          invRes.rows[0].instance_id,
+        ]);
+      }
+      await tx.query(
+        `UPDATE companion_state_snapshots
+         SET needs_json = $1::jsonb, owner_bond = LEAST(100, owner_bond + 2.5), updated_at = NOW()
+         WHERE companion_id = $2`,
+        [JSON.stringify(nextNeeds), compId],
+      );
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, 'PLAYER_CARE', 'player', 'home', 'eat_snack', $3, $4::jsonb, 'happy', 0.55, $5, $5, $5)`,
+        [generateId('evt'), compId, `Ate a delicious ${def.name} at home!`, JSON.stringify({ eatenItem: itemId }), now],
+      );
+    });
+
+    const [updatedInv, freshSnap] = await Promise.all([
+      db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [compId]),
+      getCompanionSnapshot(db, compId),
+    ]);
+    return c.json({ ok: true, eaten: def.name, items: updatedInv.rows, companion: freshSnap });
+  });
+
+  // Swap a room furniture slot cleanly between Species Base Furniture ('base') and any owned Shop Furniture!
+  app.post('/api/home/swap-slot', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { slotId?: string; itemDefinitionId?: string | null };
+    const slotId = String(body.slotId ?? '').trim();
+    if (!slotId.startsWith('slot_')) {
+      return c.json({ error: 'INVALID_SLOT' }, 400);
+    }
+
+    const itemDefId = body.itemDefinitionId ? String(body.itemDefinitionId).trim() : null;
+    await db.transaction(async (tx) => {
+      await tx.query('DELETE FROM home_placements WHERE companion_id = $1 AND room_id = $2', [compId, slotId]);
+      if (itemDefId && itemDefId !== 'base') {
+        const inv = await tx.query<{ instance_id: string }>(
+          'SELECT instance_id FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
+          [compId, itemDefId],
+        );
+        if (inv.rows.length === 0) throw new Error('ITEM_NOT_OWNED');
+        const def = ITEM_CATALOGUE[itemDefId];
+        await tx.query(
+          `INSERT INTO home_placements (id, companion_id, room_id, item_instance_id, item_definition_id, position_json, rotation_json, scale, asset_version, updated_at)
+           VALUES ($1, $2, $3, $4, $5, '{"x":0,"y":0,"z":0}'::jsonb, '{"x":0,"y":0,"z":0}'::jsonb, 1, $6, NOW())
+           ON CONFLICT (item_instance_id)
+           DO UPDATE SET room_id = EXCLUDED.room_id, updated_at = NOW()`,
+          [generateId('plc'), compId, slotId, inv.rows[0].instance_id, itemDefId, def?.assetVersion ?? '1.0.0'],
+        );
+      }
+    });
+    const placementsRes = await db.query('SELECT * FROM home_placements WHERE companion_id = $1', [compId]);
+    return c.json({ ok: true, placements: placementsRes.rows });
+  });
+
+  // ==========================================
+  // Home Photo Wall & Autonomous Diary Photos
+  // ==========================================
+  app.get('/api/photos', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const res = await db.query(
+      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 40',
+      [compId],
+    );
+    return c.json({ photos: res.rows });
+  });
+
+  app.post('/api/photos', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      source?: string;
+      destinationId?: string;
+      caption?: string;
+      friendName?: string | null;
+      friendSpecies?: string | null;
+      imageDataUrl?: string | null;
+      hungOnWall?: boolean;
+    };
+    const id = generateId('pic');
+    const source = String(body.source || 'player_camera');
+    const destId = String(body.destinationId || 'park');
+    const caption = String(body.caption || 'A cozy adventure memory!').slice(0, 180);
+    const imgUrl = typeof body.imageDataUrl === 'string' && body.imageDataUrl.startsWith('data:image/')
+      ? body.imageDataUrl.slice(0, 2_500_000)
+      : null;
+
+    await db.query(
+      `INSERT INTO companion_photos
+        (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9, NOW())`,
+      [
+        id,
+        compId,
+        source,
+        destId,
+        caption,
+        body.friendName ?? null,
+        body.friendSpecies ?? null,
+        imgUrl,
+        body.hungOnWall !== false,
+      ],
+    );
+    const res = await db.query(
+      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 40',
+      [compId],
+    );
+    return c.json({ ok: true, id, photos: res.rows }, 201);
   });
 
   app.get('/api/home/placements', requireAuth, async (c) => {

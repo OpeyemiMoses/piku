@@ -434,7 +434,7 @@ export async function handlePlayerInteraction(
   if (refusalReason && companionLine) {
     const eventId = generateId('evt');
     const emotionHint: EmotionState['primary'] =
-      refusalReason === 'TOO_TIRED' ? 'sleepy' : refusalReason === 'TOO_ENERGETIC' ? 'excited' : 'content';
+      refusalReason === 'TOO_TIRED' ? 'tired' : refusalReason === 'TOO_ENERGETIC' ? 'excited' : 'happy';
     const summary = `${snap.profile.name} gently declined ${params.type} (${refusalReason.toLowerCase().replace(/_/g, ' ')}).`;
     const event: CompanionEvent = {
       id: eventId,

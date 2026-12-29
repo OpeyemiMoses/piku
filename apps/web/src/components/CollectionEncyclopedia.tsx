@@ -1,0 +1,535 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../lib/models.ts';
+
+export type CollectionCategory = 'all' | 'treasure' | 'food' | 'furniture' | 'toy' | 'kit';
+
+export interface MasterCollectionItem {
+  id: string;
+  /** Possible inventory item_definition_id aliases that unlock this item */
+  inventoryIds: string[];
+  name: string;
+  category: Exclude<CollectionCategory, 'all'>;
+  rarity: 'common' | 'uncommon' | 'rare';
+  description: string;
+  modelUrl: string;
+  iconUrl: string;
+  emoji: string;
+  /** Furniture room slot ID if swappable in Home Sanctuary */
+  roomSlotId?: string;
+  /** True if edible consumable from pantry */
+  edible?: boolean;
+  /** True if owned by default as part of adventure kit gear */
+  alwaysUnlocked?: boolean;
+}
+
+export const FURNITURE_SLOTS: Array<{ slotId: string; label: string; emoji: string; baseLabel: string }> = [
+  { slotId: 'slot_bed', label: 'Pet Bed', emoji: '🛏️', baseLabel: 'Species Base Bed' },
+  { slotId: 'slot_rug', label: 'Center Rug', emoji: '🧶', baseLabel: 'Species Base Rug' },
+  { slotId: 'slot_armchair', label: 'Reading Chair', emoji: '🪑', baseLabel: 'Cottage Armchair' },
+  { slotId: 'slot_lamp', label: 'Floor Lamp', emoji: '💡', baseLabel: 'Warm Floor Lamp' },
+  { slotId: 'slot_plant', label: 'Potted Plant', emoji: '🪴', baseLabel: 'Sunlit Fern' },
+  { slotId: 'slot_cushion', label: 'Floor Cushion', emoji: '🛋️', baseLabel: 'Cozy Cushion' },
+  { slotId: 'slot_clock', label: 'Wall Clock', emoji: '🕰️', baseLabel: 'Pendulum Clock' },
+  { slotId: 'slot_bookshelf', label: 'Bookcase', emoji: '📚', baseLabel: 'Storybook Bookcase' },
+  { slotId: 'slot_wardrobe', label: 'Wardrobe', emoji: '🚪', baseLabel: 'Cottage Wardrobe' },
+  { slotId: 'slot_trophy_shelf', label: 'Trophy Shelf', emoji: '🏆', baseLabel: 'Oak Trophy Shelf' },
+];
+
+export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
+  const list: MasterCollectionItem[] = [];
+
+  // 1. All 12 Open-World 3D Treasures
+  const legacyTreasureAlias: Record<string, string[]> = {
+    diamond: ['world_diamond', 'item_sea_glass'],
+    seashell: ['world_seashell', 'item_spiral_shell'],
+    bell: ['world_bell', 'item_pressed_clover'],
+    fountain_pen: ['world_fountain_pen', 'item_striped_feather'],
+    mug: ['world_mug', 'item_cafe_coaster'],
+    lantern: ['world_lantern', 'item_pinecone_charm'],
+    potion: ['world_potion', 'item_glow_pebble'],
+    gold_coin: ['world_gold_coin', 'item_brass_button'],
+    mini_crown: ['world_mini_crown', 'item_star_token'],
+    backpack: ['world_backpack', 'item_trail_pack'],
+    croissant: ['world_croissant', 'item_berry_tart'],
+    pocket_watch: ['world_pocket_watch'],
+  };
+  const rareTreasureIds = new Set(['diamond', 'mini_crown', 'ruby_ring', 'gold_key', 'pocket_watch', 'camera']);
+  for (const w of REAL_WORLD_ITEMS) {
+    list.push({
+      id: `world_${w.itemId}`,
+      inventoryIds: legacyTreasureAlias[w.itemId] ?? [`world_${w.itemId}`],
+      name: w.name,
+      category: 'treasure',
+      rarity: rareTreasureIds.has(w.itemId) ? 'rare' : 'uncommon',
+      description: `A real 3D open-world treasure discovered while exploring. Displays proudly on your Home Trophy Shelf!`,
+      modelUrl: w.modelUrl,
+      iconUrl: `/item-icons/${w.itemId}.png`,
+      emoji: w.emoji,
+    });
+  }
+
+  // 2. All 7 Meals & Shop Treats (Edible!)
+  const foods: Array<[string, string, string, string, string, string, 'common' | 'uncommon' | 'rare']> = [
+    ['food_honey_apple', 'Honey-Glazed Apple', '🍎', '/models/PIKU_FOOD_HONEY_APPLE_V01.glb', '/item-icons/croissant.png', 'Crisp orchard apple dipped in golden meadow honey.', 'common'],
+    ['food_frosted_donut', 'Sprinkle Cloud Donut', '🍩', '/models/PIKU_FOOD_DONUT_V01.glb', '/item-icons/croissant.png', 'Fluffy golden ring donut glazed in strawberry icing.', 'common'],
+    ['food_berry_smoothie', 'Meadow Berry Smoothie', '🥤', '/models/PIKU_FOOD_SMOOTHIE_V01.glb', '/item-icons/mug.png', 'Chilled wild-berry smoothie topped with whipped cream.', 'uncommon'],
+    ['food_starlight_cupcake', 'Starlight Berry Cupcake', '🧁', '/models/PIKU_FOOD_CUPCAKE_V01.glb', '/item-icons/croissant.png', 'Swirled pink berry frosting crowned with rainbow sprinkles.', 'uncommon'],
+    ['food_pancake_stack', 'Maple Pancake Stack', '🥞', '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb', '/item-icons/croissant.png', 'Fluffy golden buttermilk pancakes topped with warm honey & berries.', 'uncommon'],
+    ['food_ramen_bowl', 'Golden Broth Ramen', '🍜', '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb', '/item-icons/mug.png', 'Steaming ceramic bowl of hand-painted noodles and soft egg.', 'uncommon'],
+    ['food_berry_pie', 'Meadow Lattice Berry Pie', '🥧', '/models/PIKU_FOOD_BERRY_PIE_V01.glb', '/item-icons/croissant.png', 'Warm woven lattice-crust berry pie baked in a teal ceramic dish.', 'rare'],
+  ];
+  for (const [id, name, emoji, modelUrl, iconUrl, desc, rarity] of foods) {
+    list.push({
+      id,
+      inventoryIds: [id],
+      name,
+      category: 'food',
+      rarity,
+      description: desc,
+      modelUrl,
+      iconUrl,
+      emoji,
+      edible: true,
+    });
+  }
+
+  // 3. Home Furniture & Swappable Luxury Shop Decor
+  const furn: Array<[string, string, string, string, string, string, string, 'common' | 'uncommon' | 'rare']> = [
+    ['item_royal_bed', 'Royal Velvet Pet Bed', '🛏️', '/models/PIKU_FURN_ROYAL_PET_BED_V01.glb', '/item-icons/mini_crown.png', 'Plush royal tufted velvet bed with golden trim. Swap with your base bed anytime!', 'slot_bed', 'rare'],
+    ['item_starlight_rug', 'Starlight Constellation Rug', '🌌', '/models/PIKU_FURN_STARLIGHT_RUG_V01.glb', '/item-icons/diamond.png', 'Deep twilight woven rug dusted with golden stars. Swap with your base rug anytime!', 'slot_rug', 'rare'],
+    ['item_velvet_armchair', 'Berry Velvet Wingback Chair', '🛋️', '/models/PIKU_FURN_VELVET_ARMCHAIR_V01.glb', '/item-icons/velvet_armchair.png', 'Tufted berry-rose velvet armchair with brass feet and buttercream throw pillow!', 'slot_armchair', 'rare'],
+    ['item_moonstone_lamp', 'Moonstone Lantern Lamp', '🌙', '/models/PIKU_FURN_MOONSTONE_LAMP_V01.glb', '/item-icons/moonstone_lamp.png', 'Arched crescent-brass floor lamp with a luminous pearlescent moonstone shade.', 'slot_lamp', 'rare'],
+    ['item_cozy_armchair', 'Cozy Reading Armchair', '🪑', '/models/PIKU_FURN_COZY_ARMCHAIR_V01.glb', '/item-icons/velvet_armchair.png', 'Classic quilted cottage reading chair for curling up with stories.', 'slot_armchair', 'uncommon'],
+    ['item_warm_lamp', 'Warm Bedside Lamp', '💡', '/models/PIKU_FURN_WARM_LAMP_V01.glb', '/item-icons/lantern.png', 'Soft warm cottage lamp that clicks on and off inside your room.', 'slot_lamp', 'common'],
+    ['item_woven_rug', 'Sunlit Woven Rug', '🧶', '/models/PIKU_FURN_WOVEN_RUG_V01.glb', '/item-icons/bell.png', 'Cozy striped meadow rug braided from soft pastel yarn.', 'slot_rug', 'common'],
+    ['item_potted_fern', 'Sunlit Potted Fern', '🪴', '/models/PIKU_FURN_POTTED_FERN_V01.glb', '/item-icons/bell.png', 'Lush terracotta-potted fern that rustles softly when tapped.', 'slot_plant', 'common'],
+    ['item_floor_cushion', 'Plush Floor Cushion', '🛋️', '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb', '/item-icons/croissant.png', 'Soft stitched meadow cushion for lounging right in the middle of the room.', 'slot_cushion', 'common'],
+    ['item_wall_clock', 'Pendulum Cottage Clock', '🕰️', '/models/PIKU_FURN_WALL_CLOCK_V01.glb', '/item-icons/pocket_watch.png', 'Carved wooden wall clock with brass pendulum chiming softly.', 'slot_clock', 'uncommon'],
+    ['item_bookshelf', 'Storybook Oak Bookcase', '📚', '/models/PIKU_FURN_BOOKSHELF_V01.glb', '/item-icons/fantasy_diary.png', 'Carved oak bookcase packed with colorful volumes and your Fantasy Diary!', 'slot_bookshelf', 'rare'],
+    ['item_wardrobe', 'Cottage Oak Wardrobe', '🚪', '/models/PIKU_FURN_WARDROBE_V01.glb', '/item-icons/backpack.png', 'Painted cottage wardrobe storing all your companion outfits and room themes.', 'slot_wardrobe', 'rare'],
+    ['item_trophy_shelf', 'Treasure Trophy Shelf', '🏆', '/models/PIKU_FURN_TROPHY_SHELF_V01.glb', '/item-icons/mini_crown.png', '2-tier velvet-lined oak trophy display shelf holding up to 10 real 3D treasures!', 'slot_trophy_shelf', 'rare'],
+  ];
+  for (const [id, name, emoji, modelUrl, iconUrl, desc, slotId, rarity] of furn) {
+    list.push({
+      id,
+      inventoryIds: [id],
+      name,
+      category: 'furniture',
+      rarity,
+      description: desc,
+      modelUrl,
+      iconUrl,
+      emoji,
+      roomSlotId: slotId,
+    });
+  }
+
+  // 4. Interactive 3D Room Toys
+  const toys: Array<[string, string, string, string, string, string]> = [
+    ['toy_bouncy_ball', 'Starlight Bouncy Ball', '🏐', '/models/PIKU_TOY_BOUNCY_BALL_V01.glb', '/item-icons/diamond.png', 'Glossy pastel fetch ball your companion loves chasing across the room!'],
+    ['toy_plush_teddy', 'Stitched Plush Teddy', '🧸', '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb', '/item-icons/bell.png', 'Cozy stitched teddy bear. Tap it in your room for cuddly hearts!'],
+    ['toy_bubble_wand', 'Starlight Bubble Wand', '🫧', '/models/PIKU_TOY_BUBBLE_WAND_V01.glb', '/item-icons/potion.png', 'Blows iridescent floating soap bubbles right across the sanctuary!'],
+    ['toy_wooden_drum', 'Storybook Toy Drum', '🥁', '/models/PIKU_TOY_WOODEN_DRUM_V01.glb', '/item-icons/bell.png', 'Striped wooden drum & mallets for cheerful cottage drumbeats!'],
+  ];
+  for (const [id, name, emoji, modelUrl, iconUrl, desc] of toys) {
+    list.push({
+      id,
+      inventoryIds: [id],
+      name,
+      category: 'toy',
+      rarity: 'uncommon',
+      description: desc,
+      modelUrl,
+      iconUrl,
+      emoji,
+    });
+  }
+
+  // 5. Fantasy Diary + All 16 Hand-Painted Adventure Kit Tools & Containers!
+  list.push({
+    id: 'prop_fantasy_diary',
+    inventoryIds: ['prop_fantasy_diary'],
+    name: 'Emerald Fantasy Diary',
+    category: 'kit',
+    rarity: 'rare',
+    description: 'Your companion’s embossed emerald leather journal with brass clasps and glowing starlight crest.',
+    modelUrl: '/models/PIKU_PROP_FANTASY_DIARY_V01.glb',
+    iconUrl: '/item-icons/fantasy_diary.png',
+    emoji: '📖',
+    alwaysUnlocked: true,
+  });
+  for (const kit of ADVENTURE_KIT_LOADOUTS) {
+    list.push({
+      id: `kit_bag_${kit.container.id}`,
+      inventoryIds: [`kit_bag_${kit.container.id}`],
+      name: kit.container.name,
+      category: 'kit',
+      rarity: 'uncommon',
+      description: `Signature adventure container from the ${kit.name}. Collects open-world finds!`,
+      modelUrl: kit.container.modelUrl,
+      iconUrl: kit.container.iconUrl,
+      emoji: '🎒',
+      alwaysUnlocked: true,
+    });
+    for (const tool of kit.tools) {
+      list.push({
+        id: `kit_tool_${tool.id}`,
+        inventoryIds: [`kit_tool_${tool.id}`],
+        name: tool.name,
+        category: 'kit',
+        rarity: 'uncommon',
+        description: tool.description,
+        modelUrl: tool.modelUrl,
+        iconUrl: tool.iconUrl,
+        emoji: '🧭',
+        alwaysUnlocked: true,
+      });
+    }
+  }
+
+  return list;
+}
+
+export const MASTER_COLLECTION = buildMasterCollectionCatalog();
+
+// ==============================================================================
+// INTERACTIVE 3D ITEM INSPECTOR (Spin, Drag, Zoom any Owned 3D .glb Model!)
+// ==============================================================================
+const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ modelUrl }) => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    setLoading(true);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#FAF4E8');
+
+    const camera = new THREE.PerspectiveCamera(36, Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight), 0.05, 50);
+    camera.position.set(0, 1.1, 3.1);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    host.appendChild(renderer.domElement);
+
+    const hemi = new THREE.HemisphereLight('#FFF8EC', '#D6C7B2', 1.3);
+    scene.add(hemi);
+    const key = new THREE.DirectionalLight('#FFF6E3', 2.0);
+    key.position.set(3.5, 5.5, 4.0);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight('#CCE8FF', 0.9);
+    rim.position.set(-4.0, 2.5, -3.5);
+    scene.add(rim);
+
+    // Warm studio pedestal disc
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.04, 0.1, 32),
+      new THREE.MeshStandardMaterial({ color: '#EBDDC6', roughness: 0.78 }),
+    );
+    ped.position.y = -0.05;
+    scene.add(ped);
+
+    const pivot = new THREE.Group();
+    scene.add(pivot);
+
+    let yaw = 0.45;
+    let pitch = 0.24;
+    let dist = 2.75;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let disposed = false;
+
+    const loader = new GLTFLoader();
+    loader.load(
+      modelUrl,
+      (gltf) => {
+        if (disposed) return;
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        const maxDim = Math.max(size.x, size.y, size.z, 0.01);
+        const scale = 1.32 / maxDim;
+        model.scale.setScalar(scale);
+        model.position.set(-center.x * scale, -box.min.y * scale + 0.02, -center.z * scale);
+        pivot.add(model);
+        setLoading(false);
+      },
+      undefined,
+      () => setLoading(false),
+    );
+
+    const onDown = (e: PointerEvent) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      renderer.domElement.setPointerCapture(e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.012;
+      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.009, -0.35, 1.05);
+      lastX = e.clientX;
+      lastY = e.clientY;
+    };
+    const onUp = (e: PointerEvent) => {
+      dragging = false;
+      try {
+        renderer.domElement.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      dist = THREE.MathUtils.clamp(dist + e.deltaY * 0.0025, 1.45, 4.8);
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointermove', onMove);
+    renderer.domElement.addEventListener('pointerup', onUp);
+    renderer.domElement.addEventListener('pointercancel', onUp);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+
+    let raf = 0;
+    const animate = () => {
+      raf = requestAnimationFrame(animate);
+      if (!dragging) yaw += 0.007;
+      const horiz = Math.cos(pitch) * dist;
+      camera.position.set(Math.sin(yaw) * horiz, 0.62 + Math.sin(pitch) * dist, Math.cos(yaw) * horiz);
+      camera.lookAt(0, 0.56, 0);
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('pointermove', onMove);
+      renderer.domElement.removeEventListener('pointerup', onUp);
+      renderer.domElement.removeEventListener('pointercancel', onUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
+      renderer.dispose();
+      if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
+    };
+  }, [modelUrl]);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: 245, borderRadius: 20, overflow: 'hidden', background: '#FAF4E8', border: '1.5px solid rgba(40,30,20,0.08)' }}>
+      <div ref={hostRef} style={{ width: '100%', height: '100%', cursor: 'grab' }} />
+      {loading && (
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, fontWeight: 800, color: '#6b5e50' }}>
+          Loading 3D model...
+        </div>
+      )}
+      <div style={{ position: 'absolute', bottom: 8, left: '50%', transform: 'translateX(-50%)', background: 'rgba(20,18,22,0.68)', color: '#fff', fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 999, pointerEvents: 'none' }}>
+        Drag to spin 360° · Scroll to zoom
+      </div>
+    </div>
+  );
+};
+
+interface CollectionEncyclopediaProps {
+  inventoryItems: Array<{ instance_id: string; item_definition_id: string; quantity: number }>;
+  roomPlacements: Array<{ id: string; room_id?: string; item_definition_id: string }>;
+  busy?: boolean;
+  onEatFood?: (itemDefinitionId: string, itemName: string) => void;
+  onSwapFurniture?: (slotId: string, itemDefinitionId: string | 'base', label: string) => void;
+}
+
+export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
+  inventoryItems,
+  roomPlacements,
+  busy = false,
+  onEatFood,
+  onSwapFurniture,
+}) => {
+  const [cat, setCat] = useState<CollectionCategory>('all');
+  const [inspectItem, setInspectItem] = useState<MasterCollectionItem | null>(null);
+
+  const qtyByDef = new Map<string, number>();
+  for (const it of inventoryItems) {
+    qtyByDef.set(it.item_definition_id, (qtyByDef.get(it.item_definition_id) ?? 0) + Number(it.quantity || 1));
+  }
+
+  const getOwnedQty = (item: MasterCollectionItem): number => {
+    if (item.alwaysUnlocked) return 1;
+    let sum = 0;
+    for (const alias of item.inventoryIds) {
+      sum += qtyByDef.get(alias) ?? 0;
+    }
+    return sum;
+  };
+
+  const placedBySlot = new Map<string, string>();
+  for (const p of roomPlacements) {
+    if (p.room_id) placedBySlot.set(p.room_id, p.item_definition_id);
+  }
+
+  const ownedTotal = MASTER_COLLECTION.filter((it) => getOwnedQty(it) > 0).length;
+  const visibleItems = MASTER_COLLECTION.filter((it) => cat === 'all' || it.category === cat);
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+        <div>
+          <div className="section-kicker">Complete Game Inventory</div>
+          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 900 }}>
+            Collection ({ownedTotal}/{MASTER_COLLECTION.length} Unlocked)
+          </h3>
+        </div>
+        <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)' }}>
+          Click owned items to inspect in 3D
+        </span>
+      </div>
+
+      {/* Category Filter Pills */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+        {(
+          [
+            ['all', 'All'],
+            ['treasure', '💎 Treasures'],
+            ['food', '🍽️ Meals'],
+            ['furniture', '🛋️ Furniture'],
+            ['toy', '🧸 Toys'],
+            ['kit', '🎒 Gear'],
+          ] as Array<[CollectionCategory, string]>
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            className={cat === k ? 'btn-black' : 'btn-mist'}
+            style={{ padding: '6px 11px', fontSize: 11.5 }}
+            onClick={() => setCat(k)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Full Color (Owned, Clickable) vs Grayscale Locked (Unowned, Non-Interactive) Grid */}
+      <div className="collection-grid">
+        {visibleItems.map((item) => {
+          const qty = getOwnedQty(item);
+          const owned = qty > 0;
+          const isPlaced = Boolean(item.roomSlotId && placedBySlot.get(item.roomSlotId) === item.id);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              disabled={!owned}
+              aria-disabled={!owned}
+              className={`collection-card ${owned ? 'owned' : 'locked'}`}
+              onClick={() => {
+                if (owned) setInspectItem(item);
+              }}
+              title={owned ? `Inspect ${item.name} in 3D` : `${item.name} (Locked - discover or buy in Shop)`}
+            >
+              <div className="collection-card-top">
+                <span className={`collection-rarity ${item.rarity}`}>{item.rarity}</span>
+                {owned ? (
+                  <span className="collection-qty">{isPlaced ? 'In Room' : `×${qty}`}</span>
+                ) : (
+                  <span className="collection-lock">🔒</span>
+                )}
+              </div>
+              <div className="collection-thumb-wrap">
+                <img src={item.iconUrl} alt={item.name} className="collection-thumb" />
+              </div>
+              <div className="collection-name">{item.name}</div>
+              <div className="collection-hint">{owned ? 'Tap for 3D View' : 'Undiscovered'}</div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Interactive 3D Space Model Inspector Modal */}
+      {inspectItem && (
+        <div className="modal-backdrop" onClick={() => setInspectItem(null)}>
+          <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <div>
+                <div className="section-kicker">3D Item Inspector · {inspectItem.rarity}</div>
+                <h2 className="section-heading">
+                  {inspectItem.emoji} {inspectItem.name}
+                </h2>
+              </div>
+              <button type="button" className="icon-circle" onClick={() => setInspectItem(null)} aria-label="Close 3D inspector">
+                ✕
+              </button>
+            </div>
+
+            <ThreeItemInspectorCanvas modelUrl={inspectItem.modelUrl} />
+
+            <p style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--ink)', margin: '12px 0 14px' }}>
+              {inspectItem.description}
+            </p>
+
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {inspectItem.edible && onEatFood && getOwnedQty(inspectItem) > 0 && (
+                <button
+                  type="button"
+                  className="btn-black"
+                  disabled={busy}
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    onEatFood(inspectItem.id, inspectItem.name);
+                    setInspectItem(null);
+                  }}
+                >
+                  🍽️ Serve & Eat ({getOwnedQty(inspectItem)} left)
+                </button>
+              )}
+
+              {inspectItem.roomSlotId && onSwapFurniture && (
+                placedBySlot.get(inspectItem.roomSlotId) === inspectItem.id ? (
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    disabled={busy}
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      onSwapFurniture(inspectItem.roomSlotId!, 'base', inspectItem.name);
+                      setInspectItem(null);
+                    }}
+                  >
+                    ↩️ Switch Back to Base Furniture
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-black"
+                    disabled={busy}
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      onSwapFurniture(inspectItem.roomSlotId!, inspectItem.id, inspectItem.name);
+                      setInspectItem(null);
+                    }}
+                  >
+                    🏡 Place / Swap into Room
+                  </button>
+                )
+              )}
+
+              <button type="button" className="btn-mist" onClick={() => setInspectItem(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

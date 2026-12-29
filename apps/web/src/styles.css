@@ -3114,3 +3114,509 @@ select {
     font-size: 10.5px;
   }
 }
+
+
+/* ==================== FANTASY LEATHER DIARY BOOK & REAL LINED DIARY PAPER ==================== */
+.fantasy-diary-modal {
+  width: min(760px, 95%) !important;
+  max-height: 90% !important;
+}
+
+.fantasy-diary-shell {
+  width: 100%;
+  perspective: 1400px;
+}
+
+.fantasy-book-closed {
+  position: relative;
+  width: min(320px, 92%);
+  margin: 8px auto;
+  display: flex;
+  cursor: pointer;
+  border-radius: 10px 20px 20px 10px;
+  box-shadow: 0 22px 44px rgba(16, 36, 26, 0.34), inset -4px 0 0 #ece1c6;
+  transition: transform 0.35s cubic-bezier(0.2, 1.2, 0.4, 1);
+}
+
+.fantasy-book-closed:hover {
+  transform: translateY(-4px) rotateY(-6deg);
+}
+
+.fantasy-book-spine {
+  width: 26px;
+  background: linear-gradient(90deg, #0d2b1f 0%, #1c533c 55%, #0f3324 100%);
+  border-radius: 10px 0 0 10px;
+  box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.35);
+}
+
+.fantasy-book-cover-face {
+  flex: 1;
+  position: relative;
+  background: radial-gradient(circle at 35% 25%, #24664a 0%, #164431 65%, #0e2e20 100%);
+  border-radius: 0 18px 18px 0;
+  padding: 22px 18px;
+  color: #f9ebc6;
+  border: 2px solid #c9a148;
+  border-left: none;
+}
+
+.fantasy-cover-border {
+  border: 1.5px solid rgba(232, 194, 102, 0.65);
+  border-radius: 12px;
+  padding: 18px 14px;
+  text-align: center;
+  background: rgba(8, 22, 16, 0.18);
+}
+
+.fantasy-cover-emblem {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+  margin-bottom: 6px;
+}
+
+.fantasy-cover-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e6c473;
+  font-weight: 800;
+}
+
+.fantasy-cover-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 700;
+  color: #fff3d2;
+  margin: 4px 0 8px;
+}
+
+.fantasy-cover-sub {
+  font-size: 11.5px;
+  color: #d6e8dc;
+  font-weight: 700;
+}
+
+.fantasy-brass-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #dfb452;
+  pointer-events: none;
+}
+.fantasy-brass-corner.tl { top: 8px; left: 8px; border-right: none; border-bottom: none; border-radius: 4px 0 0 0; }
+.fantasy-brass-corner.tr { top: 8px; right: 8px; border-left: none; border-bottom: none; border-radius: 0 6px 0 0; }
+.fantasy-brass-corner.bl { bottom: 8px; left: 8px; border-right: none; border-top: none; border-radius: 0 0 0 4px; }
+.fantasy-brass-corner.br { bottom: 8px; right: 8px; border-left: none; border-top: none; border-radius: 0 0 6px 0; }
+
+.fantasy-book-clasp {
+  position: absolute;
+  right: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 36px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f0c969, #b8872c);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.fantasy-book-ribbon {
+  position: absolute;
+  bottom: -14px;
+  left: 56px;
+  width: 18px;
+  height: 24px;
+  background: linear-gradient(180deg, #b8293d, #8d1c2c);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+
+.fantasy-book-open-wrap {
+  animation: bookOpenReveal 0.42s cubic-bezier(0.2, 1.15, 0.35, 1);
+  transform-origin: center center;
+}
+
+.fantasy-book-open-wrap.flip-next .right-page {
+  animation: pageFlipNext 0.22s ease;
+}
+
+.fantasy-book-open-wrap.flip-prev .left-page {
+  animation: pageFlipPrev 0.22s ease;
+}
+
+@keyframes bookOpenReveal {
+  from { opacity: 0.2; transform: rotateY(-18deg) scale(0.95); }
+  to { opacity: 1; transform: rotateY(0deg) scale(1); }
+}
+
+@keyframes pageFlipNext {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(-24deg); opacity: 0.72; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+
+@keyframes pageFlipPrev {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(24deg); opacity: 0.72; }
+  100% { transform: rotateY(0deg); opacity: 1; }
+}
+
+.fantasy-open-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.fantasy-page-counter {
+  font-size: 12px;
+  font-weight: 800;
+  color: #5b4936;
+}
+
+.fantasy-mini-btn {
+  border: 1.5px solid rgba(155, 120, 56, 0.35);
+  background: #fffaf0;
+  color: #2e241b;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fantasy-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.fantasy-leather-spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 10px 1fr;
+  background: linear-gradient(135deg, #1a4d38 0%, #103526 100%);
+  padding: 10px;
+  border-radius: 18px;
+  border: 2px solid #c9a148;
+  box-shadow: 0 18px 36px rgba(16, 36, 26, 0.26);
+}
+
+.fantasy-ribbon-bookmark {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 6px);
+  width: 14px;
+  height: 36px;
+  background: linear-gradient(180deg, #c62e42, #8c1a2a);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  z-index: 4;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.25);
+}
+
+.diary-center-crease {
+  background: linear-gradient(90deg, rgba(84, 62, 38, 0.24) 0%, rgba(45, 32, 18, 0.36) 50%, rgba(84, 62, 38, 0.22) 100%);
+}
+
+/* Authentic cream lined diary notebook paper! */
+.diary-paper-page {
+  position: relative;
+  min-height: 320px;
+  padding: 18px 18px 34px 26px;
+  background-color: #fbf5e6;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 23px,
+      rgba(155, 178, 205, 0.32) 23px,
+      rgba(155, 178, 205, 0.32) 24px
+    );
+  color: #2f251d;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.diary-paper-page.left-page {
+  border-radius: 10px 0 0 10px;
+  box-shadow: inset -12px 0 18px rgba(102, 78, 48, 0.12);
+}
+
+.diary-paper-page.right-page {
+  border-radius: 0 10px 10px 0;
+  box-shadow: inset 12px 0 18px rgba(102, 78, 48, 0.12);
+}
+
+.diary-margin-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 18px;
+  width: 1.5px;
+  background: rgba(212, 118, 128, 0.38);
+  pointer-events: none;
+}
+
+.diary-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.diary-date-stamp {
+  font-family: Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7c654d;
+  border: 1px dashed rgba(138, 108, 74, 0.45);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 250, 236, 0.72);
+}
+
+.diary-wax-seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e04f5f, #9c2030);
+  color: #fce9c5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  box-shadow: 0 2px 6px rgba(120, 22, 34, 0.32);
+}
+
+.diary-polaroid-pin {
+  position: relative;
+  background: #ffffff;
+  padding: 8px 8px 10px;
+  border-radius: 6px;
+  box-shadow: 0 8px 18px rgba(48, 35, 22, 0.18);
+  transform: rotate(-1.5deg);
+  margin: 6px 2px 10px;
+}
+
+.diary-tape {
+  position: absolute;
+  top: -7px;
+  width: 34px;
+  height: 12px;
+  background: rgba(244, 224, 168, 0.78);
+  border: 1px solid rgba(196, 166, 98, 0.35);
+}
+.diary-tape.tl { left: 10px; transform: rotate(-18deg); }
+.diary-tape.tr { right: 10px; transform: rotate(16deg); }
+
+.diary-polaroid-img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 3px;
+  display: block;
+}
+
+.diary-polaroid-caption {
+  font-size: 11px;
+  font-weight: 800;
+  color: #4f3e2e;
+  margin-top: 6px;
+}
+
+.diary-polaroid-note {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 11px;
+  color: #6b5845;
+  margin-top: 2px;
+}
+
+.diary-empty-sketch {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 6px;
+  gap: 8px;
+}
+
+.diary-sketch-note {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6d5a47;
+}
+
+.diary-entry-kicker {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 12.5px;
+  color: #826950;
+  margin-bottom: 4px;
+}
+
+.diary-entry-title {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: #241b13;
+  margin: 0 0 10px;
+  line-height: 1.3;
+}
+
+.diary-entry-body {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  line-height: 24px;
+  color: #32261c;
+  white-space: pre-wrap;
+  flex: 1;
+}
+
+.diary-signature {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #6f4d32;
+  margin-top: 12px;
+  text-align: right;
+}
+
+.diary-page-footer {
+  position: absolute;
+  bottom: 8px;
+  left: 26px;
+  right: 14px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: #937d66;
+}
+
+@media (max-width: 640px) {
+  .fantasy-leather-spread {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .diary-center-crease,
+  .fantasy-ribbon-bookmark {
+    display: none;
+  }
+  .diary-paper-page.left-page,
+  .diary-paper-page.right-page {
+    border-radius: 10px;
+    min-height: 220px;
+  }
+}
+
+/* ==================== COMPLETE GAME COLLECTION (COLOR OWNED vs GRAYSCALE LOCKED) ==================== */
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 9px;
+  max-height: 410px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.collection-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 9px 8px 10px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(17, 17, 24, 0.08);
+  background: #ffffff;
+  text-align: center;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.collection-card.owned {
+  cursor: pointer;
+  background: linear-gradient(180deg, #ffffff 0%, #fcf8ee 100%);
+  border-color: rgba(212, 168, 72, 0.35);
+  box-shadow: 0 6px 14px rgba(24, 18, 12, 0.07);
+}
+
+.collection-card.owned:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 22px rgba(24, 18, 12, 0.14);
+}
+
+.collection-card.locked {
+  cursor: not-allowed;
+  background: #f1f2f4;
+  border-color: rgba(17, 17, 24, 0.05);
+  filter: grayscale(1);
+  opacity: 0.56;
+}
+
+.collection-card-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.collection-rarity {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f3efe6;
+  color: #6b5842;
+}
+.collection-rarity.rare { background: #fff0c2; color: #8c5a00; }
+.collection-rarity.uncommon { background: #e3f4ec; color: #196b45; }
+
+.collection-qty {
+  background: #14131a;
+  color: #ffffff;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.collection-lock {
+  font-size: 11px;
+}
+
+.collection-thumb-wrap {
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0 4px;
+}
+
+.collection-thumb {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+
+.collection-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #18171c;
+  line-height: 1.25;
+}
+
+.collection-hint {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 3px;
+}
