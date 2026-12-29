@@ -2540,7 +2540,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     ? raycaster.intersectObject(bowlRef.current, true)
                     : [];
                 if (bowlHits.length > 0) {
-                  pikuSfx.snack();
+                  pikuSfx.tap();
                   phaseRef.current = 'walk_to_bowl';
                   phaseTimerRef.current = 0;
                   onHomeObjectTapRef.current?.('bowl');
@@ -2634,7 +2634,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.('hero_prop');
                   } else if (furnKind === 'meal_pancake' || furnKind === 'meal_ramen' || furnKind === 'meal_pie' || furnKind === 'dining_table') {
-                    pikuSfx.snack();
+                    pikuSfx.tap();
                     spawnVfx('sparkle', new THREE.Vector3(3.85, 1.25, 1.45), 8);
                     homePathKeyRef.current = '';
                     phaseRef.current = 'walk_to_bowl';
@@ -3134,17 +3134,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             homeSpotArriveVfxRef.current = null;
             homeSpotArrivePhaseRef.current = 'idle_center';
           }
-          stepVfxTimerRef.current += dt;
-          if (stepVfxTimerRef.current >= 0.28) {
-            stepVfxTimerRef.current = 0;
-            spawnVfx('dust', new THREE.Vector3(posRef.current.x, 0.06, posRef.current.z), 1);
-          }
         } else if (phase === 'walk_to_bowl') {
           const eatTarget = activeFoodAssetUrlRef.current ? DINING_EAT_POS : BOWL_STAND_POS;
           walkToward(eatTarget, 'eating_bowl', 'eat');
         } else if (phase === 'eating_bowl') {
           switchClip('eat', 0.2);
           yawRef.current += shortestAngleDelta(yawRef.current, 0.56) * Math.min(1, dt * 6);
+          // Rhythmic real crisp munching bites while chewing!
+          stepVfxTimerRef.current += dt;
+          if (stepVfxTimerRef.current >= 0.88) {
+            stepVfxTimerRef.current = 0;
+            pikuSfx.snack();
+          }
           // ONLY lift the Berry Feed Bowl when eating default berries (activeFoodAssetUrl === null)!
           // When eating a specific meal (Pancakes, Ramen, Berry Pie, Cupcake, etc.), carry ONLY that meal!
           desiredBowlLift = activeFoodAssetUrlRef.current ? 0 : 1;

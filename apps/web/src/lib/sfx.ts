@@ -15,7 +15,7 @@ export type FootstepSurface = 'wood' | 'grass' | 'sand' | 'stone' | 'carpet';
 const SFX_ENABLED_KEY = 'piku_sfx_enabled_v1';
 const SFX_VOL_KEY = 'piku_sfx_vol_v2';
 const AMB_ENABLED_KEY = 'piku_amb_enabled_v2';
-const AMB_VOL_KEY = 'piku_amb_vol_v2';
+const AMB_VOL_KEY = 'piku_amb_vol_v3';
 
 function readBool(key: string, fallback: boolean): boolean {
   try {
@@ -40,7 +40,7 @@ function readNum(key: string, fallback: number): number {
 let sfxEnabled = readBool(SFX_ENABLED_KEY, true);
 let sfxVolume = readNum(SFX_VOL_KEY, 0.82);
 let ambienceEnabled = readBool(AMB_ENABLED_KEY, true);
-let ambienceVolume = readNum(AMB_VOL_KEY, 0.44);
+let ambienceVolume = readNum(AMB_VOL_KEY, 0.22);
 
 let audioCtx: AudioContext | null = null;
 let masterComp: DynamicsCompressorNode | null = null;
@@ -86,7 +86,13 @@ function ensureAudioGraph(): AudioContext | null {
 
     ambBus = audioCtx.createGain();
     ambBus.gain.value = ambienceEnabled ? ambienceVolume : 0;
-    ambBus.connect(masterComp);
+    // Warm gentle low-pass shelf so background ambience sits softly behind foreground foley
+    const ambFilter = audioCtx.createBiquadFilter();
+    ambFilter.type = 'lowpass';
+    ambFilter.frequency.value = 4800;
+    ambFilter.Q.value = 0.5;
+    ambBus.connect(ambFilter);
+    ambFilter.connect(masterComp);
 
     masterComp.connect(audioCtx.destination);
   }
@@ -263,7 +269,11 @@ const POOLS = {
   lampOn: ['/audio/sfx/lamp_on.m4a'],
   lampOff: ['/audio/sfx/lamp_off.m4a'],
   eggCrack: ['/audio/sfx/egg_crack.m4a'],
-  eatCrunch: ['/audio/sfx/eat_crunch.m4a', '/audio/sfx/snack_chop.m4a'],
+  eatCrunch: [
+    '/audio/sfx/eat_crunch_01.m4a',
+    '/audio/sfx/eat_crunch_02.m4a',
+    '/audio/sfx/eat_crunch_03.m4a',
+  ],
   petWarm: ['/audio/sfx/pet_warm.m4a'],
   lullaby: ['/audio/sfx/lullaby_chime.m4a'],
 } as const;
@@ -272,23 +282,23 @@ const POOLS = {
 function getBiomeAmbienceTrack(destId: string): { url: string; gain: number } {
   switch (destId) {
     case 'home':
-      return { url: '/audio/ambience/amb_home.m4a', gain: 0.45 };
+      return { url: '/audio/ambience/amb_home.m4a', gain: 0.20 };
     case 'park':
-      return { url: '/audio/ambience/amb_park.m4a', gain: 0.72 };
+      return { url: '/audio/ambience/amb_park.m4a', gain: 0.30 };
     case 'forest':
-      return { url: '/audio/ambience/amb_forest.m4a', gain: 0.76 };
+      return { url: '/audio/ambience/amb_forest.m4a', gain: 0.32 };
     case 'beach':
-      return { url: '/audio/ambience/amb_beach.m4a', gain: 0.74 };
+      return { url: '/audio/ambience/amb_beach.m4a', gain: 0.30 };
     case 'cafe':
-      return { url: '/audio/ambience/amb_cafe.m4a', gain: 0.62 };
+      return { url: '/audio/ambience/amb_cafe.m4a', gain: 0.24 };
     case 'marketplace':
-      return { url: '/audio/ambience/amb_market.m4a', gain: 0.56 };
+      return { url: '/audio/ambience/amb_market.m4a', gain: 0.20 };
     case 'city':
-      return { url: '/audio/ambience/amb_plaza.m4a', gain: 0.66 };
+      return { url: '/audio/ambience/amb_plaza.m4a', gain: 0.26 };
     case 'arcade':
-      return { url: '/audio/ambience/amb_cafe.m4a', gain: 0.36 };
+      return { url: '/audio/ambience/amb_cafe.m4a', gain: 0.16 };
     default:
-      return { url: '/audio/ambience/amb_park.m4a', gain: 0.65 };
+      return { url: '/audio/ambience/amb_park.m4a', gain: 0.28 };
   }
 }
 
@@ -296,7 +306,7 @@ function getWeatherAmbienceTrack(destId: string, weatherMode: string): { url: st
   // Indoors stays cozy and dry!
   if (destId === 'home') return null;
   if (weatherMode === 'rain') {
-    return { url: '/audio/ambience/amb_rain.m4a', gain: 0.66 };
+    return { url: '/audio/ambience/amb_rain.m4a', gain: 0.28 };
   }
   return null;
 }
@@ -506,11 +516,11 @@ export const pikuSfx = {
               ? POOLS.stepCarpet
               : POOLS.stepGrass;
     playSamplePool(pool, {
-      gain: sprint ? 0.44 : 0.31,
-      rate: sprint ? 1.12 : 1.0,
-      rateJitter: 0.07,
-      gainJitter: 0.14,
-      minGapMs: sprint ? 165 : 250,
+      gain: sprint ? 0.21 : 0.14,
+      rate: sprint ? 1.24 : 1.15,
+      rateJitter: 0.06,
+      gainJitter: 0.12,
+      minGapMs: sprint ? 205 : 310,
       key: `step_${surface}`,
     });
   },
@@ -547,9 +557,9 @@ export const pikuSfx = {
     playSamplePool(POOLS.cloth, { gain: 0.24, delaySec: 0.04, key: 'petCloth' });
   },
 
-  /** Real crisp double-bite snack crunch when eating */
+  /** Real crisp bite & munch foley when eating meals/snacks */
   snack() {
-    playSamplePool(POOLS.eatCrunch, { gain: 0.66, rateJitter: 0.06, minGapMs: 180, key: 'snack' });
+    playSamplePool(POOLS.eatCrunch, { gain: 0.78, rate: 1.04, rateJitter: 0.08, minGapMs: 260, key: 'snack' });
   },
 
   /** Real hot coffee/tea pouring into ceramic mug at Whisker Cafe */
