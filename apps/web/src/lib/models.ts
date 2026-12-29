@@ -970,7 +970,7 @@ function shuffleArray<T>(arr: T[]): T[] {
   return out;
 }
 
-function resolveSpeciesForPresence(entry: LivePresenceEntry): SpeciesEntry {
+export function resolveSpeciesForPresence(entry: LivePresenceEntry): SpeciesEntry {
   if (entry.speciesId && SPECIES_BY_SLUG[entry.speciesId]) {
     return SPECIES_BY_SLUG[entry.speciesId];
   }

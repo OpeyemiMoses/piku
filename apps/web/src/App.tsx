@@ -53,6 +53,7 @@ import {
   getOutfitOption,
   getRecommendedKitForDestination,
   getSpecies,
+  resolveSpeciesForPresence,
   type AdventureKitToolSpec,
   type OutfitStateId,
   type WorldDigSpotSpec,
@@ -433,13 +434,19 @@ export function App() {
     async (targetCompanionId: string) => {
       setBusy(true);
       try {
-        const res = await apiFetch(`/api/social/visit/${encodeURIComponent(targetCompanionId)}`);
+        const res = await apiFetch(`/api/social/visit/${encodeURIComponent(targetCompanionId)}`, {
+          method: 'POST',
+        });
         if (res?.visit) {
           setVisitingHome(res.visit as FriendHomeVisitState);
           setStageDestOverride('home');
           pikuSfx.doorOpen();
-          triggerChoreo('wave', `Visiting ${res.visit.companionName}'s cozy home!`);
-          showNotice(`🏡 Visiting ${res.visit.companionName}'s Home!`);
+          triggerChoreo(
+            'wave',
+            `${res.visit.companionName}: "Welcome to my home!! So glad you came to hang out!"`,
+          );
+          showNotice(`🏡 ${res.visit.visitSummary ?? `Visiting ${res.visit.companionName}'s Home!`}`);
+          void loadAll();
         }
       } catch (err) {
         showNotice(err instanceof Error ? err.message : 'Unable to visit home right now', true);
@@ -944,7 +951,7 @@ export function App() {
             const hatched = await apiFetch('/api/egg/hatch', {
               method: 'POST',
               token,
-              body: { companionName: nameClean },
+              body: { companionName: nameClean, speciesId: selectedSpecies },
             });
             if (hatched?.companion?.profile?.id) {
               localStorage.setItem(`piku_companion_species_${hatched.companion.profile.id}`, selectedSpecies);
@@ -977,6 +984,26 @@ export function App() {
   // =========================================================================
   // 3. LIVING 3D COMPANION SANCTUARY (PIKU V2 PLAYFUL MINIMALISM)
   // =========================================================================
+  const visitingHostSpec = useMemo<WorldNpcSpec | null>(() => {
+    if (!visitingHome) return null;
+    const sp = resolveSpeciesForPresence({
+      companionId: visitingHome.companionId,
+      companionName: visitingHome.companionName,
+      speciesId: visitingHome.speciesId,
+      destinationId: 'home',
+    });
+    const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
+    return {
+      id: `host_${visitingHome.companionId}`,
+      companionId: visitingHome.companionId,
+      speciesSlug: sp.slug,
+      name: visitingHome.companionName,
+      modelUrl: fullOpt ? fullOpt.modelUrl : sp.baseModelUrl,
+      pos: [1.05, -0.35],
+      greeting: `Welcome to my home!! Make yourself cozy!`,
+    };
+  }, [visitingHome]);
+
   const activeStageDest = stageDestOverride ?? companion.currentDestination ?? 'home';
   const isExploring = activeStageDest !== 'home' || Boolean(companion.activeAdventure);
   const destInfo = DEST_THEME[activeStageDest] ?? DEST_THEME.home;
@@ -2106,6 +2133,8 @@ export function App() {
             weatherMode={weatherMode}
             wallPhotos={visitingHome ? (visitingHome.wallPhotos as CompanionPhotoRecord[]) : wallPhotos}
             companionName={visitingHome ? visitingHome.companionName : companion.profile.name}
+            roomSpeciesSlug={visitingHostSpec ? visitingHostSpec.speciesSlug : selectedSpecies}
+            visitingHost={visitingHostSpec}
             onWallPhotoTap={(pic) => setViewedWallPhoto(pic)}
             onRestStateChange={(rest) => setActiveRest(rest)}
             onSocialPropInteract={({ spec, snapshotDataUrl }) => {
@@ -2233,12 +2262,16 @@ export function App() {
                 });
             }}
             onNpcEncounter={(npc) => {
-              setMetFriends((prev) =>
-                prev.some((f) => f.id === npc.id) ? prev : [...prev, { ...npc, destId: activeStageDest }],
-              );
               setSpeechOverride(`${npc.name}: “${npc.greeting}”`);
               window.clearTimeout((window as any).__pikuSpeech);
               (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5200);
+              if (visitingHome && npc.id.startsWith('host_')) {
+                showNotice(`🏡 Hanging out with ${npc.name} at their home!`);
+                return;
+              }
+              setMetFriends((prev) =>
+                prev.some((f) => f.id === npc.id) ? prev : [...prev, { ...npc, destId: activeStageDest }],
+              );
               showNotice(`🐾 Met ${npc.name} in ${destInfo.label}!`);
               // Record real encounter in shared world DB when meeting a live companion!
               if (npc.companionId) {

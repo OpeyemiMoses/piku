@@ -34,7 +34,12 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
     const parsed = HatchEggSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
     try {
-      const companion = await hatchEggForUser(db, c.get('userId'), parsed.data.companionName);
+      const companion = await hatchEggForUser(
+        db,
+        c.get('userId'),
+        parsed.data.companionName,
+        parsed.data.speciesId,
+      );
       return c.json({ companion }, 201);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Hatch failed';

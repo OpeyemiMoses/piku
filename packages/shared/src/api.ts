@@ -32,6 +32,7 @@ export const EggInteractSchema = z.object({
 
 export const HatchEggSchema = z.object({
   companionName: z.string().trim().min(1).max(32),
+  speciesId: z.string().trim().min(1).max(48).optional(),
   idempotencyKey: z.string().min(4).max(128).optional(),
 });
 

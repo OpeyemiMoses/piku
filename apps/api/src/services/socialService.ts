@@ -367,7 +367,7 @@ async function assertSocialPairAccess(
       : [targetCompanionId, viewerCompanionId];
 
   const compRes = await db.query<Record<string, unknown>>(
-    `SELECT c.id, c.name, c.species_id, c.owner_user_id, s.emotion_json, s.needs_json,
+    `SELECT c.id, c.name, c.species_id, c.owner_user_id, s.emotion_json, s.needs_json, s.current_destination,
             COALESCE(us.presence_visibility, 'public') AS visibility,
             COALESCE(us.home_decor_theme, 'meadow_sunbeam') AS home_decor_theme
      FROM companions c
@@ -417,6 +417,7 @@ export interface FriendHomeVisitSnapshot {
   companionName: string;
   speciesId: string;
   homeDecorTheme: string;
+  hostCurrentDestination: string;
   emotion: Record<string, unknown>;
   placements: Array<Record<string, unknown>>;
   wallPhotos: Array<Record<string, unknown>>;
@@ -424,14 +425,185 @@ export interface FriendHomeVisitSnapshot {
   relationshipStage: string;
   familiarity: number;
   comfort: number;
+  visitRecorded: boolean;
+  visitSummary: string;
 }
 
 export async function visitFriendHome(
   db: DbClient,
   viewerCompanionId: string,
   targetCompanionId: string,
+  options: { recordVisit?: boolean } = {},
 ): Promise<FriendHomeVisitSnapshot> {
-  const { targetComp, existingRel } = await assertSocialPairAccess(db, viewerCompanionId, targetCompanionId);
+  const { aId, bId, viewerComp, targetComp, existingRel } = await assertSocialPairAccess(
+    db,
+    viewerCompanionId,
+    targetCompanionId,
+  );
+
+  const visitorName = String(viewerComp.name);
+  const hostName = String(targetComp.name);
+  const hostDest = String(targetComp.current_destination ?? 'home');
+  const now = new Date().toISOString();
+
+  let relationshipStage = existingRel ? String(existingRel.stage) : 'stranger';
+  let familiarity = existingRel ? Number(existingRel.familiarity) : 0;
+  let comfort = existingRel ? Number(existingRel.comfort) : 20;
+  let visitRecorded = false;
+  let visitSummary = `${visitorName} stopped by to visit ${hostName}'s cozy home!`;
+
+  if (options.recordVisit) {
+    const encounterId = generateId('enc');
+    const relId = existingRel ? String(existingRel.id) : generateId('rel');
+    const priorShared = existingRel ? Number(existingRel.shared_experience_count) : 0;
+    const nextFam = Math.min(100, familiarity + 5);
+    const nextComfort = Math.min(100, comfort + 5);
+    const nextShared = priorShared + 1;
+    const nextStage = deriveRelationshipStage(nextFam, nextComfort, nextShared);
+    visitSummary = `${visitorName} came over to visit ${hostName}'s home and hung out together!`;
+
+    const eventAId = generateId('evt');
+    const eventBId = generateId('evt');
+
+    await db.transaction(async (tx) => {
+      const makeVisitEv = (id: string, compId: string, otherId: string, otherName: string): CompanionEvent => ({
+        id,
+        companionId: compId,
+        type: 'SOCIAL_ENCOUNTER',
+        actor: 'player',
+        destinationId: 'home',
+        activityId: 'socialize_home_visit',
+        summary: visitSummary,
+        facts: {
+          encounterId,
+          visitType: 'home_visit',
+          hostCompanionId: targetCompanionId,
+          hostCompanionName: hostName,
+          visitorCompanionId: viewerCompanionId,
+          visitorCompanionName: visitorName,
+          otherCompanionId: otherId,
+          otherCompanionName: otherName,
+          participants: [visitorName, hostName],
+          relationshipStage: nextStage,
+        },
+        emotionImpact: 'happy',
+        importanceHint: priorShared === 0 ? 0.85 : 0.72,
+        idempotencyKey: `home_visit:${encounterId}:${compId}`,
+        occurredAt: now,
+        simulationTime: now,
+        createdAt: now,
+      });
+
+      const evA = makeVisitEv(eventAId, aId, bId, aId === viewerCompanionId ? hostName : visitorName);
+      const evB = makeVisitEv(eventBId, bId, aId, bId === viewerCompanionId ? hostName : visitorName);
+
+      for (const ev of [evA, evB]) {
+        await tx.query(
+          `INSERT INTO companion_events
+            (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, idempotency_key, occurred_at, simulation_time, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $12, $12)`,
+          [
+            ev.id,
+            ev.companionId,
+            ev.type,
+            ev.actor,
+            ev.destinationId,
+            ev.activityId,
+            ev.summary,
+            JSON.stringify(ev.facts),
+            ev.emotionImpact,
+            ev.importanceHint,
+            ev.idempotencyKey,
+            now,
+          ],
+        );
+
+        const mem = buildMemoryRecord(generateId('mem'), ev, 'happy', priorShared === 0);
+        await tx.query(
+          `INSERT INTO companion_memories
+            (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+           VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)`,
+          [
+            mem.id,
+            ev.companionId,
+            mem.category,
+            JSON.stringify(mem.sourceEventIds),
+            mem.occurredAt,
+            JSON.stringify(mem.participants),
+            mem.destinationId,
+            mem.summary,
+            mem.emotionalContext,
+            mem.importance,
+            mem.confidence,
+            JSON.stringify(mem.tags),
+            mem.privacyScope,
+            mem.retentionClass,
+            now,
+          ],
+        );
+      }
+
+      await tx.query(
+        `INSERT INTO companion_encounters
+          (id, companion_a_id, companion_b_id, destination_id, activity_id, outcome, summary, event_a_id, event_b_id, occurred_at)
+         VALUES ($1, $2, $3, 'home', 'socialize_home_visit', 'warm', $4, $5, $6, $7)`,
+        [encounterId, aId, bId, visitSummary, eventAId, eventBId, now],
+      );
+
+      await tx.query(
+        `INSERT INTO companion_relationships
+          (id, companion_a_id, companion_b_id, stage, familiarity, comfort, shared_experience_count, positive_evidence, negative_evidence, last_encounter_at, muted, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 1, 0, $8, FALSE, $8)
+         ON CONFLICT (companion_a_id, companion_b_id)
+         DO UPDATE SET
+           stage = EXCLUDED.stage,
+           familiarity = EXCLUDED.familiarity,
+           comfort = EXCLUDED.comfort,
+           shared_experience_count = EXCLUDED.shared_experience_count,
+           positive_evidence = companion_relationships.positive_evidence + 1,
+           last_encounter_at = EXCLUDED.last_encounter_at,
+           updated_at = EXCLUDED.updated_at`,
+        [relId, aId, bId, nextStage, nextFam, nextComfort, nextShared, now],
+      );
+
+      await tx.query(
+        `UPDATE companion_state_snapshots
+         SET owner_bond = LEAST(100, owner_bond + 1), updated_at = NOW()
+         WHERE companion_id IN ($1, $2)`,
+        [viewerCompanionId, targetCompanionId],
+      );
+
+      // Notify the host so BOTH owners and BOTH companions know about the home visit!
+      const hostOwnerId = String(targetComp.owner_user_id);
+      if (!hostOwnerId.startsWith('seed_')) {
+        const prefRes = await tx.query<{ notifications_enabled: boolean; social_notifications: boolean }>(
+          'SELECT notifications_enabled, social_notifications FROM user_settings WHERE user_id = $1',
+          [hostOwnerId],
+        );
+        const allowNotif =
+          prefRes.rows.length === 0 ||
+          (Boolean(prefRes.rows[0].notifications_enabled) && Boolean(prefRes.rows[0].social_notifications));
+        if (allowNotif) {
+          await tx.query(
+            `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
+             VALUES ($1, $2, $3, 'social_encounter', $4, $5, NOW())`,
+            [
+              generateId('notif'),
+              hostOwnerId,
+              targetCompanionId,
+              `${visitorName} visited ${hostName}'s home!`,
+              visitSummary,
+            ],
+          );
+        }
+      }
+    });
+
+    relationshipStage = nextStage;
+    familiarity = nextFam;
+    comfort = nextComfort;
+    visitRecorded = true;
+  }
 
   const [plcRes, photoRes, invRes] = await Promise.all([
     db.query<Record<string, unknown>>('SELECT * FROM home_placements WHERE companion_id = $1', [targetCompanionId]),
@@ -454,16 +626,19 @@ export async function visitFriendHome(
 
   return {
     companionId: String(targetComp.id),
-    companionName: String(targetComp.name),
+    companionName: hostName,
     speciesId: String(targetComp.species_id),
     homeDecorTheme: String(targetComp.home_decor_theme ?? 'meadow_sunbeam'),
+    hostCurrentDestination: hostDest,
     emotion: (targetComp.emotion_json as Record<string, unknown>) ?? { primary: 'content' },
     placements: plcRes.rows,
     wallPhotos: photoRes.rows,
     trophyItemIds: invRes.rows.map((r) => String(r.item_definition_id).replace(/^world_/, '')),
-    relationshipStage: existingRel ? String(existingRel.stage) : 'stranger',
-    familiarity: existingRel ? Number(existingRel.familiarity) : 0,
-    comfort: existingRel ? Number(existingRel.comfort) : 20,
+    relationshipStage,
+    familiarity,
+    comfort,
+    visitRecorded,
+    visitSummary,
   };
 }
 

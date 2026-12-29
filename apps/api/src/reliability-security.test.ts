@@ -309,16 +309,27 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     const privateVisit = await req(`/api/social/visit/${host.companionId}`, { token: guest.token });
     expect(privateVisit.status).toBe(403);
 
-    // Host opens home to public -> guest can visit and see persisted decor theme
+    // Host opens home to public -> guest performs a real mutual POST visit so BOTH companions know & remember it
     await req('/api/account/settings', {
       method: 'PATCH',
       token: host.token,
       body: { presenceVisibility: 'public' },
     });
-    const okVisit = await req(`/api/social/visit/${host.companionId}`, { token: guest.token });
-    expect(okVisit.status).toBe(200);
+    const okVisit = await req(`/api/social/visit/${host.companionId}`, { method: 'POST', token: guest.token });
+    expect(okVisit.status).toBe(201);
     expect(okVisit.json.visit.companionName).toBe('Willow');
     expect(okVisit.json.visit.homeDecorTheme).toBe('moonlit_cove');
+    expect(okVisit.json.visit.visitRecorded).toBe(true);
+
+    // Verify BOTH host and guest recorded the visit memory, encounter, relationship & host notification!
+    const [hostMems, guestMems, hostVisitNotifs] = await Promise.all([
+      req('/api/companion/memories', { token: host.token }),
+      req('/api/companion/memories', { token: guest.token }),
+      req('/api/notifications', { token: host.token }),
+    ]);
+    expect(hostMems.json.memories.some((m: { summary: string }) => m.summary.includes('Acorn came over to visit Willow'))).toBe(true);
+    expect(guestMems.json.memories.some((m: { summary: string }) => m.summary.includes('Acorn came over to visit Willow'))).toBe(true);
+    expect(hostVisitNotifs.json.notifications.some((n: { title: string }) => n.title.includes("Acorn visited Willow's home"))).toBe(true);
 
     // Guest collects an open-world treasure (earning 10 Star Coins + treasure) and sends a 10-coin gift + item gift
     await req('/api/world/collect', {

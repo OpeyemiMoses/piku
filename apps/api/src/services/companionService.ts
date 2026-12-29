@@ -114,6 +114,7 @@ export async function hatchEggForUser(
   db: DbClient,
   userId: string,
   companionName: string,
+  speciesIdOverride?: string,
 ): Promise<CompanionSnapshot> {
   // Check idempotency / one-companion invariant first
   const existingComp = await db.query<{ id: string }>(
@@ -151,10 +152,11 @@ export async function hatchEggForUser(
       [egg.id],
     );
 
+    const chosenSpeciesId = speciesIdOverride?.trim() || egg.speciesId;
     await tx.query(
       `INSERT INTO companions (id, owner_user_id, egg_id, name, species_id, rig_id, asset_id, personality_seed, hatched_at, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, 'creature.piku_sprout.v1', $7, $8, $8)`,
-      [companionId, userId, egg.id, companionName, egg.speciesId, DEFAULT_RIG_ID, egg.personalitySeed, now],
+      [companionId, userId, egg.id, companionName, chosenSpeciesId, DEFAULT_RIG_ID, egg.personalitySeed, now],
     );
 
     await tx.query(

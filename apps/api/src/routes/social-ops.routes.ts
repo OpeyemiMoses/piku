@@ -77,8 +77,26 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     try {
-      const visit = await visitFriendHome(db, compId, c.req.param('companionId'));
+      const visit = await visitFriendHome(db, compId, c.req.param('companionId'), { recordVisit: false });
       return c.json({ visit });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to visit home';
+      if (msg.startsWith('ENCOUNTER_BLOCKED') || msg.startsWith('ENCOUNTER_FORBIDDEN')) {
+        return c.json({ error: msg.split(':')[0], message: msg }, 403);
+      }
+      if (msg.startsWith('TARGET_NOT_FOUND')) {
+        return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
+      }
+      return c.json({ error: 'VISIT_ERROR', message: msg }, 400);
+    }
+  });
+
+  app.post('/api/social/visit/:companionId', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    try {
+      const visit = await visitFriendHome(db, compId, c.req.param('companionId'), { recordVisit: true });
+      return c.json({ visit }, 201);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to visit home';
       if (msg.startsWith('ENCOUNTER_BLOCKED') || msg.startsWith('ENCOUNTER_FORBIDDEN')) {
