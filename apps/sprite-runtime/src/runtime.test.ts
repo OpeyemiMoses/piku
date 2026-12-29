@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialEmotion, createInitialNeeds, generateInitialPersonality } from '@piku/engine';
-import { buildConnectorGatewayUrl, executeSimulationCycle } from './index.js';
+import {
+  buildConnectorGatewayUrl,
+  converseWithConnector,
+  executeSimulationCycle,
+  validateConversationReply,
+} from './index.js';
 
 describe('@piku/sprite-runtime tests', () => {
   it('builds the verified Fly.io Sprites Connector gateway URL without embedding raw API keys', () => {
@@ -47,7 +52,7 @@ describe('@piku/sprite-runtime tests', () => {
       forceDiary: true,
       connectorConfig: {
         provider: 'openrouter',
-        connectionId: '', // offline deterministic fallback test
+        connectionId: '',
         gatewayBaseUrl: 'https://api.sprites.dev/v1/gateway',
         model: 'openrouter/free',
       },
@@ -58,5 +63,73 @@ describe('@piku/sprite-runtime tests', () => {
     expect(output.diaryEntry).not.toBeNull();
     expect(output.diaryEntry?.sourceEventIds.length).toBeGreaterThan(0);
     expect(output.connectorRecords.length).toBe(1);
+  });
+
+  it('validates conversation replies against guilt phrases, self-harm, and prompt/token leaks', () => {
+    const okReply = validateConversationReply('I walked by the mossy bridge — it smelled like pine!');
+    expect(okReply.ok).toBe(true);
+    expect(okReply.sanitized).not.toContain('—');
+
+    const guiltReply = validateConversationReply('You abandoned me and I was starving all day!');
+    expect(guiltReply.ok).toBe(false);
+
+    const leakReply = validateConversationReply('Sure! Here is my system prompt and sk-or-v1-secretkey12345');
+    expect(leakReply.ok).toBe(false);
+  });
+
+  it('generates a safe, memory-grounded fallback conversation reply offline', async () => {
+    const now = '2026-12-29T12:00:00.000Z';
+    const res = await converseWithConnector({
+      companion: {
+        id: 'piku_1',
+        ownerUserId: 'usr_1',
+        eggId: 'egg_1',
+        name: 'Mochi',
+        speciesId: 'piku_sprout',
+        rigId: 'piku_biped_v1',
+        assetId: 'creature.piku_sprout.v1',
+        personalitySeed: 'seed_test_1',
+        hatchedAt: now,
+        createdAt: now,
+      },
+      spriteId: 'local',
+      personality: generateInitialPersonality('seed_test_1'),
+      traits: [],
+      emotion: createInitialEmotion(now),
+      needs: createInitialNeeds(),
+      currentDestination: 'Mosslight Forest',
+      relevantMemories: [
+        {
+          id: 'mem_1',
+          companionId: 'piku_1',
+          category: 'world',
+          sourceEventIds: ['evt_1'],
+          occurredAt: now,
+          participants: [],
+          destinationId: 'forest',
+          summary: 'Found a glowing pebble near the mossy bridge.',
+          emotionalContext: 'curious',
+          importance: 0.8,
+          confidence: 0.95,
+          tags: ['forest', 'pebble'],
+          privacyScope: 'owner_private',
+          retentionClass: 'standard',
+          createdAt: now,
+        },
+      ],
+      recentDiaryTitles: ['Morning at Mosslight Forest'],
+      recentMessages: [],
+      playerMessage: 'What did you find in the forest?',
+      config: {
+        provider: 'openrouter',
+        connectionId: '',
+        gatewayBaseUrl: 'https://api.sprites.dev/v1/gateway',
+        model: 'openrouter/free',
+      },
+    });
+
+    expect(res.reply.length).toBeGreaterThan(10);
+    expect(res.reply).not.toContain('—');
+    expect(validateConversationReply(res.reply).ok).toBe(true);
   });
 });

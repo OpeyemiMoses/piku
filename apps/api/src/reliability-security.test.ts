@@ -1,0 +1,298 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDbClient, generateId, runMigrations, signSpriteToken, type DbClient } from '@piku/db';
+import { createApp } from './app.js';
+import { recoverExpiredLeasesAndProcessRetries } from './services/simulationService.js';
+
+const TEST_AUTH_SECRET = 'test-secret-key-32-bytes-minimum!';
+const TEST_ADMIN_KEY = 'test-admin-key-super-secret';
+
+describe('@piku/api security, visibility, diary, notifications & reliability tests', () => {
+  let db: DbClient;
+  let app: ReturnType<typeof createApp>;
+
+  beforeAll(async () => {
+    process.env.SPRITES_TOKEN = '';
+    process.env.SPRITES_CONNECTOR_CONNECTION_ID = '';
+    process.env.PIKU_LIVE_SPRITE_NAME = '';
+    process.env.PIKU_DISABLE_RATE_LIMIT = '1';
+    db = await createDbClient({ inMemory: true });
+    await runMigrations(db);
+    app = createApp(db, {
+      authSecret: TEST_AUTH_SECRET,
+      apiBaseUrl: 'http://localhost:4000',
+      webOrigin: 'http://localhost:5173',
+      adminApiKey: TEST_ADMIN_KEY,
+    });
+  });
+
+  afterAll(async () => {
+    delete process.env.PIKU_DISABLE_RATE_LIMIT;
+    await db.close();
+  });
+
+  async function req(
+    path: string,
+    options: { method?: string; token?: string; body?: unknown; headers?: Record<string, string> } = {},
+  ) {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
+    if (options.token) headers.Authorization = `Bearer ${options.token}`;
+    const res = await app.request(path, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const json = (await res.json().catch(() => ({}))) as any;
+    return { status: res.status, headers: res.headers, json };
+  }
+
+  async function registerAndHatch(email: string, displayName: string, companionName: string) {
+    const reg = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email, password: 'password123', displayName, acceptedPrivacyTerms: true },
+    });
+    expect(reg.status).toBe(201);
+    const token = reg.json.token as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token, body: { action } });
+    }
+    const hatch = await req('/api/egg/hatch', {
+      method: 'POST',
+      token,
+      body: { companionName },
+    });
+    expect(hatch.status).toBe(201);
+    return {
+      userId: reg.json.user.id as string,
+      token,
+      companionId: hatch.json.companion.profile.id as string,
+      spriteId: hatch.json.companion.runtime.spriteId as string,
+    };
+  }
+
+  it('enforces auth boundaries, request correlation headers, and tenant isolation', async () => {
+    const health = await req('/health');
+    expect(health.status).toBe(200);
+    expect(health.headers.get('x-request-id')).toMatch(/^req_/);
+
+    const customHealth = await req('/health', { headers: { 'X-Request-Id': 'trace_abc123' } });
+    expect(customHealth.headers.get('x-request-id')).toBe('trace_abc123');
+
+    // Unauthenticated calls rejected with 401
+    expect((await req('/api/companion')).status).toBe(401);
+    expect((await req('/api/diary')).status).toBe(401);
+    expect((await req('/api/notifications')).status).toBe(401);
+
+    // Invalid admin key rejected with 403; valid admin key succeeds
+    expect((await req('/api/admin/overview', { headers: { 'X-Admin-Key': 'wrong' } })).status).toBe(403);
+    expect((await req('/api/admin/overview', { headers: { 'X-Admin-Key': TEST_ADMIN_KEY } })).status).toBe(200);
+
+    const userA = await registerAndHatch('iso-a@piku.test', 'IsoA', 'Luma');
+    const userB = await registerAndHatch('iso-b@piku.test', 'IsoB', 'Kiko');
+
+    // Simulate a diary entry for user A
+    const sim = await req('/api/ops/simulate', {
+      method: 'POST',
+      token: userA.token,
+      body: { simulatedElapsedMinutes: 90, forceDiary: true, idempotencyKey: 'iso_diary_1' },
+    });
+    expect(sim.status).toBe(200);
+    const diaryA = await req('/api/diary', { token: userA.token });
+    const entryIdA = diaryA.json.entries[0].id as string;
+
+    // User B must not be able to read User A's diary entry
+    const crossRead = await req(`/api/diary/${entryIdA}`, { token: userB.token });
+    expect(crossRead.status).toBe(404);
+
+    // Wrong-tenant Sprite token cannot claim another companion's simulation job
+    const jobId = generateId('job');
+    await db.query(
+      `INSERT INTO simulation_jobs (id, companion_id, sprite_id, window_start, window_end, idempotency_key, status, created_at)
+       VALUES ($1, $2, $3, NOW() - INTERVAL '1 hour', NOW(), $4, 'QUEUED', NOW())`,
+      [jobId, userA.companionId, userA.spriteId, `idem_${jobId}`],
+    );
+    const wrongSpriteToken = signSpriteToken(
+      { spriteId: userB.spriteId, companionId: userB.companionId },
+      TEST_AUTH_SECRET,
+      300,
+    );
+    const claimRes = await req(`/internal/sprite/jobs/${jobId}/claim`, {
+      method: 'POST',
+      token: wrongSpriteToken,
+    });
+    expect(claimRes.status).toBe(403);
+    expect(claimRes.json.error).toBe('TENANT_SCOPE_MISMATCH');
+  });
+
+  it('tracks diary newest-first ordering, single read, read-all, persisted decor theme & notifications', async () => {
+    const user = await registerAndHatch('diary-notif@piku.test', 'Nora', 'Pebble');
+
+    // Persist home decor theme in Postgres
+    const patchRes = await req('/api/account/settings', {
+      method: 'PATCH',
+      token: user.token,
+      body: { homeDecorTheme: 'starlight_study', notificationsEnabled: true, diaryNotifications: true },
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.json.settings.home_decor_theme).toBe('starlight_study');
+
+    const acctRes = await req('/api/account', { token: user.token });
+    expect(acctRes.json.settings.home_decor_theme).toBe('starlight_study');
+
+    // Generate two diary entries with distinct timestamps
+    await req('/api/ops/simulate', {
+      method: 'POST',
+      token: user.token,
+      body: { simulatedElapsedMinutes: 60, forceDiary: true, idempotencyKey: 'diary_seq_1' },
+    });
+    await req('/api/ops/simulate', {
+      method: 'POST',
+      token: user.token,
+      body: { simulatedElapsedMinutes: 60, forceDiary: true, idempotencyKey: 'diary_seq_2' },
+    });
+
+    const diary1 = await req('/api/diary', { token: user.token });
+    expect(diary1.json.entries.length).toBeGreaterThanOrEqual(2);
+    expect(diary1.json.unreadCount).toBeGreaterThanOrEqual(2);
+    // Verify newest-first ordering
+    const t0 = new Date(diary1.json.entries[0].created_at).getTime();
+    const t1 = new Date(diary1.json.entries[1].created_at).getTime();
+    expect(t0).toBeGreaterThanOrEqual(t1);
+
+    // Mark newest single entry read
+    await req(`/api/diary/${diary1.json.entries[0].id}/read`, { method: 'POST', token: user.token });
+    const diary2 = await req('/api/diary', { token: user.token });
+    expect(diary2.json.unreadCount).toBe(diary1.json.unreadCount - 1);
+
+    // Mark all diary entries read
+    const readAllRes = await req('/api/diary/read-all', { method: 'POST', token: user.token });
+    expect(readAllRes.status).toBe(200);
+    expect(readAllRes.json.unreadCount).toBe(0);
+    const diary3 = await req('/api/diary', { token: user.token });
+    expect(diary3.json.unreadCount).toBe(0);
+
+    // Notifications created for diary entries, and read-all clears unreadCount
+    const notif1 = await req('/api/notifications', { token: user.token });
+    expect(notif1.status).toBe(200);
+    expect(notif1.json.notifications.length).toBeGreaterThanOrEqual(1);
+    expect(notif1.json.unreadCount).toBeGreaterThanOrEqual(1);
+
+    await req('/api/notifications/read-all', { method: 'POST', token: user.token });
+    const notif2 = await req('/api/notifications', { token: user.token });
+    expect(notif2.json.unreadCount).toBe(0);
+
+    // Disabling notifications prevents new notification_jobs from being created
+    await req('/api/account/settings', {
+      method: 'PATCH',
+      token: user.token,
+      body: { notificationsEnabled: false },
+    });
+    const beforeCount = notif2.json.notifications.length;
+    await req('/api/ops/simulate', {
+      method: 'POST',
+      token: user.token,
+      body: { simulatedElapsedMinutes: 60, forceDiary: true, idempotencyKey: 'diary_seq_muted' },
+    });
+    const notif3 = await req('/api/notifications', { token: user.token });
+    expect(notif3.json.notifications.length).toBe(beforeCount);
+  });
+
+  it('enforces true friends-only presence visibility and recovers expired simulation leases', async () => {
+    const owner = await registerAndHatch('vis-owner@piku.test', 'Owner', 'Clover');
+    const stranger = await registerAndHatch('vis-stranger@piku.test', 'Stranger', 'Bramble');
+
+    // Set Owner visibility to 'friends'
+    await req('/api/account/settings', {
+      method: 'PATCH',
+      token: owner.token,
+      body: { presenceVisibility: 'friends' },
+    });
+
+    // Stranger cannot see Owner in presence list and cannot force an encounter
+    const presBefore = await req('/api/social/presence', { token: stranger.token });
+    expect(presBefore.json.companions.some((c: { companionId: string }) => c.companionId === owner.companionId)).toBe(
+      false,
+    );
+    const encForbidden = await req('/api/social/interact', {
+      method: 'POST',
+      token: stranger.token,
+      body: { targetCompanionId: owner.companionId, destinationId: 'park' },
+    });
+    expect(encForbidden.status).toBe(403);
+
+    // Once Owner temporarily opens to public and meets Stranger, they form a friendship;
+    // when Owner switches back to 'friends', Stranger CAN now see Owner!
+    await req('/api/account/settings', {
+      method: 'PATCH',
+      token: owner.token,
+      body: { presenceVisibility: 'public' },
+    });
+    const encOk = await req('/api/social/interact', {
+      method: 'POST',
+      token: owner.token,
+      body: { targetCompanionId: stranger.companionId, destinationId: 'park' },
+    });
+    expect(encOk.status).toBe(201);
+
+    await req('/api/account/settings', {
+      method: 'PATCH',
+      token: owner.token,
+      body: { presenceVisibility: 'friends' },
+    });
+    const presFriend = await req('/api/social/presence', { token: stranger.token });
+    expect(presFriend.json.companions.some((c: { companionId: string }) => c.companionId === owner.companionId)).toBe(
+      true,
+    );
+
+    // Insert an expired RUNNING lease and verify automated lease recovery requeues/completes it
+    const stuckJobId = generateId('job');
+    await db.query(
+      `INSERT INTO simulation_jobs
+        (id, companion_id, sprite_id, window_start, window_end, idempotency_key, status, attempt_count, max_attempts, created_at)
+       VALUES ($1, $2, $3, NOW() - INTERVAL '1 hour', NOW(), $4, 'RUNNING', 1, 4, NOW() - INTERVAL '10 minutes')`,
+      [stuckJobId, owner.companionId, owner.spriteId, `stuck_${stuckJobId}`],
+    );
+    await db.query(
+      `INSERT INTO simulation_leases (companion_id, job_id, holder_sprite_id, acquired_at, expires_at)
+       VALUES ($1, $2, $3, NOW() - INTERVAL '10 minutes', NOW() - INTERVAL '5 minutes')
+       ON CONFLICT (companion_id) DO UPDATE SET job_id = EXCLUDED.job_id, expires_at = EXCLUDED.expires_at`,
+      [owner.companionId, stuckJobId, owner.spriteId],
+    );
+    const recovery = await recoverExpiredLeasesAndProcessRetries(db, {
+      authSecret: TEST_AUTH_SECRET,
+      apiBaseUrl: 'http://localhost:4000',
+    });
+    expect(recovery.recoveredLeases).toBeGreaterThanOrEqual(1);
+
+    // Account deletion cleans up user & cascades cleanly
+    const delRes = await req('/api/account', { method: 'DELETE', token: stranger.token });
+    expect(delRes.status).toBe(200);
+    expect(delRes.json.deleted).toBe(true);
+    expect((await req('/api/account', { token: stranger.token })).status).toBe(401);
+  });
+
+  it('enforces sliding-window rate limiting with 429 RATE_LIMITED and Retry-After', async () => {
+    delete process.env.PIKU_DISABLE_RATE_LIMIT;
+    try {
+      let limitedStatus = 0;
+      let retryAfter: string | null = null;
+      for (let i = 0; i < 30; i++) {
+        const res = await req('/api/auth/login', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': '203.0.113.77' },
+          body: { email: 'nobody@piku.test', password: 'wrongpassword' },
+        });
+        if (res.status === 429) {
+          limitedStatus = res.status;
+          retryAfter = res.headers.get('retry-after');
+          expect(res.json.error).toBe('RATE_LIMITED');
+          break;
+        }
+      }
+      expect(limitedStatus).toBe(429);
+      expect(Number(retryAfter)).toBeGreaterThan(0);
+    } finally {
+      process.env.PIKU_DISABLE_RATE_LIMIT = '1';
+    }
+  });
+});

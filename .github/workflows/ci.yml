@@ -1,0 +1,39 @@
+name: PIKU CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-typecheck-test:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      SPRITES_TOKEN: ""
+      SPRITES_CONNECTOR_CONNECTION_ID: ""
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all workspaces (topological order + Sprite bundle)
+        run: npm run build
+
+      - name: Verify Sprite runtime single-file bundle
+        run: test -s apps/sprite-runtime/dist/bundle.mjs
+
+      - name: Run TypeScript typecheck across all workspaces
+        run: npm run typecheck
+
+      - name: Run unit, integration, security & reliability tests
+        run: npm test
