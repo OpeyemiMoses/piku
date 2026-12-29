@@ -4,7 +4,7 @@ import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
 import { ChatPanel } from './features/chat/ChatPanel.tsx';
-import { FriendsPanel, type FriendHomeVisitState } from './features/friends/FriendsPanel.tsx';
+import { FriendsPanel, type FriendHomeVisitState, type VisitChatState } from './features/friends/FriendsPanel.tsx';
 import { GiftExchangeModal } from './features/friends/GiftExchangeModal.tsx';
 import { SpriteLabPanel } from './features/lab/SpriteLabPanel.tsx';
 import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
@@ -207,6 +207,9 @@ export function App() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [visitingHome, setVisitingHome] = useState<FriendHomeVisitState | null>(null);
+  const [visitChat, setVisitChat] = useState<VisitChatState | null>(null);
+  const visitChatRoundRef = useRef<number>(0);
+  const visitChatTimersRef = useRef<number[]>([]);
   const visitingHostSpec = useMemo<WorldNpcSpec | null>(() => {
     if (!visitingHome) return null;
     const sp = resolveSpeciesForPresence({
@@ -449,9 +452,65 @@ export function App() {
     return () => window.clearInterval(iv);
   }, [activeRest.active, activeRest.kind]);
 
+  const clearVisitChatTimers = useCallback(() => {
+    for (const id of visitChatTimersRef.current) window.clearTimeout(id);
+    visitChatTimersRef.current = [];
+  }, []);
+
+  const startHomeVisitChat = useCallback(
+    async (hostCompanionId: string) => {
+      clearVisitChatTimers();
+      const round = visitChatRoundRef.current++;
+      try {
+        const res = await apiFetch(`/api/social/visit/${encodeURIComponent(hostCompanionId)}/chat`, {
+          method: 'POST',
+          body: { round },
+        });
+        const turns = Array.isArray(res?.turns) ? res.turns : [];
+        if (turns.length === 0) return;
+        setVisitChat({ topic: String(res.topic ?? 'Cozy Chat'), turns, visibleCount: 1 });
+
+        turns.forEach((turn: { speakerName: string; role: 'visitor' | 'host'; text: string }, idx: number) => {
+          const tId = window.setTimeout(() => {
+            setVisitChat((prev) =>
+              prev ? { ...prev, visibleCount: Math.max(prev.visibleCount, idx + 1) } : prev,
+            );
+            setSpeechOverride(`${turn.speakerName}: “${turn.text}”`);
+            window.clearTimeout((window as any).__pikuSpeech);
+            (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 3400);
+            if (turn.role === 'visitor') {
+              triggerChoreo(idx === 0 ? 'wave' : 'celebrate');
+            }
+          }, idx * 3100);
+          visitChatTimersRef.current.push(tId);
+        });
+      } catch {
+        // non-blocking conversation fallback
+      }
+    },
+    [clearVisitChatTimers, triggerChoreo],
+  );
+
+  const leaveFriendHome = useCallback(
+    (quiet = false) => {
+      clearVisitChatTimers();
+      setVisitingHome(null);
+      setVisitChat(null);
+      visitChatRoundRef.current = 0;
+      if (!quiet) {
+        pikuSfx.tap();
+        showNotice('Returned to your own home!');
+      }
+    },
+    [clearVisitChatTimers, showNotice],
+  );
+
   const handleVisitFriendHome = useCallback(
     async (targetCompanionId: string) => {
       setBusy(true);
+      clearVisitChatTimers();
+      setVisitChat(null);
+      visitChatRoundRef.current = 0;
       try {
         const res = await apiFetch(`/api/social/visit/${encodeURIComponent(targetCompanionId)}`, {
           method: 'POST',
@@ -465,6 +524,11 @@ export function App() {
             `${res.visit.companionName}: "Welcome to my home!! So glad you came to hang out!"`,
           );
           showNotice(`🏡 ${res.visit.visitSummary ?? `Visiting ${res.visit.companionName}'s Home!`}`);
+          // Automatically kick off a warm back-and-forth conversation between both companions!
+          const autoChatTimer = window.setTimeout(() => {
+            void startHomeVisitChat(targetCompanionId);
+          }, 1600);
+          visitChatTimersRef.current.push(autoChatTimer);
           void loadAll();
         }
       } catch (err) {
@@ -473,7 +537,7 @@ export function App() {
         setBusy(false);
       }
     },
-    [showNotice, triggerChoreo],
+    [clearVisitChatTimers, showNotice, startHomeVisitChat, triggerChoreo],
   );
 
   const handleSendFriendGift = useCallback(
@@ -1654,58 +1718,92 @@ export function App() {
                   <span>🎥</span>
                   <span>{cameraPreset === 'scenic' ? 'Wide' : cameraPreset === 'explorer' ? 'Follow' : 'Close'}</span>
                 </button>
-                <button
-                  className="stage-glass-btn"
-                  title="Open Wardrobe, Outfits, Room Style & Shop"
-                  onClick={() => setClosetModalOpen(true)}
-                >
-                  <span>🚪</span>
-                  <span>Closet</span>
-                </button>
-                {activeStageDest === 'home' && (
+                {visitingHome ? (
                   <>
                     <button
                       className="stage-glass-btn"
-                      title="Open Trophy Shelf & Inventory"
-                      onClick={() => setShelfShowcaseOpen(true)}
+                      title={`Watch ${companion.profile.name} and ${visitingHome.companionName} chat`}
+                      onClick={() => void startHomeVisitChat(visitingHome.companionId)}
                     >
-                      <span>🏆</span>
-                      <span>Shelf</span>
+                      <span>💬</span>
+                      <span>Chat Together</span>
                     </button>
                     <button
                       className="stage-glass-btn"
-                      title="Open Complete Game Collection & 3D Inspector"
-                      onClick={() => setCollectionModalOpen(true)}
+                      title={`Send a gift to ${visitingHome.companionName}`}
+                      onClick={() =>
+                        setGiftTarget({
+                          companionId: visitingHome.companionId,
+                          companionName: visitingHome.companionName,
+                        })
+                      }
                     >
-                      <span>🎒</span>
-                      <span>Items</span>
+                      <span>🎁</span>
+                      <span>Gift</span>
                     </button>
                     <button
-                      className="stage-glass-btn"
-                      title="Open Storybook Diary & Memories"
-                      onClick={() => setBookshelfModalOpen(true)}
+                      className="stage-glass-btn dark"
+                      onClick={() => leaveFriendHome(false)}
                     >
-                      <span>📖</span>
-                      <span>Diary</span>
+                      ↩ Leave Home
                     </button>
+                  </>
+                ) : (
+                  <>
                     <button
                       className="stage-glass-btn"
-                      title="Explore Open Worlds"
-                      onClick={() => setExploreModalOpen(true)}
+                      title="Open Wardrobe, Outfits, Room Style & Shop"
+                      onClick={() => setClosetModalOpen(true)}
                     >
-                      <span>🗺️</span>
-                      <span>Explore</span>
+                      <span>🚪</span>
+                      <span>Closet</span>
+                    </button>
+                    {activeStageDest === 'home' && (
+                      <>
+                        <button
+                          className="stage-glass-btn"
+                          title="Open Trophy Shelf & Inventory"
+                          onClick={() => setShelfShowcaseOpen(true)}
+                        >
+                          <span>🏆</span>
+                          <span>Shelf</span>
+                        </button>
+                        <button
+                          className="stage-glass-btn"
+                          title="Open Complete Game Collection & 3D Inspector"
+                          onClick={() => setCollectionModalOpen(true)}
+                        >
+                          <span>🎒</span>
+                          <span>Items</span>
+                        </button>
+                        <button
+                          className="stage-glass-btn"
+                          title="Open Storybook Diary & Memories"
+                          onClick={() => setBookshelfModalOpen(true)}
+                        >
+                          <span>📖</span>
+                          <span>Diary</span>
+                        </button>
+                        <button
+                          className="stage-glass-btn"
+                          title="Explore Open Worlds"
+                          onClick={() => setExploreModalOpen(true)}
+                        >
+                          <span>🗺️</span>
+                          <span>Explore</span>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className="stage-glass-btn"
+                      title={`Talk with ${companion.profile.name}`}
+                      onClick={() => setChatModalOpen(true)}
+                    >
+                      <span>💬</span>
+                      <span>Chat</span>
                     </button>
                   </>
                 )}
-                <button
-                  className="stage-glass-btn"
-                  title={`Talk with ${companion.profile.name}`}
-                  onClick={() => setChatModalOpen(true)}
-                >
-                  <span>💬</span>
-                  <span>Chat</span>
-                </button>
                 {isExploring && (
                   <button
                     className="stage-glass-btn dark"
@@ -1795,6 +1893,13 @@ export function App() {
               <span>🏡 Visiting {visitingHome.companionName}&apos;s Home</span>
               <button
                 type="button"
+                style={{ background: '#174632', color: '#ffffff' }}
+                onClick={() => void startHomeVisitChat(visitingHome.companionId)}
+              >
+                💬 Chat
+              </button>
+              <button
+                type="button"
                 style={{ background: '#111114', color: '#ffffff' }}
                 onClick={() =>
                   setGiftTarget({
@@ -1808,11 +1913,7 @@ export function App() {
               <button
                 type="button"
                 style={{ background: 'rgba(17,17,20,0.09)', color: '#111114' }}
-                onClick={() => {
-                  pikuSfx.tap();
-                  setVisitingHome(null);
-                  showNotice(`Back home in ${homeRoomCfg.roomName}!`);
-                }}
+                onClick={() => leaveFriendHome(false)}
               >
                 ↩ Leave
               </button>
@@ -2034,6 +2135,33 @@ export function App() {
               triggerChoreo(pick.choreo, pick.line);
             }}
             onHomeObjectTap={(kind: HomeInteractKind, meta) => {
+              // Guest etiquette in a friend's home: ONLY playful toys, seating & strolling allowed (no private modals!)
+              if (visitingHome) {
+                if (kind === 'ball') {
+                  setSpeechOverride(`Ooh!! Catch this, ${visitingHome.companionName}!!`);
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4000);
+                  showNotice(`🏐 Playing with ${visitingHome.companionName}'s bouncy ball!`);
+                } else if (kind === 'teddy') {
+                  setSpeechOverride(`Aww, ${visitingHome.companionName}'s teddy bear is so fluffy!`);
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 3800);
+                  showNotice(`🧸 Cuddled ${visitingHome.companionName}'s plush teddy!`);
+                } else if (kind === 'bubble_wand') {
+                  setSpeechOverride('Pop, pop!! Look at all these bubbles floating around!');
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4000);
+                  showNotice(`🫧 Blowing bubbles in ${visitingHome.companionName}'s home!`);
+                } else if (kind === 'drum') {
+                  setSpeechOverride('Boom-bap!! Listen to this beat!');
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4000);
+                  showNotice(`🥁 Playing ${visitingHome.companionName}'s wooden drum!`);
+                } else if (kind === 'cushion' || kind === 'armchair') {
+                  showNotice(`🪑 Hanging out on ${visitingHome.companionName}'s cozy seat!`);
+                }
+                return;
+              }
               if (kind === 'bed') {
                 setSpeechOverride(speciesInfo.defaultLines.rest);
                 window.clearTimeout((window as any).__pikuSpeech);
@@ -2261,13 +2389,13 @@ export function App() {
                 });
             }}
             onNpcEncounter={(npc) => {
+              if (visitingHome && npc.id.startsWith('host_')) {
+                void startHomeVisitChat(visitingHome.companionId);
+                return;
+              }
               setSpeechOverride(`${npc.name}: “${npc.greeting}”`);
               window.clearTimeout((window as any).__pikuSpeech);
               (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5200);
-              if (visitingHome && npc.id.startsWith('host_')) {
-                showNotice(`🏡 Hanging out with ${npc.name} at their home!`);
-                return;
-              }
               setMetFriends((prev) =>
                 prev.some((f) => f.id === npc.id) ? prev : [...prev, { ...npc, destId: activeStageDest }],
               );
@@ -3837,6 +3965,7 @@ export function App() {
               relationships={relationships}
               encounters={encounters}
               visitingHome={visitingHome}
+              visitChat={visitChat}
               busy={busy}
               onSayHello={(targetCompanionId, targetCompanionName) =>
                 runAction(
@@ -3849,10 +3978,9 @@ export function App() {
                 )
               }
               onVisitHome={(targetCompanionId) => void handleVisitFriendHome(targetCompanionId)}
-              onLeaveFriendHome={() => {
-                pikuSfx.tap();
-                setVisitingHome(null);
-                showNotice(`Back home in ${homeRoomCfg.roomName}!`);
+              onLeaveFriendHome={() => leaveFriendHome(false)}
+              onStartVisitChat={() => {
+                if (visitingHome) void startHomeVisitChat(visitingHome.companionId);
               }}
               onOpenGift={(targetCompanionId, targetCompanionName) =>
                 setGiftTarget({ companionId: targetCompanionId, companionName: targetCompanionName })
@@ -3904,7 +4032,7 @@ export function App() {
         dockPill={dockPill}
         onSelectTab={(key) => {
           if (key !== 'friends' && visitingHome) {
-            setVisitingHome(null);
+            leaveFriendHome(true);
           }
           if (key === 'home') {
             handleReturnHome(true);

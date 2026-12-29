@@ -331,6 +331,17 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(guestMems.json.memories.some((m: { summary: string }) => m.summary.includes('Acorn came over to visit Willow'))).toBe(true);
     expect(hostVisitNotifs.json.notifications.some((n: { title: string }) => n.title.includes("Acorn visited Willow's home"))).toBe(true);
 
+    // Both companions hold a real back-and-forth conversation during the home visit
+    const homeChat = await req(`/api/social/visit/${host.companionId}/chat`, {
+      method: 'POST',
+      token: guest.token,
+      body: { round: 0 },
+    });
+    expect(homeChat.status).toBe(201);
+    expect(homeChat.json.turns.length).toBe(4);
+    expect(homeChat.json.turns.some((t: { role: string }) => t.role === 'visitor')).toBe(true);
+    expect(homeChat.json.turns.some((t: { role: string }) => t.role === 'host')).toBe(true);
+
     // Guest collects an open-world treasure (earning 10 Star Coins + treasure) and sends a 10-coin gift + item gift
     await req('/api/world/collect', {
       method: 'POST',

@@ -14,30 +14,48 @@ export interface FriendHomeVisitState {
   comfort: number;
 }
 
+export interface VisitChatTurn {
+  speakerCompanionId: string;
+  speakerName: string;
+  role: 'visitor' | 'host';
+  text: string;
+}
+
+export interface VisitChatState {
+  topic: string;
+  turns: VisitChatTurn[];
+  visibleCount: number;
+}
+
 export interface FriendsPanelProps {
   companionName: string;
   presence: any[];
   relationships: any[];
   encounters: any[];
   visitingHome: FriendHomeVisitState | null;
+  visitChat: VisitChatState | null;
   busy: boolean;
   onSayHello: (targetCompanionId: string, targetCompanionName: string) => void;
   onVisitHome: (targetCompanionId: string) => void;
   onLeaveFriendHome: () => void;
+  onStartVisitChat: () => void;
   onOpenGift: (targetCompanionId: string, targetCompanionName: string) => void;
   onOpenReport: (targetCompanionId: string, targetCompanionName: string) => void;
   onBlock: (targetCompanionId: string, targetCompanionName: string) => void;
 }
 
 export const FriendsPanel: React.FC<FriendsPanelProps> = ({
+  companionName,
   presence,
   relationships,
   encounters,
   visitingHome,
+  visitChat,
   busy,
   onSayHello,
   onVisitHome,
   onLeaveFriendHome,
+  onStartVisitChat,
   onOpenGift,
   onOpenReport,
   onBlock,
@@ -61,29 +79,77 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
               <div className="section-kicker" style={{ color: '#157347' }}>Now Visiting Friend&apos;s Sanctuary</div>
               <h2 className="section-heading">🏡 {visitingHome.companionName}&apos;s Home</h2>
               <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
-                Style: {visitThemeLabel} · {visitingHome.placements.length} custom pieces · {visitingHome.wallPhotos.length} wall photos · {visitingHome.trophyItemIds.length} trophies
+                Style: {visitThemeLabel} · Tap {visitingHome.companionName} or play with toys together!
               </div>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn-black"
-                style={{ padding: '8px 13px', fontSize: 12 }}
+                style={{ padding: '8px 12px', fontSize: 12 }}
                 disabled={busy}
-                onClick={() => onOpenGift(visitingHome.companionId, visitingHome.companionName)}
+                onClick={onStartVisitChat}
               >
-                🎁 Send Gift
+                💬 {visitChat ? 'Next Topic' : 'Chat Together'}
               </button>
               <button
                 type="button"
                 className="btn-mist"
-                style={{ padding: '8px 13px', fontSize: 12 }}
+                style={{ padding: '8px 12px', fontSize: 12 }}
+                disabled={busy}
+                onClick={() => onOpenGift(visitingHome.companionId, visitingHome.companionName)}
+              >
+                🎁 Gift
+              </button>
+              <button
+                type="button"
+                className="btn-mist"
+                style={{ padding: '8px 12px', fontSize: 12 }}
                 onClick={onLeaveFriendHome}
               >
-                ↩ Back Home
+                ↩ Leave
               </button>
             </div>
           </div>
+
+          {visitChat && visitChat.turns.length > 0 && (
+            <div
+              style={{
+                marginTop: 12,
+                paddingTop: 12,
+                borderTop: '1px solid rgba(26, 152, 89, 0.18)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 7,
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#157347', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                💬 {companionName} &amp; {visitingHome.companionName} · {visitChat.topic}
+              </div>
+              {visitChat.turns.slice(0, visitChat.visibleCount).map((turn, idx) => (
+                <div
+                  key={`${turn.speakerCompanionId}_${idx}`}
+                  style={{
+                    alignSelf: turn.role === 'visitor' ? 'flex-start' : 'flex-end',
+                    maxWidth: '88%',
+                    padding: '8px 11px',
+                    borderRadius: 13,
+                    background: turn.role === 'visitor' ? '#ffffff' : '#174632',
+                    color: turn.role === 'visitor' ? '#171a1f' : '#f4fff8',
+                    border: turn.role === 'visitor' ? '1px solid rgba(17,17,20,0.08)' : 'none',
+                    fontSize: 12.5,
+                    lineHeight: 1.4,
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.05)',
+                  }}
+                >
+                  <div style={{ fontSize: 10.5, fontWeight: 900, opacity: 0.72, marginBottom: 2 }}>
+                    {turn.speakerName}
+                  </div>
+                  <div>{turn.text}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

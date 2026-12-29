@@ -1122,6 +1122,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onSocialPropRef.current = onSocialPropInteract;
   const wallPhotosRef = useRef<CompanionPhotoRecord[]>(wallPhotos);
   wallPhotosRef.current = wallPhotos;
+  const visitingHostRef = useRef<WorldNpcSpec | null>(visitingHost);
+  visitingHostRef.current = visitingHost;
   const onWallPhotoTapRef = useRef(onWallPhotoTap);
   onWallPhotoTapRef.current = onWallPhotoTap;
   const onRestStateChangeRef = useRef(onRestStateChange);
@@ -2604,9 +2606,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
           raycaster.setFromCamera(ndc, camera);
 
-          // 1. Clicked a Framed Photo hanging on the Home Sanctuary wall -> open Photo Memory Viewer!
+          const isGuestVisit = Boolean(visitingHostRef.current);
+
+          // 1. Clicked a Framed Photo hanging on the Home Sanctuary wall -> open Photo Memory Viewer (disabled while visiting a friend!)
           const wallHits =
-            photoWallGroupRef.current && photoWallGroupRef.current.visible
+            !isGuestVisit && photoWallGroupRef.current && photoWallGroupRef.current.visible
               ? raycaster.intersectObject(photoWallGroupRef.current, true)
               : [];
           if (wallHits.length > 0) {
@@ -2669,9 +2673,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               spawnVfx('sparkle', bs.pos.clone().add(new THREE.Vector3(0, 0.14, 0)), 6);
               onHomeObjectTapRef.current?.('ball');
             } else {
-              // 3. Clicked the Collectible Trophy Shelf -> walk over, admire & sparkle!
+              // 3. Clicked the Collectible Trophy Shelf -> walk over, admire & sparkle (disabled while visiting a friend!)
               const shelfHits =
-                trophyShelfGroupRef.current && trophyShelfGroupRef.current.visible
+                !isGuestVisit && trophyShelfGroupRef.current && trophyShelfGroupRef.current.visible
                   ? raycaster.intersectObject(trophyShelfGroupRef.current, true)
                   : [];
               if (shelfHits.length > 0) {
@@ -2684,9 +2688,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 phaseTimerRef.current = 0;
                 onHomeObjectTapRef.current?.('trophy_shelf');
               } else {
-                // 4. Clicked the Feeding Bowl -> walk to bowl & snack!
+                // 4. Clicked the Feeding Bowl -> walk to bowl & snack (disabled while visiting a friend!)
                 const bowlHits =
-                  bowlRef.current && bowlRef.current.visible
+                  !isGuestVisit && bowlRef.current && bowlRef.current.visible
                     ? raycaster.intersectObject(bowlRef.current, true)
                     : [];
                 if (bowlHits.length > 0) {
@@ -2696,12 +2700,23 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   onHomeObjectTapRef.current?.('bowl');
                 } else {
                   // 5. Clicked Placed Furniture, Toys, or Dining Table Hearty 3D Meals!
+                  // While visiting a friend's home, ONLY playful toys & cozy seating are interactable (no private modals/closet/bookshelf/food)!
                   const furnHits = furnGroupRef.current ? raycaster.intersectObject(furnGroupRef.current, true) : [];
                   let furnKind: HomeInteractKind | null = null;
                   if (furnHits.length > 0) {
                     let cur: THREE.Object3D | null = furnHits[0].object;
                     while (cur && !cur.userData?.homeInteract) cur = cur.parent;
                     if (cur?.userData?.homeInteract) furnKind = cur.userData.homeInteract as HomeInteractKind;
+                  }
+                  const GUEST_PLAYABLE_FURN = new Set<HomeInteractKind>([
+                    'teddy',
+                    'bubble_wand',
+                    'drum',
+                    'cushion',
+                    'armchair',
+                  ]);
+                  if (isGuestVisit && furnKind && !GUEST_PLAYABLE_FURN.has(furnKind)) {
+                    furnKind = null;
                   }
                   if (furnKind === 'lamp') {
                     homeLampOnRef.current = !homeLampOnRef.current;
@@ -2791,8 +2806,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                     phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.(furnKind);
                   } else {
-                    // 6. Clicked Pet Bed -> walk to bed & curl up for a nap!
-                    const roomHits = roomGroupRef.current ? raycaster.intersectObject(roomGroupRef.current, true) : [];
+                    // 6. Clicked Pet Bed -> walk to bed & curl up for a nap (disabled while visiting a friend!)
+                    const roomHits =
+                      !isGuestVisit && roomGroupRef.current
+                        ? raycaster.intersectObject(roomGroupRef.current, true)
+                        : [];
                     let hitBed = false;
                     if (roomHits.length > 0) {
                       for (const h of roomHits) {

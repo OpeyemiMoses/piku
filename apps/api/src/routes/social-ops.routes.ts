@@ -8,6 +8,7 @@ import {
 import type { CycleOutput } from '@piku/sprite-runtime';
 import { generateId, verifySpriteToken } from '@piku/db';
 import {
+  converseDuringHomeVisit,
   createSharedEncounter,
   getVisibleCompanions,
   listRelationshipsForCompanion,
@@ -106,6 +107,29 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
         return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
       }
       return c.json({ error: 'VISIT_ERROR', message: msg }, 400);
+    }
+  });
+
+  app.post('/api/social/visit/:companionId/chat', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { round?: number };
+    try {
+      const result = await converseDuringHomeVisit(db, {
+        visitorCompanionId: compId,
+        hostCompanionId: c.req.param('companionId'),
+        round: typeof body.round === 'number' ? body.round : 0,
+      });
+      return c.json(result, 201);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to start home chat';
+      if (msg.startsWith('ENCOUNTER_BLOCKED') || msg.startsWith('ENCOUNTER_FORBIDDEN')) {
+        return c.json({ error: msg.split(':')[0], message: msg }, 403);
+      }
+      if (msg.startsWith('TARGET_NOT_FOUND')) {
+        return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
+      }
+      return c.json({ error: 'HOME_CHAT_ERROR', message: msg }, 400);
     }
   });
 

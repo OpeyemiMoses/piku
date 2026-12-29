@@ -93,6 +93,7 @@ Base URL (local dev): `http://localhost:4000`
 - `POST /api/social/interact` -> Runs a personality-driven encounter between two visible companions
 - `GET /api/social/visit/:companionId` -> Fetches a visible friend's home snapshot (room style, placements, wall photos, trophies)
 - `POST /api/social/visit/:companionId` -> Performs a real mutual friend home visit: records events, grounded memories, encounters, and relationship progress for both companions and notifies the host
+- `POST /api/social/visit/:companionId/chat` -> Runs a safety-validated 4-turn companion-to-companion conversation during a friend home visit and records memories for both companions
 - `POST /api/social/gift` -> Transfers Star Coins (5 to 50) or an owned unequipped inventory item to a friend, updating relationships, memories, and notifications
 - `POST /api/social/block` -> Bidirectionally blocks another user/companion
 - `POST /api/social/report` -> Submits a safety report

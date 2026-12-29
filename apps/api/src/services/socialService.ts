@@ -14,6 +14,7 @@ import {
   resolveEncounterOutcome,
 } from '@piku/engine';
 import { generateId, type DbClient } from '@piku/db';
+import { validateConversationReply } from '@piku/sprite-runtime';
 
 export async function getVisibleCompanions(
   db: DbClient,
@@ -928,5 +929,248 @@ export async function sendCompanionGift(
       lastEncounterAt: now,
       muted: false,
     },
+  };
+}
+
+export interface CompanionChatTurn {
+  speakerCompanionId: string;
+  speakerName: string;
+  role: 'visitor' | 'host';
+  text: string;
+}
+
+export async function converseDuringHomeVisit(
+  db: DbClient,
+  params: {
+    visitorCompanionId: string;
+    hostCompanionId: string;
+    round?: number;
+  },
+): Promise<{
+  ok: true;
+  topic: string;
+  turns: CompanionChatTurn[];
+  summary: string;
+  familiarity: number;
+  comfort: number;
+}> {
+  const { aId, bId, viewerComp, targetComp, existingRel } = await assertSocialPairAccess(
+    db,
+    params.visitorCompanionId,
+    params.hostCompanionId,
+  );
+
+  const visitorName = String(viewerComp.name);
+  const hostName = String(targetComp.name);
+  const hostTheme = String(targetComp.home_decor_theme ?? 'meadow_sunbeam').replace(/_/g, ' ');
+
+  const [vMemRes, hMemRes] = await Promise.all([
+    db.query<{ summary: string }>(
+      `SELECT summary FROM companion_memories
+       WHERE companion_id = $1 AND category IN ('world', 'social', 'adventure')
+       ORDER BY occurred_at DESC
+       LIMIT 3`,
+      [params.visitorCompanionId],
+    ),
+    db.query<{ summary: string }>(
+      `SELECT summary FROM companion_memories
+       WHERE companion_id = $1 AND category IN ('world', 'social', 'adventure')
+       ORDER BY occurred_at DESC
+       LIMIT 3`,
+      [params.hostCompanionId],
+    ),
+  ]);
+
+  const vHighlight = vMemRes.rows[0]?.summary?.trim() || 'wandering along the mossy trails earlier';
+  const hHighlight = hMemRes.rows[0]?.summary?.trim() || 'fixing up my cozy room and listening to the breeze';
+  const relStage = existingRel ? String(existingRel.stage) : 'acquaintance';
+  const isClose = relStage === 'friend' || relStage === 'close_friend';
+  const round = Math.abs(Math.floor(params.round ?? 0));
+
+  const topicPool: Array<{ topic: string; lines: Array<{ role: 'visitor' | 'host'; raw: string }> }> = [
+    {
+      topic: 'Cozy Home & Recent Outings',
+      lines: [
+        {
+          role: 'visitor',
+          raw: `Whoa ${hostName}, your ${hostTheme} room feels so warm and cozy! Thanks for having me over!`,
+        },
+        {
+          role: 'host',
+          raw: isClose
+            ? `Hehe, you are always welcome here ${visitorName}! What have you been up to today?`
+            : `Aw thank you ${visitorName}! I am really glad you stopped by. How has your day been?`,
+        },
+        {
+          role: 'visitor',
+          raw: `It has been great! Earlier I remember ${vHighlight.charAt(0).toLowerCase()}${vHighlight.slice(1).replace(/[.!]+$/, '')}.`,
+        },
+        {
+          role: 'host',
+          raw: `No way, that sounds awesome! On my end I was busy with ${hHighlight.charAt(0).toLowerCase()}${hHighlight.slice(1).replace(/[.!]+$/, '')}. Want to toss the ball around?`,
+        },
+      ],
+    },
+    {
+      topic: 'Favorite Hangout Spots',
+      lines: [
+        {
+          role: 'host',
+          raw: `Hey ${visitorName}, if we go exploring together next time, where should we head first?`,
+        },
+        {
+          role: 'visitor',
+          raw: `Ooh, either Whisker Cafe for a warm honey latte or Starlight Arcade to try the word puzzles!`,
+        },
+        {
+          role: 'host',
+          raw: `Both sound so fun! Maybe we can even row the wooden boat out by Tideglass Beach after.`,
+        },
+        {
+          role: 'visitor',
+          raw: `Deal!! I will pack my compass and camera so we can snap a photo together!`,
+        },
+      ],
+    },
+    {
+      topic: 'Toys, Snacks & Cozy Vibes',
+      lines: [
+        {
+          role: 'visitor',
+          raw: `Your cushions and toys make this the best hangout spot ever, ${hostName}!`,
+        },
+        {
+          role: 'host',
+          raw: `Right?! Go ahead and play with the bouncy ball, teddy, or bubble wand anytime you visit.`,
+        },
+        {
+          role: 'visitor',
+          raw: `Yay! Hanging out with you always makes my paws feel way lighter and happier.`,
+        },
+        {
+          role: 'host',
+          raw: `Same here ${visitorName}! Come back whenever you want to chat or play again!`,
+        },
+      ],
+    },
+  ];
+
+  const picked = topicPool[(round + Math.floor(Date.now() / 60_000)) % topicPool.length];
+  const turns: CompanionChatTurn[] = picked.lines.map((line) => {
+    const check = validateConversationReply(line.raw);
+    const safeText = check.ok ? check.sanitized : 'It is so lovely hanging out and chatting with you today!';
+    return {
+      speakerCompanionId: line.role === 'visitor' ? params.visitorCompanionId : params.hostCompanionId,
+      speakerName: line.role === 'visitor' ? visitorName : hostName,
+      role: line.role,
+      text: safeText,
+    };
+  });
+
+  const now = new Date().toISOString();
+  const relId = existingRel ? String(existingRel.id) : generateId('rel');
+  const nextFam = Math.min(100, (existingRel ? Number(existingRel.familiarity) : 0) + 2);
+  const nextComfort = Math.min(100, (existingRel ? Number(existingRel.comfort) : 20) + 3);
+  const nextShared = (existingRel ? Number(existingRel.shared_experience_count) : 0) + 1;
+  const nextStage = deriveRelationshipStage(nextFam, nextComfort, nextShared);
+  const summary = `${visitorName} and ${hostName} had a warm chat about ${picked.topic.toLowerCase()} at ${hostName}'s home.`;
+
+  await db.transaction(async (tx) => {
+    const chatTag = generateId('hchat');
+    for (const [compId, otherId, otherName] of [
+      [params.visitorCompanionId, params.hostCompanionId, hostName],
+      [params.hostCompanionId, params.visitorCompanionId, visitorName],
+    ] as const) {
+      const evId = generateId('evt');
+      const ev: CompanionEvent = {
+        id: evId,
+        companionId: compId,
+        type: 'SOCIAL_ENCOUNTER',
+        actor: 'companion',
+        destinationId: 'home',
+        activityId: 'socialize_home_chat',
+        summary,
+        facts: {
+          chatId: chatTag,
+          topic: picked.topic,
+          otherCompanionId: otherId,
+          otherCompanionName: otherName,
+          participants: [visitorName, hostName],
+        },
+        emotionImpact: 'happy',
+        importanceHint: 0.62,
+        idempotencyKey: `home_chat:${chatTag}:${compId}`,
+        occurredAt: now,
+        simulationTime: now,
+        createdAt: now,
+      };
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, idempotency_key, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $12, $12)`,
+        [
+          ev.id,
+          ev.companionId,
+          ev.type,
+          ev.actor,
+          ev.destinationId,
+          ev.activityId,
+          ev.summary,
+          JSON.stringify(ev.facts),
+          ev.emotionImpact,
+          ev.importanceHint,
+          ev.idempotencyKey,
+          now,
+        ],
+      );
+      const mem = buildMemoryRecord(generateId('mem'), ev, 'happy', false);
+      await tx.query(
+        `INSERT INTO companion_memories
+          (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)`,
+        [
+          mem.id,
+          ev.companionId,
+          mem.category,
+          JSON.stringify(mem.sourceEventIds),
+          mem.occurredAt,
+          JSON.stringify(mem.participants),
+          mem.destinationId,
+          mem.summary,
+          mem.emotionalContext,
+          mem.importance,
+          mem.confidence,
+          JSON.stringify(mem.tags),
+          mem.privacyScope,
+          mem.retentionClass,
+          now,
+        ],
+      );
+    }
+
+    await tx.query(
+      `INSERT INTO companion_relationships
+        (id, companion_a_id, companion_b_id, stage, familiarity, comfort, shared_experience_count, positive_evidence, negative_evidence, last_encounter_at, muted, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 1, 0, $8, FALSE, $8)
+       ON CONFLICT (companion_a_id, companion_b_id)
+       DO UPDATE SET
+         stage = EXCLUDED.stage,
+         familiarity = EXCLUDED.familiarity,
+         comfort = EXCLUDED.comfort,
+         shared_experience_count = EXCLUDED.shared_experience_count,
+         positive_evidence = companion_relationships.positive_evidence + 1,
+         last_encounter_at = EXCLUDED.last_encounter_at,
+         updated_at = EXCLUDED.updated_at`,
+      [relId, aId, bId, nextStage, nextFam, nextComfort, nextShared, now],
+    );
+  });
+
+  return {
+    ok: true,
+    topic: picked.topic,
+    turns,
+    summary,
+    familiarity: nextFam,
+    comfort: nextComfort,
   };
 }
