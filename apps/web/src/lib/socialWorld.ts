@@ -1,0 +1,225 @@
+export type SocialPropKind = 'photobooth' | 'campfire' | 'noticeboard';
+
+export interface WorldSocialPropSpec {
+  id: string;
+  kind: SocialPropKind;
+  name: string;
+  emoji: string;
+  actionLabel: string;
+  modelUrl: string;
+  iconUrl: string;
+  pos: [number, number];
+  yaw: number;
+  /** Solid physical obstacle radius so the companion never walks through the prop. */
+  colliderRadius: number;
+  interactRadius: number;
+  /** Local offset [x, y, z] for sitting/posing during interaction (Three.js +Z forward). */
+  poseLocal?: [number, number, number];
+  poseYawOffset?: number;
+}
+
+export type WeatherMode = 'auto' | 'sunny' | 'rain' | 'snow' | 'autumn';
+
+export interface WeatherOptionMeta {
+  id: WeatherMode;
+  label: string;
+  emoji: string;
+  description: string;
+}
+
+export const WEATHER_OPTIONS: WeatherOptionMeta[] = [
+  { id: 'auto', label: 'Biome', emoji: '✨', description: 'Natural biome atmosphere (blossoms, fireflies, seafoam, steam)' },
+  { id: 'sunny', label: 'Sunny', emoji: '☀️', description: 'Crisp sunlit storybook skies' },
+  { id: 'rain', label: 'Rain', emoji: '🌧️', description: 'Gentle shimmering rain showers' },
+  { id: 'snow', label: 'Snow', emoji: '❄️', description: 'Cozy drifting pastel snowflakes' },
+  { id: 'autumn', label: 'Autumn', emoji: '🍂', description: 'Swirling golden-hour autumn leaves' },
+];
+
+export const SOCIAL_PROPS_BY_DEST: Record<string, WorldSocialPropSpec[]> = {
+  park: [
+    {
+      id: 'soc_park_photobooth',
+      kind: 'photobooth',
+      name: 'Storybook Photo Booth',
+      emoji: '📸',
+      actionLabel: 'Snap Photo Booth Postcard',
+      modelUrl: '/models/PIKU_SOCIAL_PHOTOBOOTH_V01.glb',
+      iconUrl: '/social-icons/photobooth.png',
+      pos: [-4.4, -2.6],
+      yaw: 0.45,
+      colliderRadius: 1.05,
+      interactRadius: 3.1,
+      poseLocal: [0.0, 0.0, 1.55],
+      poseYawOffset: 0.0,
+    },
+    {
+      id: 'soc_park_campfire',
+      kind: 'campfire',
+      name: 'Shared Campfire Ring',
+      emoji: '🔥',
+      actionLabel: 'Warm Up & Roast Marshmallow',
+      modelUrl: '/models/PIKU_SOCIAL_CAMPFIRE_V01.glb',
+      iconUrl: '/social-icons/campfire.png',
+      pos: [4.6, -2.2],
+      yaw: -0.45,
+      colliderRadius: 1.02,
+      interactRadius: 3.4,
+      poseLocal: [0.0, 0.42, 1.88],
+      poseYawOffset: Math.PI,
+    },
+    {
+      id: 'soc_park_noticeboard',
+      kind: 'noticeboard',
+      name: 'Community Noticeboard',
+      emoji: '📌',
+      actionLabel: 'Read Community Noticeboard',
+      modelUrl: '/models/PIKU_SOCIAL_NOTICEBOARD_V01.glb',
+      iconUrl: '/social-icons/noticeboard.png',
+      pos: [-2.8, 5.4],
+      yaw: 2.65,
+      colliderRadius: 0.95,
+      interactRadius: 3.2,
+    },
+  ],
+  city: [
+    {
+      id: 'soc_city_photobooth',
+      kind: 'photobooth',
+      name: 'Plaza Photo Booth',
+      emoji: '📸',
+      actionLabel: 'Snap Photo Booth Postcard',
+      modelUrl: '/models/PIKU_SOCIAL_PHOTOBOOTH_V01.glb',
+      iconUrl: '/social-icons/photobooth.png',
+      pos: [4.2, -2.2],
+      yaw: -0.55,
+      colliderRadius: 1.05,
+      interactRadius: 3.1,
+      poseLocal: [0.0, 0.0, 1.55],
+      poseYawOffset: 0.0,
+    },
+    {
+      id: 'soc_city_noticeboard',
+      kind: 'noticeboard',
+      name: 'Lantern Plaza Noticeboard',
+      emoji: '📌',
+      actionLabel: 'Read Community Noticeboard',
+      modelUrl: '/models/PIKU_SOCIAL_NOTICEBOARD_V01.glb',
+      iconUrl: '/social-icons/noticeboard.png',
+      pos: [-4.2, -2.2],
+      yaw: 0.55,
+      colliderRadius: 0.95,
+      interactRadius: 3.2,
+    },
+  ],
+  forest: [
+    {
+      id: 'soc_forest_campfire',
+      kind: 'campfire',
+      name: 'Glade Campfire Ring',
+      emoji: '🔥',
+      actionLabel: 'Warm Up & Roast Marshmallow',
+      modelUrl: '/models/PIKU_SOCIAL_CAMPFIRE_V01.glb',
+      iconUrl: '/social-icons/campfire.png',
+      pos: [3.2, 3.6],
+      yaw: -0.7,
+      colliderRadius: 1.02,
+      interactRadius: 3.4,
+      poseLocal: [0.0, 0.42, 1.88],
+      poseYawOffset: Math.PI,
+    },
+    {
+      id: 'soc_forest_noticeboard',
+      kind: 'noticeboard',
+      name: 'Trailhead Noticeboard',
+      emoji: '📌',
+      actionLabel: 'Read Community Noticeboard',
+      modelUrl: '/models/PIKU_SOCIAL_NOTICEBOARD_V01.glb',
+      iconUrl: '/social-icons/noticeboard.png',
+      pos: [-2.0, 5.2],
+      yaw: 2.9,
+      colliderRadius: 0.95,
+      interactRadius: 3.2,
+    },
+  ],
+  beach: [
+    {
+      id: 'soc_beach_campfire',
+      kind: 'campfire',
+      name: 'Beach Bonfire Ring',
+      emoji: '🔥',
+      actionLabel: 'Warm Up & Roast Marshmallow',
+      modelUrl: '/models/PIKU_SOCIAL_CAMPFIRE_V01.glb',
+      iconUrl: '/social-icons/campfire.png',
+      pos: [4.2, 2.2],
+      yaw: -0.7,
+      colliderRadius: 1.02,
+      interactRadius: 3.4,
+      poseLocal: [0.0, 0.42, 1.88],
+      poseYawOffset: Math.PI,
+    },
+    {
+      id: 'soc_beach_noticeboard',
+      kind: 'noticeboard',
+      name: 'Tideglass Boardwalk Notes',
+      emoji: '📌',
+      actionLabel: 'Read Community Noticeboard',
+      modelUrl: '/models/PIKU_SOCIAL_NOTICEBOARD_V01.glb',
+      iconUrl: '/social-icons/noticeboard.png',
+      pos: [-3.8, 3.4],
+      yaw: 0.65,
+      colliderRadius: 0.95,
+      interactRadius: 3.2,
+    },
+  ],
+  cafe: [
+    {
+      id: 'soc_cafe_noticeboard',
+      kind: 'noticeboard',
+      name: 'Whisker Cafe Community Board',
+      emoji: '📌',
+      actionLabel: 'Read Community Noticeboard',
+      modelUrl: '/models/PIKU_SOCIAL_NOTICEBOARD_V01.glb',
+      iconUrl: '/social-icons/noticeboard.png',
+      pos: [4.2, -2.2],
+      yaw: -0.6,
+      colliderRadius: 0.95,
+      interactRadius: 3.2,
+    },
+  ],
+  arcade: [
+    {
+      id: 'soc_arcade_photobooth',
+      kind: 'photobooth',
+      name: 'Arcade Sticker Photo Booth',
+      emoji: '📸',
+      actionLabel: 'Snap Photo Booth Postcard',
+      modelUrl: '/models/PIKU_SOCIAL_PHOTOBOOTH_V01.glb',
+      iconUrl: '/social-icons/photobooth.png',
+      pos: [4.2, 2.2],
+      yaw: -0.65,
+      colliderRadius: 1.05,
+      interactRadius: 3.1,
+      poseLocal: [0.0, 0.0, 1.55],
+      poseYawOffset: 0.0,
+    },
+  ],
+  marketplace: [
+    {
+      id: 'soc_market_noticeboard',
+      kind: 'noticeboard',
+      name: 'Bramble Market Noticeboard',
+      emoji: '📌',
+      actionLabel: 'Read Community Noticeboard',
+      modelUrl: '/models/PIKU_SOCIAL_NOTICEBOARD_V01.glb',
+      iconUrl: '/social-icons/noticeboard.png',
+      pos: [4.2, 2.2],
+      yaw: -0.6,
+      colliderRadius: 0.95,
+      interactRadius: 3.2,
+    },
+  ],
+};
+
+export function getSocialPropsForDestination(destinationId: string): WorldSocialPropSpec[] {
+  return SOCIAL_PROPS_BY_DEST[destinationId] ?? [];
+}

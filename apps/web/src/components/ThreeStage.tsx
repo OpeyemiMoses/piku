@@ -26,6 +26,11 @@ import {
   type VehicleKind,
   type WorldVehicleSpec,
 } from '../lib/vehicles.ts';
+import {
+  getSocialPropsForDestination,
+  type WeatherMode,
+  type WorldSocialPropSpec,
+} from '../lib/socialWorld.ts';
 
 export type HomeInteractKind =
   | 'bed'
@@ -78,7 +83,7 @@ export type SanctuaryChoreography =
 export type ExploreCameraPreset = 'explorer' | 'closeup' | 'scenic';
 
 export interface NearbyWorldTarget {
-  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | 'vehicle' | 'dismount' | null;
+  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | 'vehicle' | 'dismount' | 'social_prop' | null;
   id?: string;
   landmarkKind?: WorldInteractableSpec['kind'];
   label: string;
@@ -133,6 +138,8 @@ interface ThreeStageProps {
   vehicleAltitudeDelta?: number;
   dismountVehicleKey?: number;
   onVehicleStateChange?: (state: ActiveVehicleUiState | null) => void;
+  weatherMode?: WeatherMode;
+  onSocialPropInteract?: (payload: { spec: WorldSocialPropSpec; snapshotDataUrl?: string }) => void;
   onKitToolResult?: (result: {
     toolId: string;
     message: string;
@@ -817,6 +824,110 @@ interface LiveVfxSprite {
   swayPhase: number;
 }
 
+function createWeatherSpriteTexture(
+  kind: 'petal' | 'firefly' | 'seafoam' | 'steam' | 'rain' | 'snow' | 'leaf',
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 64, 64);
+
+  if (kind === 'rain') {
+    const g = ctx.createLinearGradient(28, 6, 36, 58);
+    g.addColorStop(0, 'rgba(205, 234, 255, 0)');
+    g.addColorStop(0.35, 'rgba(215, 240, 255, 0.92)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0.98)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(35, 8);
+    ctx.lineTo(29, 56);
+    ctx.stroke();
+  } else if (kind === 'snow') {
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 24);
+    g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    g.addColorStop(0.55, 'rgba(235, 246, 255, 0.85)');
+    g.addColorStop(1, 'rgba(235, 246, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 32, 24, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'petal') {
+    ctx.save();
+    ctx.translate(32, 32);
+    ctx.rotate(-0.35);
+    const g = ctx.createRadialGradient(-4, -4, 3, 0, 0, 22);
+    g.addColorStop(0, '#FFF2F7');
+    g.addColorStop(0.55, '#FFB8D2');
+    g.addColorStop(1, '#F27EA8');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -20);
+    ctx.bezierCurveTo(17, -14, 16, 12, 0, 20);
+    ctx.bezierCurveTo(-16, 12, -17, -14, 0, -20);
+    ctx.fill();
+    ctx.restore();
+  } else if (kind === 'leaf') {
+    ctx.save();
+    ctx.translate(32, 32);
+    ctx.rotate(0.4);
+    const g = ctx.createLinearGradient(-16, -20, 16, 20);
+    g.addColorStop(0, '#FFD15C');
+    g.addColorStop(0.5, '#F27D2C');
+    g.addColorStop(1, '#C43C1E');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.quadraticCurveTo(20, -6, 12, 12);
+    ctx.quadraticCurveTo(0, 22, -12, 12);
+    ctx.quadraticCurveTo(-20, -6, 0, -22);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(110, 38, 12, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(0, 18);
+    ctx.stroke();
+    ctx.restore();
+  } else if (kind === 'firefly') {
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 26);
+    g.addColorStop(0, 'rgba(255, 252, 215, 1)');
+    g.addColorStop(0.35, 'rgba(255, 220, 96, 0.92)');
+    g.addColorStop(0.75, 'rgba(255, 180, 42, 0.35)');
+    g.addColorStop(1, 'rgba(255, 170, 32, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 32, 26, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 'seafoam') {
+    const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 24);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+    g.addColorStop(0.5, 'rgba(170, 242, 248, 0.65)');
+    g.addColorStop(1, 'rgba(140, 232, 245, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 32, 24, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // steam
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 28);
+    g.addColorStop(0, 'rgba(255, 248, 238, 0.48)');
+    g.addColorStop(0.6, 'rgba(255, 244, 228, 0.20)');
+    g.addColorStop(1, 'rgba(255, 244, 228, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(32, 32, 28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createVfxSpriteTexture(kind: VfxKind): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -931,6 +1042,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   vehicleAltitudeDelta = 0,
   dismountVehicleKey = 0,
   onVehicleStateChange,
+  weatherMode = 'auto',
+  onSocialPropInteract,
   onKitToolResult,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -958,6 +1071,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   vehicleAltDeltaRef.current = vehicleAltitudeDelta;
   const onVehicleStateRef = useRef(onVehicleStateChange);
   onVehicleStateRef.current = onVehicleStateChange;
+  const weatherModeRef = useRef<WeatherMode>(weatherMode);
+  weatherModeRef.current = weatherMode;
+  const onSocialPropRef = useRef(onSocialPropInteract);
+  onSocialPropRef.current = onSocialPropInteract;
 
   const eggProgressRef = useRef(eggProgress);
   eggProgressRef.current = eggProgress;
@@ -1192,6 +1309,25 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const pendingVehicleRef = useRef<(typeof vehiclesRuntimeRef.current)[number] | null>(null);
   const balloonLandingRef = useRef(false);
   const lastVehicleUiKeyRef = useRef('');
+  const socialPropsGroupRef = useRef<THREE.Group | null>(null);
+  const loadedSocialDestRef = useRef<string>('');
+  const socialPropsRuntimeRef = useRef<
+    Array<{
+      spec: WorldSocialPropSpec;
+      group: THREE.Group;
+      pos: THREE.Vector3;
+      yaw: number;
+      flameOuter?: THREE.Object3D;
+      flameInner?: THREE.Object3D;
+      fireLight?: THREE.PointLight;
+      emberTimer: number;
+    }>
+  >([]);
+  const pendingSocialPropRef = useRef<(typeof socialPropsRuntimeRef.current)[number] | null>(null);
+  const weatherPointsRef = useRef<THREE.Points | null>(null);
+  const weatherSeedsRef = useRef<Float32Array | null>(null);
+  const weatherTexCacheRef = useRef<Record<string, THREE.CanvasTexture>>({});
+  const activeWeatherKindRef = useRef<string>('');
   const npcsRuntimeRef = useRef<LiveNpcRuntime[]>([]);
   const baristasRuntimeRef = useRef<LiveBaristaRuntime[]>([]);
   const pickupNodesRef = useRef<Map<string, LivePickupRuntime>>(new Map());
@@ -1388,6 +1524,129 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       emitVehicleUi(veh);
     };
 
+    const pushOutOfDynamicProps = (
+      p: THREE.Vector3,
+      entityRadius: number,
+      skipVeh: (typeof vehiclesRuntimeRef.current)[number] | null = null,
+    ): boolean => {
+      let pushed = false;
+      // Solid parked vehicles so the companion NEVER walks or scooters straight through them!
+      for (const v of vehiclesRuntimeRef.current) {
+        if (v === skipVeh) continue;
+        if (v.spec.kind === 'balloon' && v.altitude > 1.8) continue;
+        const vr = v.spec.kind === 'rowboat' ? 1.18 : v.spec.kind === 'balloon' ? 0.94 : 0.86;
+        const dx = p.x - v.pos.x;
+        const dz = p.z - v.pos.z;
+        const d = Math.hypot(dx, dz);
+        const minD = vr + entityRadius;
+        if (d < minD) {
+          if (d > 1e-4) {
+            p.x = v.pos.x + (dx / d) * minD;
+            p.z = v.pos.z + (dz / d) * minD;
+          } else {
+            p.x = v.pos.x + minD;
+          }
+          pushed = true;
+        }
+      }
+      // Solid social world props (Photo Booth cabin, Campfire stone pit, Noticeboard posts)
+      for (const sp of socialPropsRuntimeRef.current) {
+        const dx = p.x - sp.pos.x;
+        const dz = p.z - sp.pos.z;
+        const d = Math.hypot(dx, dz);
+        const minD = sp.spec.colliderRadius + entityRadius;
+        if (d < minD) {
+          if (d > 1e-4) {
+            p.x = sp.pos.x + (dx / d) * minD;
+            p.z = sp.pos.z + (dz / d) * minD;
+          } else {
+            p.z = sp.pos.z + minD;
+          }
+          pushed = true;
+        }
+      }
+      return pushed;
+    };
+
+    const triggerSocialPropInteraction = (sp: (typeof socialPropsRuntimeRef.current)[number]) => {
+      clearWorldInteraction();
+      pendingSocialPropRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+
+      if (sp.spec.kind === 'campfire' && sp.spec.poseLocal) {
+        const [lx, ly, lz] = sp.spec.poseLocal;
+        const seatWorld = new THREE.Vector3(lx, 0, lz)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw)
+          .add(sp.pos);
+        const seatYaw = sp.yaw + (sp.spec.poseYawOffset ?? Math.PI);
+        activeInteractionRef.current = {
+          kind: 'sitting',
+          spec: {
+            id: sp.spec.id,
+            kind: 'seat',
+            label: sp.spec.name,
+            emoji: sp.spec.emoji,
+            pos: [seatWorld.x, seatWorld.z],
+            radius: sp.spec.interactRadius,
+            text: `Toasting warm marshmallows by the ${sp.spec.name}!`,
+            seatY: ly,
+            seatYaw,
+          },
+          timer: 0,
+          seatPos: seatWorld,
+          seatY: ly,
+          seatYaw,
+        };
+        pikuSfx.petHeart();
+        spawnVfx('heart', new THREE.Vector3(seatWorld.x, 1.05, seatWorld.z), 5);
+        spawnVfx('sparkle', new THREE.Vector3(sp.pos.x, 0.95, sp.pos.z), 8);
+        onSocialPropRef.current?.({ spec: sp.spec });
+      } else if (sp.spec.kind === 'photobooth') {
+        const [lx, , lz] = sp.spec.poseLocal ?? [0, 0, 1.55];
+        const poseWorld = new THREE.Vector3(lx, 0, lz)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw)
+          .add(sp.pos);
+        posRef.current.set(poseWorld.x, 0, poseWorld.z);
+        yawRef.current = sp.yaw;
+        holder.position.set(poseWorld.x, 0, poseWorld.z);
+        holder.rotation.set(0, sp.yaw, 0, 'YXZ');
+        phaseRef.current = 'celebrating';
+        phaseTimerRef.current = 0;
+        switchClip(actionsRef.current.celebrate ? 'celebrate' : 'wave', 0.12);
+        pikuSfx.sparkle();
+        spawnVfx('sparkle', new THREE.Vector3(poseWorld.x, 1.05, poseWorld.z), 12);
+        let snapshotDataUrl: string | undefined;
+        try {
+          const prevPos = camera.position.clone();
+          const prevQuat = camera.quaternion.clone();
+          const camFront = new THREE.Vector3(0, 1.45, 4.15)
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw)
+            .add(sp.pos);
+          camera.position.copy(camFront);
+          camera.lookAt(poseWorld.x, 1.08, poseWorld.z);
+          renderer.render(scene, camera);
+          snapshotDataUrl = renderer.domElement.toDataURL('image/png');
+          camera.position.copy(prevPos);
+          camera.quaternion.copy(prevQuat);
+        } catch {
+          // ignore
+        }
+        onSocialPropRef.current?.({ spec: sp.spec, snapshotDataUrl });
+      } else {
+        // Community Noticeboard
+        const faceYaw = Math.atan2(sp.pos.x - posRef.current.x, sp.pos.z - posRef.current.z);
+        yawRef.current = faceYaw;
+        phaseRef.current = 'waving';
+        phaseTimerRef.current = 0;
+        switchClip('wave', 0.16);
+        pikuSfx.tap();
+        spawnVfx('sparkle', new THREE.Vector3(sp.pos.x, 1.65, sp.pos.z), 6);
+        onSocialPropRef.current?.({ spec: sp.spec });
+      }
+    };
+
     const finishDismountVehicle = (veh: (typeof vehiclesRuntimeRef.current)[number]) => {
       ridingVehicleRef.current = null;
       balloonLandingRef.current = false;
@@ -1403,9 +1662,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           posRef.current.set(veh.pos.x, 0, shoreZ + 1.5);
         }
       } else {
-        // Step cleanly beside Scooter or Balloon wicker basket
-        const sideX = Math.cos(veh.yaw) * 1.15;
-        const sideZ = -Math.sin(veh.yaw) * 1.15;
+        // Step cleanly outside the vehicle's solid footprint radius!
+        const sideX = Math.cos(veh.yaw) * 1.48;
+        const sideZ = -Math.sin(veh.yaw) * 1.48;
         posRef.current.set(veh.pos.x + sideX, 0, veh.pos.z + sideZ);
       }
       phaseRef.current = 'idle_center';
@@ -1601,6 +1860,42 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     vehiclesGroup.visible = false;
     vehiclesGroupRef.current = vehiclesGroup;
     scene.add(vehiclesGroup);
+
+    // Interactive Hand-Painted 2.5D Social World Props (Photo Booth, Shared Campfire Ring, Community Noticeboard)
+    const socialPropsGroup = new THREE.Group();
+    socialPropsGroup.visible = false;
+    socialPropsGroupRef.current = socialPropsGroup;
+    scene.add(socialPropsGroup);
+
+    // Ambient Biome Weather & Atmosphere Particle Field (Blossom Petals, Fireflies, Seafoam, Steam, Rain, Snow, Autumn Leaves)
+    const wCount = 240;
+    const wPos = new Float32Array(wCount * 3);
+    const wSeeds = new Float32Array(wCount * 4);
+    for (let i = 0; i < wCount; i++) {
+      wPos[i * 3] = (Math.random() - 0.5) * 32;
+      wPos[i * 3 + 1] = Math.random() * 12 + 0.3;
+      wPos[i * 3 + 2] = (Math.random() - 0.5) * 32;
+      wSeeds[i * 4] = Math.random() * Math.PI * 2;
+      wSeeds[i * 4 + 1] = 0.65 + Math.random() * 0.85;
+      wSeeds[i * 4 + 2] = (Math.random() - 0.5) * 2.0;
+      wSeeds[i * 4 + 3] = Math.random();
+    }
+    weatherSeedsRef.current = wSeeds;
+    const wGeo = new THREE.BufferGeometry();
+    wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+    const wMat = new THREE.PointsMaterial({
+      size: 0.36,
+      map: createWeatherSpriteTexture('petal'),
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    const weatherPts = new THREE.Points(wGeo, wMat);
+    weatherPts.visible = false;
+    weatherPts.frustumCulled = false;
+    weatherPointsRef.current = weatherPts;
+    scene.add(weatherPts);
 
     // Deployed 3D Adventure Kit World Props (Camping Tent, Striped Beach Umbrella, Quilted Picnic Blanket)
     const deployedKitGroup = new THREE.Group();
@@ -1921,6 +2216,41 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   exploreTargetRef.current = approachPos;
                   if (waypointRingRef.current) {
                     waypointRingRef.current.position.set(approachPos.x, 0.04, approachPos.z);
+                    waypointRingRef.current.visible = true;
+                  }
+                }
+                dragging = false;
+                try {
+                  renderer.domElement.releasePointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                return;
+              }
+            }
+          }
+
+          // 0b. Tapped a Social World Prop (Photo Booth, Shared Campfire Ring, Community Noticeboard) -> walk over & interact!
+          const socRoots = socialPropsRuntimeRef.current.map((s) => s.group);
+          if (!ridingVehicleRef.current && socRoots.length > 0) {
+            const socHits = raycaster.intersectObjects(socRoots, true);
+            if (socHits.length > 0) {
+              let cur: THREE.Object3D | null = socHits[0].object;
+              while (cur && !cur.userData?.socialPropId) cur = cur.parent;
+              const sp = socialPropsRuntimeRef.current.find((s) => s.spec.id === cur?.userData?.socialPropId);
+              if (sp) {
+                clearWorldInteraction();
+                const dist = Math.hypot(posRef.current.x - sp.pos.x, posRef.current.z - sp.pos.z);
+                if (dist <= sp.spec.interactRadius + 0.5) {
+                  triggerSocialPropInteraction(sp);
+                } else {
+                  pendingSocialPropRef.current = sp;
+                  const front = new THREE.Vector3(0, 0, 1.8)
+                    .applyAxisAngle(new THREE.Vector3(0, 1, 0), sp.yaw)
+                    .add(sp.pos);
+                  exploreTargetRef.current = front;
+                  if (waypointRingRef.current) {
+                    waypointRingRef.current.position.set(front.x, 0.04, front.z);
                     waypointRingRef.current.visible = true;
                   }
                 }
@@ -3295,6 +3625,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   for (const wz of waterZones) pushOutOfWaterZone(activeVeh.pos, wz, 0.72);
                 }
                 for (const col of colliders) pushOutOfCollider(activeVeh.pos, col, 0.72);
+                pushOutOfDynamicProps(activeVeh.pos, 0.74, activeVeh);
               }
             }
             const rScoot = Math.hypot(activeVeh.pos.x, activeVeh.pos.z);
@@ -3542,15 +3873,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               const dz = exploreTargetRef.current.z - posRef.current.z;
               const dist = Math.hypot(dx, dz);
               const arriveDist = pendingVehicleRef.current
-                ? Math.max(1.2, pendingVehicleRef.current.spec.interactRadius * 0.8)
-                : pendingLandmarkRef.current
-                  ? Math.max(0.85, pendingLandmarkRef.current.radius * 0.65)
-                  : 0.24;
+                ? Math.max(1.45, pendingVehicleRef.current.spec.interactRadius * 0.82)
+                : pendingSocialPropRef.current
+                  ? Math.max(1.35, pendingSocialPropRef.current.spec.interactRadius * 0.75)
+                  : pendingLandmarkRef.current
+                    ? Math.max(0.85, pendingLandmarkRef.current.radius * 0.65)
+                    : 0.24;
               if (dist < arriveDist) {
                 exploreTargetRef.current = null;
                 if (waypointRingRef.current) waypointRingRef.current.visible = false;
                 if (pendingVehicleRef.current) {
                   boardVehicle(pendingVehicleRef.current);
+                } else if (pendingSocialPropRef.current) {
+                  triggerSocialPropInteraction(pendingSocialPropRef.current);
                 } else if (pendingLandmarkRef.current) {
                   startLandmarkInteraction(pendingLandmarkRef.current);
                 } else {
@@ -3612,6 +3947,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   hitSolid = true;
                 }
               }
+              if (pushOutOfDynamicProps(posRef.current, petRadius, null)) {
+                hitSolid = true;
+              }
               for (const npc of npcsRuntimeRef.current) {
                 const dx = posRef.current.x - npc.pos.x;
                 const dz = posRef.current.z - npc.pos.z;
@@ -3646,6 +3984,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             for (const box of fallbackBoxes) {
               pushOutOfBox(posRef.current, box, petRadius);
             }
+            pushOutOfDynamicProps(posRef.current, petRadius, null);
             if (movedDist < 0.005) {
               steerBiasRef.current = -steerBiasRef.current;
             }
@@ -4066,6 +4405,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
 
+          // Check nearby Social World Props (Photo Booth, Campfire Ring, Community Noticeboard)
+          for (const sp of socialPropsRuntimeRef.current) {
+            const d = Math.hypot(posRef.current.x - sp.pos.x, posRef.current.z - sp.pos.z);
+            if (d <= sp.spec.interactRadius && d < nearestDist) {
+              nearestDist = d;
+              nearestTarget = {
+                kind: 'social_prop',
+                id: sp.spec.id,
+                label: sp.spec.actionLabel,
+                emoji: sp.spec.emoji,
+              };
+            }
+          }
+
           // Check nearby interactive world landmarks (Coffee Shops, Benches/Tables/Loungers, Locked Houses, Giant Mushrooms, Trees, Signposts!)
           for (const lmSpec of interactables) {
             const d = Math.hypot(posRef.current.x - lmSpec.pos[0], posRef.current.z - lmSpec.pos[1]);
@@ -4213,6 +4566,144 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         camera.position.lerp(desiredCamPos, Math.min(1, dt * 8.5));
         camera.lookAt(camCurrentLookRef.current);
 
+        // Animate Shared Campfire Ring flickering flames, warm light & rising golden embers!
+        for (const sp of socialPropsRuntimeRef.current) {
+          if (sp.spec.kind === 'campfire') {
+            if (sp.flameOuter) {
+              const f1 = 0.92 + Math.sin(t * 11.5 + sp.pos.x) * 0.14;
+              const f2 = 0.94 + Math.cos(t * 14.0 + sp.pos.z) * 0.16;
+              sp.flameOuter.scale.set(f1, f2 * 1.08, f1);
+              sp.flameOuter.rotation.y = Math.sin(t * 5.2) * 0.22;
+            }
+            if (sp.flameInner) {
+              const fi = 0.88 + Math.sin(t * 16.5) * 0.18;
+              sp.flameInner.scale.set(fi, fi * 1.15, fi);
+            }
+            if (sp.fireLight) {
+              sp.fireLight.intensity = 1.9 + Math.sin(t * 13.0) * 0.35 + Math.cos(t * 7.5) * 0.2;
+            }
+            sp.emberTimer += dt;
+            if (sp.emberTimer >= 0.42) {
+              sp.emberTimer = 0;
+              spawnVfx(
+                'sparkle',
+                new THREE.Vector3(sp.pos.x + (Math.random() - 0.5) * 0.35, 0.75, sp.pos.z + (Math.random() - 0.5) * 0.35),
+                1,
+              );
+            }
+          }
+        }
+
+        // Animate Ambient Biome Weather VFX (Blossom Petals, Fireflies, Seafoam, Steam, Rain, Snow, Autumn Leaves)
+        const wPts = weatherPointsRef.current;
+        const wSeeds = weatherSeedsRef.current;
+        if (wPts && wSeeds) {
+          const wMode = weatherModeRef.current;
+          const dId = destRef.current;
+          const resolvedKind: 'petal' | 'firefly' | 'seafoam' | 'steam' | 'rain' | 'snow' | 'leaf' =
+            wMode === 'rain'
+              ? 'rain'
+              : wMode === 'snow'
+                ? 'snow'
+                : wMode === 'autumn'
+                  ? 'leaf'
+                  : dId === 'forest'
+                    ? 'firefly'
+                    : dId === 'beach'
+                      ? 'seafoam'
+                      : dId === 'cafe'
+                        ? 'steam'
+                        : dId === 'park'
+                          ? 'petal'
+                          : 'firefly';
+
+          wPts.visible = wMode !== 'sunny' || dId === 'park' || dId === 'beach' || dId === 'forest';
+          const wMat = wPts.material as THREE.PointsMaterial;
+          if (activeWeatherKindRef.current !== resolvedKind) {
+            activeWeatherKindRef.current = resolvedKind;
+            if (!weatherTexCacheRef.current[resolvedKind]) {
+              weatherTexCacheRef.current[resolvedKind] = createWeatherSpriteTexture(resolvedKind);
+            }
+            wMat.map = weatherTexCacheRef.current[resolvedKind];
+            wMat.size =
+              resolvedKind === 'rain'
+                ? 0.56
+                : resolvedKind === 'steam'
+                  ? 0.96
+                  : resolvedKind === 'leaf'
+                    ? 0.48
+                    : resolvedKind === 'petal'
+                      ? 0.38
+                      : resolvedKind === 'snow'
+                        ? 0.36
+                        : 0.34;
+            wMat.opacity =
+              resolvedKind === 'steam'
+                ? 0.46
+                : resolvedKind === 'rain'
+                  ? 0.78
+                  : resolvedKind === 'firefly'
+                    ? 0.95
+                    : 0.88;
+            wMat.needsUpdate = true;
+          }
+
+          if (wPts.visible) {
+            const pArr = wPts.geometry.attributes.position as THREE.BufferAttribute;
+            const cx = holder.position.x;
+            const cy = holder.position.y;
+            const cz = holder.position.z;
+            for (let i = 0; i < pArr.count; i++) {
+              let x = pArr.getX(i);
+              let y = pArr.getY(i);
+              let z = pArr.getZ(i);
+              const ph = wSeeds[i * 4];
+              const spd = wSeeds[i * 4 + 1];
+              const drift = wSeeds[i * 4 + 2];
+
+              if (resolvedKind === 'rain') {
+                y -= dt * 11.5 * spd;
+                x -= dt * 1.4;
+              } else if (resolvedKind === 'snow') {
+                y -= dt * 1.45 * spd;
+                x += Math.sin(t * 1.4 + ph) * dt * 0.95;
+                z += Math.cos(t * 1.2 + ph) * dt * 0.75;
+              } else if (resolvedKind === 'leaf') {
+                y -= dt * 1.65 * spd;
+                x += Math.sin(t * 2.1 + ph) * dt * 1.85 + dt * 0.75;
+                z += Math.cos(t * 1.7 + ph) * dt * 1.25;
+              } else if (resolvedKind === 'petal') {
+                y -= dt * 0.95 * spd;
+                x += Math.sin(t * 1.6 + ph) * dt * 1.15 + dt * 0.45;
+                z += Math.cos(t * 1.3 + ph) * dt * 0.85;
+              } else if (resolvedKind === 'steam') {
+                y += dt * 0.55 * spd;
+                x += Math.sin(t * 0.9 + ph) * dt * 0.35;
+              } else if (resolvedKind === 'seafoam') {
+                y += Math.sin(t * 2.2 + ph) * dt * 0.32;
+                x += dt * 0.65 * spd;
+                z += Math.cos(t * 1.5 + ph) * dt * 0.4;
+              } else {
+                y += Math.sin(t * 1.9 + ph) * dt * 0.42;
+                x += Math.cos(t * 1.1 + ph) * dt * 0.55 * drift;
+                z += Math.sin(t * 1.3 + ph) * dt * 0.55 * drift;
+              }
+
+              if (x < cx - 16) x += 32;
+              else if (x > cx + 16) x -= 32;
+              if (z < cz - 16) z += 32;
+              else if (z > cz + 16) z -= 32;
+              const minY = Math.max(0.25, cy - 2.0);
+              const maxY = cy + 11.5;
+              if (y < minY) y = maxY;
+              else if (y > maxY) y = minY;
+
+              pArr.setXYZ(i, x, y, z);
+            }
+            pArr.needsUpdate = true;
+          }
+        }
+
         if (keyLightRef.current) {
           keyLightRef.current.position.set(holder.position.x + 6.5, 11.5, holder.position.z + 7.5);
           keyLightRef.current.target.position.set(holder.position.x, holder.position.y, holder.position.z);
@@ -4268,6 +4759,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       ridingVehicleRef.current = null;
       pendingVehicleRef.current = null;
       balloonLandingRef.current = false;
+      loadedSocialDestRef.current = '';
+      socialPropsRuntimeRef.current = [];
+      pendingSocialPropRef.current = null;
       npcsRuntimeRef.current = [];
       baristasRuntimeRef.current = [];
       fountainFxRuntimeRef.current = [];
@@ -4343,7 +4837,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (veh.spec.kind === 'rowboat' && veh.spec.dismountPos) {
         posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
       } else {
-        posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.15, 0, veh.pos.z - Math.sin(veh.yaw) * 1.15);
+        posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.48, 0, veh.pos.z - Math.sin(veh.yaw) * 1.48);
       }
       phaseRef.current = 'idle_center';
       switchClip('idle', 0.22);
@@ -4379,7 +4873,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (veh.spec.kind === 'rowboat' && veh.spec.dismountPos) {
           posRef.current.set(veh.spec.dismountPos[0], 0, veh.spec.dismountPos[1]);
         } else {
-          posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.15, 0, veh.pos.z - Math.sin(veh.yaw) * 1.15);
+          posRef.current.set(veh.pos.x + Math.cos(veh.yaw) * 1.48, 0, veh.pos.z - Math.sin(veh.yaw) * 1.48);
         }
         phaseRef.current = 'idle_center';
         switchClip('idle', 0.22);
@@ -4390,7 +4884,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       return;
     }
 
-    // 0b. If standing near a Rideable 3D Vehicle, hop right in!
+    // 0b. Compare nearest Rideable Vehicle vs nearest Social World Prop so clicking ALWAYS matches the displayed button label!
     let bestVeh: (typeof vehiclesRuntimeRef.current)[number] | null = null;
     let bestVehD = Infinity;
     for (const v of vehiclesRuntimeRef.current) {
@@ -4400,7 +4894,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         bestVeh = v;
       }
     }
-    if (bestVeh) {
+    let bestSoc: (typeof socialPropsRuntimeRef.current)[number] | null = null;
+    let bestSocD = Infinity;
+    for (const sp of socialPropsRuntimeRef.current) {
+      const d = Math.hypot(posRef.current.x - sp.pos.x, posRef.current.z - sp.pos.z);
+      if (d <= sp.spec.interactRadius && d < bestSocD) {
+        bestSocD = d;
+        bestSoc = sp;
+      }
+    }
+
+    if (bestVeh && (!bestSoc || bestVehD <= bestSocD)) {
       activeInteractionRef.current = null;
       pendingLandmarkRef.current = null;
       pendingVehicleRef.current = null;
@@ -4424,6 +4928,90 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         altitude: Math.round(bestVeh.altitude * 10) / 10,
         landing: false,
       });
+      return;
+    }
+
+    if (bestSoc) {
+      activeInteractionRef.current = null;
+      pendingLandmarkRef.current = null;
+      pendingSocialPropRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+
+      if (bestSoc.spec.kind === 'campfire' && bestSoc.spec.poseLocal) {
+        const [lx, ly, lz] = bestSoc.spec.poseLocal;
+        const seatWorld = new THREE.Vector3(lx, 0, lz)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), bestSoc.yaw)
+          .add(bestSoc.pos);
+        const seatYaw = bestSoc.yaw + (bestSoc.spec.poseYawOffset ?? Math.PI);
+        activeInteractionRef.current = {
+          kind: 'sitting',
+          spec: {
+            id: bestSoc.spec.id,
+            kind: 'seat',
+            label: bestSoc.spec.name,
+            emoji: bestSoc.spec.emoji,
+            pos: [seatWorld.x, seatWorld.z],
+            radius: bestSoc.spec.interactRadius,
+            text: `Toasting warm marshmallows by the ${bestSoc.spec.name}!`,
+            seatY: ly,
+            seatYaw,
+          },
+          timer: 0,
+          seatPos: seatWorld,
+          seatY: ly,
+          seatYaw,
+        };
+        pikuSfx.petHeart();
+        spawnVfx('heart', new THREE.Vector3(seatWorld.x, 1.05, seatWorld.z), 5);
+        spawnVfx('sparkle', new THREE.Vector3(bestSoc.pos.x, 0.95, bestSoc.pos.z), 8);
+        onSocialPropRef.current?.({ spec: bestSoc.spec });
+      } else if (bestSoc.spec.kind === 'photobooth') {
+        const [lx, , lz] = bestSoc.spec.poseLocal ?? [0, 0, 1.55];
+        const poseWorld = new THREE.Vector3(lx, 0, lz)
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), bestSoc.yaw)
+          .add(bestSoc.pos);
+        posRef.current.set(poseWorld.x, 0, poseWorld.z);
+        yawRef.current = bestSoc.yaw;
+        if (holderRef.current) {
+          holderRef.current.position.set(poseWorld.x, 0, poseWorld.z);
+          holderRef.current.rotation.set(0, bestSoc.yaw, 0, 'YXZ');
+        }
+        phaseRef.current = 'celebrating';
+        phaseTimerRef.current = 0;
+        switchClip(actionsRef.current.celebrate ? 'celebrate' : 'wave', 0.12);
+        pikuSfx.sparkle();
+        spawnVfx('sparkle', new THREE.Vector3(poseWorld.x, 1.05, poseWorld.z), 12);
+        let snapshotDataUrl: string | undefined;
+        try {
+          if (rendererRef.current && sceneRef.current && cameraRef.current) {
+            const cam = cameraRef.current;
+            const prevPos = cam.position.clone();
+            const prevQuat = cam.quaternion.clone();
+            const camFront = new THREE.Vector3(0, 1.45, 4.15)
+              .applyAxisAngle(new THREE.Vector3(0, 1, 0), bestSoc.yaw)
+              .add(bestSoc.pos);
+            cam.position.copy(camFront);
+            cam.lookAt(poseWorld.x, 1.08, poseWorld.z);
+            rendererRef.current.render(sceneRef.current, cam);
+            snapshotDataUrl = rendererRef.current.domElement.toDataURL('image/png');
+            cam.position.copy(prevPos);
+            cam.quaternion.copy(prevQuat);
+          }
+        } catch {
+          // ignore
+        }
+        onSocialPropRef.current?.({ spec: bestSoc.spec, snapshotDataUrl });
+      } else {
+        yawRef.current = Math.atan2(bestSoc.pos.x - posRef.current.x, bestSoc.pos.z - posRef.current.z);
+        phaseRef.current = 'waving';
+        phaseTimerRef.current = 0;
+        switchClip('wave', 0.16);
+        pikuSfx.tap();
+        spawnVfx('sparkle', new THREE.Vector3(bestSoc.pos.x, 1.65, bestSoc.pos.z), 6);
+        onSocialPropRef.current?.({ spec: bestSoc.spec });
+      }
       return;
     }
 
@@ -4637,11 +5225,15 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (pickupGroupRef.current) pickupGroupRef.current.visible = inDest;
     if (digSpotsGroupRef.current) digSpotsGroupRef.current.visible = inDest;
     if (vehiclesGroupRef.current) vehiclesGroupRef.current.visible = inDest;
+    if (socialPropsGroupRef.current) socialPropsGroupRef.current.visible = inDest;
+    if (weatherPointsRef.current && !inDest) weatherPointsRef.current.visible = false;
     if (!inDest) {
       loadedVehiclesDestRef.current = '';
+      loadedSocialDestRef.current = '';
     }
     ridingVehicleRef.current = null;
     pendingVehicleRef.current = null;
+    pendingSocialPropRef.current = null;
     balloonLandingRef.current = false;
     if (lastVehicleUiKeyRef.current !== '') {
       lastVehicleUiKeyRef.current = '';
@@ -4948,6 +5540,76 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         );
       }
     }
+
+      // Load Interactive Hand-Painted 2.5D Social World Props (Photo Booth, Shared Campfire Ring, Community Noticeboard!)
+      const spGroup = socialPropsGroupRef.current;
+      if (inDest && spGroup && loadedSocialDestRef.current !== destinationId) {
+        while (spGroup.children.length > 0) spGroup.remove(spGroup.children[0]);
+        socialPropsRuntimeRef.current = [];
+        const spSpecs = getSocialPropsForDestination(destinationId);
+        const destColsS = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
+        const destWaterS = WORLD_LANDMARKS[destinationId]?.waterZones ?? [];
+        if (spSpecs.length === 0) {
+          loadedSocialDestRef.current = destinationId;
+        }
+        const sLoader = new GLTFLoader();
+        let sLoadedCount = 0;
+        for (const spSpec of spSpecs) {
+          sLoader.load(
+            spSpec.modelUrl,
+            (gltf) => {
+              if (cancelled) return;
+              const root = new THREE.Group();
+              root.userData = { socialPropId: spSpec.id };
+              const model = gltf.scene;
+              let flameOuter: THREE.Object3D | undefined;
+              let flameInner: THREE.Object3D | undefined;
+              model.traverse((n) => {
+                if ((n as THREE.Mesh).isMesh) {
+                  n.castShadow = true;
+                  n.receiveShadow = true;
+                }
+                if (n.name === 'Campfire_Flame_Outer') flameOuter = n;
+                else if (n.name === 'Campfire_Flame_Inner') flameInner = n;
+              });
+              root.add(model);
+
+              let fireLight: THREE.PointLight | undefined;
+              if (spSpec.kind === 'campfire') {
+                fireLight = new THREE.PointLight('#FF8A33', 2.0, 12, 1.45);
+                fireLight.position.set(0, 1.05, 0);
+                root.add(fireLight);
+              }
+
+              const startPos = new THREE.Vector3(spSpec.pos[0], 0, spSpec.pos[1]);
+              for (let pass = 0; pass < 4; pass++) {
+                for (const wz of destWaterS) pushOutOfWaterZone(startPos, wz, 1.35);
+                for (const col of destColsS) pushOutOfCollider(startPos, col, 1.35);
+              }
+              root.position.set(startPos.x, 0, startPos.z);
+              root.rotation.y = spSpec.yaw;
+              spGroup.add(root);
+
+              socialPropsRuntimeRef.current.push({
+                spec: spSpec,
+                group: root,
+                pos: startPos,
+                yaw: spSpec.yaw,
+                flameOuter,
+                flameInner,
+                fireLight,
+                emberTimer: Math.random() * 0.4,
+              });
+              sLoadedCount++;
+              if (sLoadedCount >= spSpecs.length) {
+                loadedSocialDestRef.current = destinationId;
+              }
+            },
+            undefined,
+            (err) => console.warn('Failed to load social prop GLB:', spSpec.modelUrl, err),
+          );
+        }
+      }
 
     // Spawn Real 3D Blender World Items + Random Roaming Companions for this Explore visit!
     if (inDest && npcGroup && pickupGroup && loadedWorldPopKeyRef.current !== worldSessionKey) {

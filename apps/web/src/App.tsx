@@ -20,6 +20,7 @@ import {
   type OutingBagItem,
 } from './components/AdventureKitOverlay.tsx';
 import { isSfxEnabled, pikuSfx, setSfxEnabled } from './lib/sfx.ts';
+import { WEATHER_OPTIONS, type WeatherMode, type WorldSocialPropSpec } from './lib/socialWorld.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
   DEST_THEME,
@@ -276,6 +277,32 @@ export function App() {
   const [chatModalOpen, setChatModalOpen] = useState(false);
   const [activeVehicle, setActiveVehicle] = useState<ActiveVehicleUiState | null>(null);
   const [vehicleAltDelta, setVehicleAltDelta] = useState(0);
+  const [weatherMode, setWeatherMode] = useState<WeatherMode>('auto');
+  const [noticeboardOpen, setNoticeboardOpen] = useState<WorldSocialPropSpec | null>(null);
+  const [noticeNoteInput, setNoticeNoteInput] = useState('');
+  const [boardNotes, setBoardNotes] = useState<Array<{ id: string; author: string; dest: string; text: string; color: string }>>([
+    {
+      id: 'seed_1',
+      author: 'Pip (Whisker Cafe)',
+      dest: 'cafe',
+      text: 'Fresh honey oat lattes & berry tarts ready at the counter all afternoon!',
+      color: '#FFF4C7',
+    },
+    {
+      id: 'seed_2',
+      author: 'Mochi',
+      dest: 'park',
+      text: 'Took the Hot-Air Balloon up to 10m over Sunbeam Park, the view is unreal!!',
+      color: '#FFE5EC',
+    },
+    {
+      id: 'seed_3',
+      author: 'Lyra',
+      dest: 'beach',
+      text: 'Rowed the wooden boat past Tideglass Pier and spotted sparkling sea glass on the sand!',
+      color: '#E3F6FF',
+    },
+  ]);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -1486,6 +1513,25 @@ export function App() {
                     ✦ {worldFoundPickups.length}/{worldTotalPickups} Found · 🪙 {starCoins}
                   </span>
                 )}
+                {activeStageDest !== 'home' && (() => {
+                  const curW = WEATHER_OPTIONS.find((w) => w.id === weatherMode) ?? WEATHER_OPTIONS[0];
+                  return (
+                    <button
+                      className="stage-glass-btn"
+                      title={`Weather: ${curW.label} (click to switch)`}
+                      onClick={() => {
+                        const idx = WEATHER_OPTIONS.findIndex((w) => w.id === weatherMode);
+                        const next = WEATHER_OPTIONS[(idx + 1) % WEATHER_OPTIONS.length];
+                        setWeatherMode(next.id);
+                        pikuSfx.tap();
+                        showNotice(`${next.emoji} Weather: ${next.label}`);
+                      }}
+                    >
+                      <span>{curW.emoji}</span>
+                      <span>{curW.label}</span>
+                    </button>
+                  );
+                })()}
                 <button
                   className="stage-glass-btn"
                   title="Switch Camera Angle & Re-center (Drag to Orbit/Tilt · Scroll/Pinch to Zoom)"
@@ -1568,6 +1614,25 @@ export function App() {
                     ✦ {worldFoundPickups.length}/{worldTotalPickups} Found · 🪙 {starCoins}
                   </span>
                 )}
+                {activeStageDest !== 'home' && (() => {
+                  const curW = WEATHER_OPTIONS.find((w) => w.id === weatherMode) ?? WEATHER_OPTIONS[0];
+                  return (
+                    <button
+                      className="stage-glass-btn"
+                      title={`Weather: ${curW.label} (click to switch)`}
+                      onClick={() => {
+                        const idx = WEATHER_OPTIONS.findIndex((w) => w.id === weatherMode);
+                        const next = WEATHER_OPTIONS[(idx + 1) % WEATHER_OPTIONS.length];
+                        setWeatherMode(next.id);
+                        pikuSfx.tap();
+                        showNotice(`${next.emoji} Weather: ${next.label}`);
+                      }}
+                    >
+                      <span>{curW.emoji}</span>
+                      <span>{curW.label}</span>
+                    </button>
+                  );
+                })()}
                 <button
                   className="stage-glass-btn"
                   title="Switch Camera Angle & Re-center (Drag to Orbit/Tilt · Scroll/Pinch to Zoom)"
@@ -1902,6 +1967,28 @@ export function App() {
             }}
             onManualMove={() => setAutoExplore(false)}
             onNearbyTargetChange={(t) => setNearbyTarget(t)}
+            weatherMode={weatherMode}
+            onSocialPropInteract={({ spec, snapshotDataUrl }) => {
+              if (spec.kind === 'photobooth') {
+                setCameraFlashKey((k) => k + 1);
+                if (snapshotDataUrl) setPostcardDataUrl(snapshotDataUrl);
+                setSpeechOverride('Cheese!! Look at our Photo Booth keepsake!!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
+                showNotice(`📸 Snapped a Photo Booth postcard at ${destInfo.label}!`);
+              } else if (spec.kind === 'campfire') {
+                setSpeechOverride('Mmm~ Toasting a golden marshmallow by the crackling campfire!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5400);
+                showNotice(`🔥 ${companion.profile.name} warmed up & roasted marshmallows by the Campfire Ring!`);
+              } else if (spec.kind === 'noticeboard') {
+                setNoticeboardOpen(spec);
+                setSpeechOverride('Ooh, let us read all the community notes pinned here!');
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
+                showNotice(`📌 Opened ${spec.name}!`);
+              }
+            }}
             vehicleAltitudeDelta={vehicleAltDelta}
             onVehicleStateChange={(nextVeh) => {
               setActiveVehicle((prev) => {
@@ -2156,6 +2243,104 @@ export function App() {
           )}
 
           {/* Fullscreen-Safe Interactive Modals (rendered inside stageCardRef so native Fullscreen & Mobile Landscape ALWAYS show them on top!) */}
+          {noticeboardOpen && (
+            <div className="modal-backdrop" onClick={() => setNoticeboardOpen(null)}>
+              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                  <div>
+                    <div className="section-kicker">Shared World Community Board</div>
+                    <h2 className="section-heading">📌 {noticeboardOpen.name}</h2>
+                  </div>
+                  <button type="button" className="icon-circle" onClick={() => setNoticeboardOpen(null)} aria-label="Close noticeboard">
+                    ✕
+                  </button>
+                </div>
+
+                <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Who Is Visiting Right Now ({presence.length})
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                  {presence.length === 0 ? (
+                    <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>Quiet morning in the valley, more friends visit soon!</span>
+                  ) : (
+                    presence.slice(0, 8).map((p) => {
+                      const dTheme = DEST_THEME[p.destinationId] ?? DEST_THEME.park;
+                      return (
+                        <span
+                          key={p.companionId}
+                          style={{
+                            padding: '5px 10px',
+                            borderRadius: 999,
+                            background: '#f3efe6',
+                            fontSize: 12,
+                            fontWeight: 800,
+                            color: '#1b1a20',
+                          }}
+                        >
+                          🐾 {p.companionName} · {dTheme.emoji} {dTheme.label}
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                  Pinned Community Notes
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 9, maxHeight: 205, overflowY: 'auto', marginBottom: 12 }}>
+                  {boardNotes.map((note) => (
+                    <div
+                      key={note.id}
+                      style={{
+                        background: note.color,
+                        borderRadius: 16,
+                        padding: '11px 12px',
+                        boxShadow: '0 4px 12px rgba(24, 18, 12, 0.08)',
+                        border: '1px solid rgba(17, 17, 20, 0.06)',
+                      }}
+                    >
+                      <div style={{ fontSize: 11, fontWeight: 900, opacity: 0.72, marginBottom: 4 }}>📌 {note.author}</div>
+                      <div style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.4, color: '#1e1c24' }}>{note.text}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <form
+                  className="chat-composer"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = noticeNoteInput.trim();
+                    if (!trimmed) return;
+                    const palette = ['#FFF4C7', '#FFE5EC', '#E3F6FF', '#E5F8EA', '#F2E8FF'];
+                    setBoardNotes((prev) => [
+                      {
+                        id: `note_${Date.now()}`,
+                        author: companion.profile.name,
+                        dest: activeStageDest,
+                        text: trimmed,
+                        color: palette[prev.length % palette.length],
+                      },
+                      ...prev,
+                    ]);
+                    setNoticeNoteInput('');
+                    pikuSfx.sparkle();
+                    showNotice(`📌 Pinned ${companion.profile.name}'s note onto ${noticeboardOpen.name}!`);
+                  }}
+                >
+                  <input
+                    placeholder={`Pin a cheerful note from ${companion.profile.name}...`}
+                    maxLength={120}
+                    value={noticeNoteInput}
+                    onChange={(e) => setNoticeNoteInput(e.target.value)}
+                  />
+                  <button className="chat-send-btn" type="submit" aria-label="Pin note">
+                    📌
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
           {exploreModalOpen && (
             <div className="modal-backdrop" onClick={() => setExploreModalOpen(false)}>
               <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
