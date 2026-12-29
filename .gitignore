@@ -4,9 +4,13 @@ dist/
 .env.local
 .env.*.local
 *.log
+*.tsbuildinfo
 .piku-data/
 coverage/
 .DS_Store
+**/__pycache__/
+*.pyc
+*.pyo
 
 # Local Blender working sources, raw renders & intermediate textures
 # (Runtime .glb models in assets/blender/exports/ and icons in apps/web/public/ are tracked)

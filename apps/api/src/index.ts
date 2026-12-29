@@ -1,35 +1,12 @@
 import { serve } from '@hono/node-server';
 import { createDbClient, runMigrations } from '@piku/db';
-import fs from 'node:fs';
-import path from 'node:path';
 import { createApp } from './app.js';
+import { loadApiConfig, loadDotEnvFiles } from './config/env.js';
 import { startAutonomousScheduler } from './services/autonomousScheduler.js';
 
-function loadEnvFile() {
-  const candidates = [
-    path.resolve(process.cwd(), '.env'),
-    path.resolve(process.cwd(), '../../.env'),
-  ];
-  for (const file of candidates) {
-    if (!fs.existsSync(file)) continue;
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const idx = trimmed.indexOf('=');
-      if (idx === -1) continue;
-      const k = trimmed.slice(0, idx).trim();
-      const v = trimmed.slice(idx + 1).trim();
-      if (!(k in process.env)) {
-        process.env[k] = v;
-      }
-    }
-    break;
-  }
-}
-
 async function main() {
-  loadEnvFile();
+  loadDotEnvFiles();
+  const cfg = loadApiConfig();
 
   const db = await createDbClient();
   const applied = await runMigrations(db);
@@ -37,20 +14,20 @@ async function main() {
     console.log(`[piku-api] Applied migrations (${db.driver}): ${applied.join(', ')}`);
   }
 
-  const port = Number(process.env.PORT || 4000);
-  const authSecret = process.env.AUTH_SECRET || 'dev-only-change-me-in-production-32bytes';
-  const apiBaseUrl = process.env.API_BASE_URL || `http://localhost:${port}`;
   const app = createApp(db, {
-    authSecret,
-    apiBaseUrl,
-    webOrigin: process.env.WEB_ORIGIN || 'http://localhost:5173',
-    adminApiKey: process.env.ADMIN_API_KEY || 'dev-admin-key-change-me',
+    authSecret: cfg.authSecret,
+    apiBaseUrl: cfg.apiBaseUrl,
+    webOrigin: cfg.webOrigin,
+    adminApiKey: cfg.adminApiKey,
   });
 
-  startAutonomousScheduler(db, { authSecret, apiBaseUrl });
+  startAutonomousScheduler(db, {
+    authSecret: cfg.authSecret,
+    apiBaseUrl: cfg.apiBaseUrl,
+  });
 
-  console.log(`[piku-api] Listening on http://localhost:${port} (db: ${db.driver})`);
-  serve({ fetch: app.fetch, port });
+  console.log(`[piku-api] Listening on http://localhost:${cfg.port} (db: ${db.driver}, env: ${cfg.nodeEnv})`);
+  serve({ fetch: app.fetch, port: cfg.port });
 }
 
 main().catch((err) => {

@@ -65,6 +65,7 @@ import {
 } from './services/simulationService.js';
 import { cleanupUserSprites } from './spritesClient.js';
 import { rateLimit } from './middleware/rateLimit.js';
+import { requestContext } from './middleware/requestContext.js';
 
 export interface AppConfig {
   authSecret: string;
@@ -76,19 +77,45 @@ export interface AppConfig {
 type AppVars = {
   userId: string;
   userEmail: string;
+  requestId: string;
 };
 
 export function createApp(db: DbClient, config: AppConfig) {
   const app = new Hono<{ Variables: AppVars }>();
 
+  app.use('*', requestContext());
+
   app.use(
     '*',
     cors({
       origin: config.webOrigin,
-      allowHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key'],
+      allowHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key', 'X-Request-Id'],
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   );
+
+  // Centralized error boundary: never leak stack traces or internal DB details to clients
+  app.onError((err, c) => {
+    const requestId = c.get('requestId') ?? 'unknown';
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'unhandled_api_error',
+        requestId,
+        method: c.req.method,
+        path: c.req.path,
+        message: err instanceof Error ? err.message : String(err),
+      }),
+    );
+    return c.json(
+      {
+        error: 'INTERNAL_SERVER_ERROR',
+        message: 'Something went wrong while processing your request.',
+        requestId,
+      },
+      500,
+    );
+  });
 
   // Sliding-window API rate limits (Spec §21)
   app.use('/api/auth/*', rateLimit({ bucketName: 'auth', windowMs: 15 * 60_000, maxRequests: 25 }));
