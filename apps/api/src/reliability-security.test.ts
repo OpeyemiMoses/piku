@@ -685,7 +685,7 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
       body: { text: 'Hi friend! Want a big snowy hug?', speciesSlug: 'yeti_snow', emotion: 'excited' },
     });
     expect(speakRes.status).toBe(200);
-    expect(speakRes.json.voiceProfile.personaName).toBe('Snowbank Marshmallow');
+    expect(speakRes.json.voiceProfile.personaName).toBe('Theodore Snow Chipmunk');
     expect(speakRes.json.voiceProfile.deepgramModel).toBe('aura-2-helena-en');
     expect(speakRes.json.emotionPitchDelta).toBeGreaterThan(0);
 

@@ -440,6 +440,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       source: res.source,
       audioBase64: res.audioBase64,
       mimeType: res.mimeType,
+      preSlowedForChipmunk: res.preSlowedForChipmunk,
       voiceProfile: res.voiceProfile,
       emotionPitchDelta: res.emotionPitchDelta,
       emotionRateScale: res.emotionRateScale,

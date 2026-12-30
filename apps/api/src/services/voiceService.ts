@@ -1,3 +1,9 @@
+import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
 import type { DbClient } from '@piku/db';
 import type { DeepgramVoiceStatus } from '@piku/shared';
 import {
@@ -5,10 +11,68 @@ import {
   buildDeepgramGatewayUrl,
   loadDeepgramConfigFromEnv,
   resolveSpeciesVoiceProfile,
+  sanitizeTextForSpeech,
   synthesizeCompanionSpeech,
   transcribePlayerVoiceNote,
 } from '@piku/sprite-runtime';
 import { recordConnectorCalls } from './memoryBrainService.js';
+
+const execFileAsync = promisify(execFile);
+
+// Distinct, clear base voices for local macOS pre-slowed Chipmunk varispeed synthesis
+// (literally Ross Bagdasarian's studio half-speed technique: record slow -> play fast at +5..+8 st!)
+const LOCAL_MAC_BASE_VOICE: Record<string, { voice: string; slowWpm: number }> = {
+  easter_bunny: { voice: 'Shelley (English (US))', slowWpm: 126 },
+  mythical_unicorn: { voice: 'Flo (English (UK))', slowWpm: 128 },
+  dragon_lava: { voice: 'Eddy (English (US))', slowWpm: 124 },
+  diamond_fox: { voice: 'Sandy (English (UK))', slowWpm: 130 },
+  galaxy_cat: { voice: 'Shelley (English (UK))', slowWpm: 132 },
+  cloud_pup: { voice: 'Flo (English (US))', slowWpm: 120 },
+  elf_fawn: { voice: 'Sandy (English (US))', slowWpm: 128 },
+  yeti_snow: { voice: 'Reed (English (US))', slowWpm: 136 },
+  moss_bear: { voice: 'Rocko (English (US))', slowWpm: 136 },
+  ocean_otter: { voice: 'Eddy (English (UK))', slowWpm: 126 },
+  honey_panda: { voice: 'Shelley (English (US))', slowWpm: 124 },
+  ancient_griffin: { voice: 'Reed (English (UK))', slowWpm: 134 },
+};
+
+const localWavCache = new Map<string, string>();
+const MAX_LOCAL_WAV_CACHE = 40;
+
+async function synthesizeLocalPreSlowedWav(speciesSlug: string, text: string): Promise<string | null> {
+  // Never shell out to macOS `say` inside automated test runners or non-macOS containers
+  if (process.platform !== 'darwin' || process.env.VITEST || process.env.NODE_ENV === 'test') {
+    return null;
+  }
+  const clean = sanitizeTextForSpeech(text).slice(0, 480);
+  if (!clean) return null;
+
+  const cfg = LOCAL_MAC_BASE_VOICE[speciesSlug] ?? LOCAL_MAC_BASE_VOICE.easter_bunny;
+  const cacheKey = `${cfg.voice}:${cfg.slowWpm}:${clean}`;
+  const cached = localWavCache.get(cacheKey);
+  if (cached) return cached;
+
+  const tmpPath = path.join(os.tmpdir(), `piku_tts_${crypto.randomUUID()}.wav`);
+  try {
+    await execFileAsync(
+      '/usr/bin/say',
+      ['-v', cfg.voice, '-r', String(cfg.slowWpm), '--file-format=WAVE', '--data-format=LEI16@22050', '-o', tmpPath, clean],
+      { timeout: 14_000 },
+    );
+    const wavBytes = await fs.readFile(tmpPath);
+    const b64 = wavBytes.toString('base64');
+    if (localWavCache.size >= MAX_LOCAL_WAV_CACHE) {
+      const oldestKey = localWavCache.keys().next().value;
+      if (oldestKey) localWavCache.delete(oldestKey);
+    }
+    localWavCache.set(cacheKey, b64);
+    return b64;
+  } catch {
+    return null;
+  } finally {
+    await fs.unlink(tmpPath).catch(() => {});
+  }
+}
 
 export async function getDeepgramVoiceStatus(
   db: DbClient,
@@ -61,7 +125,26 @@ export async function speakAsCompanion(
     config,
   });
   await recordConnectorCalls(db, [res.record]);
-  return res;
+
+  if (res.ok && res.audioBase64) {
+    return { ...res, preSlowedForChipmunk: false };
+  }
+
+  // Local dev studio Chipmunk fallback: synthesize clear pre-slowed spoken English WAV
+  // so Web Audio varispeed shifts BOTH pitch & formants into authentic Alvin & the Chipmunks voices!
+  const localWavB64 = await synthesizeLocalPreSlowedWav(res.voiceProfile.speciesSlug, params.text);
+  if (localWavB64) {
+    return {
+      ...res,
+      ok: true,
+      source: 'local_chipmunk_tts' as const,
+      audioBase64: localWavB64,
+      mimeType: 'audio/wav',
+      preSlowedForChipmunk: true,
+    };
+  }
+
+  return { ...res, preSlowedForChipmunk: false };
 }
 
 export async function transcribeVoiceNote(

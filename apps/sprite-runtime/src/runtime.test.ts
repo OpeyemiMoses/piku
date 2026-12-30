@@ -243,7 +243,7 @@ describe('@piku/sprite-runtime tests', () => {
     expect(new Set(allVoices.map((v) => v.personaName)).size).toBe(12);
 
     const yetiVoice = resolveSpeciesVoiceProfile('yeti_snow');
-    expect(yetiVoice.personaName).toBe('Snowbank Marshmallow');
+    expect(yetiVoice.personaName).toBe('Theodore Snow Chipmunk');
     expect(yetiVoice.deepgramModel).toBe('aura-2-helena-en');
 
     const bunnyVoice = resolveSpeciesVoiceProfile('easter_bunny');
