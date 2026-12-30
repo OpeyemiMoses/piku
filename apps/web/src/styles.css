@@ -1003,8 +1003,9 @@ select {
   box-shadow: 0 24px 64px rgba(17, 17, 24, 0.34);
   border: 1px solid rgba(17, 17, 20, 0.08);
   position: relative;
-  max-height: 88vh;
+  max-height: 90dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   animation: sheetPop 0.22s cubic-bezier(0.2, 1.25, 0.4, 1);
 }
 
@@ -1172,9 +1173,10 @@ select {
 
 /* ==================== APP SHELL (MOBILE + DESKTOP SANCTUARY) ==================== */
 .app-shell {
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 16px 18px 110px;
+  padding: max(16px, env(safe-area-inset-top, 16px)) max(18px, env(safe-area-inset-right, 18px))
+    calc(112px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 18px));
 }
 
 .app-topbar {
@@ -1185,7 +1187,7 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 0 12px;
+  padding: max(12px, env(safe-area-inset-top, 12px)) 0 12px;
   margin: -16px 0 12px;
   background: linear-gradient(
     to bottom,
@@ -1198,24 +1200,40 @@ select {
   -webkit-backdrop-filter: blur(12px);
 }
 
+.topbar-brand {
+  min-width: 0;
+  flex: 1;
+}
+
 .topbar-title-sub {
   font-size: 12px;
   font-weight: 700;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-title {
   margin: 0;
-  font-size: clamp(24px, 3vw, 30px);
+  font-size: clamp(22px, 3vw, 30px);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
+}
+
+.topbar-return-short {
+  display: none;
 }
 
 .species-pill-switch {
@@ -1246,25 +1264,25 @@ select {
 
 .sanctuary-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
 
 @media (min-width: 900px) {
   .sanctuary-grid {
-    grid-template-columns: minmax(380px, 1.05fr) minmax(380px, 1fr);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
     gap: 28px;
   }
   .sanctuary-grid.diary-only-page {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     max-width: 1040px;
     margin: 0 auto;
   }
 }
 
 .sanctuary-grid.diary-only-page {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   max-width: 1040px;
   margin: 0 auto;
 }
@@ -1279,6 +1297,7 @@ select {
   top: 76px;
   align-self: start;
   z-index: 35;
+  min-width: 0;
 }
 
 .stage-sticky-col.is-fullscreen {
@@ -2619,6 +2638,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
 }
 
 .clean-card {
@@ -2837,7 +2857,7 @@ select {
 /* Clean Meter & Lists */
 .meter-row {
   display: grid;
-  grid-template-columns: 92px 1fr 38px;
+  grid-template-columns: minmax(76px, auto) 1fr auto;
   align-items: center;
   gap: 10px;
   margin-top: 8px;
@@ -4967,4 +4987,423 @@ select {
   font-weight: 700;
   color: var(--muted);
   margin-top: 3px;
+}
+
+/* ==================== RESPONSIVE SYSTEM (ALL SCREEN SIZES: 320px TO 2560px+) ==================== */
+.growth-stages-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.settings-vis-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.economy-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.settings-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.settings-admin-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Responsive Owner Chat Modal (Split-pane on Desktop/Tablet, Native Master-Detail on Mobile) */
+.owner-chat-card {
+  width: 100%;
+  max-width: 720px;
+  height: min(86dvh, 660px);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.3);
+}
+
+.owner-chat-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.owner-chat-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.owner-chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+}
+
+.owner-chat-sidebar {
+  width: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.owner-chat-sidebar.has-active {
+  width: 215px;
+  max-width: 215px;
+  border-right: 1px solid rgba(17, 17, 20, 0.08);
+  padding-right: 10px;
+}
+
+.owner-chat-thread {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Responsive Founder Admin & Ops Modal */
+.admin-ops-card {
+  width: 100%;
+  max-width: 960px;
+  height: min(90dvh, 780px);
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 20px;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.34);
+}
+
+.admin-ops-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.admin-ops-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Responsive Partner Place & Festival Hub Modals */
+.partner-modal-card {
+  width: 100%;
+  max-width: 780px;
+  max-height: 92dvh;
+  background: #fffdfa;
+  border-radius: 26px;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.28);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.partner-modal-header {
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.festival-modal-card {
+  width: 100%;
+  max-width: 740px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 24px 64px rgba(15, 18, 28, 0.28);
+  border: 1px solid rgba(17, 17, 20, 0.08);
+  padding: 22px;
+  color: #171a26;
+}
+
+/* Tablet Portrait (641px to 899px) */
+@media (min-width: 641px) and (max-width: 899px) {
+  .app-shell {
+    max-width: 780px;
+    padding: max(16px, env(safe-area-inset-top, 16px)) 20px calc(114px + env(safe-area-inset-bottom, 0px));
+  }
+  .stage-card:not(.fullscreen) .three-stage-wrap {
+    height: clamp(320px, 42dvh, 410px) !important;
+  }
+}
+
+/* Large Desktop (1360px+) */
+@media (min-width: 1360px) {
+  .app-shell {
+    max-width: 1240px;
+  }
+  .sanctuary-grid {
+    gap: 32px;
+  }
+}
+
+/* Mobile & Compact Tablet (<= 680px) */
+@media (max-width: 680px) {
+  .owner-chat-card {
+    height: min(92dvh, 720px);
+    padding: 14px;
+    border-radius: 22px;
+  }
+  .owner-chat-sidebar.has-active {
+    display: none;
+  }
+  .admin-ops-card {
+    height: 92dvh;
+    padding: 14px;
+    border-radius: 20px;
+  }
+  .admin-ops-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 10px;
+  }
+  .admin-ops-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-ops-tabs button {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .partner-modal-header {
+    padding: 14px 14px;
+    gap: 10px;
+  }
+  .festival-modal-card {
+    padding: 16px;
+    border-radius: 20px;
+  }
+}
+
+/* Phones (<= 640px) */
+@media (max-width: 640px) {
+  .app-shell {
+    padding: max(12px, env(safe-area-inset-top, 12px)) 12px calc(106px + env(safe-area-inset-bottom, 0px));
+  }
+  .app-topbar {
+    gap: 8px;
+    padding: max(10px, env(safe-area-inset-top, 10px)) 0 10px;
+    margin: -12px 0 10px;
+  }
+  .topbar-actions {
+    gap: 6px;
+  }
+  .clean-card {
+    padding: 16px;
+    border-radius: 22px;
+  }
+  .section-heading {
+    font-size: 18px;
+  }
+  .modal-backdrop {
+    padding: 10px;
+  }
+  .modal-card,
+  .modal-sheet {
+    padding: 16px;
+    border-radius: 22px;
+    max-height: 92dvh;
+  }
+  /* Prevent Safari iOS auto-zoom on form inputs */
+  .piku-input,
+  .piku-select,
+  .chat-composer input {
+    font-size: 16px;
+  }
+  .settings-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .settings-admin-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .settings-admin-card button {
+    width: 100%;
+  }
+  .list-row {
+    flex-wrap: wrap;
+  }
+  .voice-cmd-floating {
+    right: 12px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 76px) !important;
+  }
+  .voice-captions-floating {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 128px) !important;
+  }
+}
+
+/* Compact Phones (<= 480px) */
+@media (max-width: 480px) {
+  .topbar-title {
+    font-size: 21px;
+  }
+  .topbar-title-sub {
+    font-size: 11px;
+  }
+  .topbar-actions .icon-circle {
+    width: 36px;
+    height: 36px;
+  }
+  .topbar-actions .star-coins-pill {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+  .topbar-return-full {
+    display: none;
+  }
+  .topbar-return-short {
+    display: inline;
+  }
+  .topbar-return-btn {
+    padding: 8px 11px !important;
+    font-size: 12px !important;
+  }
+  .outfit-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .care-tiles {
+    gap: 8px;
+  }
+  .care-tile {
+    padding: 11px 10px;
+    border-radius: 18px;
+  }
+  .care-tile-title {
+    font-size: 13px;
+  }
+  .care-tile-sub {
+    font-size: 10.5px;
+  }
+  .care-tile-icon {
+    font-size: 20px;
+    margin-top: 8px;
+  }
+  .spark-bars {
+    gap: 6px;
+  }
+  .spark-bar {
+    height: 40px;
+    border-radius: 13px;
+  }
+  .growth-stages-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .collection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .anim-bar {
+    padding: 9px 10px;
+    gap: 5px;
+  }
+  .anim-chip {
+    padding: 6px 10px;
+    font-size: 11.5px;
+  }
+  .stage-glass-btn,
+  .stage-glass-pill {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+  .settings-vis-grid button {
+    padding: 9px 6px !important;
+    font-size: 11.5px !important;
+  }
+  .economy-summary-grid > div {
+    padding: 8px 6px !important;
+  }
+  .floating-dock-wrap {
+    max-width: calc(100vw - 16px);
+    bottom: max(12px, env(safe-area-inset-bottom, 12px));
+  }
+  .floating-dock {
+    padding: 5px;
+    gap: 2px;
+  }
+  .dock-active-pill {
+    top: 5px;
+    height: calc(100% - 10px);
+  }
+  .dock-btn {
+    width: clamp(42px, 13.8vw, 48px);
+    height: 42px;
+  }
+  .mg-stall-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Extra-Small Phones (<= 375px) */
+@media (max-width: 375px) {
+  .app-shell {
+    padding: max(10px, env(safe-area-inset-top, 10px)) 10px calc(102px + env(safe-area-inset-bottom, 0px));
+  }
+  .clean-card {
+    padding: 13px;
+    border-radius: 19px;
+  }
+  .settings-input-row {
+    flex-direction: column;
+  }
+  .settings-input-row button {
+    width: 100%;
+  }
+  .economy-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  .settings-vis-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Short Landscape Viewports (e.g. rotated phones) */
+@media (max-height: 540px) and (max-width: 960px) {
+  .stage-sticky-col {
+    position: static;
+  }
+  .stage-sticky-shield,
+  .stage-scroll-fade-veil {
+    display: none !important;
+  }
+  .stage-card:not(.fullscreen) .three-stage-wrap {
+    height: clamp(220px, 56dvh, 280px) !important;
+  }
 }

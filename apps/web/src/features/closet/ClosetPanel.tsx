@@ -117,8 +117,8 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
             type="button"
             className={closetSubTab === key ? 'btn-black' : 'btn-mist'}
             style={{
-              flex: 1,
-              minWidth: 115,
+              flex: '1 1 112px',
+              minWidth: 0,
               padding: '8px 10px',
               fontSize: 12,
               display: 'inline-flex',

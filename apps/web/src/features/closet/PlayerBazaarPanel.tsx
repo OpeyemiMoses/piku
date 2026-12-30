@@ -149,7 +149,7 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
             No listings in this category yet. List one of your spare treasures or stored furniture pieces below!
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(215px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))', gap: 10 }}>
             {visibleListings.map((l) => {
               const canAfford = bazaar.starCoins >= l.priceCoins;
               return (
@@ -291,7 +291,7 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
             {selectedSellItem && (
               <>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ minWidth: 145 }}>
+                  <div style={{ flex: '0 1 auto', minWidth: 0 }}>
                     <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
                       Quantity (1 - {maxListQty} spare)
                     </label>
@@ -345,7 +345,7 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                       )}
                     </div>
                   </div>
-                  <div style={{ flex: 1, minWidth: 165 }}>
+                  <div style={{ flex: '1 1 155px', minWidth: 0 }}>
                     <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}>
                       <span>Total Price ({minAllowedPrice} - {maxAllowedPrice}</span>
                       <CoinIcon size={12} />
@@ -358,10 +358,10 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                       max={maxAllowedPrice}
                       value={priceDraft}
                       onChange={(e) => setPriceDraft(Number(e.target.value))}
-                      style={{ width: 120, padding: '8px 12px', fontSize: 13.5, fontWeight: 800 }}
+                      style={{ width: '100%', maxWidth: 140, padding: '8px 12px', fontSize: 13.5, fontWeight: 800 }}
                     />
                   </div>
-                  <div style={{ flex: 2, minWidth: 180 }}>
+                  <div style={{ flex: '2 1 180px', minWidth: 0 }}>
                     <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
                       Short Seller Note (optional)
                     </label>

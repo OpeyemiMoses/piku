@@ -114,21 +114,10 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
       }}
     >
       <div
+        className="festival-modal-card"
         role="dialog"
         aria-modal="true"
         aria-label="Live Holiday Festivals"
-        style={{
-          width: '100%',
-          maxWidth: 740,
-          maxHeight: '88vh',
-          overflowY: 'auto',
-          background: '#FFFFFF',
-          borderRadius: 24,
-          boxShadow: '0 24px 64px rgba(15, 18, 28, 0.28)',
-          border: '1px solid rgba(17, 17, 20, 0.08)',
-          padding: 22,
-          color: '#171A26',
-        }}
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
@@ -170,8 +159,8 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
                 type="button"
                 onClick={() => setSelectedId(item.id)}
                 style={{
-                  flex: 1,
-                  minWidth: 210,
+                  flex: '1 1 min(220px, 100%)',
+                  minWidth: 0,
                   textAlign: 'left',
                   padding: '10px 14px',
                   borderRadius: 16,
@@ -469,7 +458,7 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
 
         {/* Section 3: New Year 2027 Special Rituals (Wishing Capsule + Happy 2027 Friend Toast) */}
         {ev.id === 'new_year_2027' && (
-          <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
+          <div style={{ marginTop: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 12 }}>
             <div style={{ padding: 14, borderRadius: 16, border: '1.5px solid #F5D08A', background: '#FFFDF5' }}>
               <div className="section-kicker" style={{ color: '#B45309' }}>
                 <SparkleIcon size={12} /> 2027 Wishing Capsule
@@ -586,7 +575,7 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
               Balance: <CoinValue amount={starCoins} size={13} />
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(185px, 100%), 1fr))', gap: 10 }}>
             {ev.shopOffers.map((offer) => {
               const canAfford = starCoins >= offer.priceCoins;
               return (

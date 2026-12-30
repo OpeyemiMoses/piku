@@ -607,23 +607,11 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="modal-card"
+        className="modal-card owner-chat-card"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: 680,
-          height: 'min(82vh, 650px)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          padding: 18,
-          borderRadius: 24,
-          background: '#ffffff',
-          boxShadow: '0 24px 64px rgba(0,0,0,0.3)',
-        }}
       >
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+        <div className="owner-chat-header">
           <div>
             <div className="section-kicker">Real Player Messaging</div>
             <h2 className="section-heading" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
@@ -631,7 +619,7 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
               <span>Owner Chat</span>
             </h2>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="owner-chat-header-controls">
             <div style={{ display: 'flex', background: '#f2f3f5', borderRadius: 999, padding: 3 }}>
               <button
                 type="button"
@@ -695,21 +683,9 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
         )}
 
         {mode === 'dm' ? (
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 12 }}>
+          <div className="owner-chat-body">
             {/* Thread / Contact List */}
-            <div
-              style={{
-                width: resolvedActiveUser ? 205 : '100%',
-                maxWidth: resolvedActiveUser ? 205 : '100%',
-                borderRight: resolvedActiveUser ? '1px solid rgba(17,17,20,0.08)' : 'none',
-                paddingRight: resolvedActiveUser ? 10 : 0,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                flexShrink: 0,
-              }}
-            >
+            <div className={`owner-chat-sidebar ${resolvedActiveUser ? 'has-active' : ''}`}>
               <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 2 }}>
                 Owners &amp; Friends ({mergedContacts.length})
               </div>
@@ -798,13 +774,14 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
 
             {/* Active DM Thread */}
             {resolvedActiveUser && (
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+              <div className="owner-chat-thread">
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 8,
+                    flexWrap: 'wrap',
                     paddingBottom: 8,
                     marginBottom: 8,
                     borderBottom: '1px solid rgba(17,17,20,0.08)',

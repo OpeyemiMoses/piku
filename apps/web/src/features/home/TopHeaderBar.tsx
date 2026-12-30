@@ -42,7 +42,7 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({
 }) => {
   return (
     <div className="app-topbar">
-      <div>
+      <div className="topbar-brand">
         <div className="topbar-title-sub">{roomDisplayTitle}</div>
         <h1 className="topbar-title">{companionName}</h1>
       </div>
@@ -70,13 +70,14 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({
         )}
         {isExploring && (
           <button
-            className="btn-mist"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            className="btn-mist topbar-return-btn"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
             disabled={busy}
             onClick={onReturnHome}
           >
             <HomeReturnIcon size={16} />
-            <span>Return Home</span>
+            <span className="topbar-return-full">Return Home</span>
+            <span className="topbar-return-short">Home</span>
           </button>
         )}
         <button

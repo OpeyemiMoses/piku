@@ -3808,7 +3808,7 @@ export function App() {
                 <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
                   Pinned Community Notes ({boardNotes.length})
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 9, maxHeight: 215, overflowY: 'auto', marginBottom: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(180px, 100%), 1fr))', gap: 9, maxHeight: 215, overflowY: 'auto', marginBottom: 12 }}>
                   {boardLoading ? (
                     <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Loading pinned notes...</div>
                   ) : boardNotes.length === 0 ? (

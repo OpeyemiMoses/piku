@@ -181,6 +181,7 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
       {/* Accessible Live Closed Captions Bar */}
       {captionsEnabled && caption && caption.active && (
         <div
+          className="voice-captions-floating"
           role="status"
           aria-live="polite"
           style={{
@@ -249,6 +250,7 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
       {/* Hands-Free Voice Command Pill */}
       {voiceControlEnabled && (
         <div
+          className="voice-cmd-floating"
           style={{
             position: 'fixed',
             right: 16,

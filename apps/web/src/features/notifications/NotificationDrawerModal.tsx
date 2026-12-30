@@ -39,10 +39,10 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
     <div className="modal-backdrop" style={{ zIndex: 9999 }} onClick={onClose}>
       <div
         className="modal-card"
-        style={{ maxWidth: 480, maxHeight: '82vh', display: 'flex', flexDirection: 'column', gap: 12 }}
+        style={{ maxWidth: 480, maxHeight: '86dvh', display: 'flex', flexDirection: 'column', gap: 12 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <div>
             <div className="section-kicker">Companion Updates</div>
             <h2 className="section-heading">Notifications</h2>

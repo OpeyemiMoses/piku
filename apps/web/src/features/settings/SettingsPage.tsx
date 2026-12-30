@@ -203,7 +203,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
             Friends can search and add you with <b>@{username || 'yourhandle'}</b> (3 to 20 lowercase letters, numbers, or underscores).
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="settings-input-row">
             <input
               type="text"
               className="piku-input"
@@ -215,13 +215,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 )
               }
               placeholder="your_username"
-              style={{ flex: 1, padding: '9px 12px', fontSize: 13 }}
+              style={{ flex: 1, minWidth: 0, padding: '9px 12px', fontSize: 13 }}
             />
             <button
               type="button"
               className="btn-black"
               disabled={busy || usernameDraft.trim().length < 3 || usernameDraft.trim() === username}
-              style={{ padding: '9px 16px', fontSize: 12.5 }}
+              style={{ padding: '9px 16px', fontSize: 12.5, flexShrink: 0 }}
               onClick={() => void onUpdateUsername(usernameDraft.trim())}
             >
               Save
@@ -257,7 +257,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               ? 'You can only change your companion name at birth or while they are still a Baby. Once they grow into a Sprout, their name becomes permanent.'
               : `${companionName} has grown past the Baby stage, so their name is now permanent.`}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="settings-input-row">
             <input
               type="text"
               className="piku-input"
@@ -268,6 +268,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               placeholder="Companion name..."
               style={{
                 flex: 1,
+                minWidth: 0,
                 padding: '9px 12px',
                 fontSize: 13,
                 opacity: canRenamePet ? 1 : 0.65,
@@ -277,7 +278,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               type="button"
               className="btn-black"
               disabled={!canRenamePet || busy || renameDraft.trim().length < 2 || renameDraft.trim() === companionName}
-              style={{ padding: '9px 16px', fontSize: 12.5 }}
+              style={{ padding: '9px 16px', fontSize: 12.5, flexShrink: 0 }}
               onClick={() => void onRenameCompanion(renameDraft.trim())}
             >
               Rename
@@ -564,7 +565,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 10 }}>
             Controls who can see {companionName} exploring or visit your sanctuary when you are online.
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div className="settings-vis-grid">
             {(
               [
                 ['public', 'Everyone'],
@@ -646,12 +647,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       {/* 4B. FOUNDER-ONLY ADMIN & OPS CONSOLE (STRICTLY FOR opeyemimosesawt@gmail.com) */}
       {isFounderAdmin && onOpenAdminOps && (
         <div
-          className="clean-card"
+          className="clean-card settings-admin-card"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
             border: '1.5px solid #cbd5e1',
             background: '#f8fafc',
           }}

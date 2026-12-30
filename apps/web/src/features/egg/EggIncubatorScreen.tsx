@@ -57,7 +57,7 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
       )}
 
       <div className="app-topbar">
-        <div>
+        <div className="topbar-brand">
           <h1 className="topbar-title">
             {isRevealed
               ? `Welcome, ${hatchedPetName || companion?.profile?.name || speciesInfo.name}!`

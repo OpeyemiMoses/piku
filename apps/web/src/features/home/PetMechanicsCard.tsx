@@ -310,7 +310,7 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
               Place furniture and toys from the Star Coin Shop to activate permanent sanctuary bonuses (Dining Table boosts meals, Royal Bed boosts rest, Trophy Shelf pays daily Star Coins, Toys boost playtime!).
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(165px, 100%), 1fr))', gap: 8 }}>
               {roomBuffs.activeBuffs.map((b) => (
                 <div
                   key={b.itemId}
@@ -337,7 +337,7 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
       {subView === 'coins' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {/* Daily Economy Summary */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          <div className="economy-summary-grid">
             <div style={{ padding: '9px 10px', borderRadius: 14, background: '#EFFAF3', textAlign: 'center' }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#166534' }}>Earned Today</div>
               <div style={{ fontSize: 15, fontWeight: 900, color: '#15803D', display: 'inline-flex', alignItems: 'center', gap: 4 }}>

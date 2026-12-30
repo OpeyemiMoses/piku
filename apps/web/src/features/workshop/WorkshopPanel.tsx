@@ -116,7 +116,7 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
       </div>
 
       {/* 4-Stage Growth Roadmap Pills */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+      <div className="growth-stages-grid">
         {STAGE_ORDER.map((st, idx) => {
           const unlocked = idx <= curIdx;
           const active = idx === curIdx;
@@ -357,7 +357,7 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 180, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 180px' }}>
                     {iconUrl && (
                       <img
                         src={iconUrl}
@@ -448,7 +448,7 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ flex: 1, minWidth: 180 }}>
+                <div style={{ flex: '1 1 180px', minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 800 }}>
                     {r.emoji} {r.name}
                   </div>

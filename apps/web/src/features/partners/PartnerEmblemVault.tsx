@@ -129,7 +129,7 @@ export const PartnerEmblemVaultTab: React.FC<{
             objectFit: 'contain',
           }}
         />
-        <div style={{ flex: 1, minWidth: 180 }}>
+        <div style={{ flex: '1 1 180px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <strong style={{ fontSize: 15.5, color: '#171A26' }}>{place.logoName}</strong>
             {vault && (

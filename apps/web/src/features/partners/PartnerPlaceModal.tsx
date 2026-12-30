@@ -91,29 +91,17 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
       }}
     >
       <div
+        className="partner-modal-card"
         style={{
-          width: '100%',
-          maxWidth: '780px',
-          maxHeight: '90vh',
-          background: '#FFFDFA',
-          borderRadius: '26px',
           border: `2px solid ${place.accentBorder}`,
-          boxShadow: '0 28px 70px rgba(15, 23, 42, 0.28)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
         }}
       >
         {/* Header */}
         <div
+          className="partner-modal-header"
           style={{
-            padding: '18px 22px',
             background: place.accentSoft,
             borderBottom: `1px solid ${place.accentBorder}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '14px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>

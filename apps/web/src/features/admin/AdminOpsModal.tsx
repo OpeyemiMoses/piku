@@ -253,24 +253,12 @@ export const AdminOpsModal: React.FC<AdminOpsModalProps> = ({ token, adminEmail,
       onClick={onClose}
     >
       <div
-        className="modal-card"
+        className="modal-card admin-ops-card"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          width: '100%',
-          maxWidth: 920,
-          height: 'min(88vh, 760px)',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          padding: 20,
-          borderRadius: 24,
-          background: '#ffffff',
-          boxShadow: '0 28px 72px rgba(0, 0, 0, 0.34)',
-        }}
       >
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-          <div>
+        <div className="admin-ops-header">
+          <div style={{ minWidth: 0 }}>
             <div className="section-kicker" style={{ color: '#0f3a6c' }}>
               Founder Operations Console · {adminEmail}
             </div>
@@ -278,7 +266,7 @@ export const AdminOpsModal: React.FC<AdminOpsModalProps> = ({ token, adminEmail,
               PIKU Admin &amp; Ops Panel
             </h2>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
             <button
               type="button"
               className="btn-mist"
@@ -295,7 +283,7 @@ export const AdminOpsModal: React.FC<AdminOpsModalProps> = ({ token, adminEmail,
         </div>
 
         {/* Navigation Tabs */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14, paddingBottom: 12, borderBottom: '1px solid var(--line)' }}>
+        <div className="admin-ops-tabs">
           {(
             [
               ['overview', 'Overview'],
@@ -347,7 +335,7 @@ export const AdminOpsModal: React.FC<AdminOpsModalProps> = ({ token, adminEmail,
             </div>
           ) : activeTab === 'overview' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(145px, 100%), 1fr))', gap: 10 }}>
                 {[
                   ['Total Users', overview.kpis.totalUsers, `${overview.kpis.onlineUsers5m} online now`],
                   ['Active 24h', overview.kpis.activeUsers24h, `DB: ${overview.dbDriver}`],
