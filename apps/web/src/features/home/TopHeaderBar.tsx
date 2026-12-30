@@ -1,5 +1,4 @@
 import React from 'react';
-import { PikuLogoMark } from '../../shared/components/PikuLogoMark.tsx';
 import {
   BellIcon,
   CoinIcon,
@@ -43,31 +42,9 @@ export const TopHeaderBar: React.FC<TopHeaderBarProps> = ({
 }) => {
   return (
     <div className="app-topbar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-        <button
-          type="button"
-          onClick={() => {
-            pikuSfx.tap();
-            onSelectTab('home');
-          }}
-          title="PIKU Home Sanctuary"
-          aria-label="PIKU Home Sanctuary"
-          style={{
-            border: 'none',
-            background: 'transparent',
-            padding: 0,
-            cursor: 'pointer',
-            borderRadius: 11,
-            display: 'inline-flex',
-            boxShadow: '0 4px 12px rgba(17, 17, 20, 0.14)',
-          }}
-        >
-          <PikuLogoMark size={38} />
-        </button>
-        <div>
-          <div className="topbar-title-sub">{roomDisplayTitle}</div>
-          <h1 className="topbar-title">{companionName}</h1>
-        </div>
+      <div>
+        <div className="topbar-title-sub">{roomDisplayTitle}</div>
+        <h1 className="topbar-title">{companionName}</h1>
       </div>
 
       <div className="topbar-actions">
