@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
 import type { ChatSemanticHit } from '../chat/ChatPanel.tsx';
+import type { ClientVoiceProfile } from '../../lib/petVoice.ts';
+
+export interface DeepgramVoiceStatusView {
+  configured: boolean;
+  provider: 'deepgram';
+  connectionId: string;
+  sttModel: string;
+  gatewayUrlPreview: string;
+  activeVoice: ClientVoiceProfile;
+  allVoices: ClientVoiceProfile[];
+}
 
 export interface MemoryBrainPattern {
   id: string;
@@ -30,6 +41,10 @@ export interface SpriteLabPanelProps {
   connectorCalls: any[];
   assetContract: Record<string, unknown>;
   memoryBrainStatus: MemoryBrainStatusView | null;
+  voiceStatus: DeepgramVoiceStatusView | null;
+  speakingKey?: string | null;
+  onPreviewCuteVoice: () => void;
+  onStopCuteVoice: () => void;
   onSearchMemoryBrain: (query: string, category?: string) => Promise<{
     hits: ChatSemanticHit[];
     source: 'pinecone' | 'local_semantic';
@@ -53,6 +68,10 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
   connectorCalls,
   assetContract,
   memoryBrainStatus,
+  voiceStatus,
+  speakingKey = null,
+  onPreviewCuteVoice,
+  onStopCuteVoice,
   onSearchMemoryBrain,
   onSyncMemoryBrain,
   busy = false,
@@ -235,6 +254,80 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
             </div>
           </div>
         )}
+      </div>
+
+      <div className="clean-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+          <div>
+            <div className="section-kicker">Partner Integration · Deepgram Sprites Connector</div>
+            <h2 className="section-heading">Cute Companion Voice Studio</h2>
+          </div>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              padding: '4px 10px',
+              borderRadius: 99,
+              background: voiceStatus?.configured ? '#F4ECFF' : '#FFF4DC',
+              color: voiceStatus?.configured ? '#6B2DC4' : '#9A6300',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {voiceStatus?.configured ? 'Deepgram Live' : 'Cute Browser Fallback'}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Species Voice Persona</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {voiceStatus?.activeVoice.personaName ?? 'Bubbly Meadow Pip'}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>
+              {voiceStatus?.activeVoice.voiceStyle ?? 'Bright cute companion tone'}
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Deepgram Models</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {voiceStatus?.activeVoice.deepgramModel ?? 'aura-2-phoebe-en'}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>
+              STT: {voiceStatus?.sttModel ?? 'nova-3'} (zero keys on Sprite)
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Cute Vocal DSP</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              +{voiceStatus?.activeVoice.pitchSemitones ?? 3.0} st · {voiceStatus?.activeVoice.formantBrightHz ?? 2600} Hz
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>
+              Warmth +{voiceStatus?.activeVoice.warmthGainDb ?? 3.0} dB · Sparkle +{voiceStatus?.activeVoice.airSparkleDb ?? 2.5} dB
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn-black"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            disabled={busy}
+            onClick={() => (speakingKey === 'lab_preview' ? onStopCuteVoice() : onPreviewCuteVoice())}
+          >
+            {speakingKey === 'lab_preview' ? '⏹ Stop Voice Preview' : '🔊 Preview Cute Species Voice'}
+          </button>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+            12 unique species voice models active across Chat & Fantasy Diary Read Aloud
+          </span>
+        </div>
       </div>
 
       <div className="clean-card">

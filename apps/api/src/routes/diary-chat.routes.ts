@@ -18,6 +18,7 @@ import {
   recallSemanticMemories,
   syncMemoriesToPinecone,
 } from '../services/memoryBrainService.js';
+import { getDeepgramVoiceStatus, speakAsCompanion, transcribeVoiceNote } from '../services/voiceService.js';
 import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
@@ -397,6 +398,89 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     const spriteId = snap?.runtime?.spriteId ?? 'local';
     const res = await syncMemoriesToPinecone(db, compId, spriteId);
     return c.json(res);
+  });
+
+  // =========================================================================
+  // DEEPGRAM CUTE COMPANION VOICE SUITE (Fly.io Sprites Deepgram Connector)
+  // =========================================================================
+  app.get('/api/voice/status', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const snap = await getCompanionSnapshot(db, compId);
+    const speciesSlug = String(c.req.query('speciesSlug') || snap?.profile.speciesId || 'easter_bunny');
+    const data = await getDeepgramVoiceStatus(db, compId, speciesSlug);
+    return c.json(data);
+  });
+
+  app.post('/api/voice/speak', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      text?: string;
+      emotion?: string;
+      speciesSlug?: string;
+    };
+    const text = String(body.text ?? '').trim();
+    if (!text || text.length > 1600) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Provide speech text between 1 and 1600 characters.' }, 400);
+    }
+    const snap = await getCompanionSnapshot(db, compId);
+    const spriteId = snap?.runtime?.spriteId ?? 'local';
+    const speciesSlug = String(body.speciesSlug || snap?.profile.speciesId || 'easter_bunny');
+    const emotion = String(body.emotion || snap?.emotion.primary || 'happy');
+    const res = await speakAsCompanion(db, {
+      companionId: compId,
+      spriteId,
+      speciesSlug,
+      text,
+      emotion,
+    });
+    return c.json({
+      ok: res.ok,
+      source: res.source,
+      audioBase64: res.audioBase64,
+      mimeType: res.mimeType,
+      voiceProfile: res.voiceProfile,
+      emotionPitchDelta: res.emotionPitchDelta,
+      emotionRateScale: res.emotionRateScale,
+      connectorRecord: res.record,
+    });
+  });
+
+  app.post('/api/voice/transcribe', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      audioBase64?: string;
+      mimeType?: string;
+    };
+    const audioBase64 = String(body.audioBase64 ?? '').trim();
+    const mimeType = String(body.mimeType ?? 'audio/webm').trim();
+    if (!audioBase64) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'audioBase64 is required.' }, 400);
+    }
+    const snap = await getCompanionSnapshot(db, compId);
+    const spriteId = snap?.runtime?.spriteId ?? 'local';
+    try {
+      const res = await transcribeVoiceNote(db, {
+        companionId: compId,
+        spriteId,
+        audioBase64,
+        mimeType,
+      });
+      return c.json({
+        ok: res.ok,
+        source: res.source,
+        transcript: res.transcript,
+        confidence: res.confidence,
+        connectorRecord: res.record,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.message === 'AUDIO_SIZE_INVALID') {
+        return c.json({ error: 'AUDIO_SIZE_INVALID', message: 'Audio clip must be between 1 byte and 12 MB.' }, 400);
+      }
+      throw err;
+    }
   });
 
   app.get('/api/photos', requireAuth, async (c) => {

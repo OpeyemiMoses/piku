@@ -24,6 +24,9 @@ interface FantasyDiaryBookProps {
   onComfort?: () => void;
   onMarkRead?: (entryId: string) => void;
   onMarkAllRead?: () => void;
+  onReadAloud?: (entry: DiaryEntryRecord) => void;
+  onStopReadAloud?: () => void;
+  speakingKey?: string | null;
   compact?: boolean;
 }
 
@@ -35,6 +38,9 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
   onComfort,
   onMarkRead,
   onMarkAllRead,
+  onReadAloud,
+  onStopReadAloud,
+  speakingKey = null,
   compact = false,
 }) => {
   // Always sort entries strictly newest-first so page 0 is guaranteed to be the most recently written entry
@@ -317,6 +323,22 @@ export const FantasyDiaryBook: React.FC<FantasyDiaryBookProps> = ({
                   title={readAllView ? 'Return to 3D flip book' : 'Read all diary entries in a continuous scroll'}
                 >
                   {readAllView ? '📖 Book View' : '📚 Read All'}
+                </button>
+              )}
+              {total > 0 && currentEntry && onReadAloud && !readAllView && (
+                <button
+                  type="button"
+                  className={`fantasy-mini-btn ${speakingKey === `diary_${currentEntry.id}` ? 'active' : ''}`}
+                  onClick={() => {
+                    if (speakingKey === `diary_${currentEntry.id}`) {
+                      onStopReadAloud?.();
+                    } else {
+                      onReadAloud(currentEntry);
+                    }
+                  }}
+                  title={`Hear ${companionName} read this diary page aloud`}
+                >
+                  {speakingKey === `diary_${currentEntry.id}` ? '⏹ Stop Voice' : '🔊 Read Aloud'}
                 </button>
               )}
               {unreadCount > 0 && onMarkAllRead && (

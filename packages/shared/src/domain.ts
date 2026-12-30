@@ -635,6 +635,30 @@ export interface PineconeMemoryStatus {
   patterns: MemoryPatternInsight[];
 }
 
+export interface CompanionVoiceProfile {
+  speciesSlug: string;
+  personaName: string;
+  voiceStyle: string;
+  deepgramModel: string;
+  pitchSemitones: number;
+  speakingRate: number;
+  formantBrightHz: number;
+  warmthGainDb: number;
+  airSparkleDb: number;
+  chirpNotesHz: number[];
+  chirpWave: 'sine' | 'triangle';
+}
+
+export interface DeepgramVoiceStatus {
+  configured: boolean;
+  provider: 'deepgram';
+  connectionId: string;
+  sttModel: string;
+  gatewayUrlPreview: string;
+  activeVoice: CompanionVoiceProfile;
+  allVoices: CompanionVoiceProfile[];
+}
+
 export interface CompanionProfile {
   id: string;
   ownerUserId: string;

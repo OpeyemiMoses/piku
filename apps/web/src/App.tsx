@@ -15,7 +15,16 @@ import {
   type DailyWishItem,
   type GrowthInfo,
 } from './features/workshop/WorkshopPanel.tsx';
-import { SpriteLabPanel, type MemoryBrainStatusView } from './features/lab/SpriteLabPanel.tsx';
+import {
+  SpriteLabPanel,
+  type DeepgramVoiceStatusView,
+  type MemoryBrainStatusView,
+} from './features/lab/SpriteLabPanel.tsx';
+import {
+  playModeledCompanionSpeech,
+  stopCompanionSpeech,
+  type SpeakResponsePayload,
+} from './lib/petVoice.ts';
 import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
 import {
   ThreeStage,
@@ -256,6 +265,9 @@ export function App() {
   const [memoryBrainStatus, setMemoryBrainStatus] = useState<MemoryBrainStatusView | null>(null);
   const [lastSemanticHits, setLastSemanticHits] = useState<ChatSemanticHit[]>([]);
   const [lastRecallSource, setLastRecallSource] = useState<'pinecone' | 'local_semantic' | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<DeepgramVoiceStatusView | null>(null);
+  const [autoSpeakChat, setAutoSpeakChat] = useState(false);
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
@@ -698,6 +710,7 @@ export function App() {
           recipesRes,
           tradesRes,
           memoryBrainRes,
+          voiceRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -721,6 +734,7 @@ export function App() {
           apiFetch('/api/craft/recipes', { token }).catch(() => ({ recipes: [] })),
           apiFetch('/api/social/trades', { token }).catch(() => ({ trades: [] })),
           apiFetch('/api/memories/brain/status', { token }).catch(() => ({ status: null })),
+          apiFetch(`/api/voice/status?speciesSlug=${encodeURIComponent(selectedSpecies)}`, { token }).catch(() => ({ status: null })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -747,6 +761,9 @@ export function App() {
         setTrades(tradesRes?.trades ?? []);
         if (memoryBrainRes?.status) {
           setMemoryBrainStatus(memoryBrainRes.status as MemoryBrainStatusView);
+        }
+        if (voiceRes?.status) {
+          setVoiceStatus(voiceRes.status as DeepgramVoiceStatusView);
         }
         if (acctRes?.user) {
           setAccountInfo({
@@ -1555,6 +1572,50 @@ export function App() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleStopCompanionVoice = () => {
+    stopCompanionSpeech();
+    setSpeakingKey(null);
+  };
+
+  const handleSpeakCompanionText = async (key: string, text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    if (speakingKey === key) {
+      handleStopCompanionVoice();
+      return;
+    }
+    stopCompanionSpeech();
+    setSpeakingKey(key);
+    try {
+      const res: SpeakResponsePayload = await apiFetch('/api/voice/speak', {
+        method: 'POST',
+        token,
+        body: {
+          text: clean,
+          speciesSlug: speciesInfo.slug,
+          emotion: companion?.emotion?.primary ?? 'happy',
+        },
+      });
+      await playModeledCompanionSpeech(res, clean, () => {
+        setSpeakingKey((cur) => (cur === key ? null : cur));
+      });
+      void loadAll();
+    } catch (err) {
+      setSpeakingKey(null);
+      showNotice(err instanceof Error ? err.message : 'Could not play companion voice', true);
+    }
+  };
+
+  const handleTranscribeVoiceClip = async (audioBase64: string, mimeType: string): Promise<string | null> => {
+    const res: any = await apiFetch('/api/voice/transcribe', {
+      method: 'POST',
+      token,
+      body: { audioBase64, mimeType },
+    });
+    void loadAll();
+    return res?.transcript ? String(res.transcript) : null;
   };
 
   const handleBuyShopItem = async (itemDefinitionId: string) => {
@@ -3286,6 +3347,11 @@ export function App() {
                   }
                   onMarkRead={markDiaryRead}
                   onMarkAllRead={markAllDiariesRead}
+                  speakingKey={speakingKey}
+                  onReadAloud={(entry) =>
+                    void handleSpeakCompanionText(`diary_${entry.id}`, `${entry.title}. ${entry.body}`)
+                  }
+                  onStopReadAloud={handleStopCompanionVoice}
                   compact
                 />
               </div>
@@ -3790,6 +3856,11 @@ export function App() {
                 }
                 onMarkRead={markDiaryRead}
                 onMarkAllRead={markAllDiariesRead}
+                speakingKey={speakingKey}
+                onReadAloud={(entry) =>
+                  void handleSpeakCompanionText(`diary_${entry.id}`, `${entry.title}. ${entry.body}`)
+                }
+                onStopReadAloud={handleStopCompanionVoice}
               />
             </div>
           )}
@@ -3804,8 +3875,17 @@ export function App() {
               chatInput={chatInput}
               busy={busy}
               pineconeConfigured={Boolean(memoryBrainStatus?.configured)}
+              deepgramConfigured={Boolean(voiceStatus?.configured)}
+              voicePersonaName={voiceStatus?.activeVoice.personaName ?? 'Cute Companion Voice'}
+              autoSpeak={autoSpeakChat}
+              speakingKey={speakingKey}
               lastSemanticHits={lastSemanticHits}
               lastRecallSource={lastRecallSource}
+              onToggleAutoSpeak={() => setAutoSpeakChat((v) => !v)}
+              onSpeakMessage={(key, text) => void handleSpeakCompanionText(key, text)}
+              onStopSpeaking={handleStopCompanionVoice}
+              onTranscribeAudio={handleTranscribeVoiceClip}
+              onVoiceError={(msg) => showNotice(msg, true)}
               onChangeInput={setChatInput}
               onSendMessage={(msg) => {
                 triggerChoreo('wave');
@@ -3818,6 +3898,9 @@ export function App() {
                     if (Array.isArray(res?.semanticHits)) {
                       setLastSemanticHits(res.semanticHits);
                       setLastRecallSource(res.memoryRecallSource ?? 'local_semantic');
+                    }
+                    if (autoSpeakChat && typeof res?.reply === 'string' && res.reply.trim()) {
+                      void handleSpeakCompanionText(`chat_auto_${Date.now()}`, res.reply);
                     }
                   },
                   undefined,
@@ -3887,6 +3970,15 @@ export function App() {
               jobs={jobs}
               connectorCalls={connectorCalls}
               memoryBrainStatus={memoryBrainStatus}
+              voiceStatus={voiceStatus}
+              speakingKey={speakingKey}
+              onPreviewCuteVoice={() =>
+                void handleSpeakCompanionText(
+                  'lab_preview',
+                  `Hi!! I'm ${companion.profile.name}! ${speciesInfo.defaultLines.greeting}`,
+                )
+              }
+              onStopCuteVoice={handleStopCompanionVoice}
               busy={busy}
               onSearchMemoryBrain={async (query, category) => {
                 const res: any = await apiFetch('/api/memories/brain/search', {

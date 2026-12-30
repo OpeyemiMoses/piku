@@ -1,4 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  runBrowserSpeechRecognitionOnce,
+  startMicRecorder,
+  type ActiveVoiceRecorder,
+} from '../../lib/petVoice.ts';
 
 export interface ChatSemanticHit {
   memoryId: string;
@@ -18,8 +23,17 @@ export interface ChatPanelProps {
   chatInput: string;
   busy: boolean;
   pineconeConfigured?: boolean;
+  deepgramConfigured?: boolean;
+  voicePersonaName?: string;
+  autoSpeak?: boolean;
+  speakingKey?: string | null;
   lastSemanticHits?: ChatSemanticHit[];
   lastRecallSource?: 'pinecone' | 'local_semantic' | null;
+  onToggleAutoSpeak?: () => void;
+  onSpeakMessage?: (key: string, text: string) => void;
+  onStopSpeaking?: () => void;
+  onTranscribeAudio?: (audioBase64: string, mimeType: string) => Promise<string | null>;
+  onVoiceError?: (message: string) => void;
   onChangeInput: (value: string) => void;
   onSendMessage: (message: string) => void;
 }
@@ -32,12 +46,24 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   chatInput,
   busy,
   pineconeConfigured = false,
+  deepgramConfigured = false,
+  voicePersonaName = 'Cute Companion Voice',
+  autoSpeak = false,
+  speakingKey = null,
   lastSemanticHits = [],
   lastRecallSource = null,
+  onToggleAutoSpeak,
+  onSpeakMessage,
+  onStopSpeaking,
+  onTranscribeAudio,
+  onVoiceError,
   onChangeInput,
   onSendMessage,
 }) => {
   const streamRef = useRef<HTMLDivElement | null>(null);
+  const recorderRef = useRef<ActiveVoiceRecorder | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const avatarSrc = `/pet-avatars/${speciesSlug || 'easter_bunny'}.png`;
 
   useEffect(() => {
@@ -46,12 +72,76 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  useEffect(() => {
+    return () => {
+      recorderRef.current?.cancel();
+      recorderRef.current = null;
+    };
+  }, []);
+
   const lastCompanionIdx = (() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       if (messages[i]?.role === 'companion') return i;
     }
     return -1;
   })();
+
+  const handleMicClick = async () => {
+    if (transcribing || busy) return;
+
+    // Stop an active Deepgram audio recording & transcribe via Nova-3
+    if (recording && recorderRef.current) {
+      setRecording(false);
+      setTranscribing(true);
+      try {
+        const clip = await recorderRef.current.stop();
+        recorderRef.current = null;
+        if (!clip) {
+          onVoiceError?.('Voice note was too short. Try speaking for a moment!');
+          return;
+        }
+        const transcript = onTranscribeAudio
+          ? await onTranscribeAudio(clip.audioBase64, clip.mimeType)
+          : null;
+        if (transcript && transcript.trim()) {
+          onChangeInput('');
+          onSendMessage(transcript.trim());
+        } else {
+          onVoiceError?.('Could not catch any words in that clip. Try speaking a bit closer!');
+        }
+      } catch (err) {
+        onVoiceError?.(err instanceof Error ? err.message : 'Voice note transcription failed');
+      } finally {
+        setTranscribing(false);
+      }
+      return;
+    }
+
+    // Start recording: use real MediaRecorder -> Deepgram Nova-3 when configured, or browser SpeechRecognition fallback
+    if (deepgramConfigured && onTranscribeAudio) {
+      try {
+        recorderRef.current = await startMicRecorder();
+        setRecording(true);
+      } catch (err) {
+        onVoiceError?.(err instanceof Error ? err.message : 'Microphone permission denied');
+      }
+      return;
+    }
+
+    // Graceful browser SpeechRecognition fallback when SPRITES_DEEPGRAM_CONNECTION_ID is not yet set
+    setRecording(true);
+    try {
+      const transcript = await runBrowserSpeechRecognitionOnce();
+      if (transcript.trim()) {
+        onChangeInput('');
+        onSendMessage(transcript.trim());
+      }
+    } catch (err) {
+      onVoiceError?.(err instanceof Error ? err.message : 'Voice recognition unavailable');
+    } finally {
+      setRecording(false);
+    }
+  };
 
   return (
     <div className="clean-card">
@@ -64,6 +154,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           borderBottom: '1px solid var(--line)',
           marginBottom: 12,
           gap: 10,
+          flexWrap: 'wrap',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -72,12 +163,33 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
           <div>
             <div className="section-kicker">
-              {pineconeConfigured ? 'Pinecone Semantic Memory' : 'Semantic Long-Term Memory'}
+              {pineconeConfigured ? 'Pinecone Memory' : 'Semantic Memory'} · {voicePersonaName}
             </div>
             <h2 className="section-heading">Chat with {companionName}</h2>
           </div>
         </div>
-        <span style={{ fontSize: 11.5, fontWeight: 800, color: '#1A9859', flexShrink: 0 }}>● Awake</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {onToggleAutoSpeak && (
+            <button
+              type="button"
+              onClick={onToggleAutoSpeak}
+              style={{
+                border: '1px solid var(--line)',
+                background: autoSpeak ? '#F4ECFF' : '#fff',
+                color: autoSpeak ? '#6B2DC4' : 'var(--muted)',
+                borderRadius: 99,
+                padding: '4px 10px',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+              title="Automatically speak companion replies in their cute modeled voice"
+            >
+              {autoSpeak ? '🔊 Auto-Voice On' : '🔈 Voice'}
+            </button>
+          )}
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: '#1A9859', flexShrink: 0 }}>● Awake</span>
+        </div>
       </div>
 
       <div className="chat-stream" ref={streamRef}>
@@ -87,13 +199,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <img src={avatarSrc} alt={companionName} />
             </div>
             <div className="chat-bubble companion">
-              Hi!! Say hello or ask me about my adventures, my favorite spots, or what I remember!
+              Hi!! Type or tap the mic to talk to me, or ask what I remember from my adventures!
             </div>
           </div>
         )}
         {messages.map((m, idx) => {
           const isCompanion = m.role === 'companion';
           const showHits = isCompanion && idx === lastCompanionIdx && lastSemanticHits.length > 0;
+          const msgVoiceKey = `chat_${m.id}`;
+          const isSpeakingThis = speakingKey === msgVoiceKey;
           return (
             <div key={m.id} className={`chat-row ${isCompanion ? 'companion' : 'player'}`}>
               {isCompanion && (
@@ -104,11 +218,42 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <div className={`chat-bubble ${isCompanion ? 'companion' : 'player'}`}>
                 <div>{m.content}</div>
                 {isCompanion && (
-                  <div style={{ fontSize: 10.5, opacity: 0.65, marginTop: 4, fontWeight: 700 }}>
-                    {m.connector_used ? 'Fly.io OpenRouter Connector' : 'Local voice'}
-                    {Array.isArray(m.referenced_memory_ids) && m.referenced_memory_ids.length > 0
-                      ? ` · ${m.referenced_memory_ids.length} memories recalled`
-                      : ''}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      marginTop: 5,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ fontSize: 10.5, opacity: 0.65, fontWeight: 700 }}>
+                      {m.connector_used ? 'Fly.io OpenRouter Connector' : 'Local voice'}
+                      {Array.isArray(m.referenced_memory_ids) && m.referenced_memory_ids.length > 0
+                        ? ` · ${m.referenced_memory_ids.length} memories recalled`
+                        : ''}
+                    </div>
+                    {onSpeakMessage && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isSpeakingThis ? onStopSpeaking?.() : onSpeakMessage(msgVoiceKey, String(m.content || ''))
+                        }
+                        style={{
+                          border: 'none',
+                          background: isSpeakingThis ? '#6B2DC4' : 'rgba(107, 45, 196, 0.10)',
+                          color: isSpeakingThis ? '#fff' : '#5E24B3',
+                          borderRadius: 99,
+                          padding: '3px 9px',
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {isSpeakingThis ? '⏹ Stop' : '🔊 Listen'}
+                      </button>
+                    )}
                   </div>
                 )}
                 {showHits && (
@@ -122,7 +267,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                       gap: 5,
                     }}
                   >
-                    <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#1F6D48' }}>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        letterSpacing: '0.04em',
+                        textTransform: 'uppercase',
+                        color: '#1F6D48',
+                      }}
+                    >
                       {lastRecallSource === 'pinecone'
                         ? 'Recalled via Pinecone Vector Memory'
                         : 'Recalled via Semantic Memory Brain'}
@@ -176,12 +329,46 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           onSendMessage(msg);
         }}
       >
+        <button
+          type="button"
+          onClick={() => void handleMicClick()}
+          disabled={busy || transcribing}
+          aria-label={recording ? 'Stop recording voice note' : 'Record voice note'}
+          title={
+            recording
+              ? 'Tap to finish & send voice note'
+              : deepgramConfigured
+                ? 'Speak a voice note (Deepgram Nova-3)'
+                : 'Speak a voice note'
+          }
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: '50%',
+            border: recording ? '2px solid #D92D20' : '1px solid var(--line)',
+            background: recording ? '#FEE4E2' : '#F6F7F5',
+            color: recording ? '#B42318' : '#1E2420',
+            fontSize: 15,
+            cursor: 'pointer',
+            display: 'grid',
+            placeItems: 'center',
+            flexShrink: 0,
+          }}
+        >
+          {transcribing ? '…' : recording ? '⏹' : '🎙️'}
+        </button>
         <input
-          placeholder={`Message ${companionName}...`}
+          placeholder={
+            recording
+              ? 'Listening... tap ⏹ to send'
+              : transcribing
+                ? 'Transcribing with Deepgram Nova-3...'
+                : `Message ${companionName}...`
+          }
           value={chatInput}
           onChange={(e) => onChangeInput(e.target.value)}
         />
-        <button className="chat-send-btn" disabled={busy} type="submit" aria-label="Send">
+        <button className="chat-send-btn" disabled={busy || recording || transcribing} type="submit" aria-label="Send">
           ↑
         </button>
       </form>

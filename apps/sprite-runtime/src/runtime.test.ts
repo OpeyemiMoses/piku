@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialEmotion, createInitialNeeds, generateInitialPersonality } from '@piku/engine';
 import {
+  SPECIES_VOICE_PROFILES,
   buildConnectorGatewayUrl,
+  buildDeepgramGatewayUrl,
   buildPineconeGatewayUrl,
   buildPineconeNamespace,
   converseWithConnector,
   detectSemanticLifePatterns,
   executeSimulationCycle,
   localSemanticSearchMemories,
+  resolveSpeciesVoiceProfile,
+  sanitizeTextForSpeech,
   validateConversationReply,
 } from './index.js';
 
@@ -229,5 +233,32 @@ describe('@piku/sprite-runtime tests', () => {
     const patterns = detectSemanticLifePatterns(sampleMemories);
     expect(patterns.some((p) => p.category === 'destination' && p.label.includes('Mosslight Forest'))).toBe(true);
     expect(patterns.some((p) => p.category === 'world')).toBe(true);
+  });
+
+  it('models 12 distinct cute species voices and builds verified Deepgram Sprites Connector URLs', () => {
+    const allVoices = Object.values(SPECIES_VOICE_PROFILES);
+    expect(allVoices.length).toBe(12);
+    // Every single one of the 12 species gets its own unique Deepgram Aura-2 voice model & persona name
+    expect(new Set(allVoices.map((v) => v.deepgramModel)).size).toBe(12);
+    expect(new Set(allVoices.map((v) => v.personaName)).size).toBe(12);
+
+    const yetiVoice = resolveSpeciesVoiceProfile('yeti_snow');
+    expect(yetiVoice.personaName).toBe('Snowbank Marshmallow');
+    expect(yetiVoice.deepgramModel).toBe('aura-2-helena-en');
+
+    const bunnyVoice = resolveSpeciesVoiceProfile('easter_bunny');
+    expect(bunnyVoice.pitchSemitones).toBeGreaterThan(yetiVoice.pitchSemitones);
+
+    const url = buildDeepgramGatewayUrl(
+      {
+        provider: 'deepgram',
+        connectionId: 'conn_dg_01',
+        gatewayBaseUrl: 'http://sprite.internal/v1/gateway',
+        sttModel: 'nova-3',
+      },
+      `v1/speak?model=${bunnyVoice.deepgramModel}&encoding=mp3`,
+    );
+    expect(url).toBe('http://sprite.internal/v1/gateway/deepgram/conn_dg_01/v1/speak?model=aura-2-phoebe-en&encoding=mp3');
+    expect(sanitizeTextForSpeech('**Hi!** Check https://example.com ~yay~')).toBe('Hi! Check yay');
   });
 });

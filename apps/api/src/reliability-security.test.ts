@@ -668,4 +668,43 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
       (connRes.json.calls as Array<{ provider: string }>).some((c) => c.provider === 'pinecone'),
     ).toBe(true);
   });
+
+  it('powers Deepgram Cute Companion Voice Studio status, species TTS, Nova-3 STT, and audit logging', async () => {
+    const u = await registerAndHatch('deepgram@piku.test', 'VoiceUser', 'Pip');
+
+    const statusRes = await req('/api/voice/status?speciesSlug=yeti_snow', { token: u.token });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.json.status.provider).toBe('deepgram');
+    expect(statusRes.json.status.sttModel).toBe('nova-3');
+    expect(statusRes.json.status.activeVoice.speciesSlug).toBe('yeti_snow');
+    expect(statusRes.json.status.allVoices.length).toBe(12);
+
+    const speakRes = await req('/api/voice/speak', {
+      method: 'POST',
+      token: u.token,
+      body: { text: 'Hi friend! Want a big snowy hug?', speciesSlug: 'yeti_snow', emotion: 'excited' },
+    });
+    expect(speakRes.status).toBe(200);
+    expect(speakRes.json.voiceProfile.personaName).toBe('Snowbank Marshmallow');
+    expect(speakRes.json.voiceProfile.deepgramModel).toBe('aura-2-helena-en');
+    expect(speakRes.json.emotionPitchDelta).toBeGreaterThan(0);
+
+    const sampleAudioB64 = Buffer.from('fake-webm-audio-bytes-for-test').toString('base64');
+    const sttRes = await req('/api/voice/transcribe', {
+      method: 'POST',
+      token: u.token,
+      body: { audioBase64: sampleAudioB64, mimeType: 'audio/webm' },
+    });
+    expect(sttRes.status).toBe(200);
+    expect(sttRes.json.connectorRecord.provider).toBe('deepgram');
+    expect(sttRes.json.connectorRecord.taskType).toBe('voice_stt');
+
+    const connRes = await req('/api/ops/connectors', { token: u.token });
+    expect(connRes.status).toBe(200);
+    const dgCalls = (connRes.json.calls as Array<{ provider: string; task_type: string }>).filter(
+      (c) => c.provider === 'deepgram',
+    );
+    expect(dgCalls.some((c) => c.task_type === 'voice_tts')).toBe(true);
+    expect(dgCalls.some((c) => c.task_type === 'voice_stt')).toBe(true);
+  });
 });
