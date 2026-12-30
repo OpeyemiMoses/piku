@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { MiddlewareHandler } from 'hono';
 
 interface Bucket {
@@ -9,6 +10,7 @@ export interface RateLimitOptions {
   windowMs: number;
   maxRequests: number;
   keyFn?: (c: Parameters<MiddlewareHandler>[0]) => string;
+  skip?: (c: Parameters<MiddlewareHandler>[0]) => boolean;
 }
 
 const stores = new Map<string, Map<string, Bucket>>();
@@ -29,6 +31,11 @@ export function clearRateLimitBuckets(): void {
 function getClientKey(c: Parameters<MiddlewareHandler>[0]): string {
   const userId = c.get('userId') as string | undefined;
   if (userId) return `u:${userId}`;
+  const authHeader = c.req.header('authorization') || '';
+  if (authHeader.startsWith('Bearer ') && authHeader.length > 16) {
+    const tokenHash = crypto.createHash('sha256').update(authHeader.slice(7).trim()).digest('hex').slice(0, 16);
+    return `tok:${tokenHash}`;
+  }
   const fwd = c.req.header('x-forwarded-for') || c.req.header('fly-client-ip') || c.req.header('x-real-ip') || 'local';
   return `ip:${fwd.split(',')[0].trim()}`;
 }
@@ -42,7 +49,7 @@ export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
   let sweepCounter = 0;
 
   return async (c, next) => {
-    if (process.env.PIKU_DISABLE_RATE_LIMIT === '1') {
+    if (process.env.PIKU_DISABLE_RATE_LIMIT === '1' || opts.skip?.(c)) {
       return next();
     }
 

@@ -52,12 +52,20 @@ export function createApp(db: DbClient, config: AppConfig) {
     );
   });
 
-  // Sliding-window API rate limits
+  // Sliding-window API rate limits (exempt lightweight read/heartbeat polls so live multiplayer never 429s)
   app.use('/api/auth/*', rateLimit({ bucketName: 'auth', windowMs: 15 * 60_000, maxRequests: 25 }));
   app.use('/api/conversation', rateLimit({ bucketName: 'chat', windowMs: 60_000, maxRequests: 30 }));
   app.use('/api/ops/simulate', rateLimit({ bucketName: 'sim', windowMs: 60_000, maxRequests: 25 }));
   app.use('/api/social/report', rateLimit({ bucketName: 'reports', windowMs: 15 * 60_000, maxRequests: 20 }));
-  app.use('/api/social/*', rateLimit({ bucketName: 'social', windowMs: 60_000, maxRequests: 45 }));
+  app.use(
+    '/api/social/*',
+    rateLimit({
+      bucketName: 'social',
+      windowMs: 60_000,
+      maxRequests: 120,
+      skip: (c) => c.req.method === 'GET' || c.req.path.endsWith('/heartbeat'),
+    }),
+  );
 
   app.get('/health', (c) =>
     c.json({

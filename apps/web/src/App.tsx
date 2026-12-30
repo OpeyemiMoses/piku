@@ -1288,6 +1288,7 @@ export function App() {
     }
 
     const pollHostVisitors = async () => {
+      if (document.hidden) return;
       try {
         const res: any = await apiFetch('/api/social/home/visitors', { token });
         if (cancelled) return;
@@ -1308,7 +1309,7 @@ export function App() {
       }
     };
     void pollHostVisitors();
-    const iv = window.setInterval(() => void pollHostVisitors(), 2500);
+    const iv = window.setInterval(() => void pollHostVisitors(), 4500);
     return () => {
       cancelled = true;
       window.clearInterval(iv);
