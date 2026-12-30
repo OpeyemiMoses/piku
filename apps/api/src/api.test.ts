@@ -955,5 +955,88 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(sharedChronicle.json.filesReadCount).toBeGreaterThanOrEqual(1);
     expect(sharedChronicle.json.suggestedDestination.id).toBe('beach');
     expect(String(sharedChronicle.json.markdown)).toContain('Bramble');
+
+    // 12. Partner Emblem Vault: partner-specific riddles/ciphers, no answer leak, progressive tier escalation & sellable spares
+    const badVault = await req('/api/world/partner-vault/not_a_partner', { token: tokA });
+    expect(badVault.status).toBe(400);
+
+    const vault1 = await req('/api/world/partner-vault/box_post', { token: tokA });
+    expect(vault1.status).toBe(200);
+    expect(vault1.json.partnerName).toBe('Box');
+    expect(vault1.json.logoItemId).toBe('partner_logo_box');
+    expect(vault1.json.currentTier).toBe(1);
+    expect(vault1.json.ownedQty).toBe(0);
+    expect(vault1.json.challenge).toBeTruthy();
+    expect(vault1.json.challenge.acceptedAnswers).toBeUndefined();
+    expect(vault1.json.challenge.canonicalAnswer).toBeUndefined();
+
+    // Wrong guess rejected cleanly
+    const wrongGuess = await req('/api/world/partner-vault/box_post/solve', {
+      method: 'POST',
+      token: tokA,
+      body: { answer: 'definitely_wrong_zzz_999' },
+    });
+    expect(wrongGuess.status).toBe(200);
+    expect(wrongGuess.json.correct).toBe(false);
+
+    // Solve Tier 1 puzzle -> unlocks first 3D Emblem + Did You Know partner fact + escalates to Tier 2
+    const t1Row = await db.query<{ answer: string }>(
+      `SELECT active_challenge_json->>'canonicalAnswer' AS answer FROM partner_vault_progress WHERE companion_id = $1 AND place_id = 'box_post'`,
+      [compAId],
+    );
+    const t1Answer = t1Row.rows[0]?.answer ?? '';
+    expect(t1Answer.length).toBeGreaterThan(0);
+
+    const solve1 = await req('/api/world/partner-vault/box_post/solve', {
+      method: 'POST',
+      token: tokA,
+      body: { answer: t1Answer },
+    });
+    expect(solve1.status).toBe(200);
+    expect(solve1.json.correct).toBe(true);
+    expect(solve1.json.awardedItemId).toBe('partner_logo_box');
+    expect(solve1.json.ownedQty).toBe(1);
+    expect(solve1.json.spareQty).toBe(0);
+    expect(solve1.json.nextTier).toBe(2);
+    expect(solve1.json.cooldownSeconds).toBe(0);
+    expect(String(solve1.json.didYouKnow).length).toBeGreaterThan(20);
+
+    // Reroll Tier 2 puzzle and solve it -> awards sellable spare (#2) and engages spare cooldown
+    const reroll2 = await req('/api/world/partner-vault/box_post/reroll', {
+      method: 'POST',
+      token: tokA,
+    });
+    expect(reroll2.status).toBe(200);
+    expect(reroll2.json.currentTier).toBe(2);
+    expect(reroll2.json.challenge.tier).toBe(2);
+
+    const t2Row = await db.query<{ answer: string }>(
+      `SELECT active_challenge_json->>'canonicalAnswer' AS answer FROM partner_vault_progress WHERE companion_id = $1 AND place_id = 'box_post'`,
+      [compAId],
+    );
+    const t2Answer = t2Row.rows[0]?.answer ?? '';
+    expect(t2Answer.length).toBeGreaterThan(0);
+
+    const solve2 = await req('/api/world/partner-vault/box_post/solve', {
+      method: 'POST',
+      token: tokA,
+      body: { answer: t2Answer },
+    });
+    expect(solve2.status).toBe(200);
+    expect(solve2.json.correct).toBe(true);
+    expect(solve2.json.ownedQty).toBe(2);
+    expect(solve2.json.spareQty).toBe(1);
+    expect(solve2.json.nextTier).toBe(3);
+    expect(solve2.json.cooldownSeconds).toBeGreaterThan(0);
+
+    // Immediate 3rd attempt blocked by spare cooldown
+    const blocked3 = await req('/api/world/partner-vault/box_post/solve', {
+      method: 'POST',
+      token: tokA,
+      body: { answer: 'anything' },
+    });
+    expect(blocked3.status).toBe(200);
+    expect(blocked3.json.correct).toBe(false);
+    expect(String(blocked3.json.message).toLowerCase()).toContain('recharging');
   }, 25_000);
 });

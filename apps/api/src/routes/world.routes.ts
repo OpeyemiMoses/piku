@@ -19,6 +19,12 @@ import {
 } from '../services/economyService.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
 import { recordConnectorCalls } from '../services/memoryBrainService.js';
+import {
+  getOrGeneratePartnerVault,
+  PARTNER_VAULT_META,
+  solvePartnerVaultChallenge,
+  type PartnerPlaceKey,
+} from '../services/partnerVaultService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
@@ -648,5 +654,52 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     });
 
     return c.json({ ok: true, fileName, recipientName, syncedToBox, boxFileId }, 201);
+  });
+
+  // Progressive Partner Emblem Vault: random partner-specific riddles & encoded ciphers (scaling difficulty)
+  app.get('/api/world/partner-vault/:placeId', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const placeId = c.req.param('placeId') as PartnerPlaceKey;
+    if (!PARTNER_VAULT_META[placeId]) {
+      return c.json({ error: 'UNKNOWN_PARTNER_PLACE' }, 400);
+    }
+    const vault = await getOrGeneratePartnerVault(db, compId, placeId, false);
+    return c.json(vault);
+  });
+
+  app.post('/api/world/partner-vault/:placeId/reroll', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const placeId = c.req.param('placeId') as PartnerPlaceKey;
+    if (!PARTNER_VAULT_META[placeId]) {
+      return c.json({ error: 'UNKNOWN_PARTNER_PLACE' }, 400);
+    }
+    const vault = await getOrGeneratePartnerVault(db, compId, placeId, true);
+    return c.json(vault);
+  });
+
+  app.post('/api/world/partner-vault/:placeId/solve', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const placeId = c.req.param('placeId') as PartnerPlaceKey;
+    if (!PARTNER_VAULT_META[placeId]) {
+      return c.json({ error: 'UNKNOWN_PARTNER_PLACE' }, 400);
+    }
+    const body = (await c.req.json().catch(() => ({}))) as { answer?: string };
+    const result = await solvePartnerVaultChallenge(db, compId, placeId, String(body.answer ?? ''));
+    if (!result.correct) {
+      return c.json(result, 200);
+    }
+    const invRes = await db.query(
+      'SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC',
+      [compId],
+    );
+    const updatedVault = await getOrGeneratePartnerVault(db, compId, placeId, false);
+    return c.json({
+      ...result,
+      items: invRes.rows,
+      vault: updatedVault,
+    });
   });
 }

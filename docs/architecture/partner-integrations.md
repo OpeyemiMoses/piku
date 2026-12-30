@@ -70,6 +70,22 @@ PIKU is designed as a pure consumer virtual companion experience. All partner in
 
 ---
 
+## 6. Two-Treasure Partner Houses: Play Rooms & Progressive Emblem Vaults
+
+Every Partner Pavilion in PIKU follows a playful 3-tab structure (**Play Room**, **Emblem Vault**, **Stories**) built for everyday players:
+
+1. **First-Visit Keepsake (Treasure #1):** Stepping into a Partner House for the first time awards its themed keepsake souvenir (Mini Hot-Air Balloon, Golden Acorn, Studio Mic, Ribbon Parcel, or Guardian Compass).
+2. **Progressive Emblem Vault (Treasure #2, `015_partner_vault_progress.sql`):** Sculpted 3D Partner Emblems are no longer free ground pickups. Players unlock each Partner Emblem by solving randomized, partner-specific **Riddles** and **Encoded Ciphers** (Dynamic Caesar, Atbash Mirror, A1Z26 Number Code, Reversed Dispatches) in `apps/api/src/services/partnerVaultService.ts`. Every solved puzzle reveals a **"Did You Know?"** fact about that partner. Solving again for spare copies escalates to harder tiers (Tier 1 -> Tier 2 -> Tier 3 -> Tier 4+) with a 15-minute spare recharge so duplicate Emblems stay genuinely rare and valuable on the Player Bazaar.
+   - Endpoints: `GET /api/world/partner-vault/:placeId`, `POST /api/world/partner-vault/:placeId/reroll`, `POST /api/world/partner-vault/:placeId/solve`
+3. **Interactive Play Rooms (`apps/web/src/components/PartnerHouseGames.tsx`):**
+   - **Box Post Office:** Express Parcel Sorter 5-round mini-game (routing parcels to `/Diaries/`, `/Photos/`, `/Reading/`, `/Shared/`) plus the live Box Keepsake Press & Shared Almanac generator.
+   - **Pinecone Wishing Library:** Semantic Hot-or-Cold Memory Jar powered by live Pinecone hybrid search & Kindred Spirits discovery.
+   - **Deepgram Starlight Radio:** DJ Mad-Libs live Aura-2 broadcast studio plus On-Air Nova-3 voice shoutouts.
+   - **Fly.io Skyport:** Global Edge Balloon Dispatch 5-round latency race routing messages to the closest Fly region (`iad`, `lhr`, `fra`, `nrt`, `syd`).
+   - **WorkOS Gatehouse:** Cozy Gatekeeper Passport Check 5-traveler inspection plus live Golden Security Seal verification.
+
+---
+
 ## Verification & Telemetry APIs
 
 All connector calls are logged server-side in `partner_connector_calls` and `workos_audit_events` (zero secrets stored or logged) and verified in automated integration tests (`apps/api/src/reliability-security.test.ts` and `apps/sprite-runtime/src/runtime.test.ts`).

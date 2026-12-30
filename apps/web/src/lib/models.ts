@@ -1346,22 +1346,9 @@ export function generateRandomWorldSession(
     });
   }
 
-  // 2B. Hidden Sculpted 3D Partner Logo Medallion (rare collectible tucked deeper out in the world, 65% encounter chance!)
-  const partnerPlace = getPartnerPlaceForDestination(destinationId);
-  if (partnerPlace && Math.random() < 0.65) {
-    const logoDeepSpot = pickDeepRareSpot(destinationId, spots, 38.0, 72.0);
-    spots.push(logoDeepSpot);
-    pickups.push({
-      id: `${destinationId}_${partnerPlace.logoItemId}_${Math.floor(Math.random() * 10000)}`,
-      itemId: partnerPlace.logoItemId,
-      name: partnerPlace.logoName,
-      emoji: '🏅',
-      color: partnerPlace.accentColor,
-      modelUrl: partnerPlace.logoModelUrl,
-      pos: logoDeepSpot,
-      rarity: 'rare',
-    });
-  }
+  // Note: 3D Partner Logo Emblems are NO LONGER free ground pickups!
+  // Players earn their first Emblem (and harder spare copies for the Player Bazaar) by solving
+  // partner-specific riddles and encoded cipher messages inside each Partner House's Emblem Vault.
 
   // 3. Dedicated buried treasure mounds (strictly limited to 5 real buried spots on dry sand/soil!)
   //    - Nearby mound (9-14m) ONLY hides common/uncommon finds
