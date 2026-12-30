@@ -311,16 +311,16 @@ select {
   text-underline-offset: 3px;
 }
 
-/* ==================== PIKU CINEMATIC LAUNCH PAGE (MOBILE + DESKTOP) ==================== */
+/* ==================== PIKU CINEMATIC LAUNCH PAGE (FULL-SCREEN MOBILE + DESKTOP) ==================== */
 .piku-launch-root {
   position: relative;
   min-height: 100dvh;
-  width: 100%;
+  width: 100vw;
   overflow: hidden;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  background: radial-gradient(circle at 50% 22%, #f4f8fd 0%, #e4edf7 52%, #d4e2f2 100%);
+  background: #e7eaed;
   padding: 0;
 }
 
@@ -328,9 +328,11 @@ select {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  z-index: 0;
   background:
-    radial-gradient(circle at 20% 18%, rgba(125, 190, 255, 0.24), transparent 45%),
-    radial-gradient(circle at 82% 78%, rgba(16, 62, 118, 0.16), transparent 48%);
+    radial-gradient(circle at 50% 34%, rgba(255, 255, 255, 0.35), transparent 58%),
+    radial-gradient(circle at 18% 22%, rgba(164, 210, 248, 0.18), transparent 44%),
+    radial-gradient(circle at 82% 22%, rgba(164, 210, 248, 0.18), transparent 44%);
 }
 
 .piku-launch-stage {
@@ -338,36 +340,19 @@ select {
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  background: #e8edf2;
+  background: #e7eaed;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   isolation: isolate;
 }
 
-@media (min-width: 768px) {
-  .piku-launch-root {
-    padding: clamp(18px, 3.2vh, 34px) 24px;
-  }
-
-  .piku-launch-stage {
-    width: min(468px, 90vw);
-    height: min(91dvh, 830px);
-    min-height: 620px;
-    border-radius: 40px;
-    border: 1px solid rgba(255, 255, 255, 0.78);
-    box-shadow:
-      0 34px 90px -18px rgba(10, 35, 68, 0.26),
-      0 12px 30px -10px rgba(10, 35, 68, 0.14),
-      inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  }
-}
-
 .piku-launch-doodles {
   position: absolute;
   top: 0;
-  left: 0;
-  width: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1100px, 100%);
   height: auto;
   z-index: 2;
   pointer-events: none;
@@ -380,7 +365,7 @@ select {
   z-index: 6;
   display: flex;
   justify-content: center;
-  padding-top: max(18px, env(safe-area-inset-top, 18px));
+  padding-top: max(20px, env(safe-area-inset-top, 20px));
   opacity: 0;
   animation: pikuBrandDrop 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
 }
@@ -389,12 +374,12 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 13px 6px 7px;
+  padding: 6px 14px 6px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.76);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.86);
   box-shadow: 0 6px 20px rgba(15, 45, 82, 0.08);
   color: #111114;
   font-size: 12.5px;
@@ -407,7 +392,10 @@ select {
   inset: 0;
   z-index: 1;
   overflow: hidden;
-  background: #e8edf2;
+  background: #e7eaed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .piku-launch-video {
@@ -417,6 +405,37 @@ select {
   object-position: center 14%;
   display: block;
   transform: scale(1.02);
+}
+
+@media (min-width: 768px) {
+  .piku-launch-video {
+    width: auto;
+    min-width: min(680px, 100%);
+    height: 100%;
+    object-fit: contain;
+    object-position: center 12%;
+    transform: scale(1.04);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  }
+
+  .piku-launch-content {
+    padding-bottom: clamp(36px, 5.5vh, 56px);
+    gap: 26px;
+  }
+
+  .piku-launch-headline {
+    font-size: clamp(42px, 4.4vw, 56px);
+  }
+
+  .piku-launch-subcopy {
+    max-width: 400px;
+    font-size: 16px;
+  }
+
+  .piku-launch-actions {
+    max-width: 390px;
+  }
 }
 
 .piku-launch-curtain {

@@ -2,6 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MEADOW_ACTORS, type AnimationClipName } from './models.constants.ts';
+import {
+  applyPixarCharacterLook,
+  attachPixarStudioEnvironment,
+  createCharacterBlinkRig,
+  updateCharacterBlinkRig,
+  type CharacterBlinkRig,
+} from './character-look.ts';
 
 interface ThreeMeadowHeroProps {
   onPetTap?: (line: string) => void;
@@ -11,6 +18,7 @@ interface LoadedActor {
   id: string;
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
+  blinkRig: CharacterBlinkRig;
   actions: Partial<Record<AnimationClipName, THREE.AnimationAction>>;
   current: AnimationClipName;
   defaultAnim: AnimationClipName;
@@ -240,6 +248,8 @@ export const ThreeMeadowHero: React.FC<ThreeMeadowHeroProps> = ({ onPetTap }) =>
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.52);
+
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
 
     // Blender-matched warm 2.5D studio lighting
@@ -324,12 +334,12 @@ export const ThreeMeadowHero: React.FC<ThreeMeadowHeroProps> = ({ onPetTap }) =>
             }
             if ((obj as THREE.Mesh).isMesh) {
               const mesh = obj as THREE.Mesh;
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
               mesh.userData.actorId = spec.id;
             }
           });
           for (const stray of strayFloors) stray.parent?.remove(stray);
+          applyPixarCharacterLook(model);
+          const blinkRig = createCharacterBlinkRig(model);
           root.add(model);
           root.position.set(...spec.pos);
           root.rotation.y = spec.rotY;
@@ -349,6 +359,7 @@ export const ThreeMeadowHero: React.FC<ThreeMeadowHeroProps> = ({ onPetTap }) =>
             id: spec.id,
             root,
             mixer,
+            blinkRig,
             actions,
             current: spec.defaultAnim,
             defaultAnim: spec.defaultAnim,
@@ -437,6 +448,7 @@ export const ThreeMeadowHero: React.FC<ThreeMeadowHeroProps> = ({ onPetTap }) =>
       // Update actors + smooth spring pop-in + real physical jumping & playful motion!
       for (const a of actors) {
         a.mixer.update(dt);
+        updateCharacterBlinkRig(a.blinkRig, dt, a.current);
         if (a.popProgress < 1) {
           a.popProgress = Math.min(1, a.popProgress + dt * 2.4);
         }
@@ -520,6 +532,7 @@ export const ThreeMeadowHero: React.FC<ThreeMeadowHeroProps> = ({ onPetTap }) =>
       actors.forEach((a) => {
         if (a.resetTimer) window.clearTimeout(a.resetTimer);
       });
+      disposeStudioEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

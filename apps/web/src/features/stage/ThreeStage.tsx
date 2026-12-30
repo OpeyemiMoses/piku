@@ -23,6 +23,13 @@ import {
 } from './world-landmarks.ts';
 import { getSurfaceForDestination, pikuSfx } from '../../shared/lib/audio-engine.ts';
 import {
+  applyPixarCharacterLook,
+  attachPixarStudioEnvironment,
+  createCharacterBlinkRig,
+  updateCharacterBlinkRig,
+  type CharacterBlinkRig,
+} from './character-look.ts';
+import {
   getVehiclesForDestination,
   type VehicleKind,
   type WorldVehicleSpec,
@@ -731,6 +738,7 @@ interface LiveNpcRuntime {
   group: THREE.Group;
   mixer: THREE.AnimationMixer | null;
   actions: Partial<Record<AnimationClipName, THREE.AnimationAction>>;
+  blinkRig: CharacterBlinkRig | null;
   currentClip: AnimationClipName;
   homePos: THREE.Vector3;
   pos: THREE.Vector3;
@@ -1039,6 +1047,7 @@ interface LiveBaristaRuntime {
   group: THREE.Group;
   mixer: THREE.AnimationMixer | null;
   actions: Partial<Record<AnimationClipName, THREE.AnimationAction>>;
+  blinkRig: CharacterBlinkRig | null;
   currentClip: AnimationClipName;
   waveTimer: number;
 }
@@ -1867,6 +1876,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const lastNearbyIdRef = useRef<string>('none');
 
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const mainBlinkRigRef = useRef<CharacterBlinkRig | null>(null);
+  const hatchBlinkRigRef = useRef<CharacterBlinkRig | null>(null);
   const actionsRef = useRef<Partial<Record<AnimationClipName, THREE.AnimationAction>>>({});
   const currentClipRef = useRef<AnimationClipName>('idle');
   const domeMatRef = useRef<THREE.ShaderMaterial | null>(null);
@@ -1978,6 +1989,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.52);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 620);
     cameraRef.current = camera;
@@ -3457,9 +3470,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (mixerRef.current) {
         mixerRef.current.update(dt);
       }
+      if (modeRef.current !== 'egg') {
+        updateCharacterBlinkRig(mainBlinkRigRef.current, dt, currentClipRef.current);
+      }
       if (hatchPetMixerRef.current) {
         hatchPetMixerRef.current.update(dt);
       }
+      updateCharacterBlinkRig(hatchBlinkRigRef.current, dt, 'happy_bounce');
 
       if (modeRef.current === 'egg') {
         const prog = Math.max(0, Math.min(100, eggProgressRef.current));
@@ -4232,6 +4249,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (npcsRuntimeRef.current.length > 0) {
           for (const host of npcsRuntimeRef.current) {
             if (host.mixer) host.mixer.update(dt);
+            updateCharacterBlinkRig(host.blinkRig, dt, host.currentClip);
             if (host.cooldown > 0) host.cooldown -= dt;
             const faceVisitor = Math.atan2(posRef.current.x - host.pos.x, posRef.current.z - host.pos.z);
             host.yaw += shortestAngleDelta(host.yaw, faceVisitor) * Math.min(1, dt * 6);
@@ -5234,6 +5252,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         // 3. Animate Coffee / Treat Shop NPC Baristas (wave warmly when companion walks near!)
         for (const bar of baristasRuntimeRef.current) {
           if (bar.mixer) bar.mixer.update(dt);
+          updateCharacterBlinkRig(bar.blinkRig, dt, bar.currentClip);
           const dBar = Math.hypot(posRef.current.x - bar.spec.pos[0], posRef.current.z - bar.spec.pos[1]);
           if (dBar < 4.0 && bar.waveTimer <= 0) {
             bar.waveTimer = 2.6;
@@ -5484,6 +5503,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         // 5. Animate roaming / live-synced real Companion players & check nearby encounter!
         for (const npc of npcsRuntimeRef.current) {
           if (npc.mixer) npc.mixer.update(dt);
+          updateCharacterBlinkRig(npc.blinkRig, dt, npc.currentClip);
           if (npc.cooldown > 0) npc.cooldown -= dt;
 
           const livePeer = npc.spec.companionId
@@ -5918,6 +5938,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       renderer.domElement.removeEventListener('pointerup', onUp);
       renderer.domElement.removeEventListener('pointercancel', onUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      disposeStudioEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -7243,12 +7264,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             wrap.userData = { npcId: nSpec.id };
             const model = gltf.scene;
             stripStudioFloor(model);
-            model.traverse((o) => {
-              if ((o as THREE.Mesh).isMesh) {
-                o.castShadow = true;
-                o.receiveShadow = true;
-              }
-            });
+            applyPixarCharacterLook(model);
+            const blinkRig = createCharacterBlinkRig(model);
             groundCharacterModel(model, 0.016);
             wrap.add(model);
             const nameplate = createPetNameplateSprite(nSpec.name, nSpec.petHandle || (nSpec.ownerName ? `@${nSpec.ownerName}` : undefined), nSpec.isFriend);
@@ -7275,6 +7292,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               group: wrap,
               mixer,
               actions,
+              blinkRig,
               currentClip: 'idle',
               homePos: new THREE.Vector3(nSpec.pos[0], 0, nSpec.pos[1]),
               pos: new THREE.Vector3(nSpec.pos[0], 0, nSpec.pos[1]),
@@ -7311,12 +7329,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             wrap.userData = { baristaId: bSpec.id };
             const model = gltf.scene;
             stripStudioFloor(model);
-            model.traverse((o) => {
-              if ((o as THREE.Mesh).isMesh) {
-                o.castShadow = true;
-                o.receiveShadow = true;
-              }
-            });
+            applyPixarCharacterLook(model);
+            const blinkRig = createCharacterBlinkRig(model);
             groundCharacterModel(model, 0.016);
             wrap.add(model);
             // Stand cleanly on the wooden barista step-deck right behind the open 0.72m coffee counter - 100% visible!
@@ -7341,6 +7355,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               group: wrap,
               mixer,
               actions,
+              blinkRig,
               currentClip: 'idle',
               waveTimer: 0,
             });
@@ -7478,12 +7493,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           wrap.userData = { npcId: spec.id };
           const model = gltf.scene;
           stripStudioFloor(model);
-          model.traverse((o) => {
-            if ((o as THREE.Mesh).isMesh) {
-              o.castShadow = true;
-              o.receiveShadow = true;
-            }
-          });
+          applyPixarCharacterLook(model);
+          const blinkRig = createCharacterBlinkRig(model);
           groundCharacterModel(model, 0.016);
           wrap.add(model);
           const homeNameplate = createPetNameplateSprite(
@@ -7517,6 +7528,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             group: wrap,
             mixer,
             actions,
+            blinkRig,
             currentClip: actions.wave ? 'wave' : 'idle',
             homePos: new THREE.Vector3(npcX, 0, npcZ),
             pos: new THREE.Vector3(npcX, 0, npcZ),
@@ -7836,23 +7848,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           shinL?: THREE.Bone;
           shinR?: THREE.Bone;
         } = {};
-        model.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) {
-            const mesh = obj as THREE.Mesh;
-            const mn = (mesh.name || '').toLowerCase();
-            const isEyelid = mn.includes('eyelid') || mn.includes('_lid_');
-            mesh.castShadow = !isEyelid;
-            mesh.receiveShadow = true;
-            if (isEyelid) {
-              mesh.renderOrder = 2;
-              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-              for (const mt of mats) {
-                if (mt && (mt as THREE.Material).transparent) {
-                  (mt as THREE.Material).depthWrite = false;
-                }
-              }
+        if (mode !== 'egg') {
+          applyPixarCharacterLook(model);
+          mainBlinkRigRef.current = createCharacterBlinkRig(model);
+        } else {
+          mainBlinkRigRef.current = null;
+          model.traverse((obj) => {
+            if ((obj as THREE.Mesh).isMesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
             }
-          }
+          });
+        }
+        model.traverse((obj) => {
           if ((obj as THREE.Bone).isBone) {
             const bn = obj.name.toLowerCase();
             if (bn === 'thigh_l') sitBones.thighL = obj as THREE.Bone;
@@ -8161,6 +8169,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       hatchPetMixerRef.current.stopAllAction();
       hatchPetMixerRef.current = null;
     }
+    hatchBlinkRigRef.current = null;
     hatchPetActionsRef.current = {};
 
     const loader = new GLTFLoader();
@@ -8168,12 +8177,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (cancelled) return;
       const pet = gltf.scene;
       stripStudioFloor(pet);
-      pet.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
+      applyPixarCharacterLook(pet);
+      hatchBlinkRigRef.current = createCharacterBlinkRig(pet);
       const box = new THREE.Box3().setFromObject(pet);
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
