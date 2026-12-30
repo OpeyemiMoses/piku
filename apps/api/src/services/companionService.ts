@@ -440,11 +440,24 @@ export async function handlePlayerInteraction(
   refusalReason?: string;
   companionLine?: string;
   suggestedAction?: 'feed' | 'play' | 'rest' | 'comfort' | 'explore';
+  appliedBoost?: Partial<Record<keyof CompanionSnapshot['needs'], number>>;
+  consumedFoodName?: string | null;
 }> {
   const snap = await getCompanionSnapshot(db, companionId);
   if (!snap) throw new Error('Companion not found');
 
   const now = new Date().toISOString();
+
+  let selectedFeedDef: (typeof ITEM_CATALOGUE)[string] | null = null;
+  if (params.type === 'feed' && params.itemInstanceId) {
+    const invRes = await db.query<{ item_definition_id: string; quantity: number }>(
+      'SELECT item_definition_id, quantity FROM inventory_items WHERE instance_id = $1 AND companion_id = $2',
+      [params.itemInstanceId, companionId],
+    );
+    if (invRes.rows.length > 0 && Number(invRes.rows[0].quantity) > 0) {
+      selectedFeedDef = ITEM_CATALOGUE[invRes.rows[0].item_definition_id] ?? null;
+    }
+  }
 
   // Mood-aware companion agency (§5.2 & §9): companions express genuine needs & politely decline
   // when stuffed, exhausted, or bursting with energy instead of blindly obeying every tap.
@@ -452,10 +465,24 @@ export async function handlePlayerInteraction(
   let companionLine: string | undefined;
   let suggestedAction: 'feed' | 'play' | 'rest' | 'comfort' | 'explore' | undefined;
 
-  if (params.type === 'feed' && snap.needs.hunger >= 95) {
-    refusalReason = 'TOO_FULL';
-    suggestedAction = 'play';
-    companionLine = `I'm way too full right now! My tummy is super happy—maybe we could play or go explore instead?`;
+  if (params.type === 'feed') {
+    if (selectedFeedDef) {
+      const boost = selectedFeedDef.needBoost ?? { hunger: 32, comfort: 14, energy: 10 };
+      const needsAnyOtherPerk = Object.entries(boost).some(([k, v]) => {
+        if (k === 'hunger' || !v || v <= 0) return false;
+        const curVal = Number((snap.needs as unknown as Record<string, number>)[k] ?? 100);
+        return curVal < 96;
+      });
+      if (snap.needs.hunger >= 98 && !needsAnyOtherPerk) {
+        refusalReason = 'TOO_FULL';
+        suggestedAction = 'play';
+        companionLine = `I'm way too full right now! My tummy is super happy, maybe we could play or go explore instead?`;
+      }
+    } else if (snap.needs.hunger >= 95) {
+      refusalReason = 'TOO_FULL';
+      suggestedAction = 'play';
+      companionLine = `I'm way too full right now! My tummy is super happy, maybe we could play or go explore instead?`;
+    }
   } else if (params.type === 'play' && (snap.needs.energy <= 22 || snap.needs.rest <= 20)) {
     refusalReason = 'TOO_TIRED';
     suggestedAction = 'rest';
@@ -463,7 +490,7 @@ export async function handlePlayerInteraction(
   } else if (params.type === 'rest' && snap.needs.energy >= 94 && snap.needs.rest >= 92) {
     refusalReason = 'TOO_ENERGETIC';
     suggestedAction = 'play';
-    companionLine = `I'm wide awake and bouncing with energy!! I don't want a nap yet—let's play or go explore!`;
+    companionLine = `I'm wide awake and bouncing with energy!! I don't want a nap yet, let's play or go explore!`;
   } else if (params.type === 'visit' && snap.needs.energy <= 18) {
     refusalReason = 'TOO_TIRED';
     suggestedAction = 'rest';
@@ -555,24 +582,17 @@ export async function handlePlayerInteraction(
     prefDomain = 'food';
     prefTarget = 'berry_sweet';
 
-    if (params.itemInstanceId) {
-      const invRes = await db.query<{ item_definition_id: string; quantity: number }>(
-        'SELECT item_definition_id, quantity FROM inventory_items WHERE instance_id = $1 AND companion_id = $2',
-        [params.itemInstanceId, companionId],
-      );
-      if (invRes.rows.length > 0 && invRes.rows[0].quantity > 0) {
-        const def = ITEM_CATALOGUE[invRes.rows[0].item_definition_id];
-        if (def?.needBoost) needEffects = def.needBoost;
-        else needEffects = { hunger: 32, comfort: 14, energy: 10 };
-        affinities = { affection: 0.3, curiosity: 0.12 };
-        if (def?.foodPreferenceTag) prefTarget = def.foodPreferenceTag;
-        if (def) summary = `${snap.profile.name} happily feasted on a ${def.name}!`;
-        if (def?.consumable) {
-          await db.query(
-            'UPDATE inventory_items SET quantity = GREATEST(0, quantity - 1) WHERE instance_id = $1',
-            [params.itemInstanceId],
-          );
-        }
+    if (params.itemInstanceId && selectedFeedDef) {
+      if (selectedFeedDef.needBoost) needEffects = selectedFeedDef.needBoost;
+      else needEffects = { hunger: 32, comfort: 14, energy: 10 };
+      affinities = { affection: 0.3, curiosity: 0.12 };
+      if (selectedFeedDef.foodPreferenceTag) prefTarget = selectedFeedDef.foodPreferenceTag;
+      summary = `${snap.profile.name} happily feasted on a ${selectedFeedDef.name}!`;
+      if (selectedFeedDef.consumable) {
+        await db.query(
+          'UPDATE inventory_items SET quantity = GREATEST(0, quantity - 1) WHERE instance_id = $1 AND companion_id = $2',
+          [params.itemInstanceId, companionId],
+        );
       }
     }
   } else if (params.type === 'play') {
@@ -677,7 +697,8 @@ export async function handlePlayerInteraction(
   ];
 
   const traitEval = evaluateAcquiredTraits(snap.traits, pTrace.next, recentEvents, now);
-  const nextBond = Math.min(100, Math.round((snap.ownerBond + 2.5) * 10) / 10);
+  const bondDelta = params.type === 'feed' && selectedFeedDef ? 3.5 : 2.5;
+  const nextBond = Math.min(100, Math.round((snap.ownerBond + bondDelta) * 10) / 10);
 
   await db.transaction(async (tx) => {
     await tx.query(
@@ -841,5 +862,11 @@ export async function handlePlayerInteraction(
 
   const updatedSnapshot = await getCompanionSnapshot(db, companionId);
   if (!updatedSnapshot) throw new Error('Snapshot missing after update');
-  return { snapshot: updatedSnapshot, event, accepted: true };
+  return {
+    snapshot: updatedSnapshot,
+    event,
+    accepted: true,
+    appliedBoost: needEffects,
+    consumedFoodName: selectedFeedDef?.name ?? null,
+  };
 }

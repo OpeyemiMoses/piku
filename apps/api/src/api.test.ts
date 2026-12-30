@@ -130,6 +130,58 @@ describe('@piku/api end-to-end & reliability tests', () => {
     });
     expect(placeRes.status).toBe(201);
 
+    // 5b. Buy Cozy Dining Table + Berry Smoothie, verify auto-placement, consumption, and exact perks
+    await req('/api/world/activity', {
+      method: 'POST',
+      token: tokenA,
+      body: { destinationId: 'arcade', activityTitle: 'Star Catcher', coins: 60 },
+    });
+    const buyTable = await req('/api/shop/buy', {
+      method: 'POST',
+      token: tokenA,
+      body: { itemDefinitionId: 'item_dining_table' },
+    });
+    expect(buyTable.status).toBe(201);
+    expect(buyTable.json.autoPlaced).toBe(true);
+    expect(
+      (buyTable.json.placements as Array<{ item_definition_id: string }>).some(
+        (p) => p.item_definition_id === 'item_dining_table',
+      ),
+    ).toBe(true);
+
+    const buySmoothie = await req('/api/shop/buy', {
+      method: 'POST',
+      token: tokenA,
+      body: { itemDefinitionId: 'food_berry_smoothie' },
+    });
+    expect(buySmoothie.status).toBe(201);
+    const smoothieItem = (
+      buySmoothie.json.items as Array<{ instance_id: string; item_definition_id: string; quantity: number }>
+    ).find((i) => i.item_definition_id === 'food_berry_smoothie')!;
+    expect(Number(smoothieItem.quantity)).toBe(1);
+
+    // Play once first so hunger/energy are slightly below 100 and perks are observable
+    await req('/api/companion/interact', {
+      method: 'POST',
+      token: tokenA,
+      body: { type: 'play' },
+    });
+    const eatSmoothie = await req('/api/companion/interact', {
+      method: 'POST',
+      token: tokenA,
+      body: { type: 'feed', itemInstanceId: smoothieItem.instance_id },
+    });
+    expect(eatSmoothie.status).toBe(200);
+    expect(eatSmoothie.json.accepted).toBe(true);
+    expect(eatSmoothie.json.consumedFoodName).toBe('Meadow Berry Smoothie');
+    expect(eatSmoothie.json.appliedBoost).toMatchObject({ hunger: 28, energy: 26, comfort: 14 });
+
+    const invAfterEat = await req('/api/inventory', { token: tokenA });
+    const smoothieAfter = (
+      invAfterEat.json.items as Array<{ instance_id: string; quantity: number }>
+    ).find((i) => i.instance_id === smoothieItem.instance_id);
+    expect(Number(smoothieAfter?.quantity ?? 0)).toBe(0);
+
     // 6. Start adventure with compatible kit (and reject incompatible kit)
     const badAdv = await req('/api/adventures', {
       method: 'POST',

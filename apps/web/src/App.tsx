@@ -23,6 +23,7 @@ import {
   type ExploreCameraPreset,
   type HomeInteractKind,
   type NearbyWorldTarget,
+  type OwnedDiningFood,
   type SanctuaryChoreography,
 } from './components/ThreeStage.tsx';
 import { VirtualJoystick } from './components/VirtualJoystick.tsx';
@@ -93,6 +94,46 @@ const OUTFIT_ICONS: Record<OutfitStateId, string> = {
   bottoms: '👟',
   full: '✨',
 };
+
+const FOOD_MODEL_FALLBACK_BY_ID: Record<string, string> = {
+  food_honey_apple: '/models/PIKU_FOOD_HONEY_APPLE_V01.glb',
+  food_frosted_donut: '/models/PIKU_FOOD_DONUT_V01.glb',
+  food_berry_smoothie: '/models/PIKU_FOOD_SMOOTHIE_V01.glb',
+  food_starlight_cupcake: '/models/PIKU_FOOD_CUPCAKE_V01.glb',
+  food_pancake_stack: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
+  food_ramen_bowl: '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb',
+  food_berry_pie: '/models/PIKU_FOOD_BERRY_PIE_V01.glb',
+  food_crafted_apple_tart: '/models/PIKU_CRAFT_APPLE_TART_V01.glb',
+  food_crafted_forest_cocoa: '/models/PIKU_CRAFT_FOREST_COCOA_V01.glb',
+  food_crafted_starlight_elixir: '/models/PIKU_CRAFT_STARLIGHT_ELIXIR_V01.glb',
+  item_berry_tart: '/models/PIKU_CRAFT_APPLE_TART_V01.glb',
+};
+
+function resolveFoodAssetUrl(itemDefId?: string, assetId?: string | null): string | null {
+  if (assetId && assetId.startsWith('PIKU_')) {
+    return `/models/${assetId}.glb`;
+  }
+  if (itemDefId && FOOD_MODEL_FALLBACK_BY_ID[itemDefId]) {
+    return FOOD_MODEL_FALLBACK_BY_ID[itemDefId];
+  }
+  return null;
+}
+
+function formatFoodPerks(boost?: Record<string, number> | null): string {
+  if (!boost) return '';
+  const labels: Record<string, string> = {
+    hunger: 'Hunger',
+    comfort: 'Comfort',
+    energy: 'Energy',
+    stimulation: 'Fun',
+    rest: 'Rest',
+    social: 'Social',
+  };
+  const parts = Object.entries(boost)
+    .filter(([, v]) => typeof v === 'number' && v > 0)
+    .map(([k, v]) => `+${Math.round(v)} ${labels[k] ?? k}`);
+  return parts.length > 0 ? ` (${parts.join(', ')})` : '';
+}
 
 export function App() {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
@@ -1372,9 +1413,24 @@ export function App() {
     const def = inventory.catalogue?.[i.item_definition_id];
     return def?.category === 'consumable' && Number(i.quantity) > 0;
   });
-  const handleFeedSnack = async (itemInstanceId?: string, snackName?: string, assetId?: string) => {
+  const ownedDiningFoods: OwnedDiningFood[] = ownedSnacks
+    .map((sn: any) => {
+      const def = inventory.catalogue?.[sn.item_definition_id];
+      const url = resolveFoodAssetUrl(String(sn.item_definition_id), def?.assetId);
+      if (!url) return null;
+      return {
+        instanceId: String(sn.instance_id),
+        itemDefinitionId: String(sn.item_definition_id),
+        name: String(def?.name ?? sn.item_definition_id),
+        assetUrl: url,
+        quantity: Number(sn.quantity),
+      };
+    })
+    .filter((x): x is OwnedDiningFood => Boolean(x));
+
+  const handleFeedSnack = async (itemInstanceId?: string, snackName?: string, assetId?: string, itemDefId?: string) => {
     // Only set activeFoodAssetUrl for specific 3D meals/treats; null uses the classic Berry Feed Bowl!
-    const assetUrl = assetId ? `/models/${assetId}.glb` : null;
+    const assetUrl = itemInstanceId ? resolveFoodAssetUrl(itemDefId, assetId) : null;
     setActiveFoodAssetUrl(assetUrl);
     setBusy(true);
     try {
@@ -1384,21 +1440,25 @@ export function App() {
         body: { type: 'feed', ...(itemInstanceId ? { itemInstanceId } : {}) },
       });
       if (res?.accepted === false) {
+        setActiveFoodAssetUrl(null);
         const line = res.companionLine || "I'm too full right now!";
         setSuggestedCare(res.suggestedAction ?? null);
         triggerChoreo('wave', line);
         showNotice(`💬 ${companion.profile.name}: "${line}"`);
       } else {
         setSuggestedCare(null);
+        const perkText = formatFoodPerks(res?.appliedBoost);
+        const hasDiningTablePlaced = placements.some((p: any) => p.item_definition_id === 'item_dining_table');
         triggerChoreo('eat', snackName ? `Yum!! My favorite ${snackName}!` : speciesInfo.defaultLines.feed);
         showNotice(
           snackName
-            ? `${companion.profile.name} walked to the dining table and enjoyed ${snackName}!`
-            : `${companion.profile.name} walked to the bowl and munched honey berries!`,
+            ? `${companion.profile.name} ${hasDiningTablePlaced ? 'walked to the dining table and ' : ''}enjoyed ${snackName}!${perkText}`
+            : `${companion.profile.name} nibbled light honey berries from the bowl!${perkText}`,
         );
       }
       await loadAll();
     } catch (err) {
+      setActiveFoodAssetUrl(null);
       showNotice(err instanceof Error ? err.message : 'Could not feed right now', true);
     } finally {
       setBusy(false);
@@ -1504,9 +1564,15 @@ export function App() {
         setPlacements(res.placements);
       }
       pikuSfx.sparkle();
+      const hasDiningTableNow =
+        (Array.isArray(res?.placements) ? res.placements : placements).some(
+          (p: any) => p.item_definition_id === 'item_dining_table',
+        );
       const destMsg =
         res?.category === 'consumable'
-          ? 'Added to your Pantry (ready to serve & eat)!'
+          ? hasDiningTableNow
+            ? 'Plated right on your Dining Table (tap it in your room to eat)!'
+            : 'Added to your Pantry (buy the Cozy Dining Table to plate meals in your room)!'
           : res?.autoPlaced
             ? 'Placed straight into your Home Sanctuary!'
             : 'Added to your Furniture Inventory (swap anytime)!';
@@ -2492,6 +2558,24 @@ export function App() {
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
                 showNotice(`✨ ${companion.profile.name} admired the ${homeRoomCfg.heroPropName}!`);
+              } else if (kind === 'dining_food') {
+                const matchedFood =
+                  (meta?.foodInstanceId
+                    ? ownedSnacks.find((s: any) => String(s.instance_id) === String(meta.foodInstanceId))
+                    : null) ??
+                  (meta?.foodItemId
+                    ? ownedSnacks.find((s: any) => String(s.item_definition_id) === String(meta.foodItemId))
+                    : null) ??
+                  ownedSnacks[0];
+                if (matchedFood) {
+                  const def = inventory.catalogue?.[matchedFood.item_definition_id];
+                  void handleFeedSnack(matchedFood.instance_id, def?.name ?? meta?.foodName, def?.assetId, matchedFood.item_definition_id);
+                } else {
+                  setSpeechOverride('Looks like that dish is all gone! Let us pick up more tasty food from the Shop!');
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4400);
+                  showNotice('🍽️ Buy fresh meals & treats in the Shop to plate them on your Dining Table!');
+                }
               } else if (kind === 'meal_pancake' || kind === 'meal_ramen' || kind === 'meal_pie' || kind === 'dining_table') {
                 const targetFoodId =
                   kind === 'meal_pancake'
@@ -2503,17 +2587,15 @@ export function App() {
                         : null;
                 const matchedFood = targetFoodId
                   ? ownedSnacks.find((s: any) => s.item_definition_id === targetFoodId)
-                  : ownedSnacks.find((s: any) =>
-                      ['food_pancake_stack', 'food_ramen_bowl', 'food_berry_pie'].includes(String(s.item_definition_id)),
-                    );
+                  : ownedSnacks[0];
                 if (matchedFood) {
                   const def = inventory.catalogue?.[matchedFood.item_definition_id];
-                  void handleFeedSnack(matchedFood.instance_id, def?.name, def?.assetId);
+                  void handleFeedSnack(matchedFood.instance_id, def?.name, def?.assetId, matchedFood.item_definition_id);
                 } else {
                   setSpeechOverride('My dining table is all set and ready for delicious meals from the Shop!');
                   window.clearTimeout((window as any).__pikuSpeech);
                   (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4400);
-                  showNotice('🍽️ Buy Pancakes, Ramen, or Berry Pie in the Shop to plate them right on your Dining Table!');
+                  showNotice('🍽️ Buy foods in the Shop or bake in the Kitchen to plate them right on your Dining Table!');
                 }
               }
             }}
@@ -2533,6 +2615,7 @@ export function App() {
                     .filter((i: any) => Number(i.quantity) > 0)
                     .map((i: any) => String(i.item_definition_id))
             }
+            ownedDiningFoods={visitingHome ? [] : ownedDiningFoods}
             activeSeason={activeSeason}
             growthStage={growth.stage}
             emotionPrimary={companion.emotion?.primary}
@@ -3484,7 +3567,7 @@ export function App() {
                             className="btn-mist"
                             style={{ padding: '7px 11px', fontSize: 12 }}
                             disabled={busy}
-                            onClick={() => void handleFeedSnack(sn.instance_id, def?.name, def?.assetId)}
+                            onClick={() => void handleFeedSnack(sn.instance_id, def?.name, def?.assetId, sn.item_definition_id)}
                           >
                             {icon} {def?.name ?? 'Treat'} (×{sn.quantity})
                           </button>

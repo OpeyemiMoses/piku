@@ -55,10 +55,19 @@ export type HomeInteractKind =
   | 'clock'
   | 'hero_prop'
   | 'dining_table'
+  | 'dining_food'
   | 'meal_pancake'
   | 'meal_ramen'
   | 'meal_pie'
   | 'floor';
+
+export interface OwnedDiningFood {
+  instanceId: string;
+  itemDefinitionId: string;
+  name: string;
+  assetUrl: string;
+  quantity: number;
+}
 
 export interface RoomPlacementItem {
   id: string;
@@ -136,7 +145,16 @@ interface ThreeStageProps {
   rotatedLandscape?: boolean;
   height?: number | string;
   onTapModel?: () => void;
-  onHomeObjectTap?: (kind: HomeInteractKind, meta?: { lampOn?: boolean }) => void;
+  onHomeObjectTap?: (
+    kind: HomeInteractKind,
+    meta?: {
+      lampOn?: boolean;
+      foodItemId?: string;
+      foodInstanceId?: string;
+      foodName?: string;
+      foodAssetUrl?: string;
+    },
+  ) => void;
   onPickupCollect?: (pickup: WorldPickupSpec) => void;
   onNpcEncounter?: (npc: WorldNpcSpec) => void;
   onLandmarkInteract?: (spec: WorldInteractableSpec) => void;
@@ -154,6 +172,7 @@ interface ThreeStageProps {
   homeZone?: 'room' | 'yard';
   displayPedestalItemId?: string | null;
   ownedItemIds?: string[];
+  ownedDiningFoods?: OwnedDiningFood[];
   activeSeason?: string;
   growthStage?: 'baby' | 'sprout' | 'grown' | 'radiant';
   emotionPrimary?: string;
@@ -469,39 +488,29 @@ function resolveHomeCollisions(
 // Every other furniture piece & toy must be bought with Star Coins and persists via home_placements!
 const HOME_ALWAYS_SHOWCASE_IDS: string[] = ['item_wall_clock'];
 
-const HOME_DINING_MEALS: Array<{
-  id: string;
-  url: string;
-  pos: [number, number, number];
-  rotY: number;
-  scale: number;
-  interact: HomeInteractKind;
-}> = [
-  {
-    id: 'meal_pancake',
-    url: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
-    pos: [3.08, 0.93, 1.25],
-    rotY: 0.2,
-    scale: 2.1,
-    interact: 'meal_pancake',
-  },
-  {
-    id: 'meal_ramen',
-    url: '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb',
-    pos: [3.88, 0.93, 1.72],
-    rotY: -0.25,
-    scale: 2.15,
-    interact: 'meal_ramen',
-  },
-  {
-    id: 'meal_pie',
-    url: '/models/PIKU_FOOD_BERRY_PIE_V01.glb',
-    pos: [4.58, 0.93, 1.25],
-    rotY: 0.15,
-    scale: 2.1,
-    interact: 'meal_pie',
-  },
+// 10 neatly spaced place settings centered on the Species Dining Table (3.85, 0.938, 1.45).
+// Every coordinate sits within radius <= 0.90m of table center so all 10 dishes fit cleanly
+// on BOTH rectangular (2.48m x 1.72m) and round (r = 1.18m) species dining tables.
+const DINING_TABLE_SLOTS: Array<{ pos: [number, number, number]; rotY: number }> = [
+  { pos: [3.24, 0.938, 1.80], rotY: 0.22 },
+  { pos: [3.65, 0.938, 1.84], rotY: -0.14 },
+  { pos: [4.06, 0.938, 1.84], rotY: 0.18 },
+  { pos: [4.47, 0.938, 1.80], rotY: -0.26 },
+  { pos: [3.10, 0.938, 1.43], rotY: 0.35 },
+  { pos: [3.85, 0.938, 1.44], rotY: -0.08 },
+  { pos: [4.60, 0.938, 1.43], rotY: -0.32 },
+  { pos: [3.33, 0.938, 1.06], rotY: 0.12 },
+  { pos: [3.85, 0.938, 1.03], rotY: 0.28 },
+  { pos: [4.37, 0.938, 1.06], rotY: -0.19 },
 ];
+
+const WIDE_DINING_FOOD_IDS = new Set([
+  'food_pancake_stack',
+  'food_ramen_bowl',
+  'food_berry_pie',
+  'food_crafted_apple_tart',
+  'item_berry_tart',
+]);
 
 const EGG_SHELL_TINT_BY_SPECIES: Record<string, string> = {
   easter_bunny: '#F8C9DC',
@@ -1364,6 +1373,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   homeZone = 'room',
   displayPedestalItemId = null,
   ownedItemIds = [],
+  ownedDiningFoods = [],
   activeSeason = 'auto',
   growthStage = 'baby',
   emotionPrimary = 'happy',
@@ -1377,6 +1387,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   homeZoneRef.current = homeZone;
 
   const ownedKey = ownedItemIds.slice().sort().join(',');
+  const diningFoodsKey = ownedDiningFoods
+    .map((f) => `${f.instanceId}:${f.itemDefinitionId}:${f.quantity}:${f.assetUrl}`)
+    .sort()
+    .join('|');
   const activeHomeTagsRef = useRef<Set<string>>(new Set(['bed', 'bowl']));
   {
     const placedSet = new Set(roomPlacements.map((p) => p.item_definition_id));
@@ -1624,6 +1638,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const holderRef = useRef<THREE.Group | null>(null);
   const roomGroupRef = useRef<THREE.Group | null>(null);
   const furnGroupRef = useRef<THREE.Group | null>(null);
+  const diningFoodGroupRef = useRef<THREE.Group | null>(null);
   const bowlRef = useRef<THREE.Group | null>(null);
   const envGroupRef = useRef<THREE.Group | null>(null);
   const horizonMeshRef = useRef<THREE.Mesh | null>(null);
@@ -2235,6 +2250,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const furnGroup = new THREE.Group();
     furnGroupRef.current = furnGroup;
     scene.add(furnGroup);
+
+    const diningFoodGroup = new THREE.Group();
+    diningFoodGroupRef.current = diningFoodGroup;
+    scene.add(diningFoodGroup);
 
     // 3D Framed Photo Gallery Wall hanging right inside the Pet's Home Sanctuary!
     const photoWallGroup = new THREE.Group();
@@ -3009,7 +3028,48 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   phaseTimerRef.current = 0;
                   onHomeObjectTapRef.current?.('bowl');
                 } else {
-                  // 5. Clicked Placed Furniture, Toys, or Dining Table Hearty 3D Meals!
+                  // 5A. Clicked a Plated Food Dish on the Dining Table! (Checked BEFORE furnGroup so dishes always win click priority!)
+                  const foodHits =
+                    !isGuestVisit && diningFoodGroupRef.current && diningFoodGroupRef.current.visible
+                      ? raycaster.intersectObject(diningFoodGroupRef.current, true)
+                      : [];
+                  let tappedFoodData: {
+                    foodInstanceId?: string;
+                    foodItemId?: string;
+                    foodName?: string;
+                    foodAssetUrl?: string;
+                    worldPos?: THREE.Vector3;
+                  } | null = null;
+                  if (foodHits.length > 0) {
+                    let cur: THREE.Object3D | null = foodHits[0].object;
+                    while (cur && cur.userData?.homeInteract !== 'dining_food') cur = cur.parent;
+                    if (cur?.userData?.homeInteract === 'dining_food') {
+                      tappedFoodData = {
+                        foodInstanceId: cur.userData.foodInstanceId,
+                        foodItemId: cur.userData.foodItemId,
+                        foodName: cur.userData.foodName,
+                        foodAssetUrl: cur.userData.foodAssetUrl,
+                        worldPos: foodHits[0].point.clone(),
+                      };
+                    }
+                  }
+                  if (tappedFoodData) {
+                    pikuSfx.tap();
+                    if (tappedFoodData.foodAssetUrl) {
+                      activeFoodAssetUrlRef.current = tappedFoodData.foodAssetUrl;
+                    }
+                    const fxPos = tappedFoodData.worldPos
+                      ? new THREE.Vector3(tappedFoodData.worldPos.x, Math.max(1.18, tappedFoodData.worldPos.y + 0.16), tappedFoodData.worldPos.z)
+                      : new THREE.Vector3(3.85, 1.25, 1.45);
+                    spawnVfx('sparkle', fxPos, 10);
+                    onHomeObjectTapRef.current?.('dining_food', {
+                      foodInstanceId: tappedFoodData.foodInstanceId,
+                      foodItemId: tappedFoodData.foodItemId,
+                      foodName: tappedFoodData.foodName,
+                      foodAssetUrl: tappedFoodData.foodAssetUrl,
+                    });
+                  } else {
+                  // 5B. Clicked Placed Furniture, Toys, or Dining Table!
                   // While visiting a friend's home, ONLY playful toys & cozy seating are interactable (no private modals/closet/bookshelf/food)!
                   const furnHits = furnGroupRef.current ? raycaster.intersectObject(furnGroupRef.current, true) : [];
                   let furnKind: HomeInteractKind | null = null;
@@ -3120,9 +3180,6 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   } else if (furnKind === 'meal_pancake' || furnKind === 'meal_ramen' || furnKind === 'meal_pie' || furnKind === 'dining_table') {
                     pikuSfx.tap();
                     spawnVfx('sparkle', new THREE.Vector3(3.85, 1.25, 1.45), 8);
-                    homePathKeyRef.current = '';
-                    phaseRef.current = 'walk_to_bowl';
-                    phaseTimerRef.current = 0;
                     onHomeObjectTapRef.current?.(furnKind);
                   } else {
                     // 6. Clicked Pet Bed -> walk to bed & curl up for a nap (disabled while visiting a friend!)
@@ -3163,6 +3220,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                         onHomeObjectTapRef.current?.('floor');
                       }
                     }
+                  }
                   }
                 }
               }
@@ -3632,12 +3690,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           walkToward(eatTarget, 'eating_bowl', 'eat');
         } else if (phase === 'eating_bowl') {
           switchClip('eat', 0.2);
-          yawRef.current += shortestAngleDelta(yawRef.current, 0.56) * Math.min(1, dt * 6);
+          const eatingAtTable = Boolean(activeFoodAssetUrlRef.current && activeHomeTagsRef.current.has('dining_table'));
+          const eatLookYaw = eatingAtTable
+            ? Math.atan2(3.85 - posRef.current.x, 1.45 - posRef.current.z)
+            : 0.56;
+          yawRef.current += shortestAngleDelta(yawRef.current, eatLookYaw) * Math.min(1, dt * 6);
           // Gentle, natural nibbling cadence while eating
           stepVfxTimerRef.current += dt;
           if (stepVfxTimerRef.current >= 1.45) {
             stepVfxTimerRef.current = 0;
             pikuSfx.snack();
+            if (eatingAtTable) {
+              spawnVfx('heart', new THREE.Vector3(posRef.current.x, 1.05, posRef.current.z), 2);
+            }
           }
           // ONLY lift the Berry Feed Bowl when eating default berries (activeFoodAssetUrl === null)!
           // When eating a specific meal (Pancakes, Ramen, Berry Pie, Cupcake, etc.), carry ONLY that meal!
@@ -6037,6 +6102,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (eggCrackGroupRef.current && mode !== 'egg') eggCrackGroupRef.current.visible = false;
     if (roomGroupRef.current) roomGroupRef.current.visible = inRoom;
     if (furnGroupRef.current) furnGroupRef.current.visible = inIndoorHome;
+    if (diningFoodGroupRef.current) diningFoodGroupRef.current.visible = inIndoorHome;
     if (photoWallGroupRef.current) photoWallGroupRef.current.visible = inIndoorHome;
     if (bowlRef.current) bowlRef.current.visible = inIndoorHome;
     if (trophyShelfGroupRef.current && !inIndoorHome) trophyShelfGroupRef.current.visible = false;
@@ -7122,37 +7188,122 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       });
     }
 
-    // 3C. Load ONLY owned 3D Meals plated on top of the bought Dining Table!
-    if (hasDiningTable) {
-      const mealDefMap: Record<string, string> = {
-        meal_pancake: 'food_pancake_stack',
-        meal_ramen: 'food_ramen_bowl',
-        meal_pie: 'food_berry_pie',
-      };
-      for (const dm of HOME_DINING_MEALS) {
-        if (!ownedSet.has(mealDefMap[dm.id])) continue;
-        loader.load(dm.url, (gltf) => {
-          if (cancelled) return;
-          const obj = gltf.scene;
-          obj.userData.homeInteract = dm.interact;
-          obj.traverse((n) => {
+    return () => {
+      cancelled = true;
+    };
+  }, [placementKey, ownedKey, mode, destinationId, speciesSlug, roomSpeciesSlug, homeZone, displayPedestalItemId]);
+
+  // 3C. Dynamically plate ALL owned bought & crafted 3D foods right on top of the Dining Table!
+  // Isolated into its own group + effect so buying or eating a meal updates the tabletop immediately
+  // without flickering or reloading the rest of the room furniture.
+  useEffect(() => {
+    const foodGroup = diningFoodGroupRef.current;
+    if (!foodGroup) return;
+
+    while (foodGroup.children.length > 0) {
+      foodGroup.remove(foodGroup.children[0]);
+    }
+    if (mode !== 'companion' || destinationId !== 'home' || homeZone === 'yard') return;
+
+    const placedSet = new Set(roomPlacements.map((p) => p.item_definition_id));
+    if (!placedSet.has('item_dining_table')) return;
+
+    const validFoods = ownedDiningFoods.filter((f) => f.quantity > 0 && Boolean(f.assetUrl));
+    if (validFoods.length === 0) return;
+
+    // Pass 1: plate 1 serving of every distinct owned food type first (up to 10 slots).
+    // Pass 2: if spare table slots remain, plate extra servings of multi-quantity foods (up to 3 per type).
+    const platedList: OwnedDiningFood[] = [];
+    for (const f of validFoods) {
+      if (platedList.length >= DINING_TABLE_SLOTS.length) break;
+      platedList.push(f);
+    }
+    let extraRound = 2;
+    while (platedList.length < DINING_TABLE_SLOTS.length && extraRound <= 3) {
+      let addedAny = false;
+      for (const f of validFoods) {
+        if (platedList.length >= DINING_TABLE_SLOTS.length) break;
+        if (f.quantity >= extraRound) {
+          platedList.push(f);
+          addedAny = true;
+        }
+      }
+      if (!addedAny) break;
+      extraRound++;
+    }
+
+    let cancelled = false;
+    const loader = new GLTFLoader();
+    const hitGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.36, 12);
+    const hitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+
+    platedList.forEach((food, idx) => {
+      const slot = DINING_TABLE_SLOTS[idx];
+      if (!slot) return;
+      loader.load(
+        food.assetUrl,
+        (gltf) => {
+          if (cancelled || !diningFoodGroupRef.current) return;
+          const wrap = new THREE.Group();
+          wrap.position.set(slot.pos[0], slot.pos[1], slot.pos[2]);
+          wrap.rotation.y = slot.rotY;
+          wrap.userData = {
+            homeInteract: 'dining_food' as HomeInteractKind,
+            foodInstanceId: food.instanceId,
+            foodItemId: food.itemDefinitionId,
+            foodName: food.name,
+            foodAssetUrl: food.assetUrl,
+          };
+
+          const meshRoot = gltf.scene;
+          meshRoot.traverse((n) => {
+            n.userData.homeInteract = 'dining_food';
+            n.userData.foodInstanceId = food.instanceId;
+            n.userData.foodItemId = food.itemDefinitionId;
+            n.userData.foodName = food.name;
+            n.userData.foodAssetUrl = food.assetUrl;
             if ((n as THREE.Mesh).isMesh) {
               n.castShadow = true;
               n.receiveShadow = true;
             }
           });
-          obj.position.set(...dm.pos);
-          obj.rotation.y = dm.rotY;
-          obj.scale.setScalar(dm.scale);
-          furnGroup.add(obj);
-        });
-      }
-    }
+
+          // Normalize every food GLB cleanly and rest its lowest point flush on the tabletop surface!
+          const box = new THREE.Box3().setFromObject(meshRoot);
+          const sz = new THREE.Vector3();
+          const ctr = new THREE.Vector3();
+          box.getSize(sz);
+          box.getCenter(ctr);
+          const maxDim = Math.max(sz.x, sz.y, sz.z, 0.001);
+          const targetSize = WIDE_DINING_FOOD_IDS.has(food.itemDefinitionId) ? 0.42 : 0.36;
+          const s = targetSize / maxDim;
+          meshRoot.scale.setScalar(s);
+          meshRoot.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+          wrap.add(meshRoot);
+
+          // Invisible padded click volume so even slender treats (apples, smoothies) tap effortlessly!
+          const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+          hitMesh.position.set(0, 0.18, 0);
+          hitMesh.userData = { ...wrap.userData };
+          wrap.add(hitMesh);
+
+          diningFoodGroupRef.current.add(wrap);
+        },
+        undefined,
+        (err) => console.warn('Failed to load dining table food GLB:', food.assetUrl, err),
+      );
+    });
 
     return () => {
       cancelled = true;
+      hitGeo.dispose();
+      hitMat.dispose();
     };
-  }, [placementKey, ownedKey, mode, destinationId, speciesSlug, roomSpeciesSlug, homeZone, displayPedestalItemId]);
+  }, [placementKey, diningFoodsKey, mode, destinationId, homeZone]);
 
   // 3c. Companion Growth Stage scale + Radiant golden aura & Expressive Emotion VFX
   useEffect(() => {
