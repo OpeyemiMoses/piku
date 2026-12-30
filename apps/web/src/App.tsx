@@ -15,6 +15,7 @@ import {
   type DailyWishItem,
   type GrowthInfo,
 } from './features/workshop/WorkshopPanel.tsx';
+import { PetMechanicsCard, type MechanicsSheetView } from './features/home/PetMechanicsCard.tsx';
 import {
   SpriteLabPanel,
   type BoxVaultStatusView,
@@ -272,6 +273,7 @@ export function App() {
   const [voiceStatus, setVoiceStatus] = useState<DeepgramVoiceStatusView | null>(null);
   const [boxVaultStatus, setBoxVaultStatus] = useState<BoxVaultStatusView | null>(null);
   const [workosStatus, setWorkosStatus] = useState<WorkosIdentityStatusView | null>(null);
+  const [mechanicsSheet, setMechanicsSheet] = useState<MechanicsSheetView | null>(null);
   const [workosAuthKitUrl, setWorkosAuthKitUrl] = useState<string | null>(null);
   const [autoSpeakChat, setAutoSpeakChat] = useState(false);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
@@ -751,6 +753,7 @@ export function App() {
           voiceRes,
           boxVaultRes,
           workosRes,
+          mechanicsRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -777,6 +780,7 @@ export function App() {
           apiFetch(`/api/voice/status?speciesSlug=${encodeURIComponent(effectiveSpecies)}`, { token }).catch(() => ({ status: null })),
           apiFetch('/api/vault/box/status', { token }).catch(() => ({ status: null })),
           apiFetch('/api/security/workos/status', { token }).catch(() => ({ status: null })),
+          apiFetch('/api/companion/mechanics', { token }).catch(() => ({ mechanics: null })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -812,6 +816,9 @@ export function App() {
         }
         if (workosRes?.status) {
           setWorkosStatus(workosRes.status as WorkosIdentityStatusView);
+        }
+        if (mechanicsRes?.mechanics) {
+          setMechanicsSheet(mechanicsRes.mechanics as MechanicsSheetView);
         }
         if (acctRes?.user) {
           setAccountInfo({
@@ -1783,7 +1790,22 @@ export function App() {
           userEmail={accountInfo.email}
           displayName={accountInfo.displayName || 'Caretaker'}
           companionName={companion.profile.name}
+          petHandle={companion.profile.petHandle || mechanicsSheet?.petHandle}
           settings={accountSettings}
+          onRenameCompanion={async (nextName) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch('/api/companion/name', {
+                  method: 'PATCH',
+                  token,
+                  body: { name: nextName },
+                });
+                showNotice(`🏷️ Renamed companion to ${res?.petHandle ?? nextName}!`);
+              },
+              undefined,
+              'Updating companion name...',
+            );
+          }}
           workosSummary={
             workosStatus
               ? {
@@ -3793,6 +3815,53 @@ export function App() {
                 onClaimWish={(wishId) => void handleClaimWish(wishId)}
                 onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
               />
+
+              {/* Phase 1: Species Perks, Life-Stage Needs, Active Room Buffs & Coin Manager */}
+              {mechanicsSheet && (
+                <PetMechanicsCard
+                  mechanics={mechanicsSheet}
+                  busy={busy}
+                  onCopyHandle={(handle) => {
+                    try {
+                      void navigator.clipboard?.writeText(handle);
+                    } catch {
+                      // ignore clipboard restrictions
+                    }
+                    showNotice(`🏷️ Copied shareable pet tag ${handle}!`);
+                  }}
+                  onClaimDividend={() => {
+                    void runAction(
+                      async () => {
+                        const res: any = await apiFetch('/api/economy/claim-dividend', {
+                          method: 'POST',
+                          token,
+                        });
+                        pikuSfx.sparkle();
+                        showNotice(`🏆 ${res?.message ?? 'Claimed daily Trophy Shelf dividend!'}`);
+                      },
+                      undefined,
+                      'Collecting Trophy Shelf dividend...',
+                    );
+                  }}
+                  onQuickSellItem={(itemDefinitionId, itemName) => {
+                    void runAction(
+                      async () => {
+                        const res: any = await apiFetch('/api/economy/sell', {
+                          method: 'POST',
+                          token,
+                          body: { itemDefinitionId, quantity: 1 },
+                        });
+                        pikuSfx.sparkle();
+                        showNotice(
+                          `🪙 Sold 1× ${res?.soldName ?? itemName} for +${res?.earnedCoins ?? 0} Star Coins (${res?.totalCoins ?? 0} 🪙 total)!`,
+                        );
+                      },
+                      undefined,
+                      `Selling ${itemName}...`,
+                    );
+                  }}
+                />
+              )}
 
               {/* Personality & Recent Memories */}
               <div className="clean-card">

@@ -1,8 +1,14 @@
 import {
+  computeHomeSanctuaryBuffs,
   DEFAULT_RIG_ID,
   DESTINATIONS,
+  formatPetHandle,
+  generatePetTag,
+  getLifeStageSpec,
+  getSpeciesPerk,
   ITEM_CATALOGUE,
   STARTER_ITEM_IDS,
+  validateCompanionName,
   type AdventureRecord,
   type CompanionEvent,
   type CompanionProfile,
@@ -11,6 +17,7 @@ import {
   type DestinationId,
   type EggRecord,
   type EmotionState,
+  type GrowthStage,
   type NeedsState,
   type PersonalityDimensions,
   type PresenceVisibility,
@@ -160,7 +167,13 @@ export async function hatchEggForUser(
     throw new Error('EGG_NOT_READY: Continue warming or interacting with your egg until incubation reaches 100%.');
   }
 
+  const nameCheck = validateCompanionName(companionName);
+  if (!nameCheck.ok) {
+    throw new Error(`INVALID_NAME: ${nameCheck.error}`);
+  }
+  const normalizedCompanionName = nameCheck.normalizedName;
   const companionId = generateId('piku');
+  const petTag = generatePetTag(`${companionId}:${normalizedCompanionName}`);
   const now = new Date().toISOString();
   const initialNeeds = createInitialNeeds();
   const initialPersonality = generateInitialPersonality(egg.personalitySeed);
@@ -186,9 +199,9 @@ export async function hatchEggForUser(
     );
     const chosenSpeciesId = hasAssignedSpecies ? egg.speciesId : speciesIdOverride?.trim() || pickRandomSpeciesSlug();
     await tx.query(
-      `INSERT INTO companions (id, owner_user_id, egg_id, name, species_id, rig_id, asset_id, personality_seed, hatched_at, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'creature.piku_sprout.v1', $7, $8, $8)`,
-      [companionId, userId, egg.id, companionName, chosenSpeciesId, DEFAULT_RIG_ID, egg.personalitySeed, now],
+      `INSERT INTO companions (id, owner_user_id, egg_id, name, pet_tag, species_id, rig_id, asset_id, personality_seed, hatched_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'creature.piku_sprout.v1', $8, $9, $9)`,
+      [companionId, userId, egg.id, normalizedCompanionName, petTag, chosenSpeciesId, DEFAULT_RIG_ID, egg.personalitySeed, now],
     );
 
     await tx.query(
@@ -211,7 +224,7 @@ export async function hatchEggForUser(
       actor: 'world',
       destinationId: 'home',
       activityId: null,
-      summary: `${companionName} hatched from its egg and looked around its new Home Sanctuary with wide eyes!`,
+      summary: `${normalizedCompanionName} hatched from its egg and looked around its new Home Sanctuary with wide eyes!`,
       facts: { eggId: egg.id, speciesId: egg.speciesId, lineage: egg.lineage },
       emotionImpact: 'curious',
       importanceHint: 1.0,
@@ -342,11 +355,19 @@ export async function getCompanionSnapshot(db: DbClient, companionId: string): P
     updatedAt: new Date(String(t.updated_at)).toISOString(),
   }));
 
+  let resolvedPetTag = r.pet_tag ? String(r.pet_tag) : null;
+  if (!resolvedPetTag) {
+    resolvedPetTag = generatePetTag(String(r.id));
+    await db.query('UPDATE companions SET pet_tag = $1 WHERE id = $2', [resolvedPetTag, String(r.id)]);
+  }
+
   const profile: CompanionProfile = {
     id: String(r.id),
     ownerUserId: String(r.owner_user_id),
     eggId: String(r.egg_id),
     name: String(r.name),
+    petTag: resolvedPetTag,
+    petHandle: formatPetHandle(String(r.name), resolvedPetTag),
     speciesId: String(r.species_id),
     activeOutfitState: (r.active_outfit_state as CompanionProfile['activeOutfitState']) ?? 'bare',
     growthXp: Number(r.growth_xp ?? 0),
@@ -572,10 +593,25 @@ export async function handlePlayerInteraction(
   let prefDomain: 'food' | 'activity' | 'destination' = 'activity';
   let prefTarget = 'eat_snack';
 
+  // Load active Species Perk, Life Stage Rules & Home Sanctuary Room Buffs so care actually reflects pet growth, species & placed furniture!
+  const placedRes = await db.query<{ item_definition_id: string }>(
+    'SELECT item_definition_id FROM home_placements WHERE companion_id = $1',
+    [companionId],
+  );
+  const speciesPerk = getSpeciesPerk(snap.profile.speciesId);
+  const lifeStage = getLifeStageSpec((snap.profile.growthStage as GrowthStage) ?? 'baby');
+  const roomBuffs = computeHomeSanctuaryBuffs(
+    placedRes.rows.map((p) => String(p.item_definition_id)),
+    0,
+    (snap.profile.growthStage as GrowthStage) ?? 'baby',
+  );
+  const scalePos = (val: number | undefined, mult: number) =>
+    val && val > 0 ? Math.max(1, Math.round(val * mult)) : val;
+
   if (params.type === 'feed') {
-    // Free-forever Berry Bowl gives only a gentle light nibble so pets never starve,
-    // while bought meals and crafted treats deliver rich hunger, comfort, and energy boosts!
-    needEffects = { hunger: 10, comfort: 2, energy: 2 };
+    // Free-forever Berry Bowl scales with Life Stage (nourishes Baby well, barely fills Grown/Radiant -> buy/cook hearty meals!)
+    const berryHunger = lifeStage.berryHungerGain;
+    needEffects = { hunger: berryHunger, comfort: 2, energy: 2 };
     affinities = { affection: 0.15, curiosity: 0.05 };
     activityId = 'eat_snack';
     emotionHint = 'happy';
@@ -584,8 +620,17 @@ export async function handlePlayerInteraction(
     prefTarget = 'berry_sweet';
 
     if (params.itemInstanceId && selectedFeedDef) {
-      if (selectedFeedDef.needBoost) needEffects = selectedFeedDef.needBoost;
-      else needEffects = { hunger: 32, comfort: 14, energy: 10 };
+      const mealMult =
+        lifeStage.heartyMealScale * (1 + (speciesPerk.mealBonusPct + roomBuffs.mealBonusPct) / 100);
+      const rawBoost = selectedFeedDef.needBoost ?? { hunger: 32, comfort: 14, energy: 10 };
+      needEffects = {
+        hunger: scalePos(rawBoost.hunger, mealMult),
+        comfort: scalePos(rawBoost.comfort, mealMult),
+        energy: scalePos(rawBoost.energy, mealMult),
+        stimulation: scalePos(rawBoost.stimulation, mealMult),
+        rest: scalePos(rawBoost.rest, mealMult),
+        social: scalePos(rawBoost.social, mealMult),
+      };
       affinities = { affection: 0.3, curiosity: 0.12 };
       if (selectedFeedDef.foodPreferenceTag) prefTarget = selectedFeedDef.foodPreferenceTag;
       summary = `${snap.profile.name} happily feasted on a ${selectedFeedDef.name}!`;
@@ -597,8 +642,15 @@ export async function handlePlayerInteraction(
       }
     }
   } else if (params.type === 'play') {
+    const playMult =
+      lifeStage.playStimulationScale * (1 + (speciesPerk.playBonusPct + roomBuffs.playBonusPct) / 100);
     eventType = 'PLAYER_PLAY';
-    needEffects = { stimulation: 30, social: 14, energy: -10, hunger: -5 };
+    needEffects = {
+      stimulation: Math.round(30 * playMult),
+      social: Math.round(14 * (1 + speciesPerk.bondBonusPct / 100)),
+      energy: -10,
+      hunger: -5,
+    };
     affinities = { energy: 0.35, sociability: 0.25, affection: 0.2 };
     activityId = 'play_ball';
     emotionHint = 'excited';
@@ -606,7 +658,13 @@ export async function handlePlayerInteraction(
     prefDomain = 'activity';
     prefTarget = 'play_ball';
   } else if (params.type === 'rest') {
-    needEffects = { energy: 36, rest: 38, comfort: 14 };
+    const restMult =
+      lifeStage.restRecoveryScale * (1 + (speciesPerk.restBonusPct + roomBuffs.restBonusPct) / 100);
+    needEffects = {
+      energy: Math.round(36 * restMult),
+      rest: Math.round(38 * restMult),
+      comfort: Math.round(14 * (1 + (speciesPerk.comfortBonusPct + roomBuffs.comfortBonusPct) / 100)),
+    };
     affinities = { energy: -0.2, independence: 0.15 };
     activityId = 'quiet_nap';
     emotionHint = 'relaxed';
@@ -614,7 +672,12 @@ export async function handlePlayerInteraction(
     prefDomain = 'activity';
     prefTarget = 'quiet_nap';
   } else if (params.type === 'comfort') {
-    needEffects = { comfort: 26, social: 16, rest: 8 };
+    const comfMult = 1 + (speciesPerk.comfortBonusPct + roomBuffs.comfortBonusPct) / 100;
+    needEffects = {
+      comfort: Math.round(26 * comfMult),
+      social: Math.round(16 * (1 + speciesPerk.bondBonusPct / 100)),
+      rest: 8,
+    };
     affinities = { affection: 0.4, sociability: 0.15 };
     activityId = 'read_picture_book';
     emotionHint = 'affectionate';
@@ -857,8 +920,9 @@ export async function handlePlayerInteraction(
     );
   });
 
-  // Reward anti-spam-guarded Growth XP, update care streak, advance daily care wish, and index memory to Pinecone
-  await awardGrowthXpAndStreak(db, companionId, 15, true, 'care');
+  // Reward anti-spam-guarded Growth XP (boosted by Species Perk & Bookshelf!), update care streak, advance wish & index memory
+  const xpAmount = Math.round(15 * (1 + (speciesPerk.xpBonusPct + roomBuffs.xpBonusPct) / 100));
+  await awardGrowthXpAndStreak(db, companionId, xpAmount, true, 'care');
   await advanceWishProgress(db, companionId, 'care', 1);
   indexMemoriesInBackground(db, companionId, snap.runtime?.spriteId ?? 'local', [mem]);
 
@@ -870,5 +934,38 @@ export async function handlePlayerInteraction(
     accepted: true,
     appliedBoost: needEffects,
     consumedFoodName: selectedFeedDef?.name ?? null,
+  };
+}
+
+export async function renameCompanionForOwner(
+  db: DbClient,
+  companionId: string,
+  nextRawName: string,
+): Promise<{ name: string; petTag: string; petHandle: string }> {
+  const check = validateCompanionName(nextRawName);
+  if (!check.ok) {
+    throw new Error(`INVALID_NAME: ${check.error}`);
+  }
+  const cur = await db.query<{ name: string; pet_tag: string | null; last_renamed_at: string | null }>(
+    'SELECT name, pet_tag, last_renamed_at FROM companions WHERE id = $1',
+    [companionId],
+  );
+  if (cur.rows.length === 0) throw new Error('NO_COMPANION');
+  const row = cur.rows[0];
+  if (row.last_renamed_at) {
+    const elapsedMs = Date.now() - new Date(String(row.last_renamed_at)).getTime();
+    if (elapsedMs < 60_000 * 60 * 6) {
+      throw new Error('RENAME_COOLDOWN: You can rename your companion again in a few hours.');
+    }
+  }
+  const petTag = row.pet_tag || generatePetTag(companionId);
+  await db.query(
+    'UPDATE companions SET name = $1, pet_tag = $2, last_renamed_at = NOW() WHERE id = $3',
+    [check.normalizedName, petTag, companionId],
+  );
+  return {
+    name: check.normalizedName,
+    petTag,
+    petHandle: formatPetHandle(check.normalizedName, petTag),
   };
 }

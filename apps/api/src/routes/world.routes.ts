@@ -2,6 +2,7 @@ import {
   ACTIVITIES,
   ASSET_MANIFEST,
   DESTINATIONS,
+  getSpeciesPerk,
   ITEM_CATALOGUE,
   KIT_CATALOGUE,
   StartAdventureSchema,
@@ -11,6 +12,11 @@ import { deriveWorldConditions } from '@piku/engine';
 import { generateId } from '@piku/db';
 import { loadBoxConfigFromEnv, sanitizeBoxFileName, uploadFileToBoxVault } from '@piku/sprite-runtime';
 import { getCompanionSnapshot } from '../services/companionService.js';
+import {
+  DAILY_ARCADE_COIN_CAP,
+  getRemainingDailyCoinAllowance,
+  recordCoinLedgerEntry,
+} from '../services/economyService.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
 import { recordConnectorCalls } from '../services/memoryBrainService.js';
 import type { PikuApp, RouteDeps } from './context.js';
@@ -52,7 +58,10 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
       itemDef?.rarity === 'rare' ||
       rawItemId.startsWith('partner_logo_') ||
       ['diamond', 'mini_crown', 'ruby_ring', 'gold_key', 'pocket_watch', 'camera'].includes(rawItemId);
-    const bonusCoins = isRareFind ? 25 : 10;
+    const snapForPerk = await getCompanionSnapshot(db, compId);
+    const speciesPerk = getSpeciesPerk(snapForPerk?.profile.speciesId);
+    const baseCoins = isRareFind ? 25 : 10;
+    const bonusCoins = Math.round(baseCoins * (1 + speciesPerk.coinBonusPct / 100));
 
     let totalCoins = bonusCoins;
     let itemQty = 1;
@@ -95,6 +104,14 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
           [generateId('inv'), compId, bonusCoins, now],
         );
       }
+      await recordCoinLedgerEntry(
+        tx,
+        compId,
+        bonusCoins,
+        totalCoins,
+        isRareFind ? 'rare_find' : 'world_find',
+        `Discovered ${itemName} in ${destName}`,
+      );
 
       const summary = `I explored ${destName} and discovered a ${itemName}!`;
       await tx.query(
@@ -160,7 +177,9 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     const rawSummary = String(body.summary ?? `I had fun with ${title}!`).slice(0, 260);
     const destId = (DESTINATIONS[body.destinationId as DestinationId]?.id ?? 'arcade') as DestinationId;
     const destName = DESTINATIONS[destId]?.name ?? destId;
-    const earnedCoins = Math.max(0, Math.min(100, Math.round(Number(body.coins ?? 15))));
+    const rawCoins = Math.max(0, Math.min(100, Math.round(Number(body.coins ?? 15))));
+    const remainingArcadeAllowance = await getRemainingDailyCoinAllowance(db, compId, 'arcade_game', DAILY_ARCADE_COIN_CAP);
+    const earnedCoins = Math.min(rawCoins, remainingArcadeAllowance);
     const now = new Date().toISOString();
     const evtId = generateId('evt');
     const memId = generateId('mem');
@@ -187,6 +206,14 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
             [generateId('inv'), compId, earnedCoins, now],
           );
         }
+        await recordCoinLedgerEntry(
+          tx,
+          compId,
+          earnedCoins,
+          totalCoins,
+          'arcade_game',
+          `Completed ${title} at ${destName}`,
+        );
       }
 
       const memSummary = `At ${destName}, I enjoyed ${title}: ${rawSummary}`;
@@ -408,17 +435,20 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
         [compId],
       );
       if (exCoins.rows.length > 0) {
+        const nextBal = Number(exCoins.rows[0].quantity) + bonusCoins;
         await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
-          Number(exCoins.rows[0].quantity) + bonusCoins,
+          nextBal,
           now,
           exCoins.rows[0].instance_id,
         ]);
+        await recordCoinLedgerEntry(tx, compId, bonusCoins, nextBal, 'partner_landmark', `First visit to ${placeName}`);
       } else {
         await tx.query(
           `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
            VALUES ($1, $2, 'currency_star_coin', $3, 'partner_landmark', $4)`,
           [generateId('inv'), compId, bonusCoins, now],
         );
+        await recordCoinLedgerEntry(tx, compId, bonusCoins, bonusCoins, 'partner_landmark', `First visit to ${placeName}`);
       }
 
       const summary = `I visited ${placeName} in ${destName} and received a ${keepsakeDef.name} souvenir!`;

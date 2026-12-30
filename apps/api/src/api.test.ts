@@ -180,7 +180,9 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(eatSmoothie.status).toBe(200);
     expect(eatSmoothie.json.accepted).toBe(true);
     expect(eatSmoothie.json.consumedFoodName).toBe('Meadow Berry Smoothie');
-    expect(eatSmoothie.json.appliedBoost).toMatchObject({ hunger: 28, energy: 26, comfort: 14 });
+    expect(eatSmoothie.json.appliedBoost.hunger).toBeGreaterThanOrEqual(32);
+    expect(eatSmoothie.json.appliedBoost.energy).toBeGreaterThanOrEqual(30);
+    expect(eatSmoothie.json.appliedBoost.comfort).toBeGreaterThanOrEqual(16);
 
     const invAfterEat = await req('/api/inventory', { token: tokenA });
     const smoothieAfter = (
@@ -362,5 +364,72 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(pcRes.status).toBe(201);
     expect(pcRes.json.ok).toBe(true);
     expect(pcRes.json.recipientName).toBe('Pip');
+  });
+
+  it('enforces pet naming rules & tags, returns species perks/life-stage/buffs, pays Trophy Shelf dividend, and supports quick-sell coin ledger', async () => {
+    const regM = await req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: `mechanics_${Date.now()}@example.com`,
+        password: 'password123',
+        displayName: 'Mechanics Player',
+        acceptedPrivacyTerms: true,
+      },
+    });
+    const tokenM = regM.json.token as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: tokenM, body: { action } });
+    }
+    // Reject invalid/reserved companion name on hatch
+    const badHatch = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokenM,
+      body: { companionName: 'admin' },
+    });
+    expect(badHatch.status).toBe(400);
+
+    // Valid name normalizes title-case and assigns unique 4-digit petTag
+    const goodHatch = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokenM,
+      body: { companionName: '  mochi   bun ' },
+    });
+    expect(goodHatch.status).toBe(201);
+    expect(goodHatch.json.companion.profile.name).toBe('Mochi Bun');
+    expect(goodHatch.json.companion.profile.petTag).toMatch(/^\d{4}$/);
+
+    // Collect a rare diamond (+25 base coins + species perk bonus) and verify mechanics sheet & coin ledger
+    const findRes = await req('/api/world/collect', {
+      method: 'POST',
+      token: tokenM,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
+    });
+    expect(findRes.status).toBe(201);
+    expect(findRes.json.earnedCoins).toBeGreaterThanOrEqual(25);
+
+    const mechRes = await req('/api/companion/mechanics', { token: tokenM });
+    expect(mechRes.status).toBe(200);
+    expect(mechRes.json.mechanics.petHandle).toMatch(/^Mochi Bun#\d{4}$/);
+    expect(mechRes.json.mechanics.speciesPerk.perkTitle).toBeTruthy();
+    expect(mechRes.json.mechanics.lifeStage.stage).toBe('baby');
+    expect(mechRes.json.mechanics.economy.ledger.length).toBeGreaterThan(0);
+
+    // Quick-sell the discovered diamond for Star Coins
+    const sellRes = await req('/api/economy/sell', {
+      method: 'POST',
+      token: tokenM,
+      body: { itemDefinitionId: 'world_diamond', quantity: 1 },
+    });
+    expect(sellRes.status).toBe(200);
+    expect(sellRes.json.earnedCoins).toBeGreaterThan(0);
+
+    // Rename companion cleanly
+    const renameRes = await req('/api/companion/name', {
+      method: 'PATCH',
+      token: tokenM,
+      body: { name: 'starlight pip' },
+    });
+    expect(renameRes.status).toBe(200);
+    expect(renameRes.json.name).toBe('Starlight Pip');
   });
 });

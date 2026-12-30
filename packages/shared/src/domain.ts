@@ -729,6 +729,8 @@ export interface CompanionProfile {
   ownerUserId: string;
   eggId: string;
   name: string;
+  petTag?: string;
+  petHandle?: string;
   speciesId: string;
   activeOutfitState?: OutfitStateValue;
   growthXp?: number;

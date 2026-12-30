@@ -8,6 +8,7 @@ import {
 } from '@piku/shared';
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
+import { recordCoinLedgerEntry } from '../services/economyService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 const SLOT_BY_FURNITURE_ID: Record<string, string> = {
@@ -133,6 +134,14 @@ export function registerInventoryShopRoutes(app: PikuApp, deps: RouteDeps): void
           now,
           coinRes.rows[0].instance_id,
         ]);
+        await recordCoinLedgerEntry(
+          tx,
+          compId,
+          -shopEntry.priceCoins,
+          remainingCoins,
+          'shop_buy',
+          `Bought ${def.name} from Star Coin Shop`,
+        );
 
         const existing = await tx.query<{ instance_id: string; quantity: number }>(
           'SELECT instance_id, quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',

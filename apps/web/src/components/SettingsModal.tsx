@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface AccountSettingsState {
   presenceVisibility: 'public' | 'friends' | 'private';
@@ -19,6 +20,7 @@ interface SettingsModalProps {
   userEmail: string;
   displayName: string;
   companionName: string;
+  petHandle?: string;
   settings: AccountSettingsState;
   workosSummary?: WorkosSecuritySummary | null;
   sfxEnabled: boolean;
@@ -31,6 +33,7 @@ interface SettingsModalProps {
   onToggleAmbience: (next: boolean) => void;
   onChangeAmbienceVolume: (vol: number) => void;
   onSaveSettings: (next: AccountSettingsState) => Promise<void>;
+  onRenameCompanion?: (nextName: string) => Promise<void>;
   onExportData: () => void;
   onDeleteAccount: () => Promise<void>;
   onClose: () => void;
@@ -40,6 +43,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   userEmail,
   displayName,
   companionName,
+  petHandle,
   settings,
   workosSummary = null,
   sfxEnabled,
@@ -52,6 +56,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleAmbience,
   onChangeAmbienceVolume,
   onSaveSettings,
+  onRenameCompanion,
   onExportData,
   onDeleteAccount,
   onClose,
@@ -60,10 +65,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [notifAll, setNotifAll] = useState(settings.notificationsEnabled);
   const [notifDiary, setNotifDiary] = useState(settings.diaryNotifications);
   const [notifSocial, setNotifSocial] = useState(settings.socialNotifications);
+  const [renameDraft, setRenameDraft] = useState(companionName);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
+  return createPortal(
+    <div className="modal-backdrop" style={{ zIndex: 9999 }} onClick={onClose}>
       <div className="modal-sheet catchup-sheet" onClick={(e) => e.stopPropagation()}>
         <button className="icon-circle modal-close" onClick={onClose} aria-label="Close">
           ✕
@@ -74,8 +80,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           Settings & Privacy
         </h2>
         <p style={{ margin: '0 0 16px', fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>
-          {displayName} ({userEmail}) · Companion: <b>{companionName}</b>
+          {displayName} ({userEmail}) · Companion: <b>{petHandle || companionName}</b>
         </p>
+
+        {/* Companion Naming Convention & Rename */}
+        {onRenameCompanion && (
+          <div className="settings-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>🏷️ Companion Name &amp; Shareable Tag</div>
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
+              2 to 18 characters (letters, spaces, hyphens, apostrophes). Friends can find you by <b>{petHandle || companionName}</b>.
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="text"
+                className="piku-input"
+                maxLength={18}
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                placeholder="Companion name..."
+                style={{ flex: 1, padding: '8px 12px', fontSize: 13 }}
+              />
+              <button
+                type="button"
+                className="btn-black"
+                disabled={busy || renameDraft.trim().length < 2 || renameDraft.trim() === companionName}
+                style={{ padding: '8px 14px', fontSize: 12.5 }}
+                onClick={() => void onRenameCompanion(renameDraft.trim())}
+              >
+                Rename
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Real-World Foley & Biome Ambience Controls */}
         <div className="settings-block" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -286,6 +322,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

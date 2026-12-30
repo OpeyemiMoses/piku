@@ -12,7 +12,13 @@ import {
   handlePlayerInteraction,
   hatchEggForUser,
   interactWithEgg,
+  renameCompanionForOwner,
 } from '../services/companionService.js';
+import {
+  claimDailyTrophyDividend,
+  getCompanionMechanicsSheet,
+  quickSellInventoryItem,
+} from '../services/economyService.js';
 import { runAutonomousCycleIfEligible } from '../services/autonomousScheduler.js';
 import { runWithIdempotency } from '../services/idempotencyService.js';
 import type { PikuApp, RouteDeps } from './context.js';
@@ -51,8 +57,8 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
       return c.json({ companion }, 201);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Hatch failed';
-      if (msg.startsWith('EGG_NOT_READY')) {
-        return c.json({ error: 'EGG_NOT_READY', message: msg }, 400);
+      if (msg.startsWith('EGG_NOT_READY') || msg.startsWith('INVALID_NAME')) {
+        return c.json({ error: msg.split(':')[0], message: msg }, 400);
       }
       return c.json({ error: 'HATCH_ERROR', message: msg }, 500);
     }
@@ -63,6 +69,52 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
     if (!compId) return c.json({ companion: null, message: 'Egg not yet hatched.' });
     const companion = await getCompanionSnapshot(db, compId);
     return c.json({ companion });
+  });
+
+  app.get('/api/companion/mechanics', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const mechanics = await getCompanionMechanicsSheet(db, compId);
+    return c.json({ mechanics });
+  });
+
+  app.patch('/api/companion/name', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { name?: string };
+    try {
+      const renamed = await renameCompanionForOwner(db, compId, String(body.name ?? ''));
+      return c.json({ ok: true, ...renamed });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Rename failed';
+      const code = msg.startsWith('RENAME_COOLDOWN') ? 429 : 400;
+      return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, code);
+    }
+  });
+
+  app.post('/api/economy/claim-dividend', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    try {
+      const res = await claimDailyTrophyDividend(db, compId);
+      return c.json(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not claim dividend.';
+      return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, 400);
+    }
+  });
+
+  app.post('/api/economy/sell', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { itemDefinitionId?: string; quantity?: number };
+    try {
+      const res = await quickSellInventoryItem(db, compId, String(body.itemDefinitionId ?? ''), body.quantity ?? 1);
+      return c.json(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not sell item.';
+      return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, 400);
+    }
   });
 
   app.get('/api/companion/events', requireAuth, async (c) => {
