@@ -12,6 +12,7 @@ import { registerInventoryShopRoutes } from './routes/inventory-shop.routes.js';
 import { registerSocialAndOpsRoutes } from './routes/social-ops.routes.js';
 import { registerExpansionRoutes } from './routes/expansion.routes.js';
 import { registerMultiplayerRoutes } from './routes/multiplayer.routes.js';
+import { registerFestivalRoutes } from './routes/festival.routes.js';
 
 export type { AppConfig };
 
@@ -85,6 +86,7 @@ export function createApp(db: DbClient, config: AppConfig) {
   registerSocialAndOpsRoutes(app, deps);
   registerExpansionRoutes(app, deps);
   registerMultiplayerRoutes(app, deps);
+  registerFestivalRoutes(app, deps);
 
   return app;
 }

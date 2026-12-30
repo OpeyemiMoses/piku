@@ -248,6 +248,65 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
     }
   }
 
+  // Limited-Time Live Holiday Festival Collectibles & Festive Treats (Christmas 2026 & New Year 2027)
+  list.push(
+    {
+      id: 'fest_winter_snow_globe',
+      inventoryIds: ['fest_winter_snow_globe'],
+      name: '2026 Winter Snow Globe',
+      category: 'treasure',
+      rarity: 'rare',
+      description: 'Limited Cozy Christmas 2026 crystal snow globe trophy for your Home Pedestal.',
+      modelUrl: '/models/PIKU_FEST_SNOW_GLOBE_V01.glb',
+      iconUrl: '/item-icons/fest_winter_snow_globe.png',
+      emoji: '❄️',
+    },
+    {
+      id: 'fest_gingerbread_cookie',
+      inventoryIds: ['fest_gingerbread_cookie'],
+      name: 'Spiced Gingerbread Cookie',
+      category: 'food',
+      rarity: 'uncommon',
+      description: 'Limited Christmas holiday cookie piped with icing on a gold-rimmed porcelain plate.',
+      modelUrl: '/models/PIKU_FEST_GINGERBREAD_V01.glb',
+      iconUrl: '/item-icons/fest_gingerbread_cookie.png',
+      emoji: '🍪',
+    },
+    {
+      id: 'fest_peppermint_cocoa',
+      inventoryIds: ['fest_peppermint_cocoa'],
+      name: 'Peppermint Hot Cocoa',
+      category: 'food',
+      rarity: 'uncommon',
+      description: 'Cozy crimson mug of whipped cocoa with marshmallows and a peppermint candy cane.',
+      modelUrl: '/models/PIKU_FEST_PEPPERMINT_COCOA_V01.glb',
+      iconUrl: '/item-icons/fest_peppermint_cocoa.png',
+      emoji: '☕',
+    },
+    {
+      id: 'fest_2027_star_lantern',
+      inventoryIds: ['fest_2027_star_lantern'],
+      name: '2027 Starlight Lantern Trophy',
+      category: 'treasure',
+      rarity: 'rare',
+      description: 'Limited Starlight New Year 2027 filigree lantern trophy for your Home Pedestal.',
+      modelUrl: '/models/PIKU_FEST_STAR_LANTERN_V01.glb',
+      iconUrl: '/item-icons/fest_2027_star_lantern.png',
+      emoji: '🏮',
+    },
+    {
+      id: 'fest_golden_mochi',
+      inventoryIds: ['fest_golden_mochi'],
+      name: 'Golden New Year Mochi',
+      category: 'food',
+      rarity: 'uncommon',
+      description: 'Tiered festive kagami-mochi topped with a lucky New Year tangerine.',
+      modelUrl: '/models/PIKU_FEST_GOLDEN_MOCHI_V01.glb',
+      iconUrl: '/item-icons/fest_golden_mochi.png',
+      emoji: '🍊',
+    },
+  );
+
   return list;
 }
 

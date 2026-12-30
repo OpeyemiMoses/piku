@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDbClient, runMigrations, type DbClient } from '@piku/db';
 import { createApp } from './app.js';
+import {
+  claimFestivalDailyCheckIn,
+  getLiveFestivalsStatus,
+  sealNewYearWishCapsule,
+  sendNewYearFriendToast,
+} from './services/festival-events.service.js';
 
 describe('@piku/api end-to-end & reliability tests', () => {
   let db: DbClient;
@@ -1038,5 +1044,77 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(blocked3.status).toBe(200);
     expect(blocked3.json.correct).toBe(false);
     expect(String(blocked3.json.message).toLowerCase()).toContain('recharging');
+
+    // 13. Live Holiday Festival Events (Cozy Christmas Finale 4d left + Starlight New Year 2027 8-day festival)
+    const festStatus = await req('/api/festivals/status', { token: tokA });
+    expect(festStatus.status).toBe(200);
+    const xmasEv = festStatus.json.events.find((e: any) => e.id === 'christmas_2026');
+    const nyEv = festStatus.json.events.find((e: any) => e.id === 'new_year_2027');
+    expect(xmasEv).toBeTruthy();
+    expect(xmasEv.totalDays).toBe(4);
+    expect(nyEv).toBeTruthy();
+    expect(nyEv.totalDays).toBe(8);
+
+    // Ensure Alice has Star Coins for the limited holiday stall
+    await db.query(
+      `UPDATE inventory_items SET quantity = 150 WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+      [compAId],
+    );
+
+    if (xmasEv.status === 'active') {
+      const xmasCheckin = await req('/api/festivals/christmas_2026/checkin', { method: 'POST', token: tokA });
+      expect(xmasCheckin.status).toBe(201);
+      expect(xmasCheckin.json.day).toBe(1);
+      expect(xmasCheckin.json.awardedItemId).toBe('fest_gingerbread_cookie');
+
+      // Second check-in same day rejected cleanly
+      const xmasDup = await req('/api/festivals/christmas_2026/checkin', { method: 'POST', token: tokA });
+      expect(xmasDup.status).toBe(400);
+      expect(xmasDup.json.error).toBe('ALREADY_CLAIMED_TODAY');
+
+      // Buy limited holiday cocoa from Christmas stall
+      const buyCocoa = await req('/api/festivals/christmas_2026/shop/buy', {
+        method: 'POST',
+        token: tokA,
+        body: { itemId: 'fest_peppermint_cocoa' },
+      });
+      expect(buyCocoa.status).toBe(201);
+      expect(buyCocoa.json.itemId).toBe('fest_peppermint_cocoa');
+    }
+
+    if (nyEv.status === 'upcoming') {
+      // New Year 2027 check-in & wish MUST be gated with 409 EVENT_NOT_ACTIVE before Jan 1, 2027
+      const earlyNy = await req('/api/festivals/new_year_2027/checkin', { method: 'POST', token: tokA });
+      expect(earlyNy.status).toBe(409);
+      expect(earlyNy.json.error).toBe('EVENT_NOT_ACTIVE');
+    }
+
+    // Time-verified New Year 2027 8-day window (Jan 2, 2027): check-in, Wishing Capsule in Diary, and Friend Toast
+    const nyDate = new Date('2027-01-02T12:00:00.000Z');
+    const nyLive = await getLiveFestivalsStatus(db, compAId, userAId, nyDate);
+    const nyLiveEv = nyLive.events.find((e) => e.id === 'new_year_2027')!;
+    expect(nyLiveEv.status).toBe('active');
+    expect(nyLiveEv.remainingDays).toBeGreaterThanOrEqual(7);
+
+    const nyCheckin = await claimFestivalDailyCheckIn(db, compAId, 'new_year_2027', nyDate);
+    expect(nyCheckin.day).toBe(1);
+    expect(nyCheckin.awardedItemId).toBe('fest_golden_mochi');
+
+    const nyWish = await sealNewYearWishCapsule(
+      db,
+      compAId,
+      'Explore every floating island and make ten new friends in 2027!',
+      nyDate,
+    );
+    expect(nyWish.ok).toBe(true);
+    const wishDiary = await db.query(
+      `SELECT title FROM diary_entries WHERE companion_id = $1 AND title = '2027 New Year Wishing Capsule'`,
+      [compAId],
+    );
+    expect(wishDiary.rows.length).toBe(1);
+
+    const nyToast = await sendNewYearFriendToast(db, compAId, compBId, 'Happy 2027 Bramble!', nyDate);
+    expect(nyToast.ok).toBe(true);
+    expect(nyToast.earnedCoins).toBe(12);
   }, 25_000);
 });

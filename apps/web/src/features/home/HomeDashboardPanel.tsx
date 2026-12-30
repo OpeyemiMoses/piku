@@ -7,6 +7,11 @@ import {
   type GrowthInfo,
 } from '../workshop/WorkshopPanel.tsx';
 import { PetMechanicsCard, type MechanicsSheetView } from './PetMechanicsCard.tsx';
+import {
+  FestivalBannerCard,
+  type FestivalEventId,
+  type LiveFestivalsPayload,
+} from '../festivals/index.ts';
 import type { ReceivedGiftDelivery } from '../friends/GiftUnwrapModal.tsx';
 
 export type HomeZone = 'room' | 'yard';
@@ -33,6 +38,7 @@ export interface HomeDashboardPanelProps {
   inventoryCatalogue: Record<string, any> | undefined;
   homeDecorThemeId: string;
   unopenedGifts: ReceivedGiftDelivery[];
+  festivals: LiveFestivalsPayload | null;
   growth: GrowthInfo;
   wishes: DailyWishItem[];
   homeZone: HomeZone;
@@ -51,6 +57,7 @@ export interface HomeDashboardPanelProps {
   onTossBall: () => void;
   onSelectHomeDecorTheme: (themeId: string, label: string) => void;
   onUnwrapGift: (gift: ReceivedGiftDelivery) => void;
+  onOpenFestivalHub: (eventId?: FestivalEventId) => void;
   onClaimWish: (wishId: string) => void;
   onChangeHomeZone: (zone: HomeZone) => void;
   onKickHomeVisitor: (visitId: string, visitorName: string) => void;
@@ -72,6 +79,7 @@ export const HomeDashboardPanel: React.FC<HomeDashboardPanelProps> = ({
   inventoryCatalogue,
   homeDecorThemeId,
   unopenedGifts,
+  festivals,
   growth,
   wishes,
   homeZone,
@@ -85,6 +93,7 @@ export const HomeDashboardPanel: React.FC<HomeDashboardPanelProps> = ({
   onTossBall,
   onSelectHomeDecorTheme,
   onUnwrapGift,
+  onOpenFestivalHub,
   onClaimWish,
   onChangeHomeZone,
   onKickHomeVisitor,
@@ -94,6 +103,9 @@ export const HomeDashboardPanel: React.FC<HomeDashboardPanelProps> = ({
 }) => {
   return (
     <>
+      {/* Live Holiday Festival Events Banner (Cozy Christmas Finale 4d left + Starlight New Year 2027) */}
+      <FestivalBannerCard festivals={festivals} onOpenHub={onOpenFestivalHub} />
+
       {/* Pip-style Happiness & Bond 6-Spark Card */}
       <div className="clean-card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>

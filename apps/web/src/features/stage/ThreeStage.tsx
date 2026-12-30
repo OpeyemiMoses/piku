@@ -6601,6 +6601,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
       if (homeZone === 'yard') {
         loadPiece(roomGroup, '/models/PIKU_HOME_YARD_V01.glb', [0, 0, 0], 0, undefined, 1.0);
+        // Live Calendar Holiday Yard Landmarks (Christmas Finale through Jan 3 + Starlight New Year Jan 1-8)
+        const nowMs = Date.now();
+        const xmasActive = nowMs >= Date.parse('2026-12-24T00:00:00.000Z') && nowMs < Date.parse('2027-01-04T00:00:00.000Z');
+        const newYearActive = nowMs >= Date.parse('2027-01-01T00:00:00.000Z') && nowMs < Date.parse('2027-01-09T00:00:00.000Z');
+        if (xmasActive) {
+          loadPiece(roomGroup, '/models/PIKU_SEASON_WINTER_V01.glb', [3.2, 0, -2.5], -0.4, undefined, 0.88, (o) =>
+            groundObjectToY(o, 0.0, false),
+          );
+        }
+        if (newYearActive) {
+          loadPiece(roomGroup, '/models/PIKU_FEST_NEW_YEAR_BELL_V01.glb', [-3.2, 0, -2.5], 0.35, undefined, 0.72, (o) =>
+            groundObjectToY(o, 0.0, false),
+          );
+        }
       } else {
       loadPiece(roomGroup, roomCfg.roomModelUrl, [0, 0, 0], 0, undefined, 1.0, (roomObj) => {
         // Immediately apply active Wallpaper & Floor Style palette once the 14m×11m room loads!
@@ -6664,6 +6678,33 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           });
           obj.position.set(0, 0, 0);
           envGroup.add(obj);
+          // Live Calendar Holiday World Props in outdoor open worlds (Festive Tree during Christmas, Golden Wishing Bell during New Year!)
+          const isOutdoorWorld = destinationId !== 'bakery_interior' && destinationId !== 'crystal_cave';
+          if (isOutdoorWorld) {
+            const nowMs = Date.now();
+            const xmasActive = nowMs >= Date.parse('2026-12-24T00:00:00.000Z') && nowMs < Date.parse('2027-01-04T00:00:00.000Z');
+            const newYearActive = nowMs >= Date.parse('2027-01-01T00:00:00.000Z') && nowMs < Date.parse('2027-01-09T00:00:00.000Z');
+            if (xmasActive) {
+              loader.load('/models/PIKU_SEASON_WINTER_V01.glb', (sGltf) => {
+                if (cancelled) return;
+                const sObj = sGltf.scene;
+                sObj.position.set(6.2, 0, -4.8);
+                sObj.scale.setScalar(0.95);
+                groundObjectToY(sObj, 0.0, false);
+                envGroup.add(sObj);
+              });
+            }
+            if (newYearActive) {
+              loader.load('/models/PIKU_FEST_NEW_YEAR_BELL_V01.glb', (nyGltf) => {
+                if (cancelled) return;
+                const nyObj = nyGltf.scene;
+                nyObj.position.set(-6.0, 0, -4.8);
+                nyObj.scale.setScalar(0.85);
+                groundObjectToY(nyObj, 0.0, false);
+                envGroup.add(nyObj);
+              });
+            }
+          }
           // Collect low walkable terrain, stepping stones, cobble paths, plazas & boardwalks for live surface height!
           walkableSurfacesRef.current = extractWalkableSurfaces(obj);
           // Build exact solid 2D footprint colliders; when authored OBB/circle colliders exist, use them exclusively so NO invisible AABB walls block items!

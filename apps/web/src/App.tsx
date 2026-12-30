@@ -29,6 +29,11 @@ import {
 import { TopHeaderBar } from './features/home/TopHeaderBar.tsx';
 import { HomeDashboardPanel } from './features/home/HomeDashboardPanel.tsx';
 import {
+  FestivalHubModal,
+  type FestivalEventId,
+  type LiveFestivalsPayload,
+} from './features/festivals/index.ts';
+import {
   OUTFIT_ICONS,
   OUTFIT_KEY_PREFIX,
   SPECIES_KEY,
@@ -275,6 +280,9 @@ export function App() {
   const [mechanicsSheet, setMechanicsSheet] = useState<MechanicsSheetView | null>(null);
   const [bazaarData, setBazaarData] = useState<BazaarDataView | null>(null);
   const [unopenedGifts, setUnopenedGifts] = useState<ReceivedGiftDelivery[]>([]);
+  const [festivalsData, setFestivalsData] = useState<LiveFestivalsPayload | null>(null);
+  const [festivalHubOpen, setFestivalHubOpen] = useState(false);
+  const [festivalHubInitialId, setFestivalHubInitialId] = useState<FestivalEventId | undefined>(undefined);
   const [activeUnwrapGift, setActiveUnwrapGift] = useState<ReceivedGiftDelivery | null>(null);
   const [workosAuthKitUrl, setWorkosAuthKitUrl] = useState<string | null>(null);
   const [autoSpeakChat, setAutoSpeakChat] = useState(false);
@@ -899,6 +907,7 @@ export function App() {
           friendReqRes,
           meetupsRes,
           ownerThreadsRes,
+          festivalsRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -931,6 +940,7 @@ export function App() {
           apiFetch('/api/friends/requests', { token }).catch(() => ({ incoming: [], outgoing: [] })),
           apiFetch('/api/meetups', { token }).catch(() => ({ meetups: [] })),
           apiFetch('/api/owners/chat/threads', { token }).catch(() => ({ threads: [], totalUnread: 0 })),
+          apiFetch('/api/festivals/status', { token }).catch(() => null),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -952,6 +962,9 @@ export function App() {
           setUnreadNotifs(Number(notifRes?.unreadCount ?? 0));
         }
         setWishes(wishesRes?.wishes ?? []);
+        if (festivalsRes?.events) {
+          setFestivalsData(festivalsRes as LiveFestivalsPayload);
+        }
         if (wishesRes?.growth) {
           setGrowth(wishesRes.growth as GrowthInfo);
         }
@@ -4345,6 +4358,7 @@ export function App() {
               inventoryCatalogue={inventory.catalogue}
               homeDecorThemeId={homeDecorThemeId}
               unopenedGifts={unopenedGifts}
+              festivals={festivalsData}
               growth={growth}
               wishes={wishes}
               homeZone={homeZone}
@@ -4362,6 +4376,11 @@ export function App() {
               onTossBall={() => void handleTossBall()}
               onSelectHomeDecorTheme={(themeId, label) => selectHomeDecorTheme(themeId, label)}
               onUnwrapGift={(gift) => setActiveUnwrapGift(gift)}
+              onOpenFestivalHub={(eventId) => {
+                pikuSfx.tap();
+                setFestivalHubInitialId(eventId);
+                setFestivalHubOpen(true);
+              }}
               onClaimWish={(wishId) => void handleClaimWish(wishId)}
               onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
               onKickHomeVisitor={(visitId, visitorName) => void handleKickHomeVisitor(visitId, visitorName)}
@@ -5002,6 +5021,102 @@ export function App() {
             setActivePartnerPlace(null);
             setPartnerFirstVisitAward(null);
           }}
+        />
+      )}
+
+      {/* LIVE HOLIDAY FESTIVALS HUB MODAL (Cozy Christmas Finale 4d left + Starlight New Year 2027) */}
+      {festivalHubOpen && festivalsData && companion && (
+        <FestivalHubModal
+          festivals={festivalsData}
+          initialEventId={festivalHubInitialId}
+          companionName={companion.profile.name}
+          starCoins={starCoins}
+          friends={relationships
+            .filter((r: any) => r.otherCompanionId && r.otherCompanionName)
+            .map((r: any) => ({
+              companionId: String(r.otherCompanionId),
+              companionName: String(r.otherCompanionName),
+              username: r.otherUsername ?? null,
+            }))}
+          busy={busy}
+          onClaimCheckIn={async (eventId) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch(`/api/festivals/${eventId}/checkin`, {
+                  method: 'POST',
+                  token,
+                });
+                pikuSfx.sparkle();
+                triggerChoreo('celebrate', res?.message ?? 'Unwrapped today’s holiday gift!');
+                showNotice(res?.message ?? 'Holiday gift unwrapped!');
+              },
+              undefined,
+              'Unwrapping holiday gift...',
+            );
+          }}
+          onClaimQuest={async (eventId, questId) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch(`/api/festivals/${eventId}/quests/${questId}/claim`, {
+                  method: 'POST',
+                  token,
+                });
+                pikuSfx.sparkle();
+                triggerChoreo('celebrate', res?.message ?? 'Holiday stamp claimed!');
+                showNotice(res?.message ?? 'Holiday stamp claimed!');
+              },
+              undefined,
+              'Claiming holiday stamp...',
+            );
+          }}
+          onBuyShopItem={async (eventId, itemId) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch(`/api/festivals/${eventId}/shop/buy`, {
+                  method: 'POST',
+                  token,
+                  body: { itemId },
+                });
+                pikuSfx.sparkle();
+                showNotice(res?.message ?? 'Bought limited holiday item!');
+              },
+              undefined,
+              'Picking up limited holiday item...',
+            );
+          }}
+          onSealNewYearWish={async (wishText) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch('/api/festivals/new_year_2027/wish', {
+                  method: 'POST',
+                  token,
+                  body: { wishText },
+                });
+                pikuSfx.sparkle();
+                triggerChoreo('celebrate', res?.wish?.petReply ?? 'Happy New Year 2027!');
+                showNotice(res?.message ?? 'Sealed 2027 Wishing Capsule!');
+              },
+              undefined,
+              'Sealing 2027 Wishing Capsule...',
+            );
+          }}
+          onSendNewYearToast={async (recipientCompanionId, message) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch('/api/festivals/new_year_2027/toast', {
+                  method: 'POST',
+                  token,
+                  body: { recipientCompanionId, message },
+                });
+                pikuSfx.sparkle();
+                triggerChoreo('celebrate', res?.message ?? 'Happy 2027!');
+                showNotice(res?.message ?? 'New Year Toast sent!');
+              },
+              undefined,
+              'Raising New Year Toast...',
+            );
+          }}
+          onClose={() => setFestivalHubOpen(false)}
         />
       )}
 

@@ -36,6 +36,9 @@ export const FOOD_MODEL_FALLBACK_BY_ID: Record<string, string> = {
   food_crafted_forest_cocoa: '/models/PIKU_CRAFT_FOREST_COCOA_V01.glb',
   food_crafted_starlight_elixir: '/models/PIKU_CRAFT_STARLIGHT_ELIXIR_V01.glb',
   item_berry_tart: '/models/PIKU_CRAFT_APPLE_TART_V01.glb',
+  fest_gingerbread_cookie: '/models/PIKU_FEST_GINGERBREAD_V01.glb',
+  fest_peppermint_cocoa: '/models/PIKU_FEST_PEPPERMINT_COCOA_V01.glb',
+  fest_golden_mochi: '/models/PIKU_FEST_GOLDEN_MOCHI_V01.glb',
 };
 
 export function resolveFoodAssetUrl(itemDefId?: string, assetId?: string | null): string | null {

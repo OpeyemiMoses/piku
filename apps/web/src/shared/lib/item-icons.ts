@@ -54,6 +54,11 @@ const DIRECT_ICON_MAP: Record<string, string> = {
   item_keep_deepgram_mic: '/item-icons/keep_deepgram_mic.png',
   item_keep_flyio_balloon: '/item-icons/keep_flyio_balloon.png',
   item_keep_workos_compass: '/item-icons/keep_workos_compass.png',
+  fest_winter_snow_globe: '/item-icons/fest_winter_snow_globe.png',
+  fest_gingerbread_cookie: '/item-icons/fest_gingerbread_cookie.png',
+  fest_peppermint_cocoa: '/item-icons/fest_peppermint_cocoa.png',
+  fest_2027_star_lantern: '/item-icons/fest_2027_star_lantern.png',
+  fest_golden_mochi: '/item-icons/fest_golden_mochi.png',
 };
 
 export function getItemThumbnailUrl(itemDefinitionId: string): string | undefined {
