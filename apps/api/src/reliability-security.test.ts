@@ -271,7 +271,11 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(recovery.recoveredLeases).toBeGreaterThanOrEqual(1);
 
     // Account deletion cleans up user & cascades cleanly
-    const delRes = await req('/api/account', { method: 'DELETE', token: stranger.token });
+    const delRes = await req('/api/account', {
+      method: 'DELETE',
+      token: stranger.token,
+      body: { confirm: 'delete' },
+    });
     expect(delRes.status).toBe(200);
     expect(delRes.json.deleted).toBe(true);
     expect((await req('/api/account', { token: stranger.token })).status).toBe(401);

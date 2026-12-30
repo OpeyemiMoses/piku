@@ -9,6 +9,7 @@ import {
   recordWorkosAuditEvent,
 } from '../services/workos.service.js';
 import { cleanupUserSprites } from '../infrastructure/sprites.client.js';
+import { isAdminEmail, recordAuditLog } from '../services/admin-ops.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
@@ -249,7 +250,12 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       ),
       db.query<Record<string, unknown>>('SELECT * FROM user_settings WHERE user_id = $1', [userId]),
     ]);
-    return c.json({ user: uRes.rows[0], settings: sRes.rows[0] ?? null });
+    const userRow = uRes.rows[0] as Record<string, unknown> | undefined;
+    return c.json({
+      user: userRow,
+      settings: sRes.rows[0] ?? null,
+      isAdmin: isAdminEmail(typeof userRow?.email === 'string' ? userRow.email : null),
+    });
   });
 
   app.post('/api/account/heartbeat', requireAuth, async (c) => {
@@ -473,7 +479,27 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
 
   app.delete('/api/account', requireAuth, async (c) => {
     const userId = c.get('userId');
+    const body = (await c.req.json().catch(() => ({}))) as { confirm?: string };
+    if (String(body.confirm ?? '').trim().toLowerCase() !== 'delete') {
+      return c.json(
+        {
+          error: 'CONFIRMATION_REQUIRED',
+          message: 'Please type "delete" to permanently delete your account.',
+        },
+        400,
+      );
+    }
+    const userRes = await db.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [userId]);
+    const email = userRes.rows[0]?.email ?? 'unknown';
     const spriteCleanup = await cleanupUserSprites(db, userId).catch(() => []);
+    await recordAuditLog(db, {
+      actorType: 'user',
+      actorId: userId,
+      action: 'account.deleted',
+      resourceType: 'user',
+      resourceId: userId,
+      metadata: { email, spritesCleaned: spriteCleanup.length },
+    }).catch(() => {});
     await db.query('DELETE FROM users WHERE id = $1', [userId]);
     return c.json({ ok: true, deleted: true, spriteCleanup });
   });

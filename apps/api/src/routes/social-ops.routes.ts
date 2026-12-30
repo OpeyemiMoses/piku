@@ -267,24 +267,6 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
     return c.json({ calls: res.rows });
   });
 
-  app.get('/api/admin/overview', async (c) => {
-    const key = c.req.header('X-Admin-Key');
-    if (!key || key !== config.adminApiKey) return c.json({ error: 'FORBIDDEN' }, 403);
-    const [users, companions, jobs, connectors, reports] = await Promise.all([
-      db.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM users'),
-      db.query<{ count: string }>('SELECT COUNT(*)::text AS count FROM companions'),
-      db.query('SELECT status, COUNT(*)::int AS count FROM simulation_jobs GROUP BY status'),
-      db.query('SELECT provider, status, COUNT(*)::int AS count FROM connector_call_records GROUP BY provider, status'),
-      db.query('SELECT * FROM user_reports ORDER BY created_at DESC LIMIT 20'),
-    ]);
-    return c.json({
-      totals: { users: Number(users.rows[0]?.count ?? 0), companions: Number(companions.rows[0]?.count ?? 0) },
-      jobsByStatus: jobs.rows,
-      connectorCalls: connectors.rows,
-      recentReports: reports.rows,
-    });
-  });
-
   app.post('/internal/sprite/jobs/:jobId/claim', async (c) => {
     const token = (c.req.header('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
     const payload = verifySpriteToken(token, config.authSecret);

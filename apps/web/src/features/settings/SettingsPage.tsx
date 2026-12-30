@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import type { AccountSettingsState } from './settings.types.ts';
 import {
@@ -40,8 +41,10 @@ export interface SettingsPageProps {
   captionsEnabled: boolean;
   voiceControlEnabled: boolean;
   voiceLanguage: string;
+  isAdmin?: boolean;
   busy: boolean;
   onBack: () => void;
+  onOpenAdminOps?: () => void;
   onUpdateUsername: (nextUsername: string) => Promise<void>;
   onRenameCompanion: (nextName: string) => Promise<void>;
   onOpenOwnerChat: () => void;
@@ -73,8 +76,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   captionsEnabled,
   voiceControlEnabled,
   voiceLanguage,
+  isAdmin = false,
   busy,
   onBack,
+  onOpenAdminOps,
   onUpdateUsername,
   onRenameCompanion,
   onOpenOwnerChat,
@@ -96,7 +101,23 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [notifAll, setNotifAll] = useState(settings.notificationsEnabled);
   const [notifDiary, setNotifDiary] = useState(settings.diaryNotifications);
   const [notifSocial, setNotifSocial] = useState(settings.socialNotifications);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const isFounderAdmin = isAdmin && userEmail.trim().toLowerCase() === 'opeyemimosesawt@gmail.com';
+  const canConfirmDelete = deleteConfirmText.trim().toLowerCase() === 'delete' && !busy && !deleting;
+
+  useEffect(() => {
+    if (!deleteModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deleting) {
+        setDeleteModalOpen(false);
+        setDeleteConfirmText('');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [deleteModalOpen, deleting]);
 
   useEffect(() => {
     setUsernameDraft(username);
@@ -622,6 +643,39 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </button>
       </div>
 
+      {/* 4B. FOUNDER-ONLY ADMIN & OPS CONSOLE (STRICTLY FOR opeyemimosesawt@gmail.com) */}
+      {isFounderAdmin && onOpenAdminOps && (
+        <div
+          className="clean-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            border: '1.5px solid #cbd5e1',
+            background: '#f8fafc',
+          }}
+        >
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <ShieldPrivacyIcon size={17} />
+              <span>Admin &amp; Ops Panel</span>
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+              Track users, Sprites, partner connectors, moderation reports, feature flags, and audit logs.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-black"
+            style={{ padding: '9px 16px', fontSize: 12.5, whiteSpace: 'nowrap' }}
+            onClick={onOpenAdminOps}
+          >
+            Open Console
+          </button>
+        </div>
+      )}
+
       {/* 5. ACCOUNT, SIGN OUT & DELETE ACCOUNT (AT VERY BOTTOM) */}
       <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ fontSize: 15, fontWeight: 800 }}>Account</div>
@@ -638,59 +692,159 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </button>
 
         <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12, marginTop: 4 }}>
-          {!confirmDelete ? (
-            <button
-              type="button"
-              className="btn-mist danger"
-              style={{ width: '100%', justifyContent: 'flex-start', padding: '12px 16px' }}
-              disabled={busy}
-              onClick={() => setConfirmDelete(true)}
-            >
-              <TrashIcon size={16} />
-              <span>Delete Account</span>
-            </button>
-          ) : (
+          <button
+            type="button"
+            className="btn-mist danger"
+            style={{ width: '100%', justifyContent: 'flex-start', padding: '12px 16px' }}
+            disabled={busy}
+            onClick={() => {
+              setDeleteConfirmText('');
+              setDeleteModalOpen(true);
+            }}
+          >
+            <TrashIcon size={16} />
+            <span>Delete Account</span>
+          </button>
+        </div>
+      </div>
+
+      {/* PERMANENT DELETE ACCOUNT CONFIRMATION MODAL */}
+      {deleteModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="modal-backdrop"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 10060,
+              background: 'rgba(15, 23, 42, 0.58)',
+              backdropFilter: 'blur(10px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+            onClick={() => {
+              if (!deleting) {
+                setDeleteModalOpen(false);
+                setDeleteConfirmText('');
+              }
+            }}
+          >
             <div
+              className="modal-card"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="piku-delete-account-title"
+              onClick={(e) => e.stopPropagation()}
               style={{
-                padding: 14,
-                borderRadius: 16,
-                background: '#fff5f5',
-                border: '1px solid #fecaca',
+                width: '100%',
+                maxWidth: 440,
+                padding: 22,
+                borderRadius: 24,
+                background: '#ffffff',
+                boxShadow: '0 26px 70px rgba(0, 0, 0, 0.34)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 10,
+                gap: 14,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#991b1b' }}>
-                Permanently delete your account and {companionName}&apos;s sanctuary?
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                <div>
+                  <div className="section-kicker" style={{ color: '#dc2626' }}>
+                    Permanent Action
+                  </div>
+                  <h2 id="piku-delete-account-title" className="section-heading" style={{ margin: 0, fontSize: 20, color: '#991b1b' }}>
+                    Delete Account Permanently?
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-circle"
+                  disabled={deleting}
+                  onClick={() => {
+                    setDeleteModalOpen(false);
+                    setDeleteConfirmText('');
+                  }}
+                  aria-label="Close delete confirmation"
+                >
+                  ✕
+                </button>
               </div>
-              <div style={{ fontSize: 12, color: '#7f1d1d' }}>
-                This removes your companion, diary pages, inventory, messages, and profile permanently.
+
+              <div
+                style={{
+                  padding: 13,
+                  borderRadius: 14,
+                  background: '#fff1f2',
+                  border: '1px solid #fecdd3',
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                  color: '#881337',
+                  fontWeight: 600,
+                }}
+              >
+                Deleting your account removes your profile, <strong>{companionName}</strong>, all diary pages, photos,
+                inventory items, Star Coins, friends, and messages permanently from the database.{' '}
+                <strong>You will not be able to recover this account once deleted.</strong>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: '#334155' }}>
+                  Type <strong>delete</strong> below to confirm:
+                </span>
+                <input
+                  className="piku-input"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="delete"
+                  autoComplete="off"
+                  autoFocus
+                  disabled={deleting}
+                />
+              </label>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
                 <button
                   type="button"
                   className="btn-mist"
                   style={{ flex: 1 }}
-                  disabled={busy}
-                  onClick={() => setConfirmDelete(false)}
+                  disabled={deleting}
+                  onClick={() => {
+                    setDeleteModalOpen(false);
+                    setDeleteConfirmText('');
+                  }}
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   className="btn-black"
-                  style={{ flex: 1, background: '#dc2626', color: '#ffffff' }}
-                  disabled={busy}
-                  onClick={() => void onDeleteAccount()}
+                  style={{
+                    flex: 1,
+                    background: canConfirmDelete ? '#dc2626' : '#fca5a5',
+                    color: '#ffffff',
+                    cursor: canConfirmDelete ? 'pointer' : 'not-allowed',
+                  }}
+                  disabled={!canConfirmDelete}
+                  onClick={async () => {
+                    if (!canConfirmDelete) return;
+                    setDeleting(true);
+                    try {
+                      await onDeleteAccount();
+                    } finally {
+                      setDeleting(false);
+                    }
+                  }}
                 >
-                  Yes, Delete Permanently
+                  {deleting ? 'Deleting...' : 'Delete Permanently'}
                 </button>
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

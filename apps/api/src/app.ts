@@ -13,6 +13,7 @@ import { registerSocialAndOpsRoutes } from './routes/social-ops.routes.js';
 import { registerExpansionRoutes } from './routes/expansion.routes.js';
 import { registerMultiplayerRoutes } from './routes/multiplayer.routes.js';
 import { registerFestivalRoutes } from './routes/festival.routes.js';
+import { registerAdminRoutes } from './routes/admin.routes.js';
 
 export type { AppConfig };
 
@@ -87,6 +88,7 @@ export function createApp(db: DbClient, config: AppConfig) {
   registerExpansionRoutes(app, deps);
   registerMultiplayerRoutes(app, deps);
   registerFestivalRoutes(app, deps);
+  registerAdminRoutes(app, deps);
 
   return app;
 }

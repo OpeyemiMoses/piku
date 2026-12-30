@@ -51,6 +51,7 @@ import {
   type WorkosIdentityStatusView,
 } from './features/lab/SpriteLabPanel.tsx';
 import { SettingsPage } from './features/settings/SettingsPage.tsx';
+import { AdminOpsModal } from './features/admin/AdminOpsModal.tsx';
 import {
   BellIcon,
   CoinIcon,
@@ -193,11 +194,13 @@ export function App() {
       return 'multi';
     }
   });
-  const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string; username: string }>({
+  const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string; username: string; isAdmin: boolean }>({
     email: '',
     displayName: '',
     username: '',
+    isAdmin: false,
   });
+  const [adminOpsOpen, setAdminOpsOpen] = useState(false);
   const [accountSettings, setAccountSettings] = useState<AccountSettingsState>({
     presenceVisibility: 'public',
     notificationsEnabled: true,
@@ -1002,6 +1005,7 @@ export function App() {
             email: String(acctRes.user.email ?? ''),
             displayName: String(acctRes.user.display_name ?? ''),
             username: String(acctRes.user.username ?? ''),
+            isAdmin: Boolean(acctRes.isAdmin),
           });
         }
         if (acctRes?.settings) {
@@ -2621,6 +2625,14 @@ export function App() {
           busy={busy}
           onClose={() => setGiftTarget(null)}
           onSendGift={(payload) => void handleSendFriendGift(payload)}
+        />
+      )}
+
+      {adminOpsOpen && token && accountInfo.isAdmin && (
+        <AdminOpsModal
+          token={token}
+          adminEmail={accountInfo.email}
+          onClose={() => setAdminOpsOpen(false)}
         />
       )}
 
@@ -4868,8 +4880,10 @@ export function App() {
               captionsEnabled={captionsEnabled}
               voiceControlEnabled={voiceControlEnabled}
               voiceLanguage={voiceLanguage}
+              isAdmin={accountInfo.isAdmin}
               busy={busy}
               onBack={() => setTab('home')}
+              onOpenAdminOps={() => setAdminOpsOpen(true)}
               onUpdateUsername={async (nextUsername) => {
                 await runAction(
                   async () => {
@@ -4970,7 +4984,11 @@ export function App() {
               onDeleteAccount={async () => {
                 setBusy(true);
                 try {
-                  await apiFetch('/api/account', { method: 'DELETE', token });
+                  await apiFetch('/api/account', {
+                    method: 'DELETE',
+                    token,
+                    body: { confirm: 'delete' },
+                  });
                   handleLogout();
                 } catch (err) {
                   showNotice(err instanceof Error ? err.message : 'Could not delete account', true);

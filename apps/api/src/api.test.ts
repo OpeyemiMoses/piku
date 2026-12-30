@@ -1117,4 +1117,99 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(nyToast.ok).toBe(true);
     expect(nyToast.earnedCoins).toBe(12);
   }, 25_000);
+
+  it('enforces founder-only admin panel (opeyemimosesawt@gmail.com), wires unused DB tables, and requires "delete" confirmation on account deletion', async () => {
+    // 1. Regular user CANNOT access /api/admin/* (strict 403)
+    const regUser = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email: 'regular_player@piku.test', password: 'password123', displayName: 'Regular Player', acceptedPrivacyTerms: true },
+    });
+    expect(regUser.status).toBe(201);
+    const regToken = regUser.json.token as string;
+    const regUserId = regUser.json.user.id as string;
+
+    const regAcct = await req('/api/account', { token: regToken });
+    expect(regAcct.status).toBe(200);
+    expect(regAcct.json.isAdmin).toBe(false);
+
+    const forbiddenAdmin = await req('/api/admin/overview', { token: regToken });
+    expect(forbiddenAdmin.status).toBe(403);
+    expect(forbiddenAdmin.json.error).toBe('ADMIN_FORBIDDEN');
+
+    // 2. Founder account (opeyemimosesawt@gmail.com) gets isAdmin: true and full Admin & Ops telemetry
+    const founder = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email: 'opeyemimosesawt@gmail.com', password: 'password123', displayName: 'Opeyemi', acceptedPrivacyTerms: true },
+    });
+    expect(founder.status).toBe(201);
+    const founderToken = founder.json.token as string;
+
+    const founderAcct = await req('/api/account', { token: founderToken });
+    expect(founderAcct.status).toBe(200);
+    expect(founderAcct.json.isAdmin).toBe(true);
+
+    // Seed a player safety report so admin can resolve it into moderation_actions + audit_logs
+    const reportId = 'rep_admin_test_1';
+    await db.query(
+      `INSERT INTO user_reports (id, reporter_user_id, reported_user_id, reason, status)
+       VALUES ($1, $2, $3, 'Testing moderation queue', 'open')`,
+      [reportId, founder.json.user.id, regUserId],
+    );
+
+    const overviewRes = await req('/api/admin/overview', { token: founderToken });
+    expect(overviewRes.status).toBe(200);
+    expect(overviewRes.json.overview.kpis.totalUsers).toBeGreaterThanOrEqual(2);
+    expect(overviewRes.json.overview.featureFlags.length).toBeGreaterThanOrEqual(6);
+    expect(overviewRes.json.overview.reports.some((r: any) => r.id === reportId)).toBe(true);
+
+    // Toggle feature_flags & verify audit_logs
+    const flagRes = await req('/api/admin/feature-flags/player_bazaar', {
+      method: 'PATCH',
+      token: founderToken,
+      body: { enabled: false },
+    });
+    expect(flagRes.status).toBe(200);
+    expect(flagRes.json.flag.enabled).toBe(false);
+
+    // Resolve user_report -> writes to moderation_actions + audit_logs
+    const resolveRes = await req(`/api/admin/reports/${reportId}/resolve`, {
+      method: 'POST',
+      token: founderToken,
+      body: { status: 'actioned', notes: 'Reviewed and handled' },
+    });
+    expect(resolveRes.status).toBe(200);
+    expect(resolveRes.json.status).toBe('actioned');
+
+    // Sweep expired simulation leases
+    const sweepRes = await req('/api/admin/leases/sweep', {
+      method: 'POST',
+      token: founderToken,
+    });
+    expect(sweepRes.status).toBe(200);
+
+    // 3. Delete Account requires explicit { confirm: 'delete' }
+    const badDel = await req('/api/account', {
+      method: 'DELETE',
+      token: regToken,
+      body: { confirm: 'nope' },
+    });
+    expect(badDel.status).toBe(400);
+    expect(badDel.json.error).toBe('CONFIRMATION_REQUIRED');
+
+    const okDel = await req('/api/account', {
+      method: 'DELETE',
+      token: regToken,
+      body: { confirm: 'delete' },
+    });
+    expect(okDel.status).toBe(200);
+    expect(okDel.json.deleted).toBe(true);
+
+    // Verify user is permanently gone from DB and audit_logs recorded it
+    const checkGone = await db.query('SELECT id FROM users WHERE id = $1', [regUserId]);
+    expect(checkGone.rows.length).toBe(0);
+    const auditCheck = await db.query("SELECT action FROM audit_logs WHERE action = 'account.deleted' AND resource_id = $1", [
+      regUserId,
+    ]);
+    expect(auditCheck.rows.length).toBe(1);
+  }, 15_000);
 });
