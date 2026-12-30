@@ -11,8 +11,9 @@ import {
   type SpeciesEntry,
 } from '../../lib/models.ts';
 import { WorkshopSection, type CraftRecipeItem } from '../workshop/WorkshopPanel.tsx';
+import { PlayerBazaarPanel, type BazaarDataView } from './PlayerBazaarPanel.tsx';
 
-export type ClosetSubTab = 'wardrobe' | 'collection' | 'furniture' | 'workshop';
+export type ClosetSubTab = 'wardrobe' | 'collection' | 'furniture' | 'workshop' | 'bazaar';
 
 export interface ClosetPanelProps {
   companionName: string;
@@ -39,6 +40,10 @@ export interface ClosetPanelProps {
   onBuyShopItem: (itemDefinitionId: string) => void;
   onCraftRecipe: (recipeId: string) => void;
   onSelectPedestalItem: (itemDefinitionId: string | null) => void;
+  bazaar?: BazaarDataView | null;
+  onCreateBazaarListing?: (payload: { itemDefinitionId: string; priceCoins: number; note?: string }) => Promise<void>;
+  onBuyBazaarListing?: (listingId: string) => Promise<void>;
+  onCancelBazaarListing?: (listingId: string) => Promise<void>;
 }
 
 export const ClosetPanel: React.FC<ClosetPanelProps> = ({
@@ -65,6 +70,10 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
   onBuyShopItem,
   onCraftRecipe,
   onSelectPedestalItem,
+  bazaar = null,
+  onCreateBazaarListing,
+  onBuyBazaarListing,
+  onCancelBazaarListing,
 }) => {
   const [shopFilter, setShopFilter] = useState<'All' | 'Furniture' | 'Treat' | 'Toy'>('All');
   const ownedFoods = inventory.items.filter(
@@ -83,6 +92,7 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
         {(
           [
             ['wardrobe', '🚪 Wardrobe & Shop'],
+            ['bazaar', `🏪 Player Bazaar${bazaar && bazaar.listings.length > 0 ? ` (${bazaar.listings.length})` : ''}`],
             ['workshop', '🍳 Workshop & Pedestal'],
             ['collection', '🎒 All Inventory (3D)'],
             ['furniture', '🛋️ Room Furniture'],
@@ -99,6 +109,16 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
           </button>
         ))}
       </div>
+
+      {closetSubTab === 'bazaar' && bazaar && onCreateBazaarListing && onBuyBazaarListing && onCancelBazaarListing && (
+        <PlayerBazaarPanel
+          bazaar={bazaar}
+          busy={busy}
+          onCreateListing={onCreateBazaarListing}
+          onBuyListing={onBuyBazaarListing}
+          onCancelListing={onCancelBazaarListing}
+        />
+      )}
 
       {closetSubTab === 'workshop' && (
         <WorkshopSection

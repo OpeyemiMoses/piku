@@ -255,7 +255,7 @@ export const MASTER_COLLECTION = buildMasterCollectionCatalog();
 // ==============================================================================
 // INTERACTIVE 3D ITEM INSPECTOR (Spin, Drag, Zoom any Owned 3D .glb Model!)
 // ==============================================================================
-const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ modelUrl }) => {
+export const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ modelUrl }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
 

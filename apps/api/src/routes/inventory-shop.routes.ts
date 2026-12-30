@@ -9,6 +9,12 @@ import {
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
 import { recordCoinLedgerEntry } from '../services/economyService.js';
+import {
+  buyBazaarListing,
+  cancelBazaarListing,
+  createBazaarListing,
+  listBazaarMarketplace,
+} from '../services/bazaarService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 const SLOT_BY_FURNITURE_ID: Record<string, string> = {
@@ -363,5 +369,66 @@ export function registerInventoryShopRoutes(app: PikuApp, deps: RouteDeps): void
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     await db.query('DELETE FROM home_placements WHERE id = $1 AND companion_id = $2', [c.req.param('id'), compId]);
     return c.json({ ok: true });
+  });
+
+  // ==================== PHASE 2: PLAYER-TO-PLAYER BAZAAR (ATOMIC ESCROW) ====================
+  app.get('/api/bazaar', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const data = await listBazaarMarketplace(db, compId);
+    return c.json(data);
+  });
+
+  app.post('/api/bazaar/listings', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      itemDefinitionId?: string;
+      quantity?: number;
+      priceCoins?: number;
+      note?: string;
+    };
+    try {
+      const res = await createBazaarListing(db, {
+        sellerUserId: c.get('userId'),
+        sellerCompanionId: compId,
+        itemDefinitionId: String(body.itemDefinitionId ?? ''),
+        quantity: body.quantity,
+        priceCoins: Number(body.priceCoins ?? 0),
+        note: body.note,
+      });
+      return c.json(res, 201);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Listing failed';
+      return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, 400);
+    }
+  });
+
+  app.post('/api/bazaar/listings/:id/buy', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    try {
+      const res = await buyBazaarListing(db, {
+        buyerUserId: c.get('userId'),
+        buyerCompanionId: compId,
+        listingId: c.req.param('id'),
+      });
+      return c.json(res, 200);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Purchase failed';
+      return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, 400);
+    }
+  });
+
+  app.post('/api/bazaar/listings/:id/cancel', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    try {
+      const res = await cancelBazaarListing(db, compId, c.req.param('id'));
+      return c.json(res, 200);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Cancel failed';
+      return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, 400);
+    }
   });
 }

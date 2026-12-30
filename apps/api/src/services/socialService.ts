@@ -14,6 +14,7 @@ import {
   resolveEncounterOutcome,
 } from '@piku/engine';
 import { generateId, type DbClient } from '@piku/db';
+import { recordCoinLedgerEntry } from './economyService.js';
 import { validateConversationReply } from '@piku/sprite-runtime';
 
 export async function getVisibleCompanions(
@@ -677,13 +678,32 @@ export async function sendCompanionGift(
   const priorShared = existingRel ? Number(existingRel.shared_experience_count) : 0;
   const priorFam = existingRel ? Number(existingRel.familiarity) : 0;
   const priorComfort = existingRel ? Number(existingRel.comfort) : 20;
-  const nextFam = Math.min(100, priorFam + 8);
-  const nextComfort = Math.min(100, priorComfort + 6);
-  const nextShared = priorShared + 1;
-  const nextStage = deriveRelationshipStage(nextFam, nextComfort, nextShared);
+
+  // Crafted Friendship Charm solidifies friendship with a major milestone boost & guaranteed stage upgrade!
+  const isFriendshipCharm =
+    params.giftKind === 'item' && params.itemDefinitionId === 'item_crafted_memory_charm';
+  const isCraftedGift =
+    params.giftKind === 'item' &&
+    Boolean(params.itemDefinitionId && (isFriendshipCharm || params.itemDefinitionId.startsWith('food_crafted_')));
+
+  const famDelta = isFriendshipCharm ? 26 : isCraftedGift ? 14 : 8;
+  const comfortDelta = isFriendshipCharm ? 22 : isCraftedGift ? 12 : 6;
+  const nextFam = Math.min(100, priorFam + famDelta);
+  const nextComfort = Math.min(100, priorComfort + comfortDelta);
+  const nextShared = priorShared + (isFriendshipCharm ? 2 : 1);
+  let nextStage = deriveRelationshipStage(nextFam, nextComfort, nextShared);
+  if (isFriendshipCharm) {
+    const order: CompanionRelationship['stage'][] = ['stranger', 'acquaintance', 'familiar', 'friend', 'close_friend'];
+    const prevIdx = Math.max(0, order.indexOf((existingRel?.stage as CompanionRelationship['stage']) ?? 'stranger'));
+    const nextIdx = Math.max(order.indexOf(nextStage), Math.min(order.length - 1, prevIdx + 1));
+    nextStage = order[nextIdx];
+  }
 
   let giftLabel = '';
   let remainingCoins = 0;
+  let giftedCoinsAmt: number | null = null;
+  let giftedItemDefId: string | null = null;
+  const deliveryId = generateId('gft');
 
   await db.transaction(async (tx) => {
     if (params.giftKind === 'coins') {
@@ -698,20 +718,24 @@ export async function sendCompanionGift(
         throw new Error(`INSUFFICIENT_COINS: You have ${have} Star Coins, but need ${amount} to send this gift.`);
       }
       remainingCoins = have - amount;
+      giftedCoinsAmt = amount;
       await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
         remainingCoins,
         now,
         senderCoins.rows[0].instance_id,
       ]);
+      await recordCoinLedgerEntry(tx, params.senderCompanionId, -amount, remainingCoins, 'friend_gift', `Gifted ${amount} Star Coins to ${targetName}`);
 
       const targetCoins = await tx.query<{ instance_id: string; quantity: number }>(
         `SELECT instance_id, quantity FROM inventory_items
          WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
         [params.targetCompanionId],
       );
+      let nextTargetCoins = amount;
       if (targetCoins.rows.length > 0) {
+        nextTargetCoins = Number(targetCoins.rows[0].quantity) + amount;
         await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
-          Number(targetCoins.rows[0].quantity) + amount,
+          nextTargetCoins,
           now,
           targetCoins.rows[0].instance_id,
         ]);
@@ -722,24 +746,35 @@ export async function sendCompanionGift(
           [generateId('inv'), params.targetCompanionId, amount, now],
         );
       }
+      await recordCoinLedgerEntry(tx, params.targetCompanionId, amount, nextTargetCoins, 'friend_gift', `Received ${amount} Star Coins from ${senderName}`);
       giftLabel = `${amount} Star Coins`;
     } else {
       const defId = String(params.itemDefinitionId ?? '').trim();
-      if (!defId || defId === 'currency_star_coin') {
-        throw new Error('INVALID_GIFT_ITEM: Choose a valid treat or collectible item to gift.');
+      if (!defId || defId === 'currency_star_coin' || defId === 'item_wall_clock') {
+        throw new Error('INVALID_GIFT_ITEM: Choose a valid treat, crafted item, furniture, or collectible to gift.');
       }
       const def = ITEM_CATALOGUE[defId];
-      const senderItem = await tx.query<{ instance_id: string; quantity: number; equipped_slot: string | null }>(
-        `SELECT instance_id, quantity, equipped_slot FROM inventory_items
-         WHERE companion_id = $1 AND item_definition_id = $2`,
-        [params.senderCompanionId, defId],
-      );
+      const [senderItem, placedCheck] = await Promise.all([
+        tx.query<{ instance_id: string; quantity: number; equipped_slot: string | null }>(
+          `SELECT instance_id, quantity, equipped_slot FROM inventory_items
+           WHERE companion_id = $1 AND item_definition_id = $2`,
+          [params.senderCompanionId, defId],
+        ),
+        tx.query<{ id: string }>(
+          'SELECT id FROM home_placements WHERE companion_id = $1 AND item_definition_id = $2',
+          [params.senderCompanionId, defId],
+        ),
+      ]);
       if (senderItem.rows.length === 0 || Number(senderItem.rows[0].quantity) <= 0) {
         throw new Error('ITEM_NOT_OWNED: You do not own this item to gift.');
       }
       if (senderItem.rows[0].equipped_slot) {
         throw new Error('ITEM_EQUIPPED: Unequip this item before gifting it.');
       }
+      if (placedCheck.rows.length > 0 && Number(senderItem.rows[0].quantity) <= 1) {
+        throw new Error('ITEM_PLACED: Store this furniture away from your room before gifting it.');
+      }
+      giftedItemDefId = defId;
       const nextSenderQty = Number(senderItem.rows[0].quantity) - 1;
       if (nextSenderQty <= 0) {
         await tx.query('DELETE FROM inventory_items WHERE instance_id = $1', [senderItem.rows[0].instance_id]);
@@ -778,7 +813,28 @@ export async function sendCompanionGift(
     }
 
     const noteText = params.note?.trim() ? ` "${params.note.trim()}"` : '';
-    const summary = `${senderName} gifted ${giftLabel} to ${targetName}!${noteText}`;
+    const summary = isFriendshipCharm
+      ? `${senderName} gifted a handmade ${giftLabel} to ${targetName}, solidifying their friendship (${nextStage.replace(/_/g, ' ')})!${noteText}`
+      : `${senderName} gifted ${giftLabel} to ${targetName}!${noteText}`;
+
+    // Record in gift_deliveries so the recipient sees an unwrappable 3D Gift Box on login!
+    await tx.query(
+      `INSERT INTO gift_deliveries
+        (id, sender_companion_id, recipient_companion_id, gift_kind, item_definition_id, coins_amount, gift_label, note, is_friendship_milestone, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [
+        deliveryId,
+        params.senderCompanionId,
+        params.targetCompanionId,
+        params.giftKind,
+        giftedItemDefId,
+        giftedCoinsAmt,
+        giftLabel,
+        params.note?.trim() || null,
+        isFriendshipCharm,
+        now,
+      ],
+    );
     const eventAId = generateId('evt');
     const eventBId = generateId('evt');
 
@@ -1175,5 +1231,77 @@ export async function converseDuringHomeVisit(
     summary,
     familiarity: nextFam,
     comfort: nextComfort,
+  };
+}
+
+export interface GiftDeliveryView {
+  id: string;
+  senderCompanionId: string;
+  senderName: string;
+  senderOwnerName: string;
+  giftKind: 'coins' | 'item';
+  itemDefinitionId: string | null;
+  coinsAmount: number | null;
+  giftLabel: string;
+  note: string | null;
+  isFriendshipMilestone: boolean;
+  openedAt: string | null;
+  createdAt: string;
+}
+
+export async function listGiftDeliveries(
+  db: DbClient,
+  recipientCompanionId: string,
+): Promise<{ unopened: GiftDeliveryView[]; recent: GiftDeliveryView[] }> {
+  const res = await db.query<Record<string, unknown>>(
+    `SELECT g.*, c.name AS sender_name, u.display_name AS sender_owner_name
+     FROM gift_deliveries g
+     JOIN companions c ON c.id = g.sender_companion_id
+     JOIN users u ON u.id = c.owner_user_id
+     WHERE g.recipient_companion_id = $1
+     ORDER BY g.created_at DESC
+     LIMIT 30`,
+    [recipientCompanionId],
+  );
+  const mapped: GiftDeliveryView[] = res.rows.map((r) => ({
+    id: String(r.id),
+    senderCompanionId: String(r.sender_companion_id),
+    senderName: String(r.sender_name ?? 'Friend'),
+    senderOwnerName: String(r.sender_owner_name ?? 'Owner'),
+    giftKind: r.gift_kind as 'coins' | 'item',
+    itemDefinitionId: r.item_definition_id ? String(r.item_definition_id) : null,
+    coinsAmount: r.coins_amount != null ? Number(r.coins_amount) : null,
+    giftLabel: String(r.gift_label),
+    note: r.note ? String(r.note) : null,
+    isFriendshipMilestone: Boolean(r.is_friendship_milestone),
+    openedAt: r.opened_at ? new Date(String(r.opened_at)).toISOString() : null,
+    createdAt: new Date(String(r.created_at)).toISOString(),
+  }));
+  return {
+    unopened: mapped.filter((g) => !g.openedAt),
+    recent: mapped,
+  };
+}
+
+export async function openGiftDelivery(
+  db: DbClient,
+  recipientCompanionId: string,
+  giftId: string,
+): Promise<{ ok: true; giftId: string; openedAt: string }> {
+  const now = new Date().toISOString();
+  const res = await db.query(
+    `UPDATE gift_deliveries
+     SET opened_at = COALESCE(opened_at, $1)
+     WHERE id = $2 AND recipient_companion_id = $3
+     RETURNING id, opened_at`,
+    [now, giftId, recipientCompanionId],
+  );
+  if (res.rows.length === 0) {
+    throw new Error('GIFT_NOT_FOUND: Gift delivery not found.');
+  }
+  return {
+    ok: true,
+    giftId,
+    openedAt: new Date(String(res.rows[0].opened_at)).toISOString(),
   };
 }

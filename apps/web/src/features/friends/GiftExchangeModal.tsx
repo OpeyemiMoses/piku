@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { pikuSfx } from '../../lib/sfx.ts';
 
 export interface GiftableInventoryItem {
@@ -51,8 +52,8 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
   const canSendCoins = giftKind === 'coins' && starCoins >= coinsAmount;
   const canSendItem = giftKind === 'item' && Boolean(selectedItemId);
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
+  return createPortal(
+    <div className="modal-backdrop" style={{ zIndex: 10030 }} onClick={onClose}>
       <div
         className="modal-card"
         style={{ maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 12 }}
@@ -153,7 +154,11 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <span>🎁 {label}</span>
+                      <span>
+                        {it.item_definition_id === 'item_crafted_memory_charm' ? '💖 ' : '🎁 '}
+                        {label}
+                        {it.item_definition_id === 'item_crafted_memory_charm' ? ' (Solidifies Friendship!)' : ''}
+                      </span>
                       <span style={{ opacity: 0.78, fontSize: 12 }}>×{it.quantity}</span>
                     </button>
                   );
@@ -195,6 +200,7 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

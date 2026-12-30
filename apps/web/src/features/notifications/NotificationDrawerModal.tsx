@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { pikuSfx } from '../../lib/sfx.ts';
 
 export interface NotificationItem {
@@ -31,8 +32,8 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
   onMarkAllRead,
   onNavigateTab,
 }) => {
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
+  return createPortal(
+    <div className="modal-backdrop" style={{ zIndex: 9999 }} onClick={onClose}>
       <div
         className="modal-card"
         style={{ maxWidth: 480, maxHeight: '82vh', display: 'flex', flexDirection: 'column', gap: 12 }}
@@ -80,9 +81,11 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
               const icon =
                 kind === 'diary_entry'
                   ? '📖'
-                  : kind === 'social_encounter'
-                    ? '🐾'
-                    : '✨';
+                  : kind === 'bazaar_sale'
+                    ? '🪙'
+                    : kind === 'social_encounter'
+                      ? '🐾'
+                      : '✨';
               return (
                 <button
                   key={n.id}
@@ -137,6 +140,7 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

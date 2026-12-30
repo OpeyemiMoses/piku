@@ -8,6 +8,8 @@ import { ClosetPanel, type ClosetSubTab } from './features/closet/ClosetPanel.ts
 import { ExplorePanel } from './features/explore/ExplorePanel.tsx';
 import { FriendsPanel, type FriendHomeVisitState, type VisitChatState } from './features/friends/FriendsPanel.tsx';
 import { GiftExchangeModal } from './features/friends/GiftExchangeModal.tsx';
+import { GiftUnwrapModal, type ReceivedGiftDelivery } from './features/friends/GiftUnwrapModal.tsx';
+import type { BazaarDataView } from './features/closet/PlayerBazaarPanel.tsx';
 import { TradeOfferModal } from './features/friends/TradeOfferModal.tsx';
 import {
   GrowthWishesCard,
@@ -274,6 +276,9 @@ export function App() {
   const [boxVaultStatus, setBoxVaultStatus] = useState<BoxVaultStatusView | null>(null);
   const [workosStatus, setWorkosStatus] = useState<WorkosIdentityStatusView | null>(null);
   const [mechanicsSheet, setMechanicsSheet] = useState<MechanicsSheetView | null>(null);
+  const [bazaarData, setBazaarData] = useState<BazaarDataView | null>(null);
+  const [unopenedGifts, setUnopenedGifts] = useState<ReceivedGiftDelivery[]>([]);
+  const [activeUnwrapGift, setActiveUnwrapGift] = useState<ReceivedGiftDelivery | null>(null);
   const [workosAuthKitUrl, setWorkosAuthKitUrl] = useState<string | null>(null);
   const [autoSpeakChat, setAutoSpeakChat] = useState(false);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
@@ -754,6 +759,8 @@ export function App() {
           boxVaultRes,
           workosRes,
           mechanicsRes,
+          bazaarRes,
+          giftInboxRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -781,6 +788,8 @@ export function App() {
           apiFetch('/api/vault/box/status', { token }).catch(() => ({ status: null })),
           apiFetch('/api/security/workos/status', { token }).catch(() => ({ status: null })),
           apiFetch('/api/companion/mechanics', { token }).catch(() => ({ mechanics: null })),
+          apiFetch('/api/bazaar', { token }).catch(() => null),
+          apiFetch('/api/social/gifts/inbox', { token }).catch(() => ({ unopened: [], recent: [] })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -819,6 +828,12 @@ export function App() {
         }
         if (mechanicsRes?.mechanics) {
           setMechanicsSheet(mechanicsRes.mechanics as MechanicsSheetView);
+        }
+        if (bazaarRes) {
+          setBazaarData(bazaarRes as BazaarDataView);
+        }
+        if (Array.isArray(giftInboxRes?.unopened)) {
+          setUnopenedGifts(giftInboxRes.unopened as ReceivedGiftDelivery[]);
         }
         if (acctRes?.user) {
           setAccountInfo({
@@ -3805,6 +3820,39 @@ export function App() {
                 )}
               </div>
 
+              {/* Incoming Unwrapped Friend Gifts Banner (shows on login!) */}
+              {unopenedGifts.length > 0 && (
+                <div
+                  className="clean-card"
+                  style={{
+                    background: 'linear-gradient(135deg, #FFF3F8, #FFF8E6)',
+                    border: '1.5px solid #F3BDD4',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div>
+                    <div className="section-kicker" style={{ color: '#9D174D' }}>
+                      🎁 You Received {unopenedGifts.length} Friend Gift{unopenedGifts.length === 1 ? '' : 's'}!
+                    </div>
+                    <div style={{ fontSize: 13.5, fontWeight: 800, color: '#171A26' }}>
+                      {unopenedGifts[0].senderName} gifted you <b>{unopenedGifts[0].giftLabel}</b>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-black"
+                    style={{ padding: '8px 14px', fontSize: 12.5 }}
+                    onClick={() => setActiveUnwrapGift(unopenedGifts[0])}
+                  >
+                    🎁 Unwrap &amp; Explore in 3D
+                  </button>
+                </div>
+              )}
+
               {/* Growth Stage, Garden Yard & Daily Random Wishes */}
               <GrowthWishesCard
                 companionName={companion.profile.name}
@@ -3942,6 +3990,49 @@ export function App() {
               onBuyShopItem={(itemDefinitionId) => void handleBuyShopItem(itemDefinitionId)}
               onCraftRecipe={(recipeId) => void handleCraftRecipe(recipeId)}
               onSelectPedestalItem={(itemDefId) => void handleSelectPedestalItem(itemDefId)}
+              bazaar={bazaarData}
+              onCreateBazaarListing={async (payload) => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/bazaar/listings', {
+                      method: 'POST',
+                      token,
+                      body: payload,
+                    });
+                    pikuSfx.sparkle();
+                    showNotice(`🏷️ Listed ${res?.itemName ?? 'item'} on the Player Bazaar for ${res?.priceCoins ?? payload.priceCoins} 🪙!`);
+                  },
+                  undefined,
+                  'Listing item on Player Bazaar...',
+                );
+              }}
+              onBuyBazaarListing={async (listingId) => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch(`/api/bazaar/listings/${encodeURIComponent(listingId)}/buy`, {
+                      method: 'POST',
+                      token,
+                    });
+                    pikuSfx.sparkle();
+                    showNotice(`🏪 Bought ${res?.itemName ?? 'item'} from ${res?.sellerName ?? 'a neighbor'} for ${res?.priceCoins ?? 0} 🪙!`);
+                  },
+                  undefined,
+                  'Completing Bazaar purchase...',
+                );
+              }}
+              onCancelBazaarListing={async (listingId) => {
+                await runAction(
+                  async () => {
+                    await apiFetch(`/api/bazaar/listings/${encodeURIComponent(listingId)}/cancel`, {
+                      method: 'POST',
+                      token,
+                    });
+                    showNotice('↩️ Listing cancelled and item returned to your inventory!');
+                  },
+                  undefined,
+                  'Cancelling Bazaar listing...',
+                );
+              }}
             />
           )}
 
@@ -4329,6 +4420,27 @@ export function App() {
             setActivePartnerPlace(null);
             setPartnerFirstVisitAward(null);
           }}
+        />
+      )}
+
+      {/* 3D FRIEND GIFT UNWRAP & EXPLORE MODAL */}
+      {activeUnwrapGift && companion && (
+        <GiftUnwrapModal
+          gift={activeUnwrapGift}
+          companionName={companion.profile.name}
+          busy={busy}
+          onConfirmUnwrap={async (giftId) => {
+            await apiFetch(`/api/social/gifts/${encodeURIComponent(giftId)}/open`, {
+              method: 'POST',
+              token,
+            });
+            setUnopenedGifts((prev) => prev.filter((g) => g.id !== giftId));
+            pikuSfx.sparkle();
+            showNotice(`💖 Unwrapped ${activeUnwrapGift.giftLabel} from ${activeUnwrapGift.senderName}!`);
+            void loadAll();
+          }}
+          onPlaceOnPedestal={(itemDefId) => void handleSelectPedestalItem(itemDefId)}
+          onClose={() => setActiveUnwrapGift(null)}
         />
       )}
 

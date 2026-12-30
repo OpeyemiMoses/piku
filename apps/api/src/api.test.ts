@@ -432,4 +432,91 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(renameRes.status).toBe(200);
     expect(renameRes.json.name).toBe('Starlight Pip');
   });
+
+  it('supports Player-to-Player Bazaar atomic escrow & bargain furniture resale plus Crafted Friendship Charm gifting & 3D unwrap inbox', async () => {
+    const mkUser = async (email: string, petName: string) => {
+      const r = await req('/api/auth/register', {
+        method: 'POST',
+        body: { email, password: 'password123', displayName: petName, acceptedPrivacyTerms: true },
+      });
+      const tok = r.json.token as string;
+      for (const action of ['warm', 'talk', 'music'] as const) {
+        await req('/api/egg/interact', { method: 'POST', token: tok, body: { action } });
+      }
+      const h = await req('/api/egg/hatch', { method: 'POST', token: tok, body: { companionName: petName } });
+      return { token: tok, companionId: h.json.companion.profile.id as string };
+    };
+
+    const seller = await mkUser(`bazaar_seller_${Date.now()}@example.com`, 'Clover');
+    const buyer = await mkUser(`bazaar_buyer_${Date.now()}@example.com`, 'Biscuit');
+
+    // Give both players coins & items to trade/gift
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: seller.token,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
+    });
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: buyer.token,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
+    });
+
+    // 1. Seller lists spare diamond on Player Bazaar for 18 coins -> escrowed cleanly
+    const listRes = await req('/api/bazaar/listings', {
+      method: 'POST',
+      token: seller.token,
+      body: { itemDefinitionId: 'world_diamond', priceCoins: 18, note: 'Sparkly bargain!' },
+    });
+    expect(listRes.status).toBe(201);
+    const listingId = listRes.json.listingId as string;
+
+    // 2. Buyer sees it in Bazaar & buys it atomically -> buyer gets item, seller gets coins + sale notification
+    const bzrView = await req('/api/bazaar', { token: buyer.token });
+    expect(bzrView.status).toBe(200);
+    expect(bzrView.json.listings.some((l: any) => l.id === listingId)).toBe(true);
+
+    const buyRes = await req(`/api/bazaar/listings/${listingId}/buy`, {
+      method: 'POST',
+      token: buyer.token,
+    });
+    expect(buyRes.status).toBe(200);
+    expect(buyRes.json.priceCoins).toBe(18);
+
+    const sellerNotifs = await req('/api/notifications', { token: seller.token });
+    expect(sellerNotifs.json.notifications.some((n: any) => String(n.title).includes('Bazaar Sale'))).toBe(true);
+
+    // 3. Buyer crafts or acquires a Woven Friendship Charm & gifts it to Seller -> solidifies friendship + appears in Seller's unopened gift inbox!
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: buyer.token,
+      body: { itemId: 'item_crafted_memory_charm', itemName: 'Woven Friendship Charm', destinationId: 'marketplace' },
+    });
+    const giftRes = await req('/api/social/gift', {
+      method: 'POST',
+      token: buyer.token,
+      body: {
+        targetCompanionId: seller.companionId,
+        giftKind: 'item',
+        itemDefinitionId: 'item_crafted_memory_charm',
+        note: 'Best buddies forever!',
+      },
+    });
+    expect(giftRes.status).toBe(201);
+    expect(['acquaintance', 'familiar', 'friend', 'close_friend']).toContain(giftRes.json.relationship.stage);
+
+    const inboxRes = await req('/api/social/gifts/inbox', { token: seller.token });
+    expect(inboxRes.status).toBe(200);
+    expect(inboxRes.json.unopened.length).toBe(1);
+    expect(inboxRes.json.unopened[0].isFriendshipMilestone).toBe(true);
+
+    // 4. Seller unwraps & opens gift in 3D -> moves out of unopened inbox
+    const openRes = await req(`/api/social/gifts/${inboxRes.json.unopened[0].id}/open`, {
+      method: 'POST',
+      token: seller.token,
+    });
+    expect(openRes.status).toBe(200);
+    const inboxAfter = await req('/api/social/gifts/inbox', { token: seller.token });
+    expect(inboxAfter.json.unopened.length).toBe(0);
+  }, 15_000);
 });

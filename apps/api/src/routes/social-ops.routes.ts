@@ -11,7 +11,9 @@ import {
   converseDuringHomeVisit,
   createSharedEncounter,
   getVisibleCompanions,
+  listGiftDeliveries,
   listRelationshipsForCompanion,
+  openGiftDelivery,
   sendCompanionGift,
   visitFriendHome,
 } from '../services/socialService.js';
@@ -161,6 +163,25 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
         return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
       }
       return c.json({ error: msg.split(':')[0] || 'GIFT_ERROR', message: msg }, 400);
+    }
+  });
+
+  app.get('/api/social/gifts/inbox', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const inbox = await listGiftDeliveries(db, compId);
+    return c.json(inbox);
+  });
+
+  app.post('/api/social/gifts/:id/open', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    try {
+      const res = await openGiftDelivery(db, compId, c.req.param('id'));
+      return c.json(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gift not found';
+      return c.json({ error: 'GIFT_NOT_FOUND', message: msg }, 404);
     }
   });
 

@@ -1,0 +1,143 @@
+import React from 'react';
+import { createPortal } from 'react-dom';
+import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../../components/CollectionEncyclopedia.tsx';
+
+export interface ReceivedGiftDelivery {
+  id: string;
+  senderCompanionId: string;
+  senderName: string;
+  senderOwnerName: string;
+  giftKind: 'coins' | 'item';
+  itemDefinitionId: string | null;
+  coinsAmount: number | null;
+  giftLabel: string;
+  note: string | null;
+  isFriendshipMilestone: boolean;
+  openedAt: string | null;
+  createdAt: string;
+}
+
+interface GiftUnwrapModalProps {
+  gift: ReceivedGiftDelivery;
+  companionName: string;
+  busy: boolean;
+  onConfirmUnwrap: (giftId: string) => Promise<void>;
+  onPlaceOnPedestal?: (itemDefinitionId: string) => void;
+  onClose: () => void;
+}
+
+export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
+  gift,
+  companionName,
+  busy,
+  onConfirmUnwrap,
+  onPlaceOnPedestal,
+  onClose,
+}) => {
+  const matchedCol = gift.itemDefinitionId
+    ? MASTER_COLLECTION.find(
+        (m) => m.id === gift.itemDefinitionId || m.inventoryIds.includes(gift.itemDefinitionId!),
+      )
+    : null;
+  const modelUrl =
+    gift.giftKind === 'coins'
+      ? '/models/PIKU_ITEM_GOLD_COIN_V01.glb'
+      : matchedCol?.modelUrl ?? '/models/PIKU_ITEM_GIFT_BOX_V01.glb';
+
+  const canDisplayOnPedestal =
+    gift.giftKind === 'item' &&
+    Boolean(gift.itemDefinitionId) &&
+    (matchedCol?.category === 'treasure' || gift.itemDefinitionId === 'item_crafted_memory_charm');
+
+  return createPortal(
+    <div className="modal-backdrop" style={{ zIndex: 10040 }} onClick={onClose}>
+      <div
+        className="fs-interactive-modal"
+        style={{ width: 'min(460px, 94%)', display: 'flex', flexDirection: 'column', gap: 12 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div>
+            <div className="section-kicker">
+              {gift.isFriendshipMilestone ? '💖 Friendship Solidified Gift!' : '🎁 Gift From a Friend'}
+            </div>
+            <h2 className="section-heading">
+              {gift.senderName} sent {gift.giftLabel}!
+            </h2>
+          </div>
+          <button type="button" className="icon-circle" onClick={onClose} aria-label="Close">
+            ✕
+          </button>
+        </div>
+
+        {gift.isFriendshipMilestone && (
+          <div
+            style={{
+              padding: '10px 13px',
+              borderRadius: 14,
+              background: 'linear-gradient(135deg, #FFE8F1, #FFF4DC)',
+              border: '1px solid #F6B9D0',
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: '#7A1D43',
+            }}
+          >
+            💖 Handmade Friendship Milestone! {gift.senderName} and {companionName}&apos;s friendship grew even closer and was saved forever in both pets&apos; memories!
+          </div>
+        )}
+
+        <ThreeItemInspectorCanvas modelUrl={modelUrl} />
+
+        <div style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.5 }}>
+          From <b>{gift.senderName}</b> ({gift.senderOwnerName})
+          {gift.note ? (
+            <div
+              style={{
+                marginTop: 6,
+                padding: '9px 12px',
+                borderRadius: 12,
+                background: 'var(--mist)',
+                fontStyle: 'italic',
+              }}
+            >
+              "{gift.note}"
+            </div>
+          ) : null}
+          <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
+            Already tucked safely into {companionName}&apos;s inventory! Drag above to explore it in 3D.
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            disabled={busy}
+            className="btn-black"
+            style={{ flex: 1 }}
+            onClick={async () => {
+              await onConfirmUnwrap(gift.id);
+              onClose();
+            }}
+          >
+            ✨ Keep &amp; Thank {gift.senderName}
+          </button>
+          {canDisplayOnPedestal && gift.itemDefinitionId && onPlaceOnPedestal && (
+            <button
+              type="button"
+              disabled={busy}
+              className="btn-mist"
+              onClick={async () => {
+                await onConfirmUnwrap(gift.id);
+                onPlaceOnPedestal(gift.itemDefinitionId!);
+                onClose();
+              }}
+            >
+              🏛️ Display on Pedestal
+            </button>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+};
