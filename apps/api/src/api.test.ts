@@ -92,11 +92,13 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(playRes.status).toBe(200);
     expect(playRes.json.snapshot.version).toBeGreaterThan(1);
 
-    // 5. Inventory: equip explorer hat & place furniture at home
+    // 5. Fresh-start progression: starter inventory has ONLY clothing & food (zero free furniture!),
+    // so player equips starter hat, earns Star Coins via open-world activity, buys lamp, and places it at home!
     const invRes = await req('/api/inventory', { token: tokenA });
     const items = invRes.json.items as Array<{ instance_id: string; item_definition_id: string }>;
     const hat = items.find((i) => i.item_definition_id === 'item_explorer_hat')!;
-    const lamp = items.find((i) => i.item_definition_id === 'item_warm_lamp')!;
+    expect(hat).toBeTruthy();
+    expect(items.some((i) => i.item_definition_id === 'item_warm_lamp')).toBe(false);
 
     const equipRes = await req('/api/inventory/equip', {
       method: 'POST',
@@ -105,10 +107,26 @@ describe('@piku/api end-to-end & reliability tests', () => {
     });
     expect(equipRes.status).toBe(200);
 
+    // Earn Star Coins through world play & buy Warm Floor Lamp from the Shop
+    await req('/api/world/activity', {
+      method: 'POST',
+      token: tokenA,
+      body: { destinationId: 'arcade', activityTitle: 'Star Catcher', coins: 60 },
+    });
+    const buyLamp = await req('/api/shop/buy', {
+      method: 'POST',
+      token: tokenA,
+      body: { itemDefinitionId: 'item_warm_lamp' },
+    });
+    expect(buyLamp.status).toBe(201);
+    const boughtLamp = (buyLamp.json.items as Array<{ instance_id: string; item_definition_id: string }>).find(
+      (i) => i.item_definition_id === 'item_warm_lamp',
+    )!;
+
     const placeRes = await req('/api/home/placements', {
       method: 'POST',
       token: tokenA,
-      body: { itemInstanceId: lamp.instance_id, position: { x: 1.5, y: 0, z: -1 } },
+      body: { itemInstanceId: boughtLamp.instance_id, position: { x: 1.5, y: 0, z: -1 } },
     });
     expect(placeRes.status).toBe(201);
 

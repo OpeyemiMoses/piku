@@ -41,6 +41,7 @@ export type HomeInteractKind =
   | 'bed'
   | 'bowl'
   | 'trophy_shelf'
+  | 'pedestal'
   | 'ball'
   | 'lamp'
   | 'fern'
@@ -152,6 +153,7 @@ interface ThreeStageProps {
   visitingHost?: WorldNpcSpec | null;
   homeZone?: 'room' | 'yard';
   displayPedestalItemId?: string | null;
+  ownedItemIds?: string[];
   activeSeason?: string;
   growthStage?: 'baby' | 'sprout' | 'grown' | 'radiant';
   emotionPrimary?: string;
@@ -246,7 +248,51 @@ function clampDestinationWalkBounds(pos: THREE.Vector3, destId: string): void {
   }
 }
 
-function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: string, isYard = false): boolean {
+function resolvePedestalModelUrl(itemDefId: string): string {
+  const directMap: Record<string, string> = {
+    item_crafted_memory_charm: '/models/PIKU_CRAFT_FRIENDSHIP_CHARM_V01.glb',
+    food_crafted_apple_tart: '/models/PIKU_CRAFT_APPLE_TART_V01.glb',
+    food_crafted_forest_cocoa: '/models/PIKU_CRAFT_FOREST_COCOA_V01.glb',
+    food_crafted_starlight_elixir: '/models/PIKU_CRAFT_STARLIGHT_ELIXIR_V01.glb',
+    item_sea_glass: '/models/PIKU_ITEM_DIAMOND_V01.glb',
+    item_spiral_shell: '/models/PIKU_ITEM_SEASHELL_V01.glb',
+    item_pressed_clover: '/models/PIKU_ITEM_BELL_V01.glb',
+    item_striped_feather: '/models/PIKU_ITEM_FOUNTAIN_PEN_V01.glb',
+    item_cafe_coaster: '/models/PIKU_ITEM_MUG_V01.glb',
+    item_pinecone_charm: '/models/PIKU_ITEM_LANTERN_V01.glb',
+    item_glow_pebble: '/models/PIKU_ITEM_POTION_V01.glb',
+    item_brass_button: '/models/PIKU_ITEM_GOLD_COIN_V01.glb',
+    item_star_token: '/models/PIKU_ITEM_MINI_CROWN_V01.glb',
+    item_ribbon_spool: '/models/PIKU_ITEM_GIFT_BOX_V01.glb',
+    item_amethyst_geode: '/models/PIKU_ITEM_DIAMOND_V01.glb',
+    item_sky_rune_shard: '/models/PIKU_ITEM_POTION_V01.glb',
+    item_star_chart: '/models/PIKU_ITEM_SCROLL_V01.glb',
+    item_hot_spring_stone: '/models/PIKU_ITEM_SEASHELL_V01.glb',
+    item_golden_croissant: '/models/PIKU_ITEM_CROISSANT_V01.glb',
+    food_honey_apple: '/models/PIKU_FOOD_HONEY_APPLE_V01.glb',
+    food_frosted_donut: '/models/PIKU_FOOD_DONUT_V01.glb',
+    food_berry_smoothie: '/models/PIKU_FOOD_SMOOTHIE_V01.glb',
+    food_starlight_cupcake: '/models/PIKU_FOOD_CUPCAKE_V01.glb',
+    food_pancake_stack: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
+    food_ramen_bowl: '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb',
+    food_berry_pie: '/models/PIKU_FOOD_BERRY_PIE_V01.glb',
+  };
+  if (directMap[itemDefId]) return directMap[itemDefId];
+  const slug = itemDefId.startsWith('world_')
+    ? itemDefId.slice('world_'.length)
+    : itemDefId.replace(/^item_/, '');
+  const matched = REAL_WORLD_ITEMS.find((it) => it.itemId === slug);
+  return matched?.modelUrl ?? '/models/PIKU_ITEM_DIAMOND_V01.glb';
+}
+
+function isHomePointBlocked(
+  x: number,
+  z: number,
+  radius: number,
+  exemptTag?: string,
+  isYard = false,
+  activeTags?: Set<string>,
+): boolean {
   if (isYard) {
     if (Math.hypot(x, z) > YARD_WALK_RADIUS || z > 5.0) return true;
     const tmp = new THREE.Vector3(x, 0, z);
@@ -262,6 +308,7 @@ function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: st
   if (x < -HOME_X_LIMIT || x > HOME_X_LIMIT || z < HOME_Z_MIN || z > HOME_Z_MAX) return true;
   const tmp = new THREE.Vector3(x, 0, z);
   for (const col of HOME_COLLIDERS) {
+    if (activeTags && col.tag && !activeTags.has(col.tag)) continue;
     if (exemptTag && col.tag === exemptTag) continue;
     const beforeX = tmp.x;
     const beforeZ = tmp.z;
@@ -273,7 +320,13 @@ function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: st
 }
 
 // Fast 2D BFS grid pathfinder across the Home room OR Garden Yard so the pet NEVER clips furniture or pond water!
-function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: string, isYard = false): THREE.Vector3[] {
+function computeHomePath(
+  start: THREE.Vector3,
+  goal: THREE.Vector3,
+  exemptTag?: string,
+  isYard = false,
+  activeTags?: Set<string>,
+): THREE.Vector3[] {
   const step = 0.45;
   const minX = isYard ? -6.8 : -6.0;
   const minZ = isYard ? -6.8 : -4.6;
@@ -293,7 +346,7 @@ function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: 
   let straightClear = true;
   for (let i = 1; i < samples; i++) {
     const u = i / samples;
-    if (isHomePointBlocked(start.x + (goal.x - start.x) * u, start.z + (goal.z - start.z) * u, 0.36, exemptTag, isYard)) {
+    if (isHomePointBlocked(start.x + (goal.x - start.x) * u, start.z + (goal.z - start.z) * u, 0.36, exemptTag, isYard, activeTags)) {
       straightClear = false;
       break;
     }
@@ -342,7 +395,7 @@ function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: 
       if (visited[nIdx]) continue;
       const isGoalCell = nx === gx && nz === gz;
       const wp = toWorld(nx, nz);
-      if (!isGoalCell && isHomePointBlocked(wp.x, wp.z, 0.38, exemptTag, isYard)) continue;
+      if (!isGoalCell && isHomePointBlocked(wp.x, wp.z, 0.38, exemptTag, isYard, activeTags)) continue;
       visited[nIdx] = 1;
       parent[nIdx] = cIdx;
       qx[tail] = nx;
@@ -371,7 +424,13 @@ function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: 
   return rev;
 }
 
-function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: string, isYard = false): boolean {
+function resolveHomeCollisions(
+  pos: THREE.Vector3,
+  radius: number,
+  exemptTag?: string,
+  isYard = false,
+  activeTags?: Set<string>,
+): boolean {
   let hit = false;
   if (isYard) {
     for (let pass = 0; pass < 4; pass++) {
@@ -394,6 +453,7 @@ function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: s
   }
   for (let pass = 0; pass < 4; pass++) {
     for (const col of HOME_COLLIDERS) {
+      if (activeTags && col.tag && !activeTags.has(col.tag)) continue;
       if (exemptTag && col.tag === exemptTag) continue;
       if (pushOutOfCollider(pos, col, radius)) hit = true;
     }
@@ -405,15 +465,8 @@ function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: s
   return hit;
 }
 
-// Shared decorative toys & accents (each species loads its own bespoke FurnSeat, FurnTable, FurnWardrobe, FurnBookshelf, FurnLamp & FurnHero!)
-const HOME_ALWAYS_SHOWCASE_IDS = [
-  'item_potted_fern',
-  'item_floor_cushion',
-  'toy_plush_teddy',
-  'toy_bubble_wand',
-  'toy_wooden_drum',
-  'item_wall_clock',
-];
+// Fresh-start rule: nothing is pre-placed for free! Every piece of furniture & toy appears once earned, crafted, or shopped.
+const HOME_ALWAYS_SHOWCASE_IDS: string[] = [];
 
 const HOME_DINING_MEALS: Array<{
   id: string;
@@ -1309,6 +1362,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   visitingHost = null,
   homeZone = 'room',
   displayPedestalItemId = null,
+  ownedItemIds = [],
   activeSeason = 'auto',
   growthStage = 'baby',
   emotionPrimary = 'happy',
@@ -1320,6 +1374,32 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const [loading, setLoading] = useState(true);
   const homeZoneRef = useRef<'room' | 'yard'>(homeZone);
   homeZoneRef.current = homeZone;
+
+  const ownedKey = ownedItemIds.slice().sort().join(',');
+  const activeHomeTagsRef = useRef<Set<string>>(new Set(['bed', 'bowl']));
+  {
+    const ownedSet = new Set([...ownedItemIds, ...roomPlacements.map((p) => p.item_definition_id)]);
+    const tags = new Set<string>(['bed', 'bowl']);
+    if (ownedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId)) tags.add('pedestal');
+    if (ownedSet.has('item_trophy_shelf')) tags.add('trophy_shelf');
+    if (ownedSet.has('item_warm_lamp') || ownedSet.has('item_moonstone_lamp')) tags.add('lamp');
+    if (ownedSet.has('item_wardrobe')) tags.add('wardrobe');
+    if (ownedSet.has('item_bookshelf')) tags.add('bookshelf');
+    if (ownedSet.has('item_cozy_armchair') || ownedSet.has('item_velvet_armchair')) tags.add('armchair');
+    if (ownedSet.has('item_potted_fern')) tags.add('fern');
+    if (ownedSet.has('item_floor_cushion')) tags.add('cushion');
+    if (ownedSet.has('toy_plush_teddy')) tags.add('teddy');
+    if (ownedSet.has('toy_bubble_wand')) tags.add('bubble_wand');
+    if (ownedSet.has('toy_wooden_drum')) tags.add('drum');
+    if (
+      ownedSet.has('food_pancake_stack') ||
+      ownedSet.has('food_ramen_bowl') ||
+      ownedSet.has('food_berry_pie')
+    ) {
+      tags.add('dining_table');
+    }
+    activeHomeTagsRef.current = tags;
+  }
 
   const onTapRef = useRef(onTapModel);
   onTapRef.current = onTapModel;
@@ -2950,7 +3030,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   if (isGuestVisit && furnKind && !GUEST_PLAYABLE_FURN.has(furnKind)) {
                     furnKind = null;
                   }
-                  if (furnKind === 'lamp') {
+                  if (furnKind === 'pedestal') {
+                    pikuSfx.sparkle();
+                    homeSpotTargetRef.current.set(-3.05, 0, -0.55);
+                    homeSpotArrivePhaseRef.current = 'celebrating';
+                    homeSpotArriveVfxRef.current = { kind: 'sparkle', pos: new THREE.Vector3(-3.95, 1.35, -0.65), count: 14 };
+                    homePathKeyRef.current = '';
+                    phaseRef.current = 'walk_to_spot';
+                    phaseTimerRef.current = 0;
+                    onHomeObjectTapRef.current?.('pedestal');
+                  } else if (furnKind === 'lamp') {
                     homeLampOnRef.current = !homeLampOnRef.current;
                     if (homeLampLightRef.current) {
                       homeLampLightRef.current.intensity = homeLampOnRef.current ? 3.6 : 0.0;
@@ -3435,7 +3524,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const pKey = `${isYardNow ? 'y' : 'r'}:${arrivePhase}:${target.x.toFixed(2)},${target.z.toFixed(2)}:${exemptTag ?? ''}`;
           if (homePathKeyRef.current !== pKey || homePathQueueRef.current.length === 0) {
             homePathKeyRef.current = pKey;
-            homePathQueueRef.current = computeHomePath(posRef.current, target, exemptTag, isYardNow);
+            homePathQueueRef.current = computeHomePath(posRef.current, target, exemptTag, isYardNow, activeHomeTagsRef.current);
           }
           // Advance through intermediate collision-free waypoints smoothly
           while (homePathQueueRef.current.length > 1) {
@@ -3456,7 +3545,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           posRef.current.x += (dx / dist) * step;
           posRef.current.z += (dz / dist) * step;
           const allowExempt = exemptTag && distEnd < 1.35 ? exemptTag : undefined;
-          resolveHomeCollisions(posRef.current, 0.34, allowExempt, isYardNow);
+          resolveHomeCollisions(posRef.current, 0.34, allowExempt, isYardNow, activeHomeTagsRef.current);
           const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
           yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
           stepVfxTimerRef.current += dt;
@@ -3483,7 +3572,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const spd = 2.45 * mag;
           posRef.current.x += (vx / len) * spd * dt;
           posRef.current.z += (vz / len) * spd * dt;
-          resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow);
+          resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow, activeHomeTagsRef.current);
           const moveYaw = Math.atan2(vx, vz);
           const turnDelta = shortestAngleDelta(yawRef.current, moveYaw);
           yawRef.current += turnDelta * Math.min(1, dt * 10.5);
@@ -3758,12 +3847,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             if (dist > 1e-4) {
               posRef.current.x += (dx / dist) * step;
               posRef.current.z += (dz / dist) * step;
-              if (resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow)) {
+              if (resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow, activeHomeTagsRef.current)) {
                 const sideX = (-dz / dist) * steerBiasRef.current;
                 const sideZ = (dx / dist) * steerBiasRef.current;
                 posRef.current.x += sideX * homeMoveSpeedRef.current * dt * 0.9;
                 posRef.current.z += sideZ * homeMoveSpeedRef.current * dt * 0.9;
-                resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow);
+                resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow, activeHomeTagsRef.current);
                 if (Math.hypot(posRef.current.x - beforeX, posRef.current.z - beforeZ) < 0.005) {
                   steerBiasRef.current = -steerBiasRef.current;
                 }
@@ -3836,12 +3925,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             const step = Math.min(dist, homeMoveSpeedRef.current * dt);
             posRef.current.x += (dx / dist) * step;
             posRef.current.z += (dz / dist) * step;
-            if (resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow)) {
+            if (resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow, activeHomeTagsRef.current)) {
               const sideX = (-dz / dist) * steerBiasRef.current;
               const sideZ = (dx / dist) * steerBiasRef.current;
               posRef.current.x += sideX * homeMoveSpeedRef.current * dt * 0.9;
               posRef.current.z += sideZ * homeMoveSpeedRef.current * dt * 0.9;
-              resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow);
+              resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow, activeHomeTagsRef.current);
             }
             const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
             const yawDelta = shortestAngleDelta(yawRef.current, moveYaw);
@@ -5951,9 +6040,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (bowlRef.current) bowlRef.current.visible = inIndoorHome;
     if (trophyShelfGroupRef.current && !inIndoorHome) trophyShelfGroupRef.current.visible = false;
     if (bowlFoodGroupRef.current && !inIndoorHome) bowlFoodGroupRef.current.visible = false;
-    if (ballGroupRef.current && !inRoom) {
+    const ownedSetNow = new Set([...ownedItemIds, ...roomPlacements.map((p) => p.item_definition_id)]);
+    const ownsBall = ownedSetNow.has('toy_bouncy_ball');
+    if (ballGroupRef.current && (!inRoom || !ownsBall)) {
       ballGroupRef.current.visible = false;
       ballStateRef.current.active = false;
+    } else if (ballGroupRef.current && inRoom && ownsBall) {
+      ballGroupRef.current.visible = true;
     }
     if (envGroupRef.current) envGroupRef.current.visible = hasEnvModel;
     if (npcGroupRef.current) npcGroupRef.current.visible = inDest || (inRoom && Boolean(visitingHost));
@@ -6146,7 +6239,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       const bedUrl = bedOverride && FURNITURE_MODEL_MAP[bedOverride] ? FURNITURE_MODEL_MAP[bedOverride].url : roomCfg.bedModelUrl;
       const rugUrl = rugOverride && FURNITURE_MODEL_MAP[rugOverride] ? FURNITURE_MODEL_MAP[rugOverride].url : roomCfg.rugModelUrl;
       loadPiece(roomGroup, bedUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55, (o) => groundObjectToY(o, 0.012, false));
-      loadPiece(roomGroup, rugUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
+      const ownsRug = ownedSetNow.has('item_woven_rug') || ownedSetNow.has('item_starlight_rug') || Boolean(rugOverride);
+      if (ownsRug) {
+        loadPiece(roomGroup, rugUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
+      }
       if (bowlGroup) {
         loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25, (o) => groundObjectToY(o, 0.012, false));
       }
@@ -6755,7 +6851,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (roomGroup && roomGroup.children.length === 0) loadedRoomKeyRef.current = '';
       if (envGroup && envGroup.children.length === 0) loadedEnvUrlRef.current = '';
     };
-  }, [destinationId, mode, speciesSlug, roomSpeciesSlug, worldSessionKey, placementKey, homeZone, activeSeason]);
+  }, [destinationId, mode, speciesSlug, roomSpeciesSlug, worldSessionKey, placementKey, ownedKey, homeZone, activeSeason]);
 
   // 2b. Spawn or clear the live 3D Friend Host standing right inside their Home during a Friend Visit!
   useEffect(() => {
@@ -6863,50 +6959,64 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const loader = new GLTFLoader();
     const roomCfg = getHomeRoomConfig(roomSpeciesSlug || speciesSlug);
 
-    // Carved oak Display Pedestal placed cleanly in open indoor gallery space (2.65m clear of Teddy Bear & Wardrobe!)
+    // Fresh-start rule: Display Pedestal renders once owned OR when displaying a chosen creation/treasure, and is 100% interactable!
     if (homeZone === 'yard') {
       return () => {
         cancelled = true;
       };
     }
 
+    const ownedSet = new Set([...ownedItemIds, ...roomPlacements.map((p) => p.item_definition_id)]);
+    const showPedestal = ownedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId);
     const pedPos: [number, number, number] = [-3.95, 0, -0.65];
-    loader.load('/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', (gltf) => {
-      if (cancelled) return;
-      const ped = gltf.scene;
-      ped.userData.homeInteract = 'trophy_shelf';
-      ped.traverse((n) => {
-        if ((n as THREE.Mesh).isMesh) {
-          n.castShadow = true;
-          n.receiveShadow = true;
-        }
-      });
-      ped.position.set(...pedPos);
-      ped.scale.setScalar(1.05);
-      furnGroup.add(ped);
-      groundObjectToY(ped, 0.01, false);
-    });
-
-    if (displayPedestalItemId) {
-      const slug = displayPedestalItemId.startsWith('world_')
-        ? displayPedestalItemId.slice('world_'.length)
-        : displayPedestalItemId.replace(/^item_/, '');
-      const matchedItem = REAL_WORLD_ITEMS.find((it) => it.itemId === slug);
-      const itemUrl = matchedItem?.modelUrl ?? '/models/PIKU_ITEM_DIAMOND_V01.glb';
-      loader.load(itemUrl, (gltf) => {
+    if (showPedestal) {
+      loader.load('/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', (gltf) => {
         if (cancelled) return;
-        const showcase = gltf.scene;
-        showcase.traverse((n) => {
+        const ped = gltf.scene;
+        ped.userData.homeInteract = 'pedestal';
+        ped.traverse((n) => {
+          n.userData.homeInteract = 'pedestal';
           if ((n as THREE.Mesh).isMesh) {
             n.castShadow = true;
             n.receiveShadow = true;
           }
         });
-        showcase.position.set(pedPos[0], 1.16, pedPos[2]);
-        showcase.scale.setScalar(0.85);
-        furnGroup.add(showcase);
-        trophySpinNodesRef.current.push(showcase);
+        ped.position.set(...pedPos);
+        ped.scale.setScalar(1.05);
+        furnGroup.add(ped);
+        groundObjectToY(ped, 0.01, false);
       });
+
+      if (displayPedestalItemId) {
+        const itemUrl = resolvePedestalModelUrl(displayPedestalItemId);
+        loader.load(itemUrl, (gltf) => {
+          if (cancelled) return;
+          const wrap = new THREE.Group();
+          wrap.userData.homeInteract = 'pedestal';
+          const showcase = gltf.scene;
+          showcase.traverse((n) => {
+            n.userData.homeInteract = 'pedestal';
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          const box = new THREE.Box3().setFromObject(showcase);
+          const sz = new THREE.Vector3();
+          const ctr = new THREE.Vector3();
+          box.getSize(sz);
+          box.getCenter(ctr);
+          const maxDim = Math.max(sz.x, sz.y, sz.z, 0.001);
+          const targetSize = 0.56;
+          const s = targetSize / maxDim;
+          showcase.scale.setScalar(s);
+          showcase.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+          wrap.add(showcase);
+          wrap.position.set(pedPos[0], 1.04, pedPos[2]);
+          furnGroup.add(wrap);
+          trophySpinNodesRef.current.push(wrap);
+        });
+      }
     }
 
     const slotMap = new Map<string, string>();
@@ -6916,35 +7026,56 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const swappedArmchair = slotMap.get('slot_armchair');
     const swappedLamp = slotMap.get('slot_lamp');
 
-    // 3A. Load THIS SPECIES' unique bespoke furnishing set (Chair, Dining Table, Wardrobe, Bookcase, Lamp & Hero Centerpiece!)
-    loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
-      if (cancelled) return;
-      const setRoot = gltf.scene;
-      setRoot.traverse((n) => {
-        const nm = n.name || '';
-        if (nm.startsWith('FurnSeat')) {
-          n.userData.homeInteract = 'armchair';
-          if (swappedArmchair) n.visible = false;
-        } else if (nm.startsWith('FurnTable')) n.userData.homeInteract = 'dining_table';
-        else if (nm.startsWith('FurnWardrobe')) n.userData.homeInteract = 'wardrobe';
-        else if (nm.startsWith('FurnBookshelf')) n.userData.homeInteract = 'bookshelf';
-        else if (nm.startsWith('FurnLamp')) {
-          n.userData.homeInteract = 'lamp';
-          if (swappedLamp) n.visible = false;
-        } else if (nm.startsWith('FurnHero')) n.userData.homeInteract = 'hero_prop';
-        if ((n as THREE.Mesh).isMesh) {
-          n.castShadow = true;
-          n.receiveShadow = true;
+    // 3A. Fresh-start rule: Only show species furnishing pieces that the player has actually earned/bought!
+    const ownsArmchair = ownedSet.has('item_cozy_armchair') || ownedSet.has('item_velvet_armchair');
+    const ownsLamp = ownedSet.has('item_warm_lamp') || ownedSet.has('item_moonstone_lamp');
+    const ownsWardrobe = ownedSet.has('item_wardrobe');
+    const ownsBookshelf = ownedSet.has('item_bookshelf');
+    const ownsMealForTable =
+      ownedSet.has('food_pancake_stack') || ownedSet.has('food_ramen_bowl') || ownedSet.has('food_berry_pie');
+    const anySpeciesFurnOwned = ownsArmchair || ownsLamp || ownsWardrobe || ownsBookshelf || ownsMealForTable;
+
+    if (anySpeciesFurnOwned) {
+      loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
+        if (cancelled) return;
+        const setRoot = gltf.scene;
+        setRoot.traverse((n) => {
+          const nm = n.name || '';
+          if (nm.startsWith('FurnSeat')) {
+            n.userData.homeInteract = 'armchair';
+            n.visible = ownsArmchair && !swappedArmchair;
+          } else if (nm.startsWith('FurnTable')) {
+            n.userData.homeInteract = 'dining_table';
+            n.visible = ownsMealForTable;
+          } else if (nm.startsWith('FurnWardrobe')) {
+            n.userData.homeInteract = 'wardrobe';
+            n.visible = ownsWardrobe;
+          } else if (nm.startsWith('FurnBookshelf')) {
+            n.userData.homeInteract = 'bookshelf';
+            n.visible = ownsBookshelf;
+          } else if (nm.startsWith('FurnLamp')) {
+            n.userData.homeInteract = 'lamp';
+            n.visible = ownsLamp && !swappedLamp;
+          } else if (nm.startsWith('FurnHero')) {
+            n.userData.homeInteract = 'hero_prop';
+            n.visible = false;
+          }
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        furnGroup.add(setRoot);
+        if (ownsLamp) {
+          const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
+          pt.position.set(-5.85, 1.55, -4.35);
+          homeLampLightRef.current = pt;
+          furnGroup.add(pt);
         }
       });
-      furnGroup.add(setRoot);
-      const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
-      pt.position.set(-5.85, 1.55, -4.35);
-      homeLampLightRef.current = pt;
-      furnGroup.add(pt);
-    });
+    }
 
-    // 3B. Load Shared Toys (Teddy, Bubble Wand, Drum), Wall Clock, Potted Fern, Cushion + Swapped Shop Furniture!
+    // 3B. Load ONLY owned/placed Toys, Decor & Shop Furniture (zero unowned items pre-placed!)
     const skipReplacedBySpeciesSet = new Set([
       'item_woven_rug',
       'item_royal_bed',
@@ -6957,6 +7088,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     const placedIds = new Set([
       ...HOME_ALWAYS_SHOWCASE_IDS,
+      ...ownedItemIds,
       ...roomPlacements.map((p) => p.item_definition_id),
     ]);
 
@@ -6977,7 +7109,6 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         obj.position.set(...spec.pos);
         obj.rotation.y = spec.rotY;
         if (spec.scale && spec.scale !== 1.0) obj.scale.setScalar(spec.scale);
-        // Ensure floor-resting toys & furniture never sink below the wooden floor (leave wall clock at elevated Y)
         if (spec.pos[1] < 0.4) {
           groundObjectToY(obj, Math.max(spec.pos[1], 0.012), false);
         }
@@ -6985,8 +7116,14 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       });
     }
 
-    // 3C. Load ALL 3 Hearty 3D Meals plated visibly on top of this species' bespoke Dining Table!
+    // 3C. Load ONLY owned 3D Meals on the Dining Table!
+    const mealDefMap: Record<string, string> = {
+      meal_pancake: 'food_pancake_stack',
+      meal_ramen: 'food_ramen_bowl',
+      meal_pie: 'food_berry_pie',
+    };
     for (const dm of HOME_DINING_MEALS) {
+      if (!ownedSet.has(mealDefMap[dm.id])) continue;
       loader.load(dm.url, (gltf) => {
         if (cancelled) return;
         const obj = gltf.scene;
@@ -7007,7 +7144,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [placementKey, mode, destinationId, speciesSlug, roomSpeciesSlug, homeZone, displayPedestalItemId]);
+  }, [placementKey, ownedKey, mode, destinationId, speciesSlug, roomSpeciesSlug, homeZone, displayPedestalItemId]);
 
   // 3c. Companion Growth Stage scale + Radiant golden aura & Expressive Emotion VFX
   useEffect(() => {
@@ -7434,7 +7571,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const itemsHolder = trophyItemsHolderRef.current;
     if (!shelfGroup || !itemsHolder) return;
 
-    const shouldShow = inRoom && homeZone === 'room';
+    const ownsShelf =
+      ownedItemIds.includes('item_trophy_shelf') ||
+      roomPlacements.some((p) => p.item_definition_id === 'item_trophy_shelf');
+    const shouldShow = inRoom && homeZone === 'room' && ownsShelf;
     shelfGroup.visible = shouldShow;
     if (!shouldShow) return;
 
@@ -7532,7 +7672,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [mode, destinationId, trophyKey, placementKey, homeZone]);
+  }, [mode, destinationId, trophyKey, placementKey, ownedKey, homeZone]);
 
   // 10. Interactive 3D Bouncy Ball Fetch Toss in Home Sanctuary!
   useEffect(() => {

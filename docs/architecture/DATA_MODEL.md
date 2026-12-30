@@ -16,6 +16,7 @@
 | `004_diary_read_state.sql` | Adds `read_at TIMESTAMPTZ` and partial unread index on `diary_entries` to power accurate unread counts, per-page read marking, and `Read All`. |
 | `005_outfit_persistence.sql` | Adds `active_outfit_state TEXT NOT NULL DEFAULT 'bare'` on `companions` so modular outfit selection persists in Postgres and syncs to Open World presence and Friend Home Visits. |
 | `006_expansion_mechanics.sql` | Adds `growth_xp`, `growth_stage`, `care_streak_days`, `last_care_date`, `home_zone`, and `display_pedestal_item_id` on `companions`; adds `active_season` on `user_settings`; creates `companion_wishes` and `trade_offers` tables with indexes. |
+| `007_xp_ledger.sql` | Adds `companion_xp_ledger` with `(companion_id, source, created_at DESC)` index to enforce server-side per-source XP cooldowns and daily caps. |
 
 ## Core Relational Tables
 

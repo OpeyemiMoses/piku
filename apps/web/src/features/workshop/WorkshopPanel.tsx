@@ -250,11 +250,11 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
   );
 };
 
-const CRAFTED_EMOJI: Record<string, string> = {
-  food_crafted_apple_tart: '🥧',
-  food_crafted_forest_cocoa: '☕',
-  food_crafted_starlight_elixir: '✨',
-  item_crafted_memory_charm: '🎀',
+const CRAFTED_ICON: Record<string, string> = {
+  food_crafted_apple_tart: '/item-icons/crafted_apple_tart.png',
+  food_crafted_forest_cocoa: '/item-icons/crafted_forest_cocoa.png',
+  food_crafted_starlight_elixir: '/item-icons/crafted_starlight_elixir.png',
+  item_crafted_memory_charm: '/item-icons/crafted_friendship_charm.png',
 };
 
 export interface WorkshopSectionProps {
@@ -299,6 +299,8 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
       Number(it.quantity) > 0 &&
       it.item_definition_id !== 'currency_star_coin' &&
       (String(it.item_definition_id).startsWith('world_') ||
+        String(it.item_definition_id).includes('_crafted_') ||
+        String(it.acquired_source) === 'cozy_crafting' ||
         inventoryCatalogue[it.item_definition_id]?.category === 'collectible'),
   );
 
@@ -333,7 +335,7 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
               const def = inventoryCatalogue[defId];
               const name = def?.name ?? defId;
               const isEdible = defId.startsWith('food_') || Boolean(def?.consumable);
-              const emoji = CRAFTED_EMOJI[defId] ?? (isEdible ? '🍽️' : '🎁');
+              const iconUrl = CRAFTED_ICON[defId];
               const isOnPedestal = displayPedestalItemId === defId;
               return (
                 <div
@@ -350,48 +352,64 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ minWidth: 160, flex: 1 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 800 }}>
-                      {emoji} {name}{' '}
-                      <span
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 180, flex: 1 }}>
+                    {iconUrl && (
+                      <img
+                        src={iconUrl}
+                        alt={name}
                         style={{
-                          fontSize: 11,
-                          fontWeight: 800,
-                          padding: '2px 7px',
-                          borderRadius: 999,
+                          width: 44,
+                          height: 44,
+                          borderRadius: 12,
+                          objectFit: 'contain',
                           background: 'var(--mist)',
-                          marginLeft: 4,
+                          padding: 3,
+                          flexShrink: 0,
                         }}
-                      >
-                        ×{it.quantity}
-                      </span>
-                    </div>
-                    {def?.description && (
-                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{def.description}</div>
+                      />
                     )}
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+                        {name}{' '}
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 800,
+                            padding: '2px 7px',
+                            borderRadius: 999,
+                            background: 'var(--mist)',
+                            marginLeft: 4,
+                          }}
+                        >
+                          ×{it.quantity}
+                        </span>
+                      </div>
+                      {def?.description && (
+                        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{def.description}</div>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {isEdible ? (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {isEdible && (
                       <button
                         type="button"
                         disabled={busy}
                         className="btn-black"
-                        style={{ padding: '7px 12px', fontSize: 11.5 }}
+                        style={{ padding: '7px 11px', fontSize: 11.5 }}
                         onClick={() => onEatCraftedFood(defId, name)}
                       >
                         🍽️ Serve &amp; Eat
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className={isOnPedestal ? 'btn-black' : 'btn-mist'}
-                        style={{ padding: '7px 12px', fontSize: 11.5 }}
-                        onClick={() => onSelectPedestalItem(isOnPedestal ? null : defId)}
-                      >
-                        {isOnPedestal ? '🏛️ On Pedestal ✓' : '🏛️ Display'}
-                      </button>
                     )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className={isOnPedestal ? 'btn-black' : 'btn-mist'}
+                      style={{ padding: '7px 11px', fontSize: 11.5 }}
+                      onClick={() => onSelectPedestalItem(isOnPedestal ? null : defId)}
+                    >
+                      {isOnPedestal ? '🏛️ On Pedestal ✓' : '🏛️ Display'}
+                    </button>
                   </div>
                 </div>
               );

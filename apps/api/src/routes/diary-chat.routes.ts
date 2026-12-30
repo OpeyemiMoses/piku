@@ -274,7 +274,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     });
 
     await advanceWishProgress(db, compId, 'social', 1);
-    await awardGrowthXpAndStreak(db, compId, 12, true);
+    await awardGrowthXpAndStreak(db, compId, 12, true, 'chat');
 
     return c.json({
       reply: turn.reply,

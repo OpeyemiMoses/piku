@@ -128,7 +128,7 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     });
 
     await advanceWishProgress(db, compId, 'explore', 1);
-    await awardGrowthXpAndStreak(db, compId, 15, true);
+    await awardGrowthXpAndStreak(db, compId, 15, true, 'explore');
 
     const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
       compId,
@@ -221,7 +221,7 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     });
 
     await advanceWishProgress(db, compId, 'explore', 1);
-    await awardGrowthXpAndStreak(db, compId, 18, true);
+    await awardGrowthXpAndStreak(db, compId, 18, true, 'explore');
 
     const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
       compId,

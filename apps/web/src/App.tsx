@@ -2411,6 +2411,27 @@ export function App() {
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
                 showNotice(`🍓 ${companion.profile.name} walked over to the berry bowl!`);
+              } else if (kind === 'pedestal') {
+                const pedDef = displayPedestalItemId ? inventory.catalogue?.[displayPedestalItemId] : null;
+                const pedName = pedDef?.name ?? (displayPedestalItemId ? displayPedestalItemId.replace(/^(world_|item_|food_)/, '').replace(/_/g, ' ') : null);
+                setSpeechOverride(
+                  pedName
+                    ? `Look at my ${pedName} gleaming on the velvet pedestal!!`
+                    : 'My carved oak Display Pedestal is ready for a crafted creation or treasure!',
+                );
+                window.clearTimeout((window as any).__pikuSpeech);
+                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
+                if (!stageFullscreen) {
+                  setClosetSubTab('workshop');
+                  setTab('closet');
+                } else {
+                  setShelfShowcaseOpen(true);
+                }
+                showNotice(
+                  pedName
+                    ? `🏛️ Admired ${pedName} on the Display Pedestal! Swap anytime in Workshop & Pedestal.`
+                    : '🏛️ Opened Workshop & Pedestal to pick a creation or treasure to display!',
+                );
               } else if (kind === 'trophy_shelf') {
                 const count = savedWorldTreasures.length;
                 setSpeechOverride(
@@ -2502,6 +2523,13 @@ export function App() {
             visitingHost={visitingHostSpec}
             homeZone={visitingHome ? 'room' : homeZone}
             displayPedestalItemId={visitingHome ? null : displayPedestalItemId}
+            ownedItemIds={
+              visitingHome
+                ? visitingHome.placements.map((p: any) => p.item_definition_id)
+                : inventory.items
+                    .filter((i: any) => Number(i.quantity) > 0)
+                    .map((i: any) => String(i.item_definition_id))
+            }
             activeSeason={activeSeason}
             growthStage={growth.stage}
             emotionPrimary={companion.emotion?.primary}
@@ -3415,42 +3443,20 @@ export function App() {
                   </button>
                 </div>
 
-                {/* Quick Home Feast Table & Toys + Instant Wallpaper/Floor Style Swatches! */}
+                {/* Owned Pantry Treats & Owned Toys (strictly earned, crafted, or starter food, zero free unowned items!) */}
                 {activeStageDest === 'home' && (
                   <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      <button
-                        className="btn-mist"
-                        style={{ padding: '7px 11px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => void handleTossBall()}
-                      >
-                        🏐 Toss Ball
-                      </button>
-                      <button
-                        className="btn-mist"
-                        style={{ padding: '7px 11px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => void handleFeedSnack(undefined, 'Honey Pancake Stack', 'PIKU_FOOD_PANCAKE_STACK_V01')}
-                      >
-                        🥞 Pancakes
-                      </button>
-                      <button
-                        className="btn-mist"
-                        style={{ padding: '7px 11px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => void handleFeedSnack(undefined, 'Golden Broth Ramen', 'PIKU_FOOD_RAMEN_BOWL_V01')}
-                      >
-                        🍜 Ramen
-                      </button>
-                      <button
-                        className="btn-mist"
-                        style={{ padding: '7px 11px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => void handleFeedSnack(undefined, 'Meadow Berry Pie', 'PIKU_FOOD_BERRY_PIE_V01')}
-                      >
-                        🥧 Berry Pie
-                      </button>
+                      {inventory.items.some((it: any) => it.item_definition_id === 'toy_bouncy_ball' && Number(it.quantity) > 0) && (
+                        <button
+                          className="btn-mist"
+                          style={{ padding: '7px 11px', fontSize: 12 }}
+                          disabled={busy}
+                          onClick={() => void handleTossBall()}
+                        >
+                          🏐 Toss Ball
+                        </button>
+                      )}
                       {ownedSnacks.map((sn: any) => {
                         const def = inventory.catalogue?.[sn.item_definition_id];
                         const icon =
@@ -3458,15 +3464,17 @@ export function App() {
                             ? '🧁'
                             : sn.item_definition_id === 'food_frosted_donut'
                               ? '🍩'
-                              : sn.item_definition_id === 'food_berry_smoothie'
-                                ? '🥤'
+                              : sn.item_definition_id === 'food_berry_smoothie' || sn.item_definition_id === 'food_crafted_starlight_elixir'
+                                ? '✨'
                                 : sn.item_definition_id === 'food_pancake_stack'
                                   ? '🥞'
                                   : sn.item_definition_id === 'food_ramen_bowl'
                                     ? '🍜'
-                                    : sn.item_definition_id === 'food_berry_pie'
+                                    : sn.item_definition_id === 'food_berry_pie' || sn.item_definition_id === 'food_crafted_apple_tart'
                                       ? '🥧'
-                                      : '🍎';
+                                      : sn.item_definition_id === 'food_crafted_forest_cocoa'
+                                        ? '☕'
+                                        : '🍎';
                         return (
                           <button
                             key={sn.instance_id}

@@ -831,8 +831,8 @@ export async function handlePlayerInteraction(
     );
   });
 
-  // Reward gentle non-punitive Growth XP, update care streak, and advance daily care wish
-  await awardGrowthXpAndStreak(db, companionId, 12, true);
+  // Reward anti-spam-guarded Growth XP, update care streak, and advance daily care wish
+  await awardGrowthXpAndStreak(db, companionId, 15, true, 'care');
   await advanceWishProgress(db, companionId, 'care', 1);
 
   const updatedSnapshot = await getCompanionSnapshot(db, companionId);

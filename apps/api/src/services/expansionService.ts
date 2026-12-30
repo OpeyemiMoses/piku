@@ -40,15 +40,40 @@ function todayUtcDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+export type XpSourceCategory = 'care' | 'chat' | 'explore' | 'craft' | 'wish' | 'social';
+
 /**
- * Awards non-punitive Growth XP and updates gentle care streak once per UTC calendar day.
+ * Authoritative anti-spam XP rules per action source:
+ * enforces both a minimum cooldown between XP awards and a daily UTC XP cap
+ * so players grow steadily through genuine play without spam-farming.
+ */
+export const XP_SOURCE_LIMITS: Record<XpSourceCategory, { cooldownSeconds: number; dailyCap: number }> = {
+  care: { cooldownSeconds: 180, dailyCap: 60 },
+  chat: { cooldownSeconds: 120, dailyCap: 36 },
+  explore: { cooldownSeconds: 45, dailyCap: 90 },
+  craft: { cooldownSeconds: 0, dailyCap: 120 },
+  wish: { cooldownSeconds: 0, dailyCap: 220 },
+  social: { cooldownSeconds: 180, dailyCap: 60 },
+};
+
+/**
+ * Awards non-punitive Growth XP with server-side anti-spam cooldowns & daily caps,
+ * and updates gentle care streak once per UTC calendar day.
  */
 export async function awardGrowthXpAndStreak(
   db: DbClient,
   companionId: string,
   xpDelta: number,
   touchCareStreak = false,
-): Promise<{ growthXp: number; growthStage: GrowthStage; careStreakDays: number; leveledUp: boolean }> {
+  source: XpSourceCategory = 'care',
+): Promise<{
+  growthXp: number;
+  growthStage: GrowthStage;
+  careStreakDays: number;
+  leveledUp: boolean;
+  xpAwarded: number;
+  xpCappedReason: 'cooldown' | 'daily_cap' | null;
+}> {
   const res = await db.query<{
     growth_xp: number;
     growth_stage: string;
@@ -61,7 +86,7 @@ export async function awardGrowthXpAndStreak(
     [companionId],
   );
   if (res.rows.length === 0) {
-    return { growthXp: 0, growthStage: 'baby', careStreakDays: 1, leveledUp: false };
+    return { growthXp: 0, growthStage: 'baby', careStreakDays: 1, leveledUp: false, xpAwarded: 0, xpCappedReason: null };
   }
 
   const row = res.rows[0];
@@ -86,9 +111,48 @@ export async function awardGrowthXpAndStreak(
     }
   }
 
-  // Meaningful streak XP bonus (+2 XP per streak day, capped at +10 bonus XP per action)
-  const streakBonus = xpDelta > 0 ? Math.min(10, Math.max(0, (nextStreak - 1) * 2)) : 0;
-  const nextXp = prevXp + Math.max(0, Math.round(xpDelta + streakBonus));
+  // Enforce server-side per-source cooldown & daily cap via companion_xp_ledger
+  const rule = XP_SOURCE_LIMITS[source] ?? XP_SOURCE_LIMITS.care;
+  let xpCappedReason: 'cooldown' | 'daily_cap' | null = null;
+  let effectiveXp = 0;
+
+  if (xpDelta > 0) {
+    const todayStart = `${todayUtcDate()}T00:00:00.000Z`;
+    const [lastRes, sumRes] = await Promise.all([
+      rule.cooldownSeconds > 0
+        ? db.query<{ created_at: string }>(
+            `SELECT created_at FROM companion_xp_ledger
+             WHERE companion_id = $1 AND source = $2
+             ORDER BY created_at DESC LIMIT 1`,
+            [companionId, source],
+          )
+        : Promise.resolve({ rows: [] as Array<{ created_at: string }> }),
+      db.query<{ total: string | number }>(
+        `SELECT COALESCE(SUM(xp_awarded), 0) AS total FROM companion_xp_ledger
+         WHERE companion_id = $1 AND source = $2 AND created_at >= $3::timestamptz`,
+        [companionId, source, todayStart],
+      ),
+    ]);
+
+    const earnedToday = Number(sumRes.rows[0]?.total ?? 0);
+    const remainingToday = Math.max(0, rule.dailyCap - earnedToday);
+
+    if (remainingToday <= 0) {
+      xpCappedReason = 'daily_cap';
+    } else if (rule.cooldownSeconds > 0 && lastRes.rows.length > 0) {
+      const elapsedSec = (Date.now() - new Date(String(lastRes.rows[0].created_at)).getTime()) / 1000;
+      if (elapsedSec < rule.cooldownSeconds) {
+        xpCappedReason = 'cooldown';
+      }
+    }
+
+    if (!xpCappedReason) {
+      const streakBonus = Math.min(10, Math.max(0, (nextStreak - 1) * 2));
+      effectiveXp = Math.min(remainingToday, Math.max(0, Math.round(xpDelta + streakBonus)));
+    }
+  }
+
+  const nextXp = prevXp + effectiveXp;
   const nextStage = deriveGrowthStage(nextXp);
   const leveledUp = nextStage !== prevStage;
 
@@ -98,6 +162,14 @@ export async function awardGrowthXpAndStreak(
      WHERE id = $5`,
     [nextXp, nextStage, nextStreak, nextLastCare, companionId],
   );
+
+  if (effectiveXp > 0) {
+    await db.query(
+      `INSERT INTO companion_xp_ledger (id, companion_id, source, xp_awarded, created_at)
+       VALUES ($1, $2, $3, $4, NOW())`,
+      [generateId('xp'), companionId, source, effectiveXp],
+    );
+  }
 
   if (leveledUp) {
     const stageLabel =
@@ -125,7 +197,7 @@ export async function awardGrowthXpAndStreak(
     );
   }
 
-  return { growthXp: nextXp, growthStage: nextStage, careStreakDays: nextStreak, leveledUp };
+  return { growthXp: nextXp, growthStage: nextStage, careStreakDays: nextStreak, leveledUp, xpAwarded: effectiveXp, xpCappedReason };
 }
 
 interface DailyWishTemplate {
@@ -400,7 +472,7 @@ export async function claimDailyWish(
     }
   });
 
-  const growth = await awardGrowthXpAndStreak(db, companionId, wish.rewardXp, true);
+  const growth = await awardGrowthXpAndStreak(db, companionId, wish.rewardXp, true, 'wish');
   const updatedRes = await db.query<Record<string, unknown>>('SELECT * FROM companion_wishes WHERE id = $1', [wishId]);
   return {
     wish: mapWishRow(updatedRes.rows[0]),
@@ -482,7 +554,7 @@ export async function craftRecipeItem(
   });
 
   await advanceWishProgress(db, companionId, 'craft', 1);
-  const growth = await awardGrowthXpAndStreak(db, companionId, recipe.rewardXp, true);
+  const growth = await awardGrowthXpAndStreak(db, companionId, recipe.rewardXp, true, 'craft');
   return { recipe, outputItemName, growthXp: growth.growthXp, growthStage: growth.growthStage };
 }
 
@@ -739,8 +811,10 @@ export async function respondToTradeOffer(
         );
       }
     });
-    await awardGrowthXpAndStreak(db, trade.fromCompanionId, 20, false);
-    await awardGrowthXpAndStreak(db, trade.toCompanionId, 20, true);
+    await awardGrowthXpAndStreak(db, trade.fromCompanionId, 20, false, 'social');
+    await awardGrowthXpAndStreak(db, trade.toCompanionId, 20, true, 'social');
+    await advanceWishProgress(db, trade.fromCompanionId, 'social', 1);
+    await advanceWishProgress(db, trade.toCompanionId, 'social', 1);
   }
 
   const finalRes = await db.query<Record<string, unknown>>(

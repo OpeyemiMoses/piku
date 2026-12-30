@@ -6019,6 +6019,62 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
     "supportedAnimations": [],
     "placeholderGeometry": { "shape": "prop_sphere", "color": "#b4703c", "scale": [0.7, 0.9, 0.7] },
     "publicationStatus": "published"
+  },
+  "PIKU_CRAFT_FRIENDSHIP_CHARM_V01": {
+    "assetId": "PIKU_CRAFT_FRIENDSHIP_CHARM_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_CRAFT_FRIENDSHIP_CHARM_V01.glb",
+    "contentHash": "craft_charm_v01",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": { "shape": "prop_sphere", "color": "#f26b9a", "scale": [0.4, 0.5, 0.4] },
+    "publicationStatus": "published"
+  },
+  "PIKU_CRAFT_APPLE_TART_V01": {
+    "assetId": "PIKU_CRAFT_APPLE_TART_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_CRAFT_APPLE_TART_V01.glb",
+    "contentHash": "craft_tart_v01",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": { "shape": "prop_sphere", "color": "#e07a32", "scale": [0.5, 0.25, 0.5] },
+    "publicationStatus": "published"
+  },
+  "PIKU_CRAFT_FOREST_COCOA_V01": {
+    "assetId": "PIKU_CRAFT_FOREST_COCOA_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_CRAFT_FOREST_COCOA_V01.glb",
+    "contentHash": "craft_cocoa_v01",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": { "shape": "prop_sphere", "color": "#8b4b2a", "scale": [0.4, 0.45, 0.4] },
+    "publicationStatus": "published"
+  },
+  "PIKU_CRAFT_STARLIGHT_ELIXIR_V01": {
+    "assetId": "PIKU_CRAFT_STARLIGHT_ELIXIR_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_CRAFT_STARLIGHT_ELIXIR_V01.glb",
+    "contentHash": "craft_elixir_v01",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": { "shape": "prop_sphere", "color": "#f4b932", "scale": [0.4, 0.5, 0.4] },
+    "publicationStatus": "published"
   }
 };
 

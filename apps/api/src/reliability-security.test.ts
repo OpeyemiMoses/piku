@@ -471,9 +471,16 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(wishesBefore.json.wishes.length).toBe(3);
     expect(wishesBefore.json.growth.stage).toBe('baby');
 
-    // Perform care actions + collect world items to advance care & discovery wishes and unlock crafting ingredients
+    // Perform care actions (2nd care action hits anti-spam XP cooldown so XP cannot be farmed by spamming!)
     await req('/api/companion/interact', { method: 'POST', token: crafter.token, body: { type: 'feed' } });
+    const xpAfterFirstCare = (await req('/api/companion/wishes', { token: crafter.token })).json.growth.xp;
+    expect(xpAfterFirstCare).toBeGreaterThan(0);
+
     await req('/api/companion/interact', { method: 'POST', token: crafter.token, body: { type: 'play' } });
+    const xpAfterSpamCare = (await req('/api/companion/wishes', { token: crafter.token })).json.growth.xp;
+    // Anti-spam cooldown enforced: rapid back-to-back care does NOT award duplicate care XP!
+    expect(xpAfterSpamCare).toBe(xpAfterFirstCare);
+
     await req('/api/world/collect', {
       method: 'POST',
       token: crafter.token,
