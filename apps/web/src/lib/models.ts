@@ -504,16 +504,21 @@ export const SPECIES_CATALOGUE: SpeciesEntry[] = [
     baseModelUrl: '/models/PIKU_COMP_YETI_SNOW_V01.glb',
     accentBg: '#E8F8FF',
     accentText: '#13536B',
-    wardrobeReady: false,
+    wardrobeReady: true,
+    outfitThemeName: 'Arctic Parka',
     outfitStates: [
       { id: 'bare', label: 'Snow Tuft Fur', shortLabel: 'Bare', description: 'Fluffy snow-white fur & frosty horns', modelUrl: '/models/PIKU_COMP_YETI_SNOW_V01.glb' },
+      { id: 'hat', label: 'Crimson Sherpa Trapper', shortLabel: 'Trapper', description: 'Quilted berry-red earflap hat with cream sherpa lining & pom-poms', modelUrl: '/models/PIKU_OUTFIT_YETI_SNOW_PARKA_HAT_V01.glb' },
+      { id: 'top', label: 'Teal Toggle Parka', shortLabel: 'Parka', description: 'Puffy glacial-teal winter parka with wooden toggles & shearling trim', modelUrl: '/models/PIKU_OUTFIT_YETI_SNOW_PARKA_TOP_V01.glb' },
+      { id: 'bottoms', label: 'Snow Jeans & Fur Boots', shortLabel: 'Bottoms', description: 'Patched indigo snow pants & fur-cuffed crimson winter boots', modelUrl: '/models/PIKU_OUTFIT_YETI_SNOW_PARKA_BOTTOMS_V01.glb' },
+      { id: 'full', label: 'Full Arctic Parka Outfit', shortLabel: 'Full Fit', description: 'Complete Arctic Parka wardrobe: trapper hat, toggle parka, snow pants & boots', modelUrl: '/models/PIKU_OUTFIT_YETI_SNOW_PARKA_FULL_V01.glb' },
     ],
     defaultLines: {
       greeting: 'Hi friend! Want a big snowy hug?',
       feed: 'Chilly sweet snack! Yay!',
       play: 'Big bouncy yeti hops!',
       rest: 'Snuggling into a cozy snowbank~',
-      outfit: 'Arctic Parka coming soon!',
+      outfit: 'All bundled up in my cozy Arctic Parka!',
     },
   },
   {

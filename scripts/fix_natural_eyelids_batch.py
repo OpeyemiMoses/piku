@@ -114,7 +114,11 @@ def sample_face_eyes(mesh_obj, head_z0, head_z1, skull_cx, asset_id=""):
     ray_dir_local = (mw_inv.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
 
     aid_up = asset_id.upper()
-    if "HONEY_PANDA_BAKERY_FULL" in aid_up:
+    if "YETI_SNOW_PARKA" in aid_up:
+        # Thick shearling parka collar lowers head_z0 to ~0.50m while true eyes sit consistently at 0.66..0.78m
+        z_lo = 0.655
+        z_hi = 0.785
+    elif "HONEY_PANDA_BAKERY_FULL" in aid_up:
         z_lo = head_z0 - 0.015
         z_hi = head_z0 + 0.085
     elif "HONEY_PANDA_BAKERY_HAT" in aid_up:

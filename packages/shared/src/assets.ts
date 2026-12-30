@@ -5610,6 +5610,158 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
     },
     "publicationStatus": "published"
   },
+  "PIKU_OUTFIT_YETI_SNOW_PARKA_BOTTOMS_V01": {
+    "assetId": "PIKU_OUTFIT_YETI_SNOW_PARKA_BOTTOMS_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_YETI_SNOW_PARKA_BOTTOMS_V01.glb",
+    "contentHash": "c5e0f7f60be6",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#58a6d8",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_OUTFIT_YETI_SNOW_PARKA_FULL_V01": {
+    "assetId": "PIKU_OUTFIT_YETI_SNOW_PARKA_FULL_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_YETI_SNOW_PARKA_FULL_V01.glb",
+    "contentHash": "56b9f2b7ae31",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#58a6d8",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_OUTFIT_YETI_SNOW_PARKA_HAT_V01": {
+    "assetId": "PIKU_OUTFIT_YETI_SNOW_PARKA_HAT_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_YETI_SNOW_PARKA_HAT_V01.glb",
+    "contentHash": "cb44bace071b",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#58a6d8",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_OUTFIT_YETI_SNOW_PARKA_TOP_V01": {
+    "assetId": "PIKU_OUTFIT_YETI_SNOW_PARKA_TOP_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_YETI_SNOW_PARKA_TOP_V01.glb",
+    "contentHash": "b479bad8db06",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#58a6d8",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
   "PIKU_PROP_FANTASY_DIARY_V01": {
     "assetId": "PIKU_PROP_FANTASY_DIARY_V01",
     "version": "1.0.0",
