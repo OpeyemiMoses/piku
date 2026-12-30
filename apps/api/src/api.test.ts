@@ -1131,6 +1131,26 @@ describe('@piku/api end-to-end & reliability tests', () => {
     const regAcct = await req('/api/account', { token: regToken });
     expect(regAcct.status).toBe(200);
     expect(regAcct.json.isAdmin).toBe(false);
+    expect(regAcct.json.user.username).toBeNull();
+    expect(regAcct.json.needsUsername).toBe(true);
+
+    // Live uniqueness check & mandatory unique username claiming (case-insensitive)
+    const availCheck = await req('/api/account/username/check?username=Unique_Sky_26', { token: regToken });
+    expect(availCheck.status).toBe(200);
+    expect(availCheck.json.available).toBe(true);
+    expect(availCheck.json.normalized).toBe('unique_sky_26');
+
+    const claimUser = await req('/api/account/username', {
+      method: 'PATCH',
+      token: regToken,
+      body: { username: 'Unique_Sky_26' },
+    });
+    expect(claimUser.status).toBe(200);
+    expect(claimUser.json.username).toBe('unique_sky_26');
+
+    const afterClaim = await req('/api/account', { token: regToken });
+    expect(afterClaim.json.needsUsername).toBe(false);
+    expect(afterClaim.json.user.username).toBe('unique_sky_26');
 
     const forbiddenAdmin = await req('/api/admin/overview', { token: regToken });
     expect(forbiddenAdmin.status).toBe(403);
@@ -1147,6 +1167,20 @@ describe('@piku/api end-to-end & reliability tests', () => {
     const founderAcct = await req('/api/account', { token: founderToken });
     expect(founderAcct.status).toBe(200);
     expect(founderAcct.json.isAdmin).toBe(true);
+    expect(founderAcct.json.needsUsername).toBe(true);
+
+    // Duplicate username (even mixed-case) is strictly rejected across accounts
+    const dupCheck = await req('/api/account/username/check?username=UNIQUE_SKY_26', { token: founderToken });
+    expect(dupCheck.status).toBe(200);
+    expect(dupCheck.json.available).toBe(false);
+
+    const dupClaim = await req('/api/account/username', {
+      method: 'PATCH',
+      token: founderToken,
+      body: { username: 'UNIQUE_SKY_26' },
+    });
+    expect(dupClaim.status).toBe(409);
+    expect(dupClaim.json.error).toBe('USERNAME_TAKEN');
 
     // Seed a player safety report so admin can resolve it into moderation_actions + audit_logs
     const reportId = 'rep_admin_test_1';

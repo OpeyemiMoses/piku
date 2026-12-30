@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { apiFetch, getStoredToken, setStoredToken } from './shared/lib/api-client.ts';
 import { AuthScreen } from './features/auth/AuthScreen.tsx';
+import { UsernameSetupModal } from './features/auth/UsernameSetupModal.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
 import { ChatPanel, type ChatSemanticHit } from './features/chat/ChatPanel.tsx';
@@ -200,7 +201,16 @@ export function App() {
     username: '',
     isAdmin: false,
   });
+  const [accountLoaded, setAccountLoaded] = useState(false);
   const [adminOpsOpen, setAdminOpsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!token) {
+      setAccountLoaded(false);
+      setAccountInfo({ email: '', displayName: '', username: '', isAdmin: false });
+      setAdminOpsOpen(false);
+    }
+  }, [token]);
   const [accountSettings, setAccountSettings] = useState<AccountSettingsState>({
     presenceVisibility: 'public',
     notificationsEnabled: true,
@@ -836,14 +846,43 @@ export function App() {
   const loadAll = useCallback(async () => {
     if (!token) return;
     try {
-      const [eggRes, compRes, worldRes] = await Promise.all([
+      const [eggRes, compRes, worldRes, acctRes] = await Promise.all([
         apiFetch('/api/egg', { token }),
         apiFetch('/api/companion', { token }),
         apiFetch('/api/world/destinations', { token }),
+        apiFetch('/api/account', { token }).catch(() => null),
       ]);
       setEgg(eggRes.egg);
       setCompanion(compRes.companion);
       setDestinations(worldRes.destinations ?? []);
+      if (acctRes?.user) {
+        setAccountInfo({
+          email: String(acctRes.user.email ?? ''),
+          displayName: String(acctRes.user.display_name ?? ''),
+          username: acctRes.user.username ? String(acctRes.user.username) : '',
+          isAdmin: Boolean(acctRes.isAdmin),
+        });
+        setAccountLoaded(true);
+      }
+      if (acctRes?.settings) {
+        setAccountSettings({
+          presenceVisibility: (acctRes.settings.presence_visibility ?? 'public') as AccountSettingsState['presenceVisibility'],
+          notificationsEnabled: Boolean(acctRes.settings.notifications_enabled ?? true),
+          diaryNotifications: Boolean(acctRes.settings.diary_notifications ?? true),
+          socialNotifications: Boolean(acctRes.settings.social_notifications ?? true),
+        });
+        if (typeof acctRes.settings.active_season === 'string' && acctRes.settings.active_season) {
+          setActiveSeason(acctRes.settings.active_season);
+        }
+        if (typeof acctRes.settings.home_decor_theme === 'string' && acctRes.settings.home_decor_theme) {
+          setHomeDecorThemeId(acctRes.settings.home_decor_theme);
+          try {
+            localStorage.setItem('piku_home_decor_theme_v1', acctRes.settings.home_decor_theme);
+          } catch {
+            // ignore
+          }
+        }
+      }
 
       // Lock the companion's hatched species cleanly per companion ID & hydrate persisted outfit state,
       // or sync the server-assigned random mystery egg species before hatching!
@@ -894,7 +933,6 @@ export function App() {
           connRes,
           catchUpRes,
           shopRes,
-          acctRes,
           photosRes,
           notifRes,
           wishesRes,
@@ -927,7 +965,6 @@ export function App() {
           apiFetch('/api/ops/connectors', { token }),
           apiFetch('/api/companion/catchup', { token }),
           apiFetch('/api/shop', { token }),
-          apiFetch('/api/account', { token }),
           apiFetch('/api/photos', { token }).catch(() => ({ photos: [] })),
           apiFetch('/api/notifications', { token }).catch(() => ({ notifications: [], unreadCount: 0 })),
           apiFetch('/api/companion/wishes', { token }).catch(() => ({ wishes: [], growth: null })),
@@ -1000,33 +1037,6 @@ export function App() {
         });
         setMeetups(Array.isArray(meetupsRes?.meetups) ? meetupsRes.meetups : []);
         setOwnerUnreadCount(Number(ownerThreadsRes?.totalUnread ?? 0));
-        if (acctRes?.user) {
-          setAccountInfo({
-            email: String(acctRes.user.email ?? ''),
-            displayName: String(acctRes.user.display_name ?? ''),
-            username: String(acctRes.user.username ?? ''),
-            isAdmin: Boolean(acctRes.isAdmin),
-          });
-        }
-        if (acctRes?.settings) {
-          setAccountSettings({
-            presenceVisibility: (acctRes.settings.presence_visibility ?? 'public') as AccountSettingsState['presenceVisibility'],
-            notificationsEnabled: Boolean(acctRes.settings.notifications_enabled ?? true),
-            diaryNotifications: Boolean(acctRes.settings.diary_notifications ?? true),
-            socialNotifications: Boolean(acctRes.settings.social_notifications ?? true),
-          });
-          if (typeof acctRes.settings.active_season === 'string' && acctRes.settings.active_season) {
-            setActiveSeason(acctRes.settings.active_season);
-          }
-          if (typeof acctRes.settings.home_decor_theme === 'string' && acctRes.settings.home_decor_theme) {
-            setHomeDecorThemeId(acctRes.settings.home_decor_theme);
-            try {
-              localStorage.setItem('piku_home_decor_theme_v1', acctRes.settings.home_decor_theme);
-            } catch {
-              // ignore
-            }
-          }
-        }
         if (catchUpRes) {
           setCatchUpData(catchUpRes as CatchUpPayload);
           if (
@@ -1721,7 +1731,8 @@ export function App() {
   // =========================================================================
   if (!companion || hatchSequence !== 'idle') {
     return (
-      <EggIncubatorScreen
+      <>
+        <EggIncubatorScreen
         egg={egg}
         companion={companion}
         notice={notice}
@@ -1790,6 +1801,17 @@ export function App() {
           void loadAll();
         }}
       />
+        {token && accountLoaded && !accountInfo.username && (
+          <UsernameSetupModal
+            token={token}
+            displayName={accountInfo.displayName}
+            onClaimed={(claimedUsername) => {
+              setAccountInfo((prev) => ({ ...prev, username: claimedUsername }));
+              showNotice(`Welcome, @${claimedUsername}! Your starter egg is ready.`);
+            }}
+          />
+        )}
+      </>
     );
   }
 
@@ -2625,6 +2647,17 @@ export function App() {
           busy={busy}
           onClose={() => setGiftTarget(null)}
           onSendGift={(payload) => void handleSendFriendGift(payload)}
+        />
+      )}
+
+      {token && accountLoaded && !accountInfo.username && (
+        <UsernameSetupModal
+          token={token}
+          displayName={accountInfo.displayName}
+          onClaimed={(claimedUsername) => {
+            setAccountInfo((prev) => ({ ...prev, username: claimedUsername }));
+            showNotice(`Welcome, @${claimedUsername}!`);
+          }}
         />
       )}
 

@@ -28,22 +28,12 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     const userId = generateId('usr');
     const token = generateSessionToken();
     const expiresAt = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
-    const baseUser =
-      (parsed.data.displayName || email.split('@')[0] || 'player')
-        .toLowerCase()
-        .replace(/[^a-z0-9_]/g, '')
-        .slice(0, 14) || 'player';
-    let chosenUsername = baseUser.length >= 3 ? baseUser : `${baseUser}piku`;
-    const taken = await db.query('SELECT 1 FROM users WHERE LOWER(username) = LOWER($1)', [chosenUsername]);
-    if (taken.rows.length > 0) {
-      chosenUsername = `${chosenUsername.slice(0, 15)}_${Math.floor(10 + Math.random() * 89)}`;
-    }
-
+    // New users choose their own unique @username right after signup in the mandatory username modal.
     await db.transaction(async (tx) => {
       await tx.query(
         `INSERT INTO users (id, email, password_hash, display_name, username, last_seen_at, accepted_privacy_terms)
-         VALUES ($1, $2, $3, $4, $5, NOW(), TRUE)`,
-        [userId, email, hashPassword(parsed.data.password), parsed.data.displayName, chosenUsername],
+         VALUES ($1, $2, $3, $4, NULL, NOW(), TRUE)`,
+        [userId, email, hashPassword(parsed.data.password), parsed.data.displayName],
       );
       await tx.query(`INSERT INTO user_settings (user_id) VALUES ($1)`, [userId]);
       await tx.query(`INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)`, [
@@ -66,7 +56,7 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json(
       {
         token,
-        user: { id: userId, email, displayName: parsed.data.displayName, username: chosenUsername },
+        user: { id: userId, email, displayName: parsed.data.displayName, username: null },
         egg,
       },
       201,
@@ -251,9 +241,11 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       db.query<Record<string, unknown>>('SELECT * FROM user_settings WHERE user_id = $1', [userId]),
     ]);
     const userRow = uRes.rows[0] as Record<string, unknown> | undefined;
+    const uname = typeof userRow?.username === 'string' && userRow.username.trim().length > 0 ? userRow.username.trim() : null;
     return c.json({
       user: userRow,
       settings: sRes.rows[0] ?? null,
+      needsUsername: !uname,
       isAdmin: isAdminEmail(typeof userRow?.email === 'string' ? userRow.email : null),
     });
   });
@@ -272,6 +264,45 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({ ok: true });
   });
 
+  const RESERVED_USERNAMES = new Set(['admin', 'support', 'system', 'piku', 'moderator', 'staff', 'official']);
+
+  app.get('/api/account/username/check', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const raw = String(c.req.query('username') ?? '');
+    const clean = raw.trim().replace(/^@+/, '').toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+      return c.json({
+        valid: false,
+        available: false,
+        normalized: clean,
+        message: 'Username must be 3 to 20 lowercase letters, numbers, or underscores.',
+      });
+    }
+    if (RESERVED_USERNAMES.has(clean)) {
+      return c.json({
+        valid: false,
+        available: false,
+        normalized: clean,
+        message: `@${clean} is reserved. Please choose another username.`,
+      });
+    }
+    const taken = await db.query('SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) AND id != $2', [clean, userId]);
+    if (taken.rows.length > 0) {
+      return c.json({
+        valid: true,
+        available: false,
+        normalized: clean,
+        message: `@${clean} is already taken. Try another username!`,
+      });
+    }
+    return c.json({
+      valid: true,
+      available: true,
+      normalized: clean,
+      message: `@${clean} is available!`,
+    });
+  });
+
   app.patch('/api/account/username', requireAuth, async (c) => {
     const userId = c.get('userId');
     const body = (await c.req.json().catch(() => ({}))) as { username?: string };
@@ -288,11 +319,29 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
         400,
       );
     }
+    if (RESERVED_USERNAMES.has(clean)) {
+      return c.json(
+        {
+          error: 'USERNAME_RESERVED',
+          message: `@${clean} is reserved. Please pick another username.`,
+        },
+        400,
+      );
+    }
     const taken = await db.query('SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) AND id != $2', [clean, userId]);
     if (taken.rows.length > 0) {
       return c.json({ error: 'USERNAME_TAKEN', message: `@${clean} is already taken. Try another handle!` }, 409);
     }
-    await db.query('UPDATE users SET username = $1 WHERE id = $2', [clean, userId]);
+    try {
+      await db.query('UPDATE users SET username = $1 WHERE id = $2', [clean, userId]);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      const msg = err instanceof Error ? err.message : '';
+      if (code === '23505' || msg.toLowerCase().includes('unique')) {
+        return c.json({ error: 'USERNAME_TAKEN', message: `@${clean} is already taken. Try another handle!` }, 409);
+      }
+      throw err;
+    }
     return c.json({ ok: true, username: clean });
   });
 
