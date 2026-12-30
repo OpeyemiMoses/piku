@@ -3,7 +3,7 @@ import {
   ADVENTURE_KIT_LOADOUTS,
   type AdventureKitLoadout,
   type AdventureKitToolSpec,
-} from '../../lib/models.ts';
+} from '../stage/models.constants.ts';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
 

@@ -9,8 +9,8 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/three')) return 'three-vendor';
           if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) return 'react-vendor';
-          if (id.includes('/src/lib/worldLandmarks')) return 'world-landmarks';
-          if (id.includes('/src/components/ThreeStage')) return 'three-stage';
+          if (id.includes('/src/features/stage/landmarks/') || id.includes('/src/features/stage/world-landmarks')) return 'world-landmarks';
+          if (id.includes('/src/features/stage/ThreeStage')) return 'three-stage';
         },
       },
     },

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
-import { DEST_THEME, HOME_DECOR_THEMES } from '../../lib/models.ts';
+import { DEST_THEME, HOME_DECOR_THEMES } from '../stage/models.constants.ts';
 
 export interface FriendHomeVisitState {
   visitId?: string | null;

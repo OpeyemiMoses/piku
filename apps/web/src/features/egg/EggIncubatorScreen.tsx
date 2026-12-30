@@ -1,6 +1,6 @@
 import React from 'react';
-import { ThreeStage } from '../../components/ThreeStage.tsx';
-import { getHomeRoomConfig, type SpeciesEntry } from '../../lib/models.ts';
+import { ThreeStage } from '../stage/ThreeStage.tsx';
+import { getHomeRoomConfig, type SpeciesEntry } from '../stage/models.constants.ts';
 
 export interface EggIncubatorScreenProps {
   egg: any;

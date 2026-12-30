@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MEADOW_ACTORS, type AnimationClipName } from '../lib/models.ts';
+import { MEADOW_ACTORS, type AnimationClipName } from './models.constants.ts';
 
 interface ThreeMeadowHeroProps {
   onPetTap?: (line: string) => void;

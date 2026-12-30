@@ -58,7 +58,7 @@ import {
   type NearbyWorldTarget,
   type OwnedDiningFood,
   type SanctuaryChoreography,
-} from './components/ThreeStage.tsx';
+} from './features/stage/ThreeStage.tsx';
 import { VirtualJoystick } from './shared/components/VirtualJoystick.tsx';
 import { WorldMiniGameModal, isInteractiveActivity } from './features/explore/WorldMiniGameModal.tsx';
 import { PartnerPlaceModal } from './features/partners/PartnerPlaceModal.tsx';
@@ -94,8 +94,8 @@ import {
   WEATHER_OPTIONS,
   type WeatherMode,
   type WorldSocialPropSpec,
-} from './lib/socialWorld.ts';
-import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
+} from './features/stage/social-world.constants.ts';
+import type { WorldInteractableSpec } from './features/stage/world-landmarks.ts';
 import {
   DEST_THEME,
   HOME_DECOR_THEMES,
@@ -112,7 +112,7 @@ import {
   type WorldDigSpotSpec,
   type WorldNpcSpec,
   type WorldPickupSpec,
-} from './lib/models.ts';
+} from './features/stage/models.constants.ts';
 
 type Tab = 'home' | 'closet' | 'explore' | 'diary' | 'chat' | 'friends' | 'settings';
 

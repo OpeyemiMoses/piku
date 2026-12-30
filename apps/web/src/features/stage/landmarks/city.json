@@ -1,0 +1,910 @@
+{
+  "bridges": [],
+  "baristas": [],
+  "interactables": [
+    {
+      "id": "Plz_Fountain",
+      "kind": "landmark",
+      "label": "Make a Wish at Plaza Fountain",
+      "emoji": "⛲",
+      "pos": [
+        0,
+        -8
+      ],
+      "radius": 5.37,
+      "text": "Sparkling turquoise water arcs gracefully down Lantern Plaza's central stone fountain  -  toss a coin and make a wish!",
+      "iconKey": "fountain"
+    },
+    {
+      "id": "Plz_TownHall_door",
+      "kind": "locked_house",
+      "label": "Check Lantern Town Hall Door",
+      "emoji": "🔒",
+      "pos": [
+        0,
+        -16.02
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Lantern Town Hall's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_Bookshop_door",
+      "kind": "locked_house",
+      "label": "Check Cobblestone Bookshop Door",
+      "emoji": "🔒",
+      "pos": [
+        -13.18,
+        -7.41
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Cobblestone Bookshop's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_Inn_door",
+      "kind": "locked_house",
+      "label": "Check Golden Lantern Inn Door",
+      "emoji": "🔒",
+      "pos": [
+        13.18,
+        -7.41
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Golden Lantern Inn's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_HouseSW_door",
+      "kind": "locked_house",
+      "label": "Check West Terrace Home Door",
+      "emoji": "🔒",
+      "pos": [
+        -17.19,
+        11.57
+      ],
+      "radius": 3,
+      "text": "Knock, knock... West Terrace Home's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_HouseSE_door",
+      "kind": "locked_house",
+      "label": "Check East Terrace Home Door",
+      "emoji": "🔒",
+      "pos": [
+        17.19,
+        11.57
+      ],
+      "radius": 3,
+      "text": "Knock, knock... East Terrace Home's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_ClockTower",
+      "kind": "landmark",
+      "label": "Inspect Bell Tower",
+      "emoji": "🚩",
+      "pos": [
+        11.5,
+        -19.8
+      ],
+      "radius": 3.8,
+      "text": "Lantern Plaza's tall timber bell tower chimes warmly across the square.",
+      "iconKey": "watchtower"
+    },
+    {
+      "id": "Plz_Bench_0_seat",
+      "kind": "seat",
+      "label": "Sit on Plaza Bench",
+      "emoji": "🪑",
+      "pos": [
+        -6.28,
+        -6.5
+      ],
+      "seatY": 0.49,
+      "seatYaw": -1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_Bench_1_seat",
+      "kind": "seat",
+      "label": "Sit on Plaza Bench",
+      "emoji": "🪑",
+      "pos": [
+        6.28,
+        -6.5
+      ],
+      "seatY": 0.49,
+      "seatYaw": 1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_Bench_2_seat",
+      "kind": "seat",
+      "label": "Sit on Plaza Bench",
+      "emoji": "🪑",
+      "pos": [
+        -5.25,
+        3.43
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.531,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_Bench_3_seat",
+      "kind": "seat",
+      "label": "Sit on Plaza Bench",
+      "emoji": "🪑",
+      "pos": [
+        5.25,
+        3.43
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.531,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_Bench_4_seat",
+      "kind": "seat",
+      "label": "Sit on Plaza Bench",
+      "emoji": "🪑",
+      "pos": [
+        -8.77,
+        12.42
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.793,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_Bench_5_seat",
+      "kind": "seat",
+      "label": "Sit on Plaza Bench",
+      "emoji": "🪑",
+      "pos": [
+        8.77,
+        12.42
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.793,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_Oak_0",
+      "kind": "tree",
+      "label": "Inspect Plaza Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -12.5,
+        -18.5
+      ],
+      "radius": 3.5,
+      "text": "A grand town-square Lantern Oak strung with warm glowing amber lanterns!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Plz_Oak_1",
+      "kind": "tree",
+      "label": "Inspect Plaza Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        21.5,
+        1.5
+      ],
+      "radius": 3.5,
+      "text": "A grand town-square Lantern Oak strung with warm glowing amber lanterns!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Plz_Oak_2",
+      "kind": "tree",
+      "label": "Inspect Plaza Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -21.5,
+        1.5
+      ],
+      "radius": 3.5,
+      "text": "A grand town-square Lantern Oak strung with warm glowing amber lanterns!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Plz_Oak_3",
+      "kind": "tree",
+      "label": "Inspect Plaza Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        0,
+        23.5
+      ],
+      "radius": 3.5,
+      "text": "A grand town-square Lantern Oak strung with warm glowing amber lanterns!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Plz_Sign",
+      "kind": "signpost",
+      "label": "Read Plaza Directory",
+      "emoji": "🪧",
+      "pos": [
+        0,
+        7.8
+      ],
+      "radius": 2.5,
+      "text": "Town Directory: 'Central Fountain & Town Hall ↑ · Bookshop ← · Lantern Inn →'.",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Plz_Library_door",
+      "kind": "locked_house",
+      "label": "Check Starlight Public Library Door",
+      "emoji": "🔒",
+      "pos": [
+        -33.97,
+        -23.4
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Starlight Public Library's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_Museum_door",
+      "kind": "locked_house",
+      "label": "Check Curiosity Town Museum Door",
+      "emoji": "🔒",
+      "pos": [
+        33.97,
+        -23.4
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Curiosity Town Museum's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_ArtStudio_door",
+      "kind": "locked_house",
+      "label": "Check Lantern Art Studio Door",
+      "emoji": "🔒",
+      "pos": [
+        -40.87,
+        4.11
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Lantern Art Studio's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_MusicHall_door",
+      "kind": "locked_house",
+      "label": "Check Evening Music Conservatory Door",
+      "emoji": "🔒",
+      "pos": [
+        40.87,
+        4.11
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Evening Music Conservatory's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_SouthHall_door",
+      "kind": "locked_house",
+      "label": "Check South Gate Guildhouse Door",
+      "emoji": "🔒",
+      "pos": [
+        0,
+        40.58
+      ],
+      "radius": 3,
+      "text": "Knock, knock... South Gate Guildhouse's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_VillaNW_door",
+      "kind": "locked_house",
+      "label": "Check Cobblestone Corner Home Door",
+      "emoji": "🔒",
+      "pos": [
+        -31.83,
+        31.83
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Cobblestone Corner Home's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_VillaNE_door",
+      "kind": "locked_house",
+      "label": "Check Lantern Terrace Home Door",
+      "emoji": "🔒",
+      "pos": [
+        31.83,
+        31.83
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Lantern Terrace Home's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_NorthManor_door",
+      "kind": "locked_house",
+      "label": "Check North Square Manor Door",
+      "emoji": "🔒",
+      "pos": [
+        -19.18,
+        -48.92
+      ],
+      "radius": 3,
+      "text": "Knock, knock... North Square Manor's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_NorthShop_door",
+      "kind": "locked_house",
+      "label": "Check Clockmaker Workshop Door",
+      "emoji": "🔒",
+      "pos": [
+        19.18,
+        -48.92
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Clockmaker Workshop's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Plz_SouthFountain",
+      "kind": "landmark",
+      "label": "Make a Wish at South Fountain",
+      "emoji": "⛲",
+      "pos": [
+        0,
+        34
+      ],
+      "radius": 4.49,
+      "text": "A charming twilight running fountain glittering along South Lantern Avenue!",
+      "iconKey": "fountain"
+    },
+    {
+      "id": "Plz_WestTower",
+      "kind": "landmark",
+      "label": "Inspect West Watchtower",
+      "emoji": "🚩",
+      "pos": [
+        -46,
+        -44
+      ],
+      "radius": 3.8,
+      "text": "A lantern-lit lookout tower guarding the cobblestone boulevard.",
+      "iconKey": "watchtower"
+    },
+    {
+      "id": "Plz_OuterBench_0_seat",
+      "kind": "seat",
+      "label": "Sit on Avenue Bench",
+      "emoji": "🪑",
+      "pos": [
+        -27.92,
+        -8
+      ],
+      "seatY": 0.49,
+      "seatYaw": 1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_OuterBench_1_seat",
+      "kind": "seat",
+      "label": "Sit on Avenue Bench",
+      "emoji": "🪑",
+      "pos": [
+        27.92,
+        -8
+      ],
+      "seatY": 0.49,
+      "seatYaw": -1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_OuterBench_2_seat",
+      "kind": "seat",
+      "label": "Sit on Avenue Bench",
+      "emoji": "🪑",
+      "pos": [
+        -23.94,
+        21.94
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.356,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_OuterBench_3_seat",
+      "kind": "seat",
+      "label": "Sit on Avenue Bench",
+      "emoji": "🪑",
+      "pos": [
+        23.94,
+        21.94
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.356,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_OuterBench_4_seat",
+      "kind": "seat",
+      "label": "Sit on Avenue Bench",
+      "emoji": "🪑",
+      "pos": [
+        -10,
+        -35.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Plz_OuterBench_5_seat",
+      "kind": "seat",
+      "label": "Sit on Avenue Bench",
+      "emoji": "🪑",
+      "pos": [
+        10,
+        -35.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -8,
+      "r": 3.96
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": -19.5,
+      "hx": 3.16,
+      "hz": 2.62,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": -15.5,
+      "cz": -9.5,
+      "hx": 2.84,
+      "hz": 2.35,
+      "yaw": 0.8378
+    },
+    {
+      "kind": "box",
+      "cx": 15.5,
+      "cz": -9.5,
+      "hx": 2.84,
+      "hz": 2.35,
+      "yaw": -0.8378
+    },
+    {
+      "kind": "box",
+      "cx": -19.5,
+      "cz": 13.5,
+      "hx": 2.73,
+      "hz": 2.26,
+      "yaw": 2.2689
+    },
+    {
+      "kind": "box",
+      "cx": 19.5,
+      "cz": 13.5,
+      "hx": 2.73,
+      "hz": 2.26,
+      "yaw": -2.2689
+    },
+    {
+      "kind": "box",
+      "cx": 11.5,
+      "cz": -19.8,
+      "hx": 1.55,
+      "hz": 1.55,
+      "yaw": -0.3142
+    },
+    {
+      "kind": "box",
+      "cx": -6.2,
+      "cz": -6.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 6.2,
+      "cz": -6.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -5.2,
+      "cz": 3.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.5307
+    },
+    {
+      "kind": "box",
+      "cx": 5.2,
+      "cz": 3.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 2.5307
+    },
+    {
+      "kind": "box",
+      "cx": -8.8,
+      "cz": 12.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 2.7925
+    },
+    {
+      "kind": "box",
+      "cx": 8.8,
+      "cz": 12.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.7925
+    },
+    {
+      "kind": "circle",
+      "cx": -12.5,
+      "cz": -18.5,
+      "r": 1.46
+    },
+    {
+      "kind": "circle",
+      "cx": 21.5,
+      "cz": 1.5,
+      "r": 1.39
+    },
+    {
+      "kind": "circle",
+      "cx": -21.5,
+      "cz": 1.5,
+      "r": 1.39
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 23.5,
+      "r": 1.44
+    },
+    {
+      "kind": "circle",
+      "cx": -5.2,
+      "cz": -12.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 5.2,
+      "cz": -12.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -9.2,
+      "cz": -1.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 9.2,
+      "cz": -1.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -4.5,
+      "cz": 9.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 4.5,
+      "cz": 9.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 7.8,
+      "r": 0.34
+    },
+    {
+      "kind": "box",
+      "cx": -36,
+      "cz": -26,
+      "hx": 3,
+      "hz": 2.49,
+      "yaw": 0.6632
+    },
+    {
+      "kind": "box",
+      "cx": 36,
+      "cz": -26,
+      "hx": 3,
+      "hz": 2.49,
+      "yaw": -0.6632
+    },
+    {
+      "kind": "box",
+      "cx": -44,
+      "cz": 4,
+      "hx": 2.84,
+      "hz": 2.35,
+      "yaw": 1.5359
+    },
+    {
+      "kind": "box",
+      "cx": 44,
+      "cz": 4,
+      "hx": 2.84,
+      "hz": 2.35,
+      "yaw": -1.5359
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 44,
+      "hx": 3.11,
+      "hz": 2.58,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": -34,
+      "cz": 34,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 2.3562
+    },
+    {
+      "kind": "box",
+      "cx": 34,
+      "cz": 34,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": -2.3562
+    },
+    {
+      "kind": "box",
+      "cx": -20,
+      "cz": -52,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": 0.2618
+    },
+    {
+      "kind": "box",
+      "cx": 20,
+      "cz": -52,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": -0.2618
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 34,
+      "r": 3.31
+    },
+    {
+      "kind": "box",
+      "cx": -46,
+      "cz": -44,
+      "hx": 1.58,
+      "hz": 1.58,
+      "yaw": 0.4189
+    },
+    {
+      "kind": "box",
+      "cx": -28,
+      "cz": -8,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 28,
+      "cz": -8,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -24,
+      "cz": 22,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 2.3562
+    },
+    {
+      "kind": "box",
+      "cx": 24,
+      "cz": 22,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.3562
+    },
+    {
+      "kind": "box",
+      "cx": -10,
+      "cz": -36,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 10,
+      "cz": -36,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0
+    },
+    {
+      "kind": "circle",
+      "cx": -52,
+      "cz": -20,
+      "r": 1.56
+    },
+    {
+      "kind": "circle",
+      "cx": 52,
+      "cz": -20,
+      "r": 1.56
+    },
+    {
+      "kind": "circle",
+      "cx": -52,
+      "cz": 26,
+      "r": 1.54
+    },
+    {
+      "kind": "circle",
+      "cx": 52,
+      "cz": 26,
+      "r": 1.54
+    },
+    {
+      "kind": "circle",
+      "cx": -28,
+      "cz": 56,
+      "r": 1.59
+    },
+    {
+      "kind": "circle",
+      "cx": 28,
+      "cz": 56,
+      "r": 1.59
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -62,
+      "r": 1.63
+    },
+    {
+      "kind": "circle",
+      "cx": -58,
+      "cz": -52,
+      "r": 1.56
+    },
+    {
+      "kind": "circle",
+      "cx": 58,
+      "cz": -52,
+      "r": 1.56
+    },
+    {
+      "kind": "circle",
+      "cx": -22,
+      "cz": -22,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 22,
+      "cz": -22,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -22,
+      "cz": 28,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 22,
+      "cz": 28,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": 0,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": 0,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -36,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 36,
+      "r": 0.34
+    }
+  ],
+  "waterZones": [],
+  "fountains": [
+    {
+      "id": "Plz_Fountain",
+      "pos": [
+        0,
+        -8
+      ],
+      "scale": 1.22
+    },
+    {
+      "id": "Plz_SouthFountain",
+      "pos": [
+        0,
+        34
+      ],
+      "scale": 1.02
+    }
+  ]
+}

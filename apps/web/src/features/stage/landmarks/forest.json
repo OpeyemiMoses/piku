@@ -1,0 +1,1200 @@
+{
+  "bridges": [
+    {
+      "id": "For_BridgeMain",
+      "pos": [
+        0.2,
+        -8.4
+      ],
+      "dir": [
+        0,
+        -1
+      ],
+      "halfLen": 2.99,
+      "halfWidth": 1.16,
+      "archHeight": 0.8
+    },
+    {
+      "id": "For_BridgeWest",
+      "pos": [
+        -18.2,
+        -5.8
+      ],
+      "dir": [
+        0.1045,
+        -0.9945
+      ],
+      "halfLen": 2.89,
+      "halfWidth": 1.12,
+      "archHeight": 0.78
+    },
+    {
+      "id": "For_BridgeEast",
+      "pos": [
+        26.5,
+        -9.03
+      ],
+      "dir": [
+        -0.1045,
+        -0.9945
+      ],
+      "halfLen": 2.99,
+      "halfWidth": 1.16,
+      "archHeight": 0.8
+    },
+    {
+      "id": "For_BridgeFarWest",
+      "pos": [
+        -48,
+        -10.76
+      ],
+      "dir": [
+        0.1392,
+        -0.9903
+      ],
+      "halfLen": 2.99,
+      "halfWidth": 1.16,
+      "archHeight": 0.8
+    }
+  ],
+  "baristas": [],
+  "interactables": [
+    {
+      "id": "For_Mush_0",
+      "kind": "mushroom",
+      "label": "Inspect Giant Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -5.2,
+        -4.4
+      ],
+      "radius": 3,
+      "text": "Whoa, this giant spotted toadstool feels bouncy and smells like fresh pine needles and rain!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_Mush_1",
+      "kind": "mushroom",
+      "label": "Inspect Giant Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        11.8,
+        -3.6
+      ],
+      "radius": 3,
+      "text": "Twin red-and-cream forest toadstools! Tiny sparkles of morning dew sit right on their caps.",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_Mush_2",
+      "kind": "mushroom",
+      "label": "Inspect Giant Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -13.8,
+        9.5
+      ],
+      "radius": 3,
+      "text": "A huge cozy toadstool cluster tucked in the mossy clearing  -  big enough to shelter from rain!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_Mush_3",
+      "kind": "mushroom",
+      "label": "Inspect Giant Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        14.5,
+        14.2
+      ],
+      "radius": 3,
+      "text": "Another storybook mushroom patch! The cream spots look hand-painted.",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_Mush_4",
+      "kind": "mushroom",
+      "label": "Inspect Giant Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -6.8,
+        -22.5
+      ],
+      "radius": 3,
+      "text": "Across the stream! Giant woodland mushrooms thrive on this sunny northern bank.",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_Oak_0",
+      "kind": "tree",
+      "label": "Inspect Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        8.2,
+        -10.6
+      ],
+      "radius": 3.5,
+      "text": "A massive ancient Lantern Oak beside the stream! Warm amber lanterns hang from its curving limbs.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_Oak_1",
+      "kind": "tree",
+      "label": "Inspect Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -14.5,
+        -14.5
+      ],
+      "radius": 3.5,
+      "text": "Towering woodland oak across the west bridge  -  soft mossy roots grip the meadow.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_Oak_2",
+      "kind": "tree",
+      "label": "Inspect Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -12.5,
+        18.5
+      ],
+      "radius": 3.5,
+      "text": "Old Southern Oak with deep warm cinnamon bark and sunlit emerald leaves.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_Oak_3",
+      "kind": "tree",
+      "label": "Inspect Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        18.5,
+        9.5
+      ],
+      "radius": 3.5,
+      "text": "Sunbeams filter right through the layered canopy of this tall forest oak.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_Oak_4",
+      "kind": "tree",
+      "label": "Inspect Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        16.5,
+        -22
+      ],
+      "radius": 3.5,
+      "text": "Northern Ridge Oak  -  a carved paw marker shows explorers have visited here before!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_RangerCabin_door",
+      "kind": "locked_house",
+      "label": "Check Woodland Ranger Cabin Door",
+      "emoji": "🔒",
+      "pos": [
+        11.28,
+        -16.05
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Woodland Ranger Cabin's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "For_Picnic1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        5.73,
+        3.96
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.279,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_Picnic1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        6.27,
+        2.04
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.862,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_Picnic2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -7.13,
+        15.11
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.384,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_Picnic2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -7.87,
+        13.29
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.758,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_PicnicNorth_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -1.66,
+        -16.52
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.14,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_PicnicNorth_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -1.94,
+        -18.48
+      ],
+      "seatY": 0.49,
+      "seatYaw": -3.002,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_Sign1",
+      "kind": "signpost",
+      "label": "Read Forest Signpost",
+      "emoji": "🪧",
+      "pos": [
+        5,
+        -2.4
+      ],
+      "radius": 2.5,
+      "text": "Carved woodland arrows: 'Stream Bridge ↑ · Ranger Cabin ↗ · Mushroom Grove ←'.",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "For_Sign2",
+      "kind": "signpost",
+      "label": "Read West Trail Sign",
+      "emoji": "🪧",
+      "pos": [
+        -14.5,
+        -0.2
+      ],
+      "radius": 2.5,
+      "text": "Wooden trail marker: 'West Bridge ↑ · Deep Mushroom Glade ↓'.",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "For_HerbHut_door",
+      "kind": "locked_house",
+      "label": "Check Woodland Herbalist Hut Door",
+      "emoji": "🔒",
+      "pos": [
+        -39.34,
+        26.47
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Woodland Herbalist Hut's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "For_EastLodge_door",
+      "kind": "locked_house",
+      "label": "Check Deep Forest Lookout Cabin Door",
+      "emoji": "🔒",
+      "pos": [
+        44.24,
+        -31.49
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Deep Forest Lookout Cabin's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "For_NorthHut_door",
+      "kind": "locked_house",
+      "label": "Check Mossy Fern Retreat Door",
+      "emoji": "🔒",
+      "pos": [
+        -30.75,
+        -49.2
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Mossy Fern Retreat's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "For_DeepMush_0",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -36,
+        6
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_1",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        38,
+        14
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_2",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -22,
+        44
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_3",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        26,
+        48
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_4",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -48,
+        -32
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_5",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        44,
+        -22
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_6",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        8,
+        -48
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_7",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        -54,
+        44
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_DeepMush_8",
+      "kind": "mushroom",
+      "label": "Inspect Giant Woodland Mushroom",
+      "emoji": "🍄",
+      "pos": [
+        56,
+        38
+      ],
+      "radius": 3.2,
+      "text": "A towering hand-painted toadstool glowing softly with woodland spore dust!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "For_OuterPic_0_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -29.66,
+        20.94
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.35,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_0_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -30.34,
+        19.06
+      ],
+      "seatY": 0.5,
+      "seatYaw": -2.792,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        33.75,
+        24.97
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.25,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        34.25,
+        23.03
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.892,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        14.12,
+        -35.01
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.12,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        13.88,
+        -36.99
+      ],
+      "seatY": 0.5,
+      "seatYaw": -3.022,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_3_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -16.18,
+        52.98
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.18,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_OuterPic_3_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -15.82,
+        51.02
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.962,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "For_DeepOak_0",
+      "kind": "tree",
+      "label": "Inspect Ancient Forest Oak",
+      "emoji": "🌳",
+      "pos": [
+        -38,
+        -24
+      ],
+      "radius": 3.6,
+      "text": "Golden lanterns sway from the ancient oak branches deep in Mosslight Forest.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_DeepOak_1",
+      "kind": "tree",
+      "label": "Inspect Ancient Forest Oak",
+      "emoji": "🌳",
+      "pos": [
+        36,
+        -26
+      ],
+      "radius": 3.6,
+      "text": "Golden lanterns sway from the ancient oak branches deep in Mosslight Forest.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_DeepOak_2",
+      "kind": "tree",
+      "label": "Inspect Ancient Forest Oak",
+      "emoji": "🌳",
+      "pos": [
+        -46,
+        14
+      ],
+      "radius": 3.6,
+      "text": "Golden lanterns sway from the ancient oak branches deep in Mosslight Forest.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "For_DeepOak_3",
+      "kind": "tree",
+      "label": "Inspect Ancient Forest Oak",
+      "emoji": "🌳",
+      "pos": [
+        48,
+        6
+      ],
+      "radius": 3.6,
+      "text": "Golden lanterns sway from the ancient oak branches deep in Mosslight Forest.",
+      "iconKey": "oak"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "circle",
+      "cx": -5.2,
+      "cz": -4.4,
+      "r": 1.27
+    },
+    {
+      "kind": "circle",
+      "cx": 11.8,
+      "cz": -3.6,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": -13.8,
+      "cz": 9.5,
+      "r": 1.2
+    },
+    {
+      "kind": "circle",
+      "cx": 14.5,
+      "cz": 14.2,
+      "r": 1.06
+    },
+    {
+      "kind": "circle",
+      "cx": -6.8,
+      "cz": -22.5,
+      "r": 1.21
+    },
+    {
+      "kind": "circle",
+      "cx": 8.2,
+      "cz": -10.6,
+      "r": 1.47
+    },
+    {
+      "kind": "circle",
+      "cx": -14.5,
+      "cz": -14.5,
+      "r": 1.4
+    },
+    {
+      "kind": "circle",
+      "cx": -12.5,
+      "cz": 18.5,
+      "r": 1.43
+    },
+    {
+      "kind": "circle",
+      "cx": 18.5,
+      "cz": 9.5,
+      "r": 1.38
+    },
+    {
+      "kind": "circle",
+      "cx": 16.5,
+      "cz": -22,
+      "r": 1.43
+    },
+    {
+      "kind": "box",
+      "cx": 12.5,
+      "cz": -18.8,
+      "hx": 2.73,
+      "hz": 2.26,
+      "yaw": -0.4189
+    },
+    {
+      "kind": "box",
+      "cx": 6,
+      "cz": 3,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": -0.2793
+    },
+    {
+      "kind": "box",
+      "cx": -7.5,
+      "cz": 14.2,
+      "hx": 1.12,
+      "hz": 1.1,
+      "yaw": 0.384
+    },
+    {
+      "kind": "box",
+      "cx": -1.8,
+      "cz": -17.5,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0.1396
+    },
+    {
+      "kind": "circle",
+      "cx": 5,
+      "cz": -2.4,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -14.5,
+      "cz": -0.2,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -7.2,
+      "cz": -16.5,
+      "r": 1.03
+    },
+    {
+      "kind": "circle",
+      "cx": -2.4,
+      "cz": -24.5,
+      "r": 0.99
+    },
+    {
+      "kind": "circle",
+      "cx": 5.8,
+      "cz": -25.5,
+      "r": 1.01
+    },
+    {
+      "kind": "circle",
+      "cx": 22,
+      "cz": -18,
+      "r": 1.01
+    },
+    {
+      "kind": "circle",
+      "cx": -26.5,
+      "cz": -8.5,
+      "r": 1.03
+    },
+    {
+      "kind": "circle",
+      "cx": -25.8,
+      "cz": 4.5,
+      "r": 0.98
+    },
+    {
+      "kind": "circle",
+      "cx": 25.2,
+      "cz": -4.8,
+      "r": 1.01
+    },
+    {
+      "kind": "circle",
+      "cx": 26.5,
+      "cz": 5.5,
+      "r": 0.96
+    },
+    {
+      "kind": "circle",
+      "cx": -22.2,
+      "cz": 20,
+      "r": 1.01
+    },
+    {
+      "kind": "circle",
+      "cx": -3.5,
+      "cz": 27.8,
+      "r": 1.03
+    },
+    {
+      "kind": "circle",
+      "cx": 9.8,
+      "cz": 26.5,
+      "r": 0.99
+    },
+    {
+      "kind": "circle",
+      "cx": 24.5,
+      "cz": 22,
+      "r": 1.01
+    },
+    {
+      "kind": "box",
+      "cx": -8.2,
+      "cz": -6.2,
+      "hx": 1.5,
+      "hz": 0.22,
+      "yaw": 0.12
+    },
+    {
+      "kind": "box",
+      "cx": 12.2,
+      "cz": -6.8,
+      "hx": 1.5,
+      "hz": 0.22,
+      "yaw": -0.18
+    },
+    {
+      "kind": "box",
+      "cx": -1.8,
+      "cz": 14.5,
+      "hx": 2.25,
+      "hz": 0.22,
+      "yaw": 0.08
+    },
+    {
+      "kind": "circle",
+      "cx": -3,
+      "cz": -5,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 3.8,
+      "cz": -5.4,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -4.2,
+      "cz": 6.6,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 10.6,
+      "cz": 6.8,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 1.8,
+      "cz": -13.8,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -3.5,
+      "cz": -3.2,
+      "r": 0.98
+    },
+    {
+      "kind": "circle",
+      "cx": 3.4,
+      "cz": -4.2,
+      "r": 0.89
+    },
+    {
+      "kind": "circle",
+      "cx": -10.8,
+      "cz": -2.4,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 12.2,
+      "cz": 2.6,
+      "r": 1.06
+    },
+    {
+      "kind": "circle",
+      "cx": -8.5,
+      "cz": 18.8,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -6.8,
+      "cz": -3.8,
+      "r": 0.76
+    },
+    {
+      "kind": "circle",
+      "cx": -2.8,
+      "cz": -6.4,
+      "r": 0.68
+    },
+    {
+      "kind": "circle",
+      "cx": 3.8,
+      "cz": -6.6,
+      "r": 0.72
+    },
+    {
+      "kind": "circle",
+      "cx": 9.4,
+      "cz": -6.2,
+      "r": 0.81
+    },
+    {
+      "kind": "circle",
+      "cx": -11.6,
+      "cz": 4.5,
+      "r": 0.79
+    },
+    {
+      "kind": "circle",
+      "cx": 9.6,
+      "cz": 6.8,
+      "r": 0.76
+    },
+    {
+      "kind": "box",
+      "cx": -42,
+      "cz": 28,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 2.0944
+    },
+    {
+      "kind": "box",
+      "cx": 46,
+      "cz": -34,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": -0.6109
+    },
+    {
+      "kind": "box",
+      "cx": -32,
+      "cz": -52,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 0.4189
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": 6,
+      "r": 1.39
+    },
+    {
+      "kind": "circle",
+      "cx": 38,
+      "cz": 14,
+      "r": 1.33
+    },
+    {
+      "kind": "circle",
+      "cx": -22,
+      "cz": 44,
+      "r": 1.41
+    },
+    {
+      "kind": "circle",
+      "cx": 26,
+      "cz": 48,
+      "r": 1.3
+    },
+    {
+      "kind": "circle",
+      "cx": -48,
+      "cz": -32,
+      "r": 1.35
+    },
+    {
+      "kind": "circle",
+      "cx": 44,
+      "cz": -22,
+      "r": 1.32
+    },
+    {
+      "kind": "circle",
+      "cx": 8,
+      "cz": -48,
+      "r": 1.43
+    },
+    {
+      "kind": "circle",
+      "cx": -54,
+      "cz": 44,
+      "r": 1.28
+    },
+    {
+      "kind": "circle",
+      "cx": 56,
+      "cz": 38,
+      "r": 1.36
+    },
+    {
+      "kind": "box",
+      "cx": -30,
+      "cz": 20,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0.35
+    },
+    {
+      "kind": "box",
+      "cx": 34,
+      "cz": 24,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": -0.25
+    },
+    {
+      "kind": "box",
+      "cx": 14,
+      "cz": -36,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0.12
+    },
+    {
+      "kind": "box",
+      "cx": -16,
+      "cz": 52,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": -0.18
+    },
+    {
+      "kind": "circle",
+      "cx": -38,
+      "cz": -24,
+      "r": 1.7
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": -26,
+      "r": 1.65
+    },
+    {
+      "kind": "circle",
+      "cx": -46,
+      "cz": 14,
+      "r": 1.69
+    },
+    {
+      "kind": "circle",
+      "cx": 48,
+      "cz": 6,
+      "r": 1.62
+    },
+    {
+      "kind": "circle",
+      "cx": -8,
+      "cz": 48,
+      "r": 1.72
+    },
+    {
+      "kind": "circle",
+      "cx": 42,
+      "cz": 52,
+      "r": 1.65
+    },
+    {
+      "kind": "circle",
+      "cx": -24,
+      "cz": -44,
+      "r": 1.68
+    },
+    {
+      "kind": "circle",
+      "cx": 26,
+      "cz": -52,
+      "r": 1.69
+    },
+    {
+      "kind": "circle",
+      "cx": -62,
+      "cz": -28,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -64,
+      "cz": 10,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": -58,
+      "cz": 52,
+      "r": 1.13
+    },
+    {
+      "kind": "circle",
+      "cx": -26,
+      "cz": 66,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": 16,
+      "cz": 64,
+      "r": 1.13
+    },
+    {
+      "kind": "circle",
+      "cx": 56,
+      "cz": 54,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": 64,
+      "cz": 16,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 62,
+      "cz": -24,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 54,
+      "cz": -56,
+      "r": 1.14
+    },
+    {
+      "kind": "circle",
+      "cx": 12,
+      "cz": -66,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": -38,
+      "cz": -64,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -56,
+      "cz": -46,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": 34,
+      "r": 1.06
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": 36,
+      "r": 1.08
+    }
+  ],
+  "waterZones": [
+    {
+      "kind": "stream",
+      "baseY": 8.4,
+      "amp": 2.8,
+      "freq": 0.11,
+      "halfWidth": 2.15
+    }
+  ],
+  "fountains": []
+}

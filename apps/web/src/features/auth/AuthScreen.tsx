@@ -1,5 +1,5 @@
 import React from 'react';
-import { ThreeMeadowHero } from '../../components/ThreeMeadowHero.tsx';
+import { ThreeMeadowHero } from '../stage/ThreeMeadowHero.tsx';
 
 export interface AuthScreenProps {
   token: string | null;

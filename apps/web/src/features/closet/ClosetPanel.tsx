@@ -9,7 +9,7 @@ import {
   type OutfitStateId,
   type OutfitStateOption,
   type SpeciesEntry,
-} from '../../lib/models.ts';
+} from '../stage/models.constants.ts';
 import { WorkshopSection, type CraftRecipeItem } from '../workshop/WorkshopPanel.tsx';
 import { PlayerBazaarPanel, type BazaarDataView } from './PlayerBazaarPanel.tsx';
 import {

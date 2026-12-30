@@ -12,7 +12,7 @@ import {
   type WorldDigSpotSpec,
   type WorldNpcSpec,
   type WorldPickupSpec,
-} from '../lib/models.ts';
+} from './models.constants.ts';
 import {
   WORLD_LANDMARKS,
   type WorldBaristaSpec,
@@ -20,27 +20,27 @@ import {
   type WorldColliderSpec,
   type WorldInteractableSpec,
   type WorldWaterZoneSpec,
-} from '../lib/worldLandmarks.ts';
-import { getSurfaceForDestination, pikuSfx } from '../shared/lib/audio-engine.ts';
+} from './world-landmarks.ts';
+import { getSurfaceForDestination, pikuSfx } from '../../shared/lib/audio-engine.ts';
 import {
   getVehiclesForDestination,
   type VehicleKind,
   type WorldVehicleSpec,
-} from '../lib/vehicles.ts';
+} from './vehicles.constants.ts';
 import {
   getSocialPropsForDestination,
   type WeatherMode,
   type WorldSocialPropSpec,
-} from '../lib/socialWorld.ts';
+} from './social-world.constants.ts';
 import {
   getPartnerPlaceForDestination,
   PARTNER_PLACES,
   type PartnerPlaceSpec,
-} from '../features/partners/partner-worlds.constants.ts';
+} from '../partners/partner-worlds.constants.ts';
 import {
   drawPhotoIntoWallFrameCanvas,
   type CompanionPhotoRecord,
-} from '../shared/lib/photo-renderer.ts';
+} from '../../shared/lib/photo-renderer.ts';
 
 export type HomeInteractKind =
   | 'bed'

@@ -1,0 +1,1748 @@
+{
+  "bridges": [],
+  "baristas": [
+    {
+      "id": "Cafe_CoffeeStand_barista",
+      "name": "Pip",
+      "speciesSlug": "honey_panda",
+      "pos": [
+        5.87,
+        -7
+      ],
+      "y": 0.25,
+      "yaw": -0.314,
+      "shopLabel": "Whisker Coffee",
+      "drinkName": "Honey-Berry Latte"
+    }
+  ],
+  "interactables": [
+    {
+      "id": "Cafe_PawCottage_door",
+      "kind": "locked_house",
+      "label": "Check Paw Bakery Cottage Door",
+      "emoji": "🔒",
+      "pos": [
+        -5.36,
+        -6.65
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Paw Bakery Cottage's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_RoundTable1_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        5.4,
+        2.03
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable1_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        2.83,
+        2.2
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable1_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        3,
+        4.77
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable1_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        5.57,
+        4.6
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_CoffeeStand_order",
+      "kind": "coffee_shop",
+      "label": "Order Honey-Berry Latte",
+      "emoji": "☕",
+      "pos": [
+        5.22,
+        -5.01
+      ],
+      "baristaId": "Cafe_CoffeeStand_barista",
+      "baristaName": "Pip",
+      "drinkName": "Honey-Berry Latte",
+      "customerYaw": 2.827,
+      "seatPos": [
+        5.4,
+        2.03
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 3.4,
+      "text": "Pip: \"Welcome to Whisker Coffee! Fresh Honey-Berry Latte coming right up  -  have a seat and enjoy!\"",
+      "iconKey": "coffee_stand"
+    },
+    {
+      "id": "Cafe_RoundTable2_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -7.02,
+        4.86
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable2_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -9.54,
+        5.02
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable2_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -9.38,
+        7.54
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable2_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -6.86,
+        7.38
+      ],
+      "seatY": 0.5,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable3_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        15.7,
+        9.13
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable3_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        13.13,
+        9.3
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable3_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        13.3,
+        11.87
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_RoundTable3_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        15.87,
+        11.7
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_Bench1_seat",
+      "kind": "seat",
+      "label": "Sit on Café Bench",
+      "emoji": "🪑",
+      "pos": [
+        -2,
+        14.42
+      ],
+      "seatY": 0.49,
+      "seatYaw": 3.142,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Cafe_HeroOak",
+      "kind": "tree",
+      "label": "Inspect Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -12,
+        -4.4
+      ],
+      "radius": 3.6,
+      "text": "Ancient Lantern Oak shading Whisker Café! Carved paw plaques hang on its warm twisting bark.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Cafe_Watchtower",
+      "kind": "landmark",
+      "label": "Inspect Lookout Tower",
+      "emoji": "🚩",
+      "pos": [
+        14.2,
+        -13.5
+      ],
+      "radius": 3.6,
+      "text": "Timber café lookout tower with a fluttering red flag overlooking the waterfall!",
+      "iconKey": "watchtower"
+    },
+    {
+      "id": "Cafe_WestCottage_door",
+      "kind": "locked_house",
+      "label": "Check West Roastery House Door",
+      "emoji": "🔒",
+      "pos": [
+        -21.22,
+        -10.22
+      ],
+      "radius": 3,
+      "text": "Knock, knock... West Roastery House's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_SouthCottage_door",
+      "kind": "locked_house",
+      "label": "Check Garden Tea House Door",
+      "emoji": "🔒",
+      "pos": [
+        -17.31,
+        18.58
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Garden Tea House's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_OuterPicnic_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        19.9,
+        19.4
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.419,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_OuterPicnic_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        19.1,
+        17.6
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.723,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_Sign",
+      "kind": "signpost",
+      "label": "Read Café Signpost",
+      "emoji": "🪧",
+      "pos": [
+        -1.5,
+        10.5
+      ],
+      "radius": 2.5,
+      "text": "Carved wooden arrows: 'Whisker Coffee ↑ · Paw Bakery ↖ · Waterfall Ridge ↑'.",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Cafe_Fountain",
+      "kind": "landmark",
+      "label": "Make a Wish at Café Fountain",
+      "emoji": "⛲",
+      "pos": [
+        -1,
+        -24
+      ],
+      "radius": 4.66,
+      "text": "Cool sparkling water arcs down Whisker Café's courtyard fountain beneath the mountain breeze!",
+      "iconKey": "fountain"
+    },
+    {
+      "id": "Cafe_WestPatisserie_door",
+      "kind": "locked_house",
+      "label": "Check Croissant Patisserie Door",
+      "emoji": "🔒",
+      "pos": [
+        -44.07,
+        -25.54
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Croissant Patisserie's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_EastRoastery_door",
+      "kind": "locked_house",
+      "label": "Check Sunbean Roastery House Door",
+      "emoji": "🔒",
+      "pos": [
+        45.87,
+        -23.63
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Sunbean Roastery House's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_SouthBistro_door",
+      "kind": "locked_house",
+      "label": "Check Honeycomb Tea Villa Door",
+      "emoji": "🔒",
+      "pos": [
+        41.83,
+        41.83
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Honeycomb Tea Villa's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_WestVilla_door",
+      "kind": "locked_house",
+      "label": "Check Berry Blossom Cottage Door",
+      "emoji": "🔒",
+      "pos": [
+        -47.49,
+        40.24
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Berry Blossom Cottage's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_NorthLodge_door",
+      "kind": "locked_house",
+      "label": "Check Waterfall View Lodge Door",
+      "emoji": "🔒",
+      "pos": [
+        -33.18,
+        -60.92
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Waterfall View Lodge's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Cafe_OuterTable_0_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -36.8,
+        -9.37
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_0_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -39.37,
+        -9.2
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_0_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -39.2,
+        -6.63
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_0_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -36.63,
+        -6.8
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_1_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        43.2,
+        4.63
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_1_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        40.63,
+        4.8
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_1_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        40.8,
+        7.37
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_1_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        43.37,
+        7.2
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_2_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        1.2,
+        42.63
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_2_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -1.37,
+        42.8
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_2_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -1.2,
+        45.37
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_2_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        1.37,
+        45.2
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_3_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -30.8,
+        58.63
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_3_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -33.37,
+        58.8
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_3_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -33.2,
+        61.37
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_3_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        -30.63,
+        61.2
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_4_stool_0",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        41.2,
+        -53.37
+      ],
+      "seatY": 0.51,
+      "seatYaw": -0.721,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_4_stool_1",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        38.63,
+        -53.2
+      ],
+      "seatY": 0.51,
+      "seatYaw": 0.85,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_4_stool_2",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        38.8,
+        -50.63
+      ],
+      "seatY": 0.51,
+      "seatYaw": 2.421,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_OuterTable_4_stool_3",
+      "kind": "seat",
+      "label": "Sit at Wooden Table",
+      "emoji": "🪑",
+      "pos": [
+        41.37,
+        -50.8
+      ],
+      "seatY": 0.51,
+      "seatYaw": -2.292,
+      "radius": 2.3,
+      "text": "Hopped cleanly onto the wooden café stool!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Cafe_GardenPic_0_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -61.8,
+        12.97
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.2,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_0_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -62.2,
+        11.03
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.942,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        61.62,
+        -13.09
+      ],
+      "seatY": 0.49,
+      "seatYaw": -0.4,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        62.38,
+        -14.91
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.742,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        22.15,
+        66.98
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.15,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        21.85,
+        65.02
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.992,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_3_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -22.24,
+        -47.04
+      ],
+      "seatY": 0.49,
+      "seatYaw": -0.25,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_GardenPic_3_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -21.76,
+        -48.96
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.892,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Cafe_OuterBench_0_seat",
+      "kind": "seat",
+      "label": "Sit on Café Garden Bench",
+      "emoji": "🪑",
+      "pos": [
+        29.93,
+        -26.04
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.094,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Cafe_OuterBench_1_seat",
+      "kind": "seat",
+      "label": "Sit on Café Garden Bench",
+      "emoji": "🪑",
+      "pos": [
+        -29.94,
+        30.06
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.785,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Cafe_OuterBench_2_seat",
+      "kind": "seat",
+      "label": "Sit on Café Garden Bench",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        -39.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Cafe_OuterBench_3_seat",
+      "kind": "seat",
+      "label": "Sit on Café Garden Bench",
+      "emoji": "🪑",
+      "pos": [
+        56.08,
+        24
+      ],
+      "seatY": 0.49,
+      "seatYaw": 1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Cafe_OuterBench_4_seat",
+      "kind": "seat",
+      "label": "Sit on Café Garden Bench",
+      "emoji": "🪑",
+      "pos": [
+        -58.08,
+        -31.97
+      ],
+      "seatY": 0.49,
+      "seatYaw": -1.222,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Cafe_OuterOak_0",
+      "kind": "tree",
+      "label": "Inspect Garden Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -58,
+        -6
+      ],
+      "radius": 3.6,
+      "text": "A sunlit Lantern Oak shading Whisker Café's outer tea gardens!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Cafe_OuterOak_1",
+      "kind": "tree",
+      "label": "Inspect Garden Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        60,
+        18
+      ],
+      "radius": 3.6,
+      "text": "A sunlit Lantern Oak shading Whisker Café's outer tea gardens!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Cafe_OuterOak_2",
+      "kind": "tree",
+      "label": "Inspect Garden Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        -16,
+        66
+      ],
+      "radius": 3.6,
+      "text": "A sunlit Lantern Oak shading Whisker Café's outer tea gardens!",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Cafe_OuterOak_3",
+      "kind": "tree",
+      "label": "Inspect Garden Lantern Oak",
+      "emoji": "🌳",
+      "pos": [
+        30,
+        -64
+      ],
+      "radius": 3.6,
+      "text": "A sunlit Lantern Oak shading Whisker Café's outer tea gardens!",
+      "iconKey": "oak"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "box",
+      "cx": -5.8,
+      "cz": -9.8,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": 0.1396
+    },
+    {
+      "kind": "circle",
+      "cx": 4.2,
+      "cz": 3.4,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": 5.4,
+      "cz": 2.03,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 2.83,
+      "cz": 2.2,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 3,
+      "cz": 4.77,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 5.57,
+      "cz": 4.6,
+      "r": 0.3
+    },
+    {
+      "kind": "box",
+      "cx": 5.8,
+      "cz": -6.8,
+      "hx": 1.93,
+      "hz": 1.12,
+      "yaw": -0.3142
+    },
+    {
+      "kind": "circle",
+      "cx": -8.2,
+      "cz": 6.2,
+      "r": 1.47
+    },
+    {
+      "kind": "circle",
+      "cx": -7.02,
+      "cz": 4.86,
+      "r": 0.29
+    },
+    {
+      "kind": "circle",
+      "cx": -9.54,
+      "cz": 5.02,
+      "r": 0.29
+    },
+    {
+      "kind": "circle",
+      "cx": -9.38,
+      "cz": 7.54,
+      "r": 0.29
+    },
+    {
+      "kind": "circle",
+      "cx": -6.86,
+      "cz": 7.38,
+      "r": 0.29
+    },
+    {
+      "kind": "circle",
+      "cx": 14.5,
+      "cz": 10.5,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": 15.7,
+      "cz": 9.13,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 13.13,
+      "cz": 9.3,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 13.3,
+      "cz": 11.87,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 15.87,
+      "cz": 11.7,
+      "r": 0.3
+    },
+    {
+      "kind": "box",
+      "cx": -2,
+      "cz": 14.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "circle",
+      "cx": -12,
+      "cz": -4.4,
+      "r": 1.35
+    },
+    {
+      "kind": "box",
+      "cx": 14.2,
+      "cz": -13.5,
+      "hx": 1.45,
+      "hz": 1.45,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": -23,
+      "cz": -12.5,
+      "hx": 2.63,
+      "hz": 2.18,
+      "yaw": 0.6632
+    },
+    {
+      "kind": "box",
+      "cx": -19,
+      "cz": 21,
+      "hx": 2.68,
+      "hz": 2.22,
+      "yaw": 2.5307
+    },
+    {
+      "kind": "box",
+      "cx": 19.5,
+      "cz": 18.5,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0.4189
+    },
+    {
+      "kind": "circle",
+      "cx": -1.5,
+      "cz": 10.5,
+      "r": 0.35
+    },
+    {
+      "kind": "circle",
+      "cx": 2.4,
+      "cz": -12.8,
+      "r": 0.48
+    },
+    {
+      "kind": "circle",
+      "cx": 11.8,
+      "cz": -4.5,
+      "r": 0.48
+    },
+    {
+      "kind": "circle",
+      "cx": 18.2,
+      "cz": 3.5,
+      "r": 0.48
+    },
+    {
+      "kind": "circle",
+      "cx": -16.5,
+      "cz": 6.2,
+      "r": 0.48
+    },
+    {
+      "kind": "circle",
+      "cx": 26.5,
+      "cz": 6,
+      "r": 0.48
+    },
+    {
+      "kind": "circle",
+      "cx": -28,
+      "cz": -3.5,
+      "r": 0.94
+    },
+    {
+      "kind": "circle",
+      "cx": -26,
+      "cz": 26,
+      "r": 0.97
+    },
+    {
+      "kind": "circle",
+      "cx": 27.5,
+      "cz": 24,
+      "r": 0.94
+    },
+    {
+      "kind": "circle",
+      "cx": 14.5,
+      "cz": 31,
+      "r": 0.9
+    },
+    {
+      "kind": "circle",
+      "cx": -10.5,
+      "cz": 32,
+      "r": 0.94
+    },
+    {
+      "kind": "circle",
+      "cx": -27,
+      "cz": -24.5,
+      "r": 0.97
+    },
+    {
+      "kind": "circle",
+      "cx": 26.5,
+      "cz": -23,
+      "r": 0.94
+    },
+    {
+      "kind": "box",
+      "cx": -12.5,
+      "cz": 0.8,
+      "hx": 1.5,
+      "hz": 0.22,
+      "yaw": 0.15
+    },
+    {
+      "kind": "box",
+      "cx": 12.2,
+      "cz": -0.8,
+      "hx": 2.25,
+      "hz": 0.22,
+      "yaw": -0.25
+    },
+    {
+      "kind": "box",
+      "cx": -0.5,
+      "cz": -14.5,
+      "hx": 2.25,
+      "hz": 0.22,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": -11.2,
+      "cz": 13.2,
+      "hx": 2.25,
+      "hz": 0.22,
+      "yaw": 0.35
+    },
+    {
+      "kind": "circle",
+      "cx": 9.8,
+      "cz": -2.4,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -6.8,
+      "cz": -1.8,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 7.5,
+      "cz": 10.5,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -11,
+      "cz": 10.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -8.6,
+      "cz": -3.6,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -1.5,
+      "cz": -6.2,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 8.8,
+      "cz": -4.4,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 9.4,
+      "cz": -3.9,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -9.2,
+      "cz": -2.4,
+      "r": 0.98
+    },
+    {
+      "kind": "circle",
+      "cx": 13.2,
+      "cz": 5.2,
+      "r": 1.1
+    },
+    {
+      "kind": "circle",
+      "cx": -14.4,
+      "cz": 12.6,
+      "r": 1.06
+    },
+    {
+      "kind": "circle",
+      "cx": -8.2,
+      "cz": -5.6,
+      "r": 0.75
+    },
+    {
+      "kind": "circle",
+      "cx": 9.4,
+      "cz": -7.2,
+      "r": 0.79
+    },
+    {
+      "kind": "circle",
+      "cx": 13.2,
+      "cz": -1.8,
+      "r": 0.86
+    },
+    {
+      "kind": "circle",
+      "cx": -14.5,
+      "cz": -1.2,
+      "r": 0.83
+    },
+    {
+      "kind": "circle",
+      "cx": -5.5,
+      "cz": 14.2,
+      "r": 0.83
+    },
+    {
+      "kind": "circle",
+      "cx": 5.2,
+      "cz": 14.4,
+      "r": 0.79
+    },
+    {
+      "kind": "circle",
+      "cx": -1,
+      "cz": -24,
+      "r": 3.45
+    },
+    {
+      "kind": "box",
+      "cx": -46,
+      "cz": -28,
+      "hx": 2.84,
+      "hz": 2.35,
+      "yaw": 0.6632
+    },
+    {
+      "kind": "box",
+      "cx": 48,
+      "cz": -26,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": -0.733
+    },
+    {
+      "kind": "box",
+      "cx": 44,
+      "cz": 44,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": -2.3562
+    },
+    {
+      "kind": "box",
+      "cx": -50,
+      "cz": 42,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 2.1817
+    },
+    {
+      "kind": "box",
+      "cx": -34,
+      "cz": -64,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": 0.2618
+    },
+    {
+      "kind": "circle",
+      "cx": -38,
+      "cz": -8,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": -36.8,
+      "cz": -9.37,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -39.37,
+      "cz": -9.2,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -39.2,
+      "cz": -6.63,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -36.63,
+      "cz": -6.8,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 42,
+      "cz": 6,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": 43.2,
+      "cz": 4.63,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 40.63,
+      "cz": 4.8,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 40.8,
+      "cz": 7.37,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 43.37,
+      "cz": 7.2,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 44,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": 1.2,
+      "cz": 42.63,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -1.37,
+      "cz": 42.8,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -1.2,
+      "cz": 45.37,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 1.37,
+      "cz": 45.2,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -32,
+      "cz": 60,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": -30.8,
+      "cz": 58.63,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -33.37,
+      "cz": 58.8,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -33.2,
+      "cz": 61.37,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": -30.63,
+      "cz": 61.2,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 40,
+      "cz": -52,
+      "r": 1.5
+    },
+    {
+      "kind": "circle",
+      "cx": 41.2,
+      "cz": -53.37,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 38.63,
+      "cz": -53.2,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 38.8,
+      "cz": -50.63,
+      "r": 0.3
+    },
+    {
+      "kind": "circle",
+      "cx": 41.37,
+      "cz": -50.8,
+      "r": 0.3
+    },
+    {
+      "kind": "box",
+      "cx": -62,
+      "cz": 12,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0.2
+    },
+    {
+      "kind": "box",
+      "cx": 62,
+      "cz": -14,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": -0.4
+    },
+    {
+      "kind": "box",
+      "cx": 22,
+      "cz": 66,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0.15
+    },
+    {
+      "kind": "box",
+      "cx": -22,
+      "cz": -48,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": -0.25
+    },
+    {
+      "kind": "box",
+      "cx": 30,
+      "cz": -26,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.0944
+    },
+    {
+      "kind": "box",
+      "cx": -30,
+      "cz": 30,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0.7854
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": -40,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 56,
+      "cz": 24,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -58,
+      "cz": -32,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -1.2217
+    },
+    {
+      "kind": "circle",
+      "cx": -58,
+      "cz": -6,
+      "r": 1.68
+    },
+    {
+      "kind": "circle",
+      "cx": 60,
+      "cz": 18,
+      "r": 1.62
+    },
+    {
+      "kind": "circle",
+      "cx": -16,
+      "cz": 66,
+      "r": 1.65
+    },
+    {
+      "kind": "circle",
+      "cx": 30,
+      "cz": -64,
+      "r": 1.6
+    },
+    {
+      "kind": "circle",
+      "cx": -68,
+      "cz": 56,
+      "r": 1.7
+    },
+    {
+      "kind": "circle",
+      "cx": 68,
+      "cz": -48,
+      "r": 1.65
+    },
+    {
+      "kind": "circle",
+      "cx": 62,
+      "cz": 64,
+      "r": 1.62
+    },
+    {
+      "kind": "circle",
+      "cx": -78,
+      "cz": -22,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -74,
+      "cz": 30,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 78,
+      "cz": -28,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 76,
+      "cz": 34,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": -44,
+      "cz": 80,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 44,
+      "cz": 80,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": -64,
+      "cz": -72,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 64,
+      "cz": -72,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 82,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": -20,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": -20,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": 36,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": 36,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 58,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -54,
+      "r": 0.34
+    }
+  ],
+  "waterZones": [],
+  "fountains": [
+    {
+      "id": "Cafe_Fountain",
+      "pos": [
+        -1,
+        -24
+      ],
+      "scale": 1.06
+    }
+  ]
+}

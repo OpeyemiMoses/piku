@@ -1,0 +1,1152 @@
+{
+  "bridges": [],
+  "baristas": [
+    {
+      "id": "Mkt_Fruit_keeper",
+      "name": "Clover",
+      "speciesSlug": "easter_bunny",
+      "pos": [
+        10.63,
+        -16.83
+      ],
+      "y": 0.25,
+      "yaw": -0.384,
+      "shopLabel": "Orchard Fruit",
+      "drinkName": "Orchard Fruit"
+    },
+    {
+      "id": "Mkt_Flowers_keeper",
+      "name": "Mochi",
+      "speciesSlug": "elf_fawn",
+      "pos": [
+        18.84,
+        -4.11
+      ],
+      "y": 0.25,
+      "yaw": -1.257,
+      "shopLabel": "Valley Blooms",
+      "drinkName": "Valley Blooms"
+    },
+    {
+      "id": "Mkt_Bakery_keeper",
+      "name": "Pip",
+      "speciesSlug": "honey_panda",
+      "pos": [
+        -18.84,
+        -4.11
+      ],
+      "y": 0.25,
+      "yaw": 1.257,
+      "shopLabel": "Warm Bakery",
+      "drinkName": "Warm Bakery"
+    },
+    {
+      "id": "Mkt_Trinkets_keeper",
+      "name": "Luna",
+      "speciesSlug": "galaxy_cat",
+      "pos": [
+        14.76,
+        13.74
+      ],
+      "y": 0.25,
+      "yaw": -2.304,
+      "shopLabel": "Starlight Trinkets",
+      "drinkName": "Starlight Trinkets"
+    },
+    {
+      "id": "Mkt_Berries_keeper",
+      "name": "Maple",
+      "speciesSlug": "moss_bear",
+      "pos": [
+        -14.76,
+        13.74
+      ],
+      "y": 0.25,
+      "yaw": 2.304,
+      "shopLabel": "Berry Stand",
+      "drinkName": "Berry Stand"
+    },
+    {
+      "id": "Mkt_Herbs_keeper",
+      "name": "Breezy",
+      "speciesSlug": "cloud_pup",
+      "pos": [
+        0,
+        24.85
+      ],
+      "y": 0.25,
+      "yaw": 3.142,
+      "shopLabel": "Herb & Tea",
+      "drinkName": "Herb & Tea"
+    },
+    {
+      "id": "Mkt_Gems_keeper",
+      "name": "Pebble",
+      "speciesSlug": "ocean_otter",
+      "pos": [
+        34.22,
+        -14.28
+      ],
+      "y": 0.25,
+      "yaw": -0.663,
+      "shopLabel": "Crystal Gems",
+      "drinkName": "Crystal Gems"
+    },
+    {
+      "id": "Mkt_Pies_keeper",
+      "name": "Frost",
+      "speciesSlug": "diamond_fox",
+      "pos": [
+        -34.22,
+        -14.28
+      ],
+      "y": 0.25,
+      "yaw": 0.663,
+      "shopLabel": "Sweet Pies",
+      "drinkName": "Sweet Pies"
+    }
+  ],
+  "interactables": [
+    {
+      "id": "Mkt_CentralFountain",
+      "kind": "landmark",
+      "label": "Make a Wish at Market Fountain",
+      "emoji": "⛲",
+      "pos": [
+        0,
+        -12
+      ],
+      "radius": 4.93,
+      "text": "Merchants and travelers toss lucky coins into Bramble Market's running cobblestone fountain!",
+      "iconKey": "fountain"
+    },
+    {
+      "id": "Mkt_GuildHall_door",
+      "kind": "locked_house",
+      "label": "Check Bramble Guild Hall Door",
+      "emoji": "🔒",
+      "pos": [
+        -19.07,
+        -26.77
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Bramble Guild Hall's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Mkt_Storehouse_door",
+      "kind": "locked_house",
+      "label": "Check Merchant Storehouse Door",
+      "emoji": "🔒",
+      "pos": [
+        37.56,
+        29.95
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Merchant Storehouse's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Mkt_TailorShop_door",
+      "kind": "locked_house",
+      "label": "Check Stitch & Ribbon Tailor Door",
+      "emoji": "🔒",
+      "pos": [
+        -43.63,
+        -19.87
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Stitch & Ribbon Tailor's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Mkt_BakeryHouse_door",
+      "kind": "locked_house",
+      "label": "Check Golden Crust Bakery Door",
+      "emoji": "🔒",
+      "pos": [
+        43.67,
+        -21.75
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Golden Crust Bakery's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Mkt_CurioShop_door",
+      "kind": "locked_house",
+      "label": "Check Starlight Curio Boutique Door",
+      "emoji": "🔒",
+      "pos": [
+        -41.63,
+        33.87
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Starlight Curio Boutique's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Mkt_NorthHall_door",
+      "kind": "locked_house",
+      "label": "Check Grand Harvest Exchange Door",
+      "emoji": "🔒",
+      "pos": [
+        11.52,
+        -58.61
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Grand Harvest Exchange's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Mkt_Fruit",
+      "kind": "landmark",
+      "label": "Visit Orchard Fruit Stall",
+      "emoji": "🍎",
+      "pos": [
+        9.86,
+        -14.91
+      ],
+      "radius": 2.9,
+      "text": "Clover: \"Fresh crisp apples & golden pears picked at sunrise! Take a bite~\"",
+      "baristaId": "Mkt_Fruit_keeper",
+      "baristaName": "Clover",
+      "iconKey": "fruit_stall"
+    },
+    {
+      "id": "Mkt_Flowers",
+      "kind": "landmark",
+      "label": "Visit Valley Flower Stall",
+      "emoji": "💐",
+      "pos": [
+        16.87,
+        -3.47
+      ],
+      "radius": 2.9,
+      "text": "Mochi: \"Hand-tied valley bouquets & blooming terracotta pots! Smell these~\"",
+      "baristaId": "Mkt_Flowers_keeper",
+      "baristaName": "Mochi",
+      "iconKey": "flower_stall"
+    },
+    {
+      "id": "Mkt_Bakery",
+      "kind": "landmark",
+      "label": "Visit Warm Bakery Stall",
+      "emoji": "🥐",
+      "pos": [
+        -16.87,
+        -3.47
+      ],
+      "radius": 2.9,
+      "text": "Pip: \"Warm flaky croissants & honey buns fresh out of the stone oven!\"",
+      "baristaId": "Mkt_Bakery_keeper",
+      "baristaName": "Pip",
+      "iconKey": "bakery_stall"
+    },
+    {
+      "id": "Mkt_Trinkets",
+      "kind": "landmark",
+      "label": "Visit Starlight Trinkets",
+      "emoji": "🧪",
+      "pos": [
+        13.22,
+        12.35
+      ],
+      "radius": 2.9,
+      "text": "Luna: \"Glowing elixir bottles, lucky charms & sparkling curiosities!\"",
+      "baristaId": "Mkt_Trinkets_keeper",
+      "baristaName": "Luna",
+      "iconKey": "trinket_stall"
+    },
+    {
+      "id": "Mkt_Berries",
+      "kind": "landmark",
+      "label": "Visit Woodland Berry Stand",
+      "emoji": "🍓",
+      "pos": [
+        -13.22,
+        12.35
+      ],
+      "radius": 2.9,
+      "text": "Maple: \"Sweet woodland berries & honey-glazed orchard treats!\"",
+      "baristaId": "Mkt_Berries_keeper",
+      "baristaName": "Maple",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Herbs",
+      "kind": "landmark",
+      "label": "Visit Herb & Tea Stall",
+      "emoji": "🌿",
+      "pos": [
+        0,
+        22.78
+      ],
+      "radius": 2.9,
+      "text": "Breezy: \"Soothing lavender bunches & starry chamomile blends!\"",
+      "baristaId": "Mkt_Herbs_keeper",
+      "baristaName": "Breezy",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Gems",
+      "kind": "landmark",
+      "label": "Visit Crystal Gem Stall",
+      "emoji": "💎",
+      "pos": [
+        32.94,
+        -12.65
+      ],
+      "radius": 2.9,
+      "text": "Pebble: \"Rare crystal shards and polished river gems from across PIKU!\"",
+      "baristaId": "Mkt_Gems_keeper",
+      "baristaName": "Pebble",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Pies",
+      "kind": "landmark",
+      "label": "Visit Sweet Pie Stall",
+      "emoji": "🥧",
+      "pos": [
+        -32.94,
+        -12.65
+      ],
+      "radius": 2.9,
+      "text": "Frost: \"Warm berry tarts and spiced apple pies cooling on oak trays!\"",
+      "baristaId": "Mkt_Pies_keeper",
+      "baristaName": "Frost",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Citrus",
+      "kind": "landmark",
+      "label": "Browse Citrus Basket Stall",
+      "emoji": "🍊",
+      "pos": [
+        34.29,
+        7.94
+      ],
+      "radius": 2.9,
+      "text": "Sun-ripened oranges, lemons, and sweet peaches stacked in tidy timber crates!",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Bouquet",
+      "kind": "landmark",
+      "label": "Browse Ribbon & Bloom Stall",
+      "emoji": "🌸",
+      "pos": [
+        -34.29,
+        7.94
+      ],
+      "radius": 2.9,
+      "text": "Pastel blossoms and gift ribbons arranged for special companion surprises!",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Loaves",
+      "kind": "landmark",
+      "label": "Browse Pretzel & Loaf Stall",
+      "emoji": "🥨",
+      "pos": [
+        19.27,
+        42.44
+      ],
+      "radius": 2.9,
+      "text": "Twisted golden pretzels and warm hearth bread wrapped in gingham cloth!",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Potions",
+      "kind": "landmark",
+      "label": "Browse Potion & Charm Stall",
+      "emoji": "✨",
+      "pos": [
+        -19.27,
+        42.44
+      ],
+      "radius": 2.9,
+      "text": "Twinkling star-glass bottles and brass compasses lined across the shelf!",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_NorthFru",
+      "kind": "landmark",
+      "label": "Browse North Harvest Stall",
+      "emoji": "🍇",
+      "pos": [
+        -15.36,
+        -44.41
+      ],
+      "radius": 2.9,
+      "text": "Plump vineyard grapes and sweet golden honeydews from the north ridge!",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_NorthCur",
+      "kind": "landmark",
+      "label": "Browse Lantern Craft Stall",
+      "emoji": "🏮",
+      "pos": [
+        21.36,
+        -44.41
+      ],
+      "radius": 2.9,
+      "text": "Handcrafted brass trail lanterns and painted ceramic keepsakes!",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Mkt_Bench_0_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        -4.75,
+        -3.73
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.611,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Bench_1_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        4.75,
+        -3.73
+      ],
+      "seatY": 0.49,
+      "seatYaw": -0.611,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Bench_2_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        -19.93,
+        17.95
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.182,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Bench_3_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        19.93,
+        17.95
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.182,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Bench_4_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        -25.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Bench_5_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        -35.92,
+        2
+      ],
+      "seatY": 0.49,
+      "seatYaw": 1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Bench_6_seat",
+      "kind": "seat",
+      "label": "Sit on Market Bench",
+      "emoji": "🪑",
+      "pos": [
+        35.92,
+        2
+      ],
+      "seatY": 0.49,
+      "seatYaw": -1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Mkt_Picnic_0_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        12.18
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_0_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        10.22
+      ],
+      "seatY": 0.49,
+      "seatYaw": 3.142,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -17.81,
+        -23.04
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.2,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -18.19,
+        -24.96
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.942,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        17.81,
+        40.96
+      ],
+      "seatY": 0.49,
+      "seatYaw": -0.2,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        18.19,
+        39.04
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.942,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_3_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -21.76,
+        40.95
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.25,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Picnic_3_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -22.24,
+        39.05
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.892,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Mkt_Oak_0",
+      "kind": "tree",
+      "label": "Inspect Market Oak",
+      "emoji": "🌳",
+      "pos": [
+        16.5,
+        -13.8
+      ],
+      "radius": 3.6,
+      "text": "The old Market Oak shades the busy artisan square with glowing lanterns overhead.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Mkt_Sign",
+      "kind": "signpost",
+      "label": "Read Market Guide",
+      "emoji": "🪧",
+      "pos": [
+        -4.8,
+        2.2
+      ],
+      "radius": 2.5,
+      "text": "Bramble Market: 'Fruit & Pies ↑ · Flowers & Gems → · Bakery & Tailor ← · Trinkets & Herbs ↓'.",
+      "iconKey": "signpost"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -12,
+      "r": 3.64
+    },
+    {
+      "kind": "box",
+      "cx": -20,
+      "cz": -30,
+      "hx": 3.06,
+      "hz": 2.53,
+      "yaw": 0.2793
+    },
+    {
+      "kind": "box",
+      "cx": 40,
+      "cz": 32,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": -2.2689
+    },
+    {
+      "kind": "box",
+      "cx": -46,
+      "cz": -22,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": 0.8378
+    },
+    {
+      "kind": "box",
+      "cx": 46,
+      "cz": -24,
+      "hx": 2.95,
+      "hz": 2.44,
+      "yaw": -0.8029
+    },
+    {
+      "kind": "box",
+      "cx": -44,
+      "cz": 36,
+      "hx": 2.89,
+      "hz": 2.4,
+      "yaw": 2.3038
+    },
+    {
+      "kind": "box",
+      "cx": 12,
+      "cz": -62,
+      "hx": 3.11,
+      "hz": 2.58,
+      "yaw": -0.1396
+    },
+    {
+      "kind": "box",
+      "cx": 10.5,
+      "cz": -16.5,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": 18.5,
+      "cz": -4,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -1.2566
+    },
+    {
+      "kind": "box",
+      "cx": -18.5,
+      "cz": -4,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 1.2566
+    },
+    {
+      "kind": "box",
+      "cx": 14.5,
+      "cz": 13.5,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -2.3038
+    },
+    {
+      "kind": "box",
+      "cx": -14.5,
+      "cz": 13.5,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 2.3038
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 24.5,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": 34,
+      "cz": -14,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -0.6632
+    },
+    {
+      "kind": "box",
+      "cx": -34,
+      "cz": -14,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 0.6632
+    },
+    {
+      "kind": "box",
+      "cx": 36,
+      "cz": 8,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -1.6057
+    },
+    {
+      "kind": "box",
+      "cx": -36,
+      "cz": 8,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 1.6057
+    },
+    {
+      "kind": "box",
+      "cx": 20,
+      "cz": 44,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -2.7053
+    },
+    {
+      "kind": "box",
+      "cx": -20,
+      "cz": 44,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 2.7053
+    },
+    {
+      "kind": "box",
+      "cx": -16,
+      "cz": -46,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": 0.384
+    },
+    {
+      "kind": "box",
+      "cx": 22,
+      "cz": -46,
+      "hx": 1.83,
+      "hz": 0.92,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": -4.8,
+      "cz": -3.8,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0.6109
+    },
+    {
+      "kind": "box",
+      "cx": 4.8,
+      "cz": -3.8,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -0.6109
+    },
+    {
+      "kind": "box",
+      "cx": -20,
+      "cz": 18,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 2.1817
+    },
+    {
+      "kind": "box",
+      "cx": 20,
+      "cz": 18,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.1817
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": -26,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": -36,
+      "cz": 2,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 36,
+      "cz": 2,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 11.2,
+      "hx": 1.12,
+      "hz": 1.1,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": -18,
+      "cz": -24,
+      "hx": 1.12,
+      "hz": 1.1,
+      "yaw": 0.2
+    },
+    {
+      "kind": "box",
+      "cx": 18,
+      "cz": 40,
+      "hx": 1.12,
+      "hz": 1.1,
+      "yaw": -0.2
+    },
+    {
+      "kind": "box",
+      "cx": -22,
+      "cz": 40,
+      "hx": 1.12,
+      "hz": 1.1,
+      "yaw": 0.25
+    },
+    {
+      "kind": "circle",
+      "cx": 16.5,
+      "cz": -13.8,
+      "r": 1.57
+    },
+    {
+      "kind": "circle",
+      "cx": -46,
+      "cz": -24,
+      "r": 1.62
+    },
+    {
+      "kind": "circle",
+      "cx": 46,
+      "cz": -24,
+      "r": 1.6
+    },
+    {
+      "kind": "circle",
+      "cx": -48,
+      "cz": 24,
+      "r": 1.65
+    },
+    {
+      "kind": "circle",
+      "cx": 48,
+      "cz": 24,
+      "r": 1.62
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 54,
+      "r": 1.68
+    },
+    {
+      "kind": "circle",
+      "cx": -28,
+      "cz": -52,
+      "r": 1.6
+    },
+    {
+      "kind": "circle",
+      "cx": 32,
+      "cz": -52,
+      "r": 1.6
+    },
+    {
+      "kind": "circle",
+      "cx": -9.8,
+      "cz": -6.5,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -10.4,
+      "cz": -5.8,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 9.4,
+      "cz": -7,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 10,
+      "cz": -6.2,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -6.2,
+      "cz": 11.5,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 6.2,
+      "cz": 11.5,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -22,
+      "cz": -4,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 22,
+      "cz": -4,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -20,
+      "cz": 28,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 20,
+      "cz": 28,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -8,
+      "cz": -30,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": 12,
+      "cz": -30,
+      "r": 0.44
+    },
+    {
+      "kind": "circle",
+      "cx": -4.6,
+      "cz": -8.2,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 7.8,
+      "cz": -5.4,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -7.8,
+      "cz": 2.8,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 7.8,
+      "cz": 2.8,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -20,
+      "cz": -16,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 20,
+      "cz": -16,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -20,
+      "cz": 20,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 20,
+      "cz": 20,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -36,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 36,
+      "r": 0.32
+    },
+    {
+      "kind": "circle",
+      "cx": -4.8,
+      "cz": 2.2,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -56,
+      "cz": -34,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": 56,
+      "cz": -34,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": -58,
+      "cz": 34,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": 58,
+      "cz": 34,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": -34,
+      "cz": 60,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": 34,
+      "cz": 60,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": -42,
+      "cz": -62,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 42,
+      "cz": -62,
+      "r": 1.12
+    }
+  ],
+  "waterZones": [],
+  "fountains": [
+    {
+      "id": "Mkt_CentralFountain",
+      "pos": [
+        0,
+        -12
+      ],
+      "scale": 1.12
+    }
+  ]
+}

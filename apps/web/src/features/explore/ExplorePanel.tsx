@@ -3,7 +3,7 @@ import {
   DEST_THEME,
   type WorldNpcSpec,
   type WorldPickupSpec,
-} from '../../lib/models.ts';
+} from '../stage/models.constants.ts';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
 import { getKitThumbnailUrl } from '../../shared/lib/item-icons.ts';

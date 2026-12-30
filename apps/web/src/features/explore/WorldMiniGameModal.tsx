@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { WorldInteractableSpec } from '../../lib/worldLandmarks.ts';
+import type { WorldInteractableSpec } from '../stage/world-landmarks.ts';
 import { ClockIcon } from '../../shared/components/UiIcons.tsx';
 import { VirtualJoystick } from '../../shared/components/VirtualJoystick.tsx';
 

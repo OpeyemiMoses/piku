@@ -1,0 +1,238 @@
+{
+  "bridges": [],
+  "baristas": [
+    {
+      "id": "Bakery_Barista",
+      "name": "Biscuit the Baker",
+      "speciesSlug": "honey_panda",
+      "pos": [
+        3.6,
+        -6.15
+      ],
+      "yaw": 0,
+      "y": 0.22,
+      "shopLabel": "Golden Crumb Bakery",
+      "drinkName": "Honey Croissant & Latte"
+    }
+  ],
+  "interactables": [
+    {
+      "id": "Bakery_PastryCounter",
+      "kind": "coffee_shop",
+      "label": "Order Pastries from Biscuit",
+      "emoji": "🥐",
+      "pos": [
+        3.4,
+        -3.55
+      ],
+      "radius": 2.8,
+      "text": "Biscuit handed over a warm flaky honey croissant & cinnamon latte straight from the case!",
+      "iconKey": "bakery_stall",
+      "baristaId": "Bakery_Barista",
+      "baristaName": "Biscuit the Baker",
+      "drinkName": "Honey Croissant & Latte",
+      "seatPos": [
+        3.4,
+        1.55
+      ],
+      "seatY": 0.48,
+      "seatYaw": 3.141592653589793
+    },
+    {
+      "id": "Bakery_HearthOven",
+      "kind": "landmark",
+      "label": "Warm Up by the Brick Bread Oven",
+      "emoji": "🔥",
+      "pos": [
+        -6.8,
+        -4.5
+      ],
+      "radius": 2.8,
+      "text": "Crackling logs bake golden sourdough loaves and warm cinnamon rolls inside the brick hearth!",
+      "iconKey": "bakery_stall"
+    },
+    {
+      "id": "Bakery_BreadRack",
+      "kind": "landmark",
+      "label": "Smell the Artisan Bread Rack",
+      "emoji": "🍞",
+      "pos": [
+        -1.8,
+        -6.3
+      ],
+      "radius": 2.4,
+      "text": "Freshly baked crusty country loaves and honey brioche line every warm oak shelf!",
+      "iconKey": "bakery_stall"
+    },
+    {
+      "id": "Bakery_JamBar",
+      "kind": "landmark",
+      "label": "Sample Berry Jam & Honey Bar",
+      "emoji": "🍯",
+      "pos": [
+        7.7,
+        0.4
+      ],
+      "radius": 2.5,
+      "text": "Sweet strawberry jam, clover honey, and warm butter jars glisten along the marble counter!",
+      "iconKey": "bakery_stall"
+    },
+    {
+      "id": "Bakery_Table_NW",
+      "kind": "seat",
+      "label": "Sit at Patisserie Table",
+      "emoji": "🪑",
+      "pos": [
+        -4.4,
+        1.55
+      ],
+      "seatY": 0.48,
+      "seatYaw": 3.141592653589793,
+      "radius": 2.2,
+      "text": "Settled into a sunlit bakery stool beside a fresh strawberry tart!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Bakery_Table_NE",
+      "kind": "seat",
+      "label": "Sit at Patisserie Table",
+      "emoji": "🪑",
+      "pos": [
+        3.4,
+        1.55
+      ],
+      "seatY": 0.48,
+      "seatYaw": 3.141592653589793,
+      "radius": 2.2,
+      "text": "Enjoying the warm cinnamon aroma from the bakery display counter!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Bakery_Table_SW",
+      "kind": "seat",
+      "label": "Sit at Patisserie Table",
+      "emoji": "🪑",
+      "pos": [
+        -4.4,
+        5.75
+      ],
+      "seatY": 0.48,
+      "seatYaw": 3.141592653589793,
+      "radius": 2.2,
+      "text": "Cozy seat right by the sunlit bakery window!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Bakery_Table_SE",
+      "kind": "seat",
+      "label": "Sit at Patisserie Table",
+      "emoji": "🪑",
+      "pos": [
+        3.4,
+        5.75
+      ],
+      "seatY": 0.48,
+      "seatYaw": 3.141592653589793,
+      "radius": 2.2,
+      "text": "Relaxing at a warm timber patisserie table inside Golden Crumb Bakery!",
+      "iconKey": "round_table"
+    },
+    {
+      "id": "Bakery_WindowBench",
+      "kind": "seat",
+      "label": "Sit on Sunlit Window Bench",
+      "emoji": "🪑",
+      "pos": [
+        -8.2,
+        1.6
+      ],
+      "seatY": 0.48,
+      "seatYaw": 1.5707963267948966,
+      "radius": 2.2,
+      "text": "Watching the warm afternoon sunlight stream through the bakery panes~",
+      "iconKey": "bench"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "box",
+      "cx": -6.8,
+      "cz": -6.4,
+      "hx": 2.05,
+      "hz": 1.55,
+      "yaw": 0
+    },
+    {
+      "kind": "circle",
+      "cx": -9.1,
+      "cz": -4.85,
+      "r": 0.95
+    },
+    {
+      "kind": "box",
+      "cx": -1.8,
+      "cz": -7.55,
+      "hx": 1.85,
+      "hz": 0.72,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 3.6,
+      "cz": -4.6,
+      "hx": 3.3,
+      "hz": 0.92,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 3.6,
+      "cz": -6.15,
+      "hx": 2.9,
+      "hz": 0.85,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 9.1,
+      "cz": 0.4,
+      "hx": 0.95,
+      "hz": 2.4,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": -8.8,
+      "cz": 1.6,
+      "hx": 0.68,
+      "hz": 1.25,
+      "yaw": 0
+    },
+    {
+      "kind": "circle",
+      "cx": -4.4,
+      "cz": 0.4,
+      "r": 1.48
+    },
+    {
+      "kind": "circle",
+      "cx": 3.4,
+      "cz": 0.4,
+      "r": 1.48
+    },
+    {
+      "kind": "circle",
+      "cx": -4.4,
+      "cz": 4.6,
+      "r": 1.48
+    },
+    {
+      "kind": "circle",
+      "cx": 3.4,
+      "cz": 4.6,
+      "r": 1.48
+    }
+  ],
+  "waterZones": [],
+  "fountains": []
+}

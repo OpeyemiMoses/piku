@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DEST_THEME } from '../../lib/models.ts';
+import { DEST_THEME } from '../stage/models.constants.ts';
 import { getStorybookPhotoUrl, type CompanionPhotoRecord } from '../../shared/lib/photo-renderer.ts';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 

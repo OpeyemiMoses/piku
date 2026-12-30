@@ -1,0 +1,160 @@
+{
+  "bridges": [],
+  "baristas": [],
+  "interactables": [
+    {
+      "id": "Ruins_Sundial",
+      "kind": "landmark",
+      "label": "Read the Sky Rune Sundial",
+      "emoji": "✨",
+      "pos": [
+        0,
+        0
+      ],
+      "radius": 4.5,
+      "text": "The turquoise crystal obelisk catches the afternoon sunlight and chimes softly in the sky breeze!",
+      "iconKey": "fountain"
+    },
+    {
+      "id": "Ruins_Gazebo",
+      "kind": "landmark",
+      "label": "Visit Skyward Cliff Gazebo",
+      "emoji": "☁️",
+      "pos": [
+        15.5,
+        -4
+      ],
+      "radius": 3.8,
+      "text": "Fluffy white clouds drift right past the thatched gazebo railings!",
+      "iconKey": "watchtower"
+    },
+    {
+      "id": "Ruins_Bench",
+      "kind": "seat",
+      "label": "Rest Beside Mossy Columns",
+      "emoji": "🪑",
+      "pos": [
+        -8,
+        -6
+      ],
+      "seatY": 0.48,
+      "seatYaw": 0.6,
+      "radius": 2.5,
+      "text": "Watching the clouds float lazily across the sky terrace!",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Ruins_Bench2",
+      "kind": "seat",
+      "label": "Sit on South Cloud Bench",
+      "emoji": "🪑",
+      "pos": [
+        8,
+        6.5
+      ],
+      "seatY": 0.48,
+      "seatYaw": -2.2,
+      "radius": 2.5,
+      "text": "Gazing out across the endless sunlit clouds from the sky terrace!",
+      "iconKey": "bench"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 0,
+      "r": 3.75
+    },
+    {
+      "kind": "circle",
+      "cx": 11.5,
+      "cz": 0,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 8.13,
+      "cz": -8.13,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": -11.5,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -8.13,
+      "cz": -8.13,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -11.5,
+      "cz": 0,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": -8.13,
+      "cz": 8.13,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 11.5,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 8.13,
+      "cz": 8.13,
+      "r": 1.15
+    },
+    {
+      "kind": "circle",
+      "cx": 15.5,
+      "cz": -4,
+      "r": 3.25
+    },
+    {
+      "kind": "box",
+      "cx": -8,
+      "cz": -6,
+      "hx": 1.25,
+      "hz": 0.65,
+      "yaw": -0.6
+    },
+    {
+      "kind": "box",
+      "cx": 8,
+      "cz": 6.5,
+      "hx": 1.25,
+      "hz": 0.65,
+      "yaw": 2.2
+    },
+    {
+      "kind": "circle",
+      "cx": -14.5,
+      "cz": 8.5,
+      "r": 2.65
+    },
+    {
+      "kind": "circle",
+      "cx": -2.4,
+      "cz": -15,
+      "r": 0.85
+    },
+    {
+      "kind": "circle",
+      "cx": 2.4,
+      "cz": -15,
+      "r": 0.85
+    }
+  ],
+  "waterZones": [],
+  "fountains": []
+}

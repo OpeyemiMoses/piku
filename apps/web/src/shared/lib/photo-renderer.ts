@@ -1,4 +1,4 @@
-import { DEST_THEME } from '../../lib/models.ts';
+import { DEST_THEME } from '../../features/stage/models.constants.ts';
 
 export interface CompanionPhotoRecord {
   id: string;

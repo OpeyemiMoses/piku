@@ -1,0 +1,943 @@
+{
+  "bridges": [
+    {
+      "id": "Beach_Pier_Deck",
+      "pos": [
+        -1.05,
+        -10.39
+      ],
+      "dir": [
+        -0.0698,
+        -0.9976
+      ],
+      "halfLen": 4,
+      "halfWidth": 1.15,
+      "archHeight": 0.76,
+      "flatDeck": true
+    },
+    {
+      "id": "Beach_PierEast_Deck",
+      "pos": [
+        36.38,
+        -9.78
+      ],
+      "dir": [
+        0.1045,
+        -0.9945
+      ],
+      "halfLen": 4,
+      "halfWidth": 1.15,
+      "archHeight": 0.76,
+      "flatDeck": true
+    }
+  ],
+  "baristas": [],
+  "interactables": [
+    {
+      "id": "Beach_Lounger_0_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        -6.33,
+        2.09
+      ],
+      "seatY": 0.45,
+      "seatYaw": -0.419,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_Lounger_1_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        6.92,
+        3.9
+      ],
+      "seatY": 0.45,
+      "seatYaw": 0.384,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_Lounger_2_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        -15.57,
+        10.11
+      ],
+      "seatY": 0.45,
+      "seatYaw": -0.209,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_Lounger_3_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        16.9,
+        11.5
+      ],
+      "seatY": 0.45,
+      "seatYaw": 0.314,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_Sandcastle",
+      "kind": "landmark",
+      "label": "Inspect Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        2.8,
+        4.8
+      ],
+      "radius": 2.7,
+      "text": "A four-turret fairytale sandcastle with a tiny fluttering red flag and striped beach ball beside it!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_Sandcastle2",
+      "kind": "landmark",
+      "label": "Inspect West Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        -17.2,
+        1.5
+      ],
+      "radius": 2.7,
+      "text": "Someone sculpted a secret royal sandcastle down on the quiet west cove!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_SurfHouse_door",
+      "kind": "locked_house",
+      "label": "Check Tideglass Surf Cabin Door",
+      "emoji": "🔒",
+      "pos": [
+        -19.41,
+        13.41
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Tideglass Surf Cabin's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Beach_Picnic_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -2.48,
+        16.48
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.12,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_Picnic_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -2.72,
+        14.52
+      ],
+      "seatY": 0.49,
+      "seatYaw": -3.022,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_BoardwalkBench_seat",
+      "kind": "seat",
+      "label": "Sit on Ocean Bench",
+      "emoji": "🪑",
+      "pos": [
+        -10.53,
+        -2.58
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.793,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Beach_LifeguardTower",
+      "kind": "landmark",
+      "label": "Inspect Lifeguard Tower",
+      "emoji": "🚩",
+      "pos": [
+        23.5,
+        2.5
+      ],
+      "radius": 3.5,
+      "text": "Tall coastal lookout tower watching over the turquoise cove  -  red flag waving in the sea breeze!",
+      "iconKey": "watchtower"
+    },
+    {
+      "id": "Beach_Palm_0",
+      "kind": "tree",
+      "label": "Inspect Coconut Palm",
+      "emoji": "🌴",
+      "pos": [
+        -9.6,
+        -1.8
+      ],
+      "radius": 3,
+      "text": "Tall swaying tropical palm! Three chunky coconuts are nestled snugly under the sunlit fronds.",
+      "iconKey": "palm"
+    },
+    {
+      "id": "Beach_Palm_1",
+      "kind": "tree",
+      "label": "Inspect Coconut Palm",
+      "emoji": "🌴",
+      "pos": [
+        10.8,
+        -2.4
+      ],
+      "radius": 3,
+      "text": "Tall swaying tropical palm! Three chunky coconuts are nestled snugly under the sunlit fronds.",
+      "iconKey": "palm"
+    },
+    {
+      "id": "Beach_Palm_2",
+      "kind": "tree",
+      "label": "Inspect Coconut Palm",
+      "emoji": "🌴",
+      "pos": [
+        20.6,
+        -5.8
+      ],
+      "radius": 3,
+      "text": "Tall swaying tropical palm! Three chunky coconuts are nestled snugly under the sunlit fronds.",
+      "iconKey": "palm"
+    },
+    {
+      "id": "Beach_Sign",
+      "kind": "signpost",
+      "label": "Read Beach Signpost",
+      "emoji": "🪧",
+      "pos": [
+        -5.2,
+        -3.2
+      ],
+      "radius": 2.5,
+      "text": "Driftwood trail arrows: 'Ocean Pier ↑ · West Cove Sandcastle ← · Lifeguard Tower →'.",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Beach_OuterLounger_0_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        -34.1,
+        4.8
+      ],
+      "seatY": 0.45,
+      "seatYaw": -0.314,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_OuterLounger_1_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        32.09,
+        6.81
+      ],
+      "seatY": 0.45,
+      "seatYaw": 0.279,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_OuterLounger_2_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        -48.07,
+        14.31
+      ],
+      "seatY": 0.45,
+      "seatYaw": -0.209,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_OuterLounger_3_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        48.08,
+        14.31
+      ],
+      "seatY": 0.45,
+      "seatYaw": 0.244,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_OuterLounger_4_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        -22.12,
+        36.3
+      ],
+      "seatY": 0.45,
+      "seatYaw": -0.384,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_OuterLounger_5_seat",
+      "kind": "seat",
+      "label": "Relax on Beach Lounger",
+      "emoji": "⛱️",
+      "pos": [
+        22.11,
+        36.3
+      ],
+      "seatY": 0.45,
+      "seatYaw": 0.349,
+      "radius": 2.6,
+      "text": "Lounging under the scalloped beach umbrella listening to the waves~",
+      "iconKey": "lounger"
+    },
+    {
+      "id": "Beach_OuterCastle_0",
+      "kind": "landmark",
+      "label": "Inspect East Pier Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        26.5,
+        2.5
+      ],
+      "radius": 2.8,
+      "text": "East Pier Sandcastle sparkles in the warm golden sand with seashells pressed into its towers!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_OuterCastle_1",
+      "kind": "landmark",
+      "label": "Inspect Sunset Cove Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        -38,
+        10
+      ],
+      "radius": 2.8,
+      "text": "Sunset Cove Sandcastle sparkles in the warm golden sand with seashells pressed into its towers!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_OuterCastle_2",
+      "kind": "landmark",
+      "label": "Inspect Grand Dune Fortress",
+      "emoji": "🏰",
+      "pos": [
+        12,
+        32
+      ],
+      "radius": 2.8,
+      "text": "Grand Dune Fortress sparkles in the warm golden sand with seashells pressed into its towers!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_OuterCastle_3",
+      "kind": "landmark",
+      "label": "Inspect Starfish Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        -12,
+        42
+      ],
+      "radius": 2.8,
+      "text": "Starfish Sandcastle sparkles in the warm golden sand with seashells pressed into its towers!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_OuterCastle_4",
+      "kind": "landmark",
+      "label": "Inspect Coral Bay Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        46,
+        28
+      ],
+      "radius": 2.8,
+      "text": "Coral Bay Sandcastle sparkles in the warm golden sand with seashells pressed into its towers!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_OuterCastle_5",
+      "kind": "landmark",
+      "label": "Inspect Tidepool Sandcastle",
+      "emoji": "🏰",
+      "pos": [
+        -48,
+        32
+      ],
+      "radius": 2.8,
+      "text": "Tidepool Sandcastle sparkles in the warm golden sand with seashells pressed into its towers!",
+      "iconKey": "sandcastle"
+    },
+    {
+      "id": "Beach_EastVilla_door",
+      "kind": "locked_house",
+      "label": "Check Seashell Beach Villa Door",
+      "emoji": "🔒",
+      "pos": [
+        41.83,
+        35.83
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Seashell Beach Villa's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Beach_SouthHut_door",
+      "kind": "locked_house",
+      "label": "Check Boardwalk Surf Shack Door",
+      "emoji": "🔒",
+      "pos": [
+        0,
+        48.93
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Boardwalk Surf Shack's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Beach_WestVilla_door",
+      "kind": "locked_house",
+      "label": "Check Coral Cove Boathouse Door",
+      "emoji": "🔒",
+      "pos": [
+        -43.95,
+        39.72
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Coral Cove Boathouse's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Beach_WestTower",
+      "kind": "landmark",
+      "label": "Inspect West Lifeguard Tower",
+      "emoji": "🚩",
+      "pos": [
+        -38,
+        20
+      ],
+      "radius": 3.6,
+      "text": "West Cove's tall driftwood lookout watches over the turquoise bay!",
+      "iconKey": "watchtower"
+    },
+    {
+      "id": "Beach_OuterPic_0_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        23.8,
+        22.97
+      ],
+      "seatY": 0.49,
+      "seatYaw": -0.2,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_OuterPic_0_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        24.2,
+        21.03
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.942,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_OuterPic_1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -27.76,
+        24.96
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.25,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_OuterPic_1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -28.24,
+        23.04
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.892,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_OuterPic_2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        34.99
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Beach_OuterPic_2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        33.01
+      ],
+      "seatY": 0.49,
+      "seatYaw": 3.142,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "box",
+      "cx": -6.2,
+      "cz": 1.8,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": -0.4189
+    },
+    {
+      "kind": "box",
+      "cx": 6.8,
+      "cz": 3.6,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": 0.384
+    },
+    {
+      "kind": "box",
+      "cx": -15.5,
+      "cz": 9.8,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": -0.2094
+    },
+    {
+      "kind": "box",
+      "cx": 16.8,
+      "cz": 11.2,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": 0.3142
+    },
+    {
+      "kind": "circle",
+      "cx": 2.8,
+      "cz": 4.8,
+      "r": 0.95
+    },
+    {
+      "kind": "circle",
+      "cx": -17.2,
+      "cz": 1.5,
+      "r": 0.9
+    },
+    {
+      "kind": "box",
+      "cx": 16.8,
+      "cz": -8.8,
+      "hx": 4.6,
+      "hz": 3.6,
+      "yaw": -0.4189
+    },
+    {
+      "kind": "box",
+      "cx": -21.5,
+      "cz": 15.5,
+      "hx": 2.68,
+      "hz": 2.22,
+      "yaw": 2.3562
+    },
+    {
+      "kind": "box",
+      "cx": -2.6,
+      "cz": 15.5,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0.12
+    },
+    {
+      "kind": "box",
+      "cx": -10.5,
+      "cz": -2.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 3.4907
+    },
+    {
+      "kind": "box",
+      "cx": 23.5,
+      "cz": 2.5,
+      "hx": 1.45,
+      "hz": 1.45,
+      "yaw": -0.6109
+    },
+    {
+      "kind": "circle",
+      "cx": -9.6,
+      "cz": -1.8,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": 10.8,
+      "cz": -2.4,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": 20.6,
+      "cz": -5.8,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": -21.5,
+      "cz": 4.5,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": 21.2,
+      "cz": 13.5,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": -8.2,
+      "cz": 23.5,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": 7.5,
+      "cz": 24.2,
+      "r": 0.5
+    },
+    {
+      "kind": "circle",
+      "cx": 11.2,
+      "cz": -5.8,
+      "r": 1.45
+    },
+    {
+      "kind": "circle",
+      "cx": 13.5,
+      "cz": -1.2,
+      "r": 1.28
+    },
+    {
+      "kind": "circle",
+      "cx": -11.8,
+      "cz": -6.5,
+      "r": 1.36
+    },
+    {
+      "kind": "circle",
+      "cx": -20.2,
+      "cz": 12.5,
+      "r": 1.28
+    },
+    {
+      "kind": "circle",
+      "cx": -5.2,
+      "cz": -3.2,
+      "r": 0.34
+    },
+    {
+      "kind": "box",
+      "cx": -34,
+      "cz": 4.5,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": -0.3142
+    },
+    {
+      "kind": "box",
+      "cx": 32,
+      "cz": 6.5,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": 0.2793
+    },
+    {
+      "kind": "box",
+      "cx": -48,
+      "cz": 14,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": -0.2094
+    },
+    {
+      "kind": "box",
+      "cx": 48,
+      "cz": 14,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": 0.2443
+    },
+    {
+      "kind": "box",
+      "cx": -22,
+      "cz": 36,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": 22,
+      "cz": 36,
+      "hx": 0.82,
+      "hz": 1.1,
+      "yaw": 0.3491
+    },
+    {
+      "kind": "circle",
+      "cx": 26.5,
+      "cz": 2.5,
+      "r": 1.18
+    },
+    {
+      "kind": "circle",
+      "cx": -38,
+      "cz": 10,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 12,
+      "cz": 32,
+      "r": 1.22
+    },
+    {
+      "kind": "circle",
+      "cx": -12,
+      "cz": 42,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": 46,
+      "cz": 28,
+      "r": 1.16
+    },
+    {
+      "kind": "circle",
+      "cx": -48,
+      "cz": 32,
+      "r": 1.14
+    },
+    {
+      "kind": "box",
+      "cx": 44,
+      "cz": 38,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": -2.3562
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 52,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": -46,
+      "cz": 42,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 2.4086
+    },
+    {
+      "kind": "box",
+      "cx": -54,
+      "cz": -4,
+      "hx": 4.8,
+      "hz": 3.8,
+      "yaw": 0.384
+    },
+    {
+      "kind": "box",
+      "cx": -38,
+      "cz": 20,
+      "hx": 1.48,
+      "hz": 1.48,
+      "yaw": 0.4887
+    },
+    {
+      "kind": "box",
+      "cx": 24,
+      "cz": 22,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": -0.2
+    },
+    {
+      "kind": "box",
+      "cx": -28,
+      "cz": 24,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0.25
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 34,
+      "hx": 1.13,
+      "hz": 1.11,
+      "yaw": 0
+    },
+    {
+      "kind": "circle",
+      "cx": -32,
+      "cz": -0.5,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": 28,
+      "cz": -2,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": -46,
+      "cz": 22,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": 52,
+      "cz": 4,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": -18,
+      "cz": 48,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": 18,
+      "cz": 48,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": -60,
+      "cz": 26,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": 60,
+      "cz": 24,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": 0,
+      "cz": 64,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": 58,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": 58,
+      "r": 0.52
+    },
+    {
+      "kind": "circle",
+      "cx": -56,
+      "cz": 52,
+      "r": 0.52
+    }
+  ],
+  "waterZones": [
+    {
+      "kind": "ocean",
+      "baseY": 8,
+      "amp": 2.6,
+      "freq": 0.09
+    }
+  ],
+  "fountains": []
+}

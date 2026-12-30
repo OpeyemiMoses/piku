@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../../shared/lib/api-client.ts';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
-import { DEST_THEME } from '../../lib/models.ts';
+import { DEST_THEME } from '../stage/models.constants.ts';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 
 export interface OwnerChatThread {

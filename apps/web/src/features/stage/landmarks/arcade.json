@@ -1,0 +1,1269 @@
+{
+  "bridges": [],
+  "baristas": [
+    {
+      "id": "Arc_PopsicleStand_barista",
+      "name": "Breezy",
+      "speciesSlug": "cloud_pup",
+      "pos": [
+        9.3,
+        -9.79
+      ],
+      "y": 0.25,
+      "yaw": -0.489,
+      "shopLabel": "Starlight Popsicles",
+      "drinkName": "Starlight Berry Popsicle"
+    },
+    {
+      "id": "Arc_SouthPopsicle_barista",
+      "name": "Mochi",
+      "speciesSlug": "elf_fawn",
+      "pos": [
+        -36.17,
+        17.88
+      ],
+      "y": 0.25,
+      "yaw": 0.96,
+      "shopLabel": "Starlight Popsicles",
+      "drinkName": "Starlight Berry Popsicle"
+    }
+  ],
+  "interactables": [
+    {
+      "id": "Arc_PrizeStage",
+      "kind": "landmark",
+      "label": "Inspect Prize Stage",
+      "emoji": "🏆",
+      "pos": [
+        0,
+        -16.5
+      ],
+      "radius": 3.8,
+      "text": "Starlight Prize Counter! Shelves of pastel plushies, golden trophies & star tokens glitter beneath the neon marquee!",
+      "iconKey": "prize_stage"
+    },
+    {
+      "id": "Arc_PopsicleStand_order",
+      "kind": "coffee_shop",
+      "label": "Order Starlight Popsicle",
+      "emoji": "🍧",
+      "pos": [
+        8.31,
+        -7.93
+      ],
+      "baristaId": "Arc_PopsicleStand_barista",
+      "baristaName": "Breezy",
+      "drinkName": "Starlight Berry Popsicle",
+      "customerYaw": 2.653,
+      "seatPos": [
+        4.56,
+        -4.11
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.384,
+      "radius": 3.5,
+      "text": "Breezy: \"Hey gamer! Here's a frosty Starlight Berry Popsicle  -  grab a cozy chair and chill!\"",
+      "iconKey": "popsicle_stand"
+    },
+    {
+      "id": "Arc_Cab1",
+      "kind": "landmark",
+      "label": "Play Word Scramble Arcade",
+      "emoji": "🔤",
+      "pos": [
+        -7.61,
+        -4.88
+      ],
+      "radius": 2.5,
+      "text": "Unscramble glowing fantasy words to win Starlight Tokens!",
+      "gameType": "word_puzzle",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab2",
+      "kind": "landmark",
+      "label": "Play Neon Brick Breaker",
+      "emoji": "🧱",
+      "pos": [
+        -10.23,
+        -1.32
+      ],
+      "radius": 2.5,
+      "text": "Bounce the neon energy orb to shatter pastel star bricks!",
+      "gameType": "brick_breaker",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab3",
+      "kind": "landmark",
+      "label": "Play Moonlight Rhythm Simon",
+      "emoji": "🎵",
+      "pos": [
+        -11.28,
+        2.99
+      ],
+      "radius": 2.5,
+      "text": "Watch the glowing neon pads flash and repeat the rhythm pattern!",
+      "gameType": "simon_rhythm",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab4",
+      "kind": "landmark",
+      "label": "Play Pixel Neon Snake",
+      "emoji": "🐍",
+      "pos": [
+        8.83,
+        -2.57
+      ],
+      "radius": 2.5,
+      "text": "Guide your glowing pixel snake to eat golden arcade berries!",
+      "gameType": "neon_snake",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab5",
+      "kind": "landmark",
+      "label": "Play Starlight Memory Match",
+      "emoji": "🧩",
+      "pos": [
+        10.66,
+        1.69
+      ],
+      "radius": 2.5,
+      "text": "Flip glowing cards and match all adorable PIKU pairs!",
+      "gameType": "memory_match",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab6",
+      "kind": "landmark",
+      "label": "Play Star Hopper Catcher",
+      "emoji": "⭐",
+      "pos": [
+        11.04,
+        6.1
+      ],
+      "radius": 2.5,
+      "text": "Catch falling golden stars & gems while dodging meteors!",
+      "gameType": "star_catcher",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab7",
+      "kind": "landmark",
+      "label": "Play Fantasy Word Quest",
+      "emoji": "🔤",
+      "pos": [
+        -23.46,
+        -12.66
+      ],
+      "radius": 2.5,
+      "text": "Spell magical PIKU words before time runs out!",
+      "gameType": "word_puzzle",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab8",
+      "kind": "landmark",
+      "label": "Play Cosmic Brick Smash",
+      "emoji": "🧱",
+      "pos": [
+        -26.69,
+        -7.8
+      ],
+      "radius": 2.5,
+      "text": "Classic retro paddle-and-ball brick breaking action!",
+      "gameType": "brick_breaker",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab9",
+      "kind": "landmark",
+      "label": "Play Galaxy Memory Flip",
+      "emoji": "🧩",
+      "pos": [
+        23.46,
+        -12.66
+      ],
+      "radius": 2.5,
+      "text": "Test your memory with glowing starlight cards!",
+      "gameType": "memory_match",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab10",
+      "kind": "landmark",
+      "label": "Play Turbo Neon Snake",
+      "emoji": "🐍",
+      "pos": [
+        26.69,
+        -7.8
+      ],
+      "radius": 2.5,
+      "text": "Classic arcade snake on a glowing twilight grid!",
+      "gameType": "neon_snake",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Claw_0",
+      "kind": "landmark",
+      "label": "Try Plushie Claw Machine",
+      "emoji": "🧸",
+      "pos": [
+        -7.8,
+        11.5
+      ],
+      "radius": 2.8,
+      "text": "Ooh! Look at all the pastel plushies piled inside Plushie Claw Machine  -  line up the brass claw and grab a prize!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_Claw_1",
+      "kind": "landmark",
+      "label": "Try Starlight Claw Machine",
+      "emoji": "🧸",
+      "pos": [
+        7.8,
+        11.5
+      ],
+      "radius": 2.8,
+      "text": "Ooh! Look at all the pastel plushies piled inside Starlight Claw Machine  -  line up the brass claw and grab a prize!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_Claw_2",
+      "kind": "landmark",
+      "label": "Try Rare Prize Claw Machine",
+      "emoji": "🧸",
+      "pos": [
+        -22,
+        18
+      ],
+      "radius": 2.8,
+      "text": "Ooh! Look at all the pastel plushies piled inside Rare Prize Claw Machine  -  line up the brass claw and grab a prize!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_Claw_3",
+      "kind": "landmark",
+      "label": "Try Jumbo Toy Claw Machine",
+      "emoji": "🧸",
+      "pos": [
+        22,
+        18
+      ],
+      "radius": 2.8,
+      "text": "Ooh! Look at all the pastel plushies piled inside Jumbo Toy Claw Machine  -  line up the brass claw and grab a prize!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_Chair_0_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        4.56,
+        -4.1
+      ],
+      "seatY": 0.54,
+      "seatYaw": -0.384,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_Chair_1_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        -5.76,
+        -5.1
+      ],
+      "seatY": 0.54,
+      "seatYaw": 0.384,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_Chair_2_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        -6.04,
+        5.3
+      ],
+      "seatY": 0.54,
+      "seatYaw": -0.419,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_Chair_3_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        6.04,
+        5.3
+      ],
+      "seatY": 0.54,
+      "seatYaw": 0.419,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_Chair_4_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        0,
+        14.39
+      ],
+      "seatY": 0.54,
+      "seatYaw": 3.142,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_Chair_5_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        -16.4,
+        7.23
+      ],
+      "seatY": 0.54,
+      "seatYaw": 1.257,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_Cab11",
+      "kind": "landmark",
+      "label": "Play Starlight Word Master",
+      "emoji": "🔤",
+      "pos": [
+        -43.6,
+        -18.61
+      ],
+      "radius": 2.5,
+      "text": "Master-level fantasy word puzzles for bonus Starlight Tokens!",
+      "gameType": "word_puzzle",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab12",
+      "kind": "landmark",
+      "label": "Play Astro Brick Breaker",
+      "emoji": "🧱",
+      "pos": [
+        -47.32,
+        -12.72
+      ],
+      "radius": 2.5,
+      "text": "Shatter rows of glowing star bricks with smooth paddle rebounds!",
+      "gameType": "brick_breaker",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab13",
+      "kind": "landmark",
+      "label": "Play Rhythm Beat Simon DX",
+      "emoji": "🎵",
+      "pos": [
+        -49.53,
+        -6.42
+      ],
+      "radius": 2.5,
+      "text": "Fast glowing pad memory rhythm challenge!",
+      "gameType": "simon_rhythm",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab14",
+      "kind": "landmark",
+      "label": "Play Dragon Word Riddle",
+      "emoji": "🔤",
+      "pos": [
+        43.6,
+        -18.61
+      ],
+      "radius": 2.5,
+      "text": "Unscramble dragon & realm words to claim Star Tokens!",
+      "gameType": "word_puzzle",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab15",
+      "kind": "landmark",
+      "label": "Play Cosmic Snake Pro",
+      "emoji": "🐍",
+      "pos": [
+        47.32,
+        -12.72
+      ],
+      "radius": 2.5,
+      "text": "Slither across the neon arena eating starlight berries!",
+      "gameType": "neon_snake",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab16",
+      "kind": "landmark",
+      "label": "Play Crystal Pair Match",
+      "emoji": "🧩",
+      "pos": [
+        49.53,
+        -6.42
+      ],
+      "radius": 2.5,
+      "text": "Match shining crystal & creature cards in record turns!",
+      "gameType": "memory_match",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab17",
+      "kind": "landmark",
+      "label": "Play Hyper Brick Smash",
+      "emoji": "🧱",
+      "pos": [
+        -35.17,
+        42.81
+      ],
+      "radius": 2.5,
+      "text": "Classic neon arcade brick-breaker cabinet!",
+      "gameType": "brick_breaker",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab18",
+      "kind": "landmark",
+      "label": "Play Star Pop Word Puzzle",
+      "emoji": "🔤",
+      "pos": [
+        -29.5,
+        46.64
+      ],
+      "radius": 2.5,
+      "text": "Cozy word-scramble arcade machine!",
+      "gameType": "word_puzzle",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab19",
+      "kind": "landmark",
+      "label": "Play Galactic Rhythm Simon",
+      "emoji": "🎵",
+      "pos": [
+        35.17,
+        42.81
+      ],
+      "radius": 2.5,
+      "text": "Follow the neon synth-beat light sequence!",
+      "gameType": "simon_rhythm",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab20",
+      "kind": "landmark",
+      "label": "Play Super Star Catcher",
+      "emoji": "⭐",
+      "pos": [
+        29.5,
+        46.64
+      ],
+      "radius": 2.5,
+      "text": "Tap falling stars and diamonds at warp speed!",
+      "gameType": "star_catcher",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab21",
+      "kind": "landmark",
+      "label": "Play Championship Snake",
+      "emoji": "🐍",
+      "pos": [
+        -17.7,
+        -56.58
+      ],
+      "radius": 2.5,
+      "text": "North Arena tournament Pixel Snake machine!",
+      "gameType": "neon_snake",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_Cab22",
+      "kind": "landmark",
+      "label": "Play Grand Memory Arena",
+      "emoji": "🧩",
+      "pos": [
+        17.7,
+        -56.58
+      ],
+      "radius": 2.5,
+      "text": "North Arena championship Card Memory machine!",
+      "gameType": "memory_match",
+      "iconKey": "arcade_cabinet"
+    },
+    {
+      "id": "Arc_OuterClaw_0",
+      "kind": "landmark",
+      "label": "Try West Wing Mega Claw",
+      "emoji": "🧸",
+      "pos": [
+        -56,
+        22
+      ],
+      "radius": 2.8,
+      "text": "Rare giant pastel plushies sparkle behind the glass of West Wing Mega Claw!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_OuterClaw_1",
+      "kind": "landmark",
+      "label": "Try East Wing Mega Claw",
+      "emoji": "🧸",
+      "pos": [
+        56,
+        22
+      ],
+      "radius": 2.8,
+      "text": "Rare giant pastel plushies sparkle behind the glass of East Wing Mega Claw!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_OuterClaw_2",
+      "kind": "landmark",
+      "label": "Try South Grand Plushie Claw",
+      "emoji": "🧸",
+      "pos": [
+        0,
+        58
+      ],
+      "radius": 2.8,
+      "text": "Rare giant pastel plushies sparkle behind the glass of South Grand Plushie Claw!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_OuterClaw_3",
+      "kind": "landmark",
+      "label": "Try VIP Starlight Claw",
+      "emoji": "🧸",
+      "pos": [
+        34,
+        -46
+      ],
+      "radius": 2.8,
+      "text": "Rare giant pastel plushies sparkle behind the glass of VIP Starlight Claw!",
+      "iconKey": "claw_machine"
+    },
+    {
+      "id": "Arc_SouthPopsicle_order",
+      "kind": "coffee_shop",
+      "label": "Order Starlight Popsicle",
+      "emoji": "🍧",
+      "pos": [
+        -34.45,
+        19.08
+      ],
+      "baristaId": "Arc_SouthPopsicle_barista",
+      "baristaName": "Mochi",
+      "drinkName": "Starlight Berry Popsicle",
+      "customerYaw": -2.182,
+      "seatPos": [
+        -28.5,
+        21
+      ],
+      "seatY": 0.5,
+      "seatYaw": 1.134,
+      "radius": 3.5,
+      "text": "Mochi: \"Hey gamer! Here's a frosty Starlight Berry Popsicle  -  grab a cozy chair and chill!\"",
+      "iconKey": "popsicle_stand"
+    },
+    {
+      "id": "Arc_OuterChair_0_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        -28.4,
+        21.05
+      ],
+      "seatY": 0.54,
+      "seatYaw": 1.134,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_OuterChair_1_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        35.9,
+        10.04
+      ],
+      "seatY": 0.54,
+      "seatYaw": -1.222,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_OuterChair_2_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        -45.94,
+        -35.91
+      ],
+      "seatY": 0.54,
+      "seatYaw": 0.611,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_OuterChair_3_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        45.94,
+        -35.91
+      ],
+      "seatY": 0.54,
+      "seatYaw": -0.611,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_OuterChair_4_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        -13.96,
+        47.9
+      ],
+      "seatY": 0.54,
+      "seatYaw": 2.793,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_OuterChair_5_seat",
+      "kind": "seat",
+      "label": "Sit in Cozy Arcade Chair",
+      "emoji": "🛋️",
+      "pos": [
+        13.96,
+        47.9
+      ],
+      "seatY": 0.54,
+      "seatYaw": -2.793,
+      "radius": 2.3,
+      "text": "Sinking right into the plush neon-pastel Arcade lounge chair~",
+      "iconKey": "cozy_chair"
+    },
+    {
+      "id": "Arc_NorthStage",
+      "kind": "landmark",
+      "label": "Inspect Championship Stage",
+      "emoji": "🏆",
+      "pos": [
+        0,
+        -71
+      ],
+      "radius": 4.2,
+      "text": "Grand Starlight Championship Stage  -  glowing star spotlights shine down on the tournament arena!",
+      "iconKey": "signpost"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "box",
+      "cx": -3,
+      "cz": -9.2,
+      "hx": 0.55,
+      "hz": 0.55,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 3,
+      "cz": -9.2,
+      "hx": 0.55,
+      "hz": 0.55,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": -20.5,
+      "hx": 4.15,
+      "hz": 2.65,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 9.2,
+      "cz": -9.6,
+      "hx": 1.91,
+      "hz": 1.11,
+      "yaw": -0.4887
+    },
+    {
+      "kind": "box",
+      "cx": -8.2,
+      "cz": -6.2,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.4189
+    },
+    {
+      "kind": "box",
+      "cx": -11.2,
+      "cz": -2.4,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.733
+    },
+    {
+      "kind": "box",
+      "cx": -12.6,
+      "cz": 2.4,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 1.1519
+    },
+    {
+      "kind": "box",
+      "cx": 9.6,
+      "cz": -3.8,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.5585
+    },
+    {
+      "kind": "box",
+      "cx": 11.8,
+      "cz": 0.8,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.9076
+    },
+    {
+      "kind": "box",
+      "cx": 12.4,
+      "cz": 5.6,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -1.2217
+    },
+    {
+      "kind": "box",
+      "cx": -24,
+      "cz": -14,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.384
+    },
+    {
+      "kind": "box",
+      "cx": -27.5,
+      "cz": -9,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.5934
+    },
+    {
+      "kind": "box",
+      "cx": 24,
+      "cz": -14,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": 27.5,
+      "cz": -9,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.5934
+    },
+    {
+      "kind": "box",
+      "cx": -7.8,
+      "cz": 11.5,
+      "hx": 0.9,
+      "hz": 0.86,
+      "yaw": 2.618
+    },
+    {
+      "kind": "box",
+      "cx": 7.8,
+      "cz": 11.5,
+      "hx": 0.9,
+      "hz": 0.86,
+      "yaw": -2.618
+    },
+    {
+      "kind": "box",
+      "cx": -22,
+      "cz": 18,
+      "hx": 0.9,
+      "hz": 0.86,
+      "yaw": 2.2689
+    },
+    {
+      "kind": "box",
+      "cx": 22,
+      "cz": 18,
+      "hx": 0.9,
+      "hz": 0.86,
+      "yaw": -2.2689
+    },
+    {
+      "kind": "box",
+      "cx": -20,
+      "cz": 0.8,
+      "hx": 0.52,
+      "hz": 0.52,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -20,
+      "cz": -4.8,
+      "hx": 0.52,
+      "hz": 0.52,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 20,
+      "cz": -4.8,
+      "hx": 0.52,
+      "hz": 0.52,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 20,
+      "cz": 0.8,
+      "hx": 0.52,
+      "hz": 0.52,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 2.8,
+      "cz": 22,
+      "hx": 0.52,
+      "hz": 0.52,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": -2.8,
+      "cz": 22,
+      "hx": 0.52,
+      "hz": 0.52,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": 4.6,
+      "cz": -4.2,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": -5.8,
+      "cz": -5.2,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 0.384
+    },
+    {
+      "kind": "box",
+      "cx": -6,
+      "cz": 5.2,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": -0.4189
+    },
+    {
+      "kind": "box",
+      "cx": 6,
+      "cz": 5.2,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 0.4189
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 14.5,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": -16.5,
+      "cz": 7.2,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 1.2566
+    },
+    {
+      "kind": "circle",
+      "cx": -12.5,
+      "cz": -16.5,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 12.5,
+      "cz": -16.5,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -14.5,
+      "cz": 18.5,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 14.5,
+      "cz": 18.5,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -28,
+      "cz": 0,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 28,
+      "cz": 0,
+      "r": 0.34
+    },
+    {
+      "kind": "box",
+      "cx": -44,
+      "cz": -20,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.2793
+    },
+    {
+      "kind": "box",
+      "cx": -48,
+      "cz": -14,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.4887
+    },
+    {
+      "kind": "box",
+      "cx": -50.5,
+      "cz": -7.5,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.733
+    },
+    {
+      "kind": "box",
+      "cx": 44,
+      "cz": -20,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.2793
+    },
+    {
+      "kind": "box",
+      "cx": 48,
+      "cz": -14,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.4887
+    },
+    {
+      "kind": "box",
+      "cx": 50.5,
+      "cz": -7.5,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.733
+    },
+    {
+      "kind": "box",
+      "cx": -36,
+      "cz": 44,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 2.5307
+    },
+    {
+      "kind": "box",
+      "cx": -30,
+      "cz": 48,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 2.7925
+    },
+    {
+      "kind": "box",
+      "cx": 36,
+      "cz": 44,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -2.5307
+    },
+    {
+      "kind": "box",
+      "cx": 30,
+      "cz": 48,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -2.7925
+    },
+    {
+      "kind": "box",
+      "cx": -18,
+      "cz": -58,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": 0.2094
+    },
+    {
+      "kind": "box",
+      "cx": 18,
+      "cz": -58,
+      "hx": 0.78,
+      "hz": 0.72,
+      "yaw": -0.2094
+    },
+    {
+      "kind": "box",
+      "cx": -56,
+      "cz": 22,
+      "hx": 0.92,
+      "hz": 0.88,
+      "yaw": 1.9199
+    },
+    {
+      "kind": "box",
+      "cx": 56,
+      "cz": 22,
+      "hx": 0.92,
+      "hz": 0.88,
+      "yaw": -1.9199
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 58,
+      "hx": 0.92,
+      "hz": 0.88,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": 34,
+      "cz": -46,
+      "hx": 0.92,
+      "hz": 0.88,
+      "yaw": -0.6109
+    },
+    {
+      "kind": "box",
+      "cx": -36,
+      "cz": 18,
+      "hx": 1.91,
+      "hz": 1.11,
+      "yaw": 0.9599
+    },
+    {
+      "kind": "box",
+      "cx": -28.5,
+      "cz": 21,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 1.1345
+    },
+    {
+      "kind": "box",
+      "cx": 36,
+      "cz": 10,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": -1.2217
+    },
+    {
+      "kind": "box",
+      "cx": -46,
+      "cz": -36,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 0.6109
+    },
+    {
+      "kind": "box",
+      "cx": 46,
+      "cz": -36,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": -0.6109
+    },
+    {
+      "kind": "box",
+      "cx": -14,
+      "cz": 48,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": 2.7925
+    },
+    {
+      "kind": "box",
+      "cx": 14,
+      "cz": 48,
+      "hx": 0.78,
+      "hz": 0.69,
+      "yaw": -2.7925
+    },
+    {
+      "kind": "box",
+      "cx": -58,
+      "cz": 2.95,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -58,
+      "cz": -2.95,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 58,
+      "cz": -2.95,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 58,
+      "cz": 2.95,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -2.95,
+      "cz": -50,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 2.95,
+      "cz": -50,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 2.95,
+      "cz": 66,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": -2.95,
+      "cz": 66,
+      "hx": 0.56,
+      "hz": 0.56,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": -76,
+      "hx": 4.5,
+      "hz": 2.9,
+      "yaw": 0
+    },
+    {
+      "kind": "circle",
+      "cx": -46,
+      "cz": 46,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 46,
+      "cz": 46,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -52,
+      "cz": -46,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 52,
+      "cz": -46,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -72,
+      "cz": 0,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": 72,
+      "cz": 0,
+      "r": 0.34
+    }
+  ],
+  "waterZones": [],
+  "fountains": []
+}

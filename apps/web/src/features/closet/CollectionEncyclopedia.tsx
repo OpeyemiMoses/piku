@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../../lib/models.ts';
+import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../stage/models.constants.ts';
 import { PARTNER_PLACES } from '../partners/partner-worlds.constants.ts';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
 

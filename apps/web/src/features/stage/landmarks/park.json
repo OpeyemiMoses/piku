@@ -1,0 +1,1080 @@
+{
+  "bridges": [
+    {
+      "id": "Park_Bridge",
+      "pos": [
+        8.2,
+        -8
+      ],
+      "dir": [
+        0.788,
+        -0.6157
+      ],
+      "halfLen": 2.99,
+      "halfWidth": 1.16,
+      "archHeight": 0.8
+    }
+  ],
+  "baristas": [],
+  "interactables": [
+    {
+      "id": "Park_Slide",
+      "kind": "landmark",
+      "label": "Check Wooden Slide",
+      "emoji": "🛝",
+      "pos": [
+        -6.2,
+        -6.2
+      ],
+      "radius": 3.2,
+      "text": "Wheee!! A chunky hand-painted wooden playground slide with a red tiled tower roof!",
+      "iconKey": "slide"
+    },
+    {
+      "id": "Park_Swings",
+      "kind": "landmark",
+      "label": "Try Park Swings",
+      "emoji": "🎠",
+      "pos": [
+        -13.5,
+        -2.5
+      ],
+      "radius": 3.4,
+      "text": "Two sturdy wooden park swings swaying gently in the sunlit meadow breeze!",
+      "iconKey": "swing_set"
+    },
+    {
+      "id": "Park_Pavilion_door",
+      "kind": "locked_house",
+      "label": "Check Sunbeam Park Lodge Door",
+      "emoji": "🔒",
+      "pos": [
+        -9.23,
+        -13.77
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Sunbeam Park Lodge's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Park_Pic1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -5.19,
+        6.15
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.314,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_Pic1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -5.81,
+        4.25
+      ],
+      "seatY": 0.5,
+      "seatYaw": -2.827,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_Pic2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        7.43,
+        8.12
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.384,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_Pic2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        8.17,
+        6.28
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.758,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_Bench_0_seat",
+      "kind": "seat",
+      "label": "Sit on Park Bench",
+      "emoji": "🪑",
+      "pos": [
+        2.45,
+        -2.26
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.443,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_Bench_1_seat",
+      "kind": "seat",
+      "label": "Sit on Park Bench",
+      "emoji": "🪑",
+      "pos": [
+        -1.5,
+        13.42
+      ],
+      "seatY": 0.49,
+      "seatYaw": 3.142,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_Bench_2_seat",
+      "kind": "seat",
+      "label": "Sit on Park Bench",
+      "emoji": "🪑",
+      "pos": [
+        15.58,
+        1.51
+      ],
+      "seatY": 0.49,
+      "seatYaw": 1.396,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_Oak_0",
+      "kind": "tree",
+      "label": "Inspect Park Oak",
+      "emoji": "🌳",
+      "pos": [
+        -16.2,
+        8.5
+      ],
+      "radius": 3.5,
+      "text": "Big shady meadow oak rustling warmly in the afternoon sun.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Park_Oak_1",
+      "kind": "tree",
+      "label": "Inspect Park Oak",
+      "emoji": "🌳",
+      "pos": [
+        18.4,
+        -3.8
+      ],
+      "radius": 3.5,
+      "text": "Big shady meadow oak rustling warmly in the afternoon sun.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Park_Oak_2",
+      "kind": "tree",
+      "label": "Inspect Park Oak",
+      "emoji": "🌳",
+      "pos": [
+        1.2,
+        -18.5
+      ],
+      "radius": 3.5,
+      "text": "Big shady meadow oak rustling warmly in the afternoon sun.",
+      "iconKey": "oak"
+    },
+    {
+      "id": "Park_Sign",
+      "kind": "signpost",
+      "label": "Read Park Signpost",
+      "emoji": "🪧",
+      "pos": [
+        -1.8,
+        -3.8
+      ],
+      "radius": 2.5,
+      "text": "Park guide: 'Playground Slide & Swings ← · Duck Pond Bridge → · Picnic Lawn ↓'.",
+      "iconKey": "signpost"
+    },
+    {
+      "id": "Park_Fountain",
+      "kind": "landmark",
+      "label": "Make a Wish at Meadow Fountain",
+      "emoji": "⛲",
+      "pos": [
+        -24,
+        18
+      ],
+      "radius": 4.75,
+      "text": "Sparkling water dances in the afternoon sunlight at Sunbeam Park's garden fountain!",
+      "iconKey": "fountain"
+    },
+    {
+      "id": "Park_EastSlide",
+      "kind": "landmark",
+      "label": "Ride Park Slide",
+      "emoji": "🛝",
+      "pos": [
+        34,
+        14
+      ],
+      "radius": 3.2,
+      "text": "Wheee!! Climb up the sunny wooden ladder and whoosh right down the meadow slide!",
+      "iconKey": "slide"
+    },
+    {
+      "id": "Park_NorthSlide",
+      "kind": "landmark",
+      "label": "Ride Park Slide",
+      "emoji": "🛝",
+      "pos": [
+        -24,
+        -42
+      ],
+      "radius": 3.2,
+      "text": "Wheee!! Climb up the sunny wooden ladder and whoosh right down the meadow slide!",
+      "iconKey": "slide"
+    },
+    {
+      "id": "Park_SouthSwings",
+      "kind": "landmark",
+      "label": "Ride Park Swings",
+      "emoji": "🎠",
+      "pos": [
+        18,
+        36
+      ],
+      "radius": 3.4,
+      "text": "Pump your paws and swing high up toward the fluffy meadow clouds!",
+      "iconKey": "swing_set"
+    },
+    {
+      "id": "Park_WestSwings",
+      "kind": "landmark",
+      "label": "Ride Park Swings",
+      "emoji": "🎠",
+      "pos": [
+        -42,
+        16
+      ],
+      "radius": 3.4,
+      "text": "Pump your paws and swing high up toward the fluffy meadow clouds!",
+      "iconKey": "swing_set"
+    },
+    {
+      "id": "Park_EastLodge_door",
+      "kind": "locked_house",
+      "label": "Check Meadow Greenhouse Lodge Door",
+      "emoji": "🔒",
+      "pos": [
+        39.95,
+        -25.72
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Meadow Greenhouse Lodge's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Park_SouthLodge_door",
+      "kind": "locked_house",
+      "label": "Check Sunbeam Picnic Pavilion Door",
+      "emoji": "🔒",
+      "pos": [
+        -31.95,
+        39.72
+      ],
+      "radius": 3,
+      "text": "Knock, knock... Sunbeam Picnic Pavilion's wooden door is locked tight! Warm light glows inside  -  maybe the neighbor is out exploring.",
+      "iconKey": "locked_house"
+    },
+    {
+      "id": "Park_OuterPic_0_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -27.8,
+        -17.02
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.2,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_0_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -28.2,
+        -18.98
+      ],
+      "seatY": 0.5,
+      "seatYaw": -2.942,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_1_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        27.71,
+        -19.05
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.3,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_1_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        28.29,
+        -20.95
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.842,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_2_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -17.85,
+        34.99
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.15,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_2_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -18.15,
+        33.01
+      ],
+      "seatY": 0.5,
+      "seatYaw": -2.992,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_3_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        35.75,
+        34.97
+      ],
+      "seatY": 0.5,
+      "seatYaw": -0.25,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_3_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        36.25,
+        33.03
+      ],
+      "seatY": 0.5,
+      "seatYaw": 2.892,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_4_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        -47
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_4_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        -49
+      ],
+      "seatY": 0.5,
+      "seatYaw": 3.142,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_5_seat_0",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        0.1,
+        48.99
+      ],
+      "seatY": 0.5,
+      "seatYaw": 0.1,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterPic_5_seat_1",
+      "kind": "seat",
+      "label": "Sit at Picnic Table",
+      "emoji": "🪑",
+      "pos": [
+        -0.1,
+        47.01
+      ],
+      "seatY": 0.5,
+      "seatYaw": -3.042,
+      "radius": 2.4,
+      "text": "Taking a cozy breather on the sunny timber picnic bench!",
+      "iconKey": "picnic_table"
+    },
+    {
+      "id": "Park_OuterBench_0_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        -33.92,
+        0
+      ],
+      "seatY": 0.49,
+      "seatYaw": 1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_OuterBench_1_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        33.92,
+        0
+      ],
+      "seatY": 0.49,
+      "seatYaw": -1.571,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_OuterBench_2_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        -15.98,
+        -31.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": 0.262,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_OuterBench_3_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        15.98,
+        -31.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": -0.262,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_OuterBench_4_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        -23.95,
+        19.94
+      ],
+      "seatY": 0.49,
+      "seatYaw": 2.443,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_OuterBench_5_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        23.95,
+        19.94
+      ],
+      "seatY": 0.49,
+      "seatYaw": -2.443,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_OuterBench_6_seat",
+      "kind": "seat",
+      "label": "Sit on Meadow Bench",
+      "emoji": "🪑",
+      "pos": [
+        0,
+        29.92
+      ],
+      "seatY": 0.49,
+      "seatYaw": 3.142,
+      "radius": 2.3,
+      "text": "Relaxing comfortably on the bench, taking in the view~",
+      "iconKey": "bench"
+    },
+    {
+      "id": "Park_Mush_0",
+      "kind": "mushroom",
+      "label": "Inspect Meadow Toadstool",
+      "emoji": "🍄",
+      "pos": [
+        -48,
+        -26
+      ],
+      "radius": 3,
+      "text": "A cheerful red-spotted toadstool sprouting beside the sunlit park trail!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "Park_Mush_1",
+      "kind": "mushroom",
+      "label": "Inspect Meadow Toadstool",
+      "emoji": "🍄",
+      "pos": [
+        48,
+        24
+      ],
+      "radius": 3,
+      "text": "A cheerful red-spotted toadstool sprouting beside the sunlit park trail!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "Park_Mush_2",
+      "kind": "mushroom",
+      "label": "Inspect Meadow Toadstool",
+      "emoji": "🍄",
+      "pos": [
+        -10,
+        -56
+      ],
+      "radius": 3,
+      "text": "A cheerful red-spotted toadstool sprouting beside the sunlit park trail!",
+      "iconKey": "mushroom"
+    },
+    {
+      "id": "Park_Mush_3",
+      "kind": "mushroom",
+      "label": "Inspect Meadow Toadstool",
+      "emoji": "🍄",
+      "pos": [
+        34,
+        52
+      ],
+      "radius": 3,
+      "text": "A cheerful red-spotted toadstool sprouting beside the sunlit park trail!",
+      "iconKey": "mushroom"
+    }
+  ],
+  "colliders": [
+    {
+      "kind": "box",
+      "cx": -6.2,
+      "cz": -6.2,
+      "hx": 1.15,
+      "hz": 2.45,
+      "yaw": 0.4189
+    },
+    {
+      "kind": "box",
+      "cx": -13.5,
+      "cz": -2.5,
+      "hx": 2.45,
+      "hz": 0.95,
+      "yaw": 0.6632
+    },
+    {
+      "kind": "box",
+      "cx": -10.5,
+      "cz": -16.5,
+      "hx": 2.73,
+      "hz": 2.26,
+      "yaw": 0.4363
+    },
+    {
+      "kind": "box",
+      "cx": -5.5,
+      "cz": 5.2,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0.3142
+    },
+    {
+      "kind": "box",
+      "cx": 7.8,
+      "cz": 7.2,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": -0.384
+    },
+    {
+      "kind": "box",
+      "cx": 2.5,
+      "cz": -2.2,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.4435
+    },
+    {
+      "kind": "box",
+      "cx": -1.5,
+      "cz": 13.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "box",
+      "cx": 15.5,
+      "cz": 1.5,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 1.3963
+    },
+    {
+      "kind": "circle",
+      "cx": -16.2,
+      "cz": 8.5,
+      "r": 1.43
+    },
+    {
+      "kind": "circle",
+      "cx": 18.4,
+      "cz": -3.8,
+      "r": 1.4
+    },
+    {
+      "kind": "circle",
+      "cx": 1.2,
+      "cz": -18.5,
+      "r": 1.43
+    },
+    {
+      "kind": "circle",
+      "cx": -10.6,
+      "cz": 18.4,
+      "r": 1.38
+    },
+    {
+      "kind": "circle",
+      "cx": 16.5,
+      "cz": 19.5,
+      "r": 1.4
+    },
+    {
+      "kind": "circle",
+      "cx": -25.5,
+      "cz": -16.5,
+      "r": 0.97
+    },
+    {
+      "kind": "circle",
+      "cx": 26.5,
+      "cz": -16.2,
+      "r": 0.99
+    },
+    {
+      "kind": "circle",
+      "cx": -26.2,
+      "cz": 9.5,
+      "r": 0.94
+    },
+    {
+      "kind": "circle",
+      "cx": 26,
+      "cz": 9.8,
+      "r": 0.95
+    },
+    {
+      "kind": "circle",
+      "cx": 10.2,
+      "cz": 28.2,
+      "r": 0.94
+    },
+    {
+      "kind": "circle",
+      "cx": -8.2,
+      "cz": 28.8,
+      "r": 0.97
+    },
+    {
+      "kind": "circle",
+      "cx": -1.8,
+      "cz": -3.8,
+      "r": 0.34
+    },
+    {
+      "kind": "circle",
+      "cx": -24,
+      "cz": 18,
+      "r": 3.51
+    },
+    {
+      "kind": "box",
+      "cx": 34,
+      "cz": 14,
+      "hx": 1.15,
+      "hz": 2.05,
+      "yaw": -0.6109
+    },
+    {
+      "kind": "box",
+      "cx": -24,
+      "cz": -42,
+      "hx": 1.15,
+      "hz": 2.05,
+      "yaw": 0.3142
+    },
+    {
+      "kind": "box",
+      "cx": 18,
+      "cz": 36,
+      "hx": 2.45,
+      "hz": 0.95,
+      "yaw": -2.5307
+    },
+    {
+      "kind": "box",
+      "cx": -42,
+      "cz": 16,
+      "hx": 2.45,
+      "hz": 0.95,
+      "yaw": 1.1345
+    },
+    {
+      "kind": "box",
+      "cx": 42,
+      "cz": -28,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": -0.733
+    },
+    {
+      "kind": "box",
+      "cx": -34,
+      "cz": 42,
+      "hx": 2.79,
+      "hz": 2.31,
+      "yaw": 2.4086
+    },
+    {
+      "kind": "box",
+      "cx": -28,
+      "cz": -18,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0.2
+    },
+    {
+      "kind": "box",
+      "cx": 28,
+      "cz": -20,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": -0.3
+    },
+    {
+      "kind": "box",
+      "cx": -18,
+      "cz": 34,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0.15
+    },
+    {
+      "kind": "box",
+      "cx": 36,
+      "cz": 34,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": -0.25
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": -48,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 48,
+      "hx": 1.14,
+      "hz": 1.12,
+      "yaw": 0.1
+    },
+    {
+      "kind": "box",
+      "cx": -34,
+      "cz": 0,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 1.5708
+    },
+    {
+      "kind": "box",
+      "cx": 34,
+      "cz": 0,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -1.5708
+    },
+    {
+      "kind": "box",
+      "cx": -16,
+      "cz": -32,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 0.2618
+    },
+    {
+      "kind": "box",
+      "cx": 16,
+      "cz": -32,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -0.2618
+    },
+    {
+      "kind": "box",
+      "cx": -24,
+      "cz": 20,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 2.4435
+    },
+    {
+      "kind": "box",
+      "cx": 24,
+      "cz": 20,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": -2.4435
+    },
+    {
+      "kind": "box",
+      "cx": 0,
+      "cz": 30,
+      "hx": 1,
+      "hz": 0.38,
+      "yaw": 3.1416
+    },
+    {
+      "kind": "circle",
+      "cx": -48,
+      "cz": -26,
+      "r": 1.22
+    },
+    {
+      "kind": "circle",
+      "cx": 48,
+      "cz": 24,
+      "r": 1.19
+    },
+    {
+      "kind": "circle",
+      "cx": -10,
+      "cz": -56,
+      "r": 1.24
+    },
+    {
+      "kind": "circle",
+      "cx": 34,
+      "cz": 52,
+      "r": 1.17
+    },
+    {
+      "kind": "circle",
+      "cx": -48,
+      "cz": -6,
+      "r": 1.61
+    },
+    {
+      "kind": "circle",
+      "cx": 50,
+      "cz": -8,
+      "r": 1.58
+    },
+    {
+      "kind": "circle",
+      "cx": -42,
+      "cz": 34,
+      "r": 1.56
+    },
+    {
+      "kind": "circle",
+      "cx": 46,
+      "cz": 40,
+      "r": 1.61
+    },
+    {
+      "kind": "circle",
+      "cx": -16,
+      "cz": 58,
+      "r": 1.58
+    },
+    {
+      "kind": "circle",
+      "cx": 18,
+      "cz": 58,
+      "r": 1.56
+    },
+    {
+      "kind": "circle",
+      "cx": -36,
+      "cz": -52,
+      "r": 1.63
+    },
+    {
+      "kind": "circle",
+      "cx": 36,
+      "cz": -52,
+      "r": 1.58
+    },
+    {
+      "kind": "circle",
+      "cx": -64,
+      "cz": -22,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": 64,
+      "cz": -22,
+      "r": 1.12
+    },
+    {
+      "kind": "circle",
+      "cx": -64,
+      "cz": 22,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": 64,
+      "cz": 22,
+      "r": 1.11
+    },
+    {
+      "kind": "circle",
+      "cx": -48,
+      "cz": 60,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": 48,
+      "cz": 60,
+      "r": 1.09
+    },
+    {
+      "kind": "circle",
+      "cx": -56,
+      "cz": -58,
+      "r": 1.13
+    },
+    {
+      "kind": "circle",
+      "cx": 56,
+      "cz": -58,
+      "r": 1.13
+    }
+  ],
+  "waterZones": [
+    {
+      "kind": "oval_pond",
+      "cx": 8.2,
+      "cz": -8,
+      "rx": 5.65,
+      "rz": 4.25
+    }
+  ],
+  "fountains": [
+    {
+      "id": "Park_Fountain",
+      "pos": [
+        -24,
+        18
+      ],
+      "scale": 1.08
+    }
+  ]
+}
