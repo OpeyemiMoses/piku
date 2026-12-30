@@ -578,14 +578,17 @@ export const SPECIES_CATALOGUE: SpeciesEntry[] = [
     outfitThemeName: 'Cozy Bakery',
     outfitStates: [
       { id: 'bare', label: 'Honey Fur', shortLabel: 'Bare', description: 'Amber plush fur & ringed tail', modelUrl: '/models/PIKU_COMP_HONEY_PANDA_V01.glb' },
+      { id: 'hat', label: 'Honeybee Chef Hat', shortLabel: 'Chef Hat', description: 'Puffy cream baker toque with a stitched honeybee badge', modelUrl: '/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_HAT_V01.glb' },
+      { id: 'top', label: 'Apron & Knit Sweater', shortLabel: 'Apron', description: 'Cable-knit cream sweater with plum honeycomb-stitched baker apron', modelUrl: '/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01.glb' },
       { id: 'bottoms', label: 'Corduroy Pants & Loafers', shortLabel: 'Bottoms', description: 'Cuffed caramel corduroy shorts & stitched leather loafers', modelUrl: '/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_BOTTOMS_V01.glb' },
+      { id: 'full', label: 'Full Cozy Bakery Outfit', shortLabel: 'Full', description: 'Complete Cozy Bakery wardrobe: honeybee chef hat, apron sweater, corduroy pants & loafers', modelUrl: '/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_FULL_V01.glb' },
     ],
     defaultLines: {
       greeting: 'Smells like warm biscuits today!',
       feed: 'Golden honey treat! Yum!',
       play: 'Hopping around with joy!',
       rest: 'Curled up sweet and cozy~',
-      outfit: 'Comfy bakery trousers ready to bake!',
+      outfit: 'Ready to bake fresh honey treats in my Cozy Bakery outfit!',
     },
   },
   {

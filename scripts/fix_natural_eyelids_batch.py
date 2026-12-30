@@ -114,8 +114,15 @@ def sample_face_eyes(mesh_obj, head_z0, head_z1, skull_cx, asset_id=""):
     ray_dir_local = (mw_inv.to_3x3() @ Vector((0.0, 1.0, 0.0))).normalized()
 
     aid_up = asset_id.upper()
-    z_lo = head_z0 + (0.072 if "ANCIENT_GRIFFIN" in aid_up else 0.050)
-    z_hi = head_z0 + (0.146 if "OCEAN_OTTER" in aid_up else 0.175)
+    if "HONEY_PANDA_BAKERY_FULL" in aid_up:
+        z_lo = head_z0 - 0.015
+        z_hi = head_z0 + 0.085
+    elif "HONEY_PANDA_BAKERY_HAT" in aid_up:
+        z_lo = head_z0 + 0.050
+        z_hi = head_z0 + 0.128
+    else:
+        z_lo = head_z0 + (0.072 if "ANCIENT_GRIFFIN" in aid_up else 0.050)
+        z_hi = head_z0 + (0.146 if "OCEAN_OTTER" in aid_up else 0.175)
     xs = np.linspace(skull_cx - 0.165, skull_cx + 0.165, 75)
     zs = np.linspace(z_lo, z_hi, 44)
 
@@ -184,10 +191,15 @@ def sample_face_eyes(mesh_obj, head_z0, head_z1, skull_cx, asset_id=""):
             eye_x = max(eye_x, 0.080)
             rx = max(rx, 0.095)
             rz = max(rz, 0.096)
+        elif "HONEY_PANDA_BAKERY_FULL" in aid_up:
+            eye_z = head_z0 + 0.032
+            eye_x = max(eye_x, 0.082)
+            rx = max(rx, 0.096)
+            rz = max(rz, 0.096)
     else:
-        eye_z = head_z0 + 0.114
+        eye_z = head_z0 + (0.034 if "HONEY_PANDA_BAKERY_FULL" in aid_up else 0.114)
         eye_x = 0.084
-        rx, rz = 0.086, 0.078
+        rx, rz = (0.092, 0.090) if "HONEY_PANDA_BAKERY_FULL" in aid_up else (0.086, 0.078)
 
     # sRGB fur fallback overrides for dark-faced / beaked / sailor-hat species
     DARK_FACE_SRGB = {

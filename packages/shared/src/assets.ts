@@ -5040,6 +5040,120 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
     },
     "publicationStatus": "published"
   },
+  "PIKU_OUTFIT_HONEY_PANDA_BAKERY_FULL_V01": {
+    "assetId": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_FULL_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_FULL_V01.glb",
+    "contentHash": "f068c618bae3",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#d49a5a",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_OUTFIT_HONEY_PANDA_BAKERY_HAT_V01": {
+    "assetId": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_HAT_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_HAT_V01.glb",
+    "contentHash": "65f14e75bb58",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#d49a5a",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01": {
+    "assetId": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01",
+    "version": "1.0.0",
+    "type": "clothing",
+    "url": "/models/PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01.glb",
+    "contentHash": "92fd08ea1745",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [
+      "piku_biped_v1"
+    ],
+    "attachmentPoints": [
+      "socket_head"
+    ],
+    "supportedAnimations": [
+      "idle",
+      "walk",
+      "run",
+      "eat",
+      "sleep",
+      "play",
+      "greet",
+      "celebrate",
+      "curious_reaction",
+      "sad_reaction",
+      "surprised_reaction"
+    ],
+    "placeholderGeometry": {
+      "shape": "hat_cone",
+      "color": "#d49a5a",
+      "scale": [
+        0.45,
+        0.35,
+        0.45
+      ]
+    },
+    "publicationStatus": "published"
+  },
   "PIKU_OUTFIT_MOSS_BEAR_SCOUT_BERET_V01": {
     "assetId": "PIKU_OUTFIT_MOSS_BEAR_SCOUT_BERET_V01",
     "version": "1.0.0",

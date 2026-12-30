@@ -1,0 +1,94 @@
+{
+  "asset_id": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01",
+  "asset_name": "Honey Red-Panda - Bakery (Top)",
+  "category": "COMPANION_OUTFIT",
+  "parent_egg": "PIKU_EGG_HONEY_V01",
+  "version": "V01",
+  "blender_source": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01.blend",
+  "runtime_export": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01.glb",
+  "runtime_export_bytes": 2579676,
+  "units": "meters",
+  "dimensions_m": {
+    "x": 0.633,
+    "y": 0.863,
+    "z": 1.0
+  },
+  "geometry": {
+    "vertices_before_weld": 26261,
+    "vertices_after_weld": 19946,
+    "triangles": 39936,
+    "non_manifold_edges_after_weld": 0,
+    "unweighted_vertices_repaired": 0
+  },
+  "rig": {
+    "armature_name": "PIKU_OUTFIT_HONEY_PANDA_BAKERY_TOP_V01_Rig",
+    "bone_count": 23,
+    "actions": [
+      {
+        "name": "idle",
+        "frames": 60,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "walk",
+        "frames": 32,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "happy_bounce",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "wave",
+        "frames": 48,
+        "fps": 30,
+        "loop": true
+      },
+      {
+        "name": "sleep",
+        "frames": 90,
+        "fps": 30,
+        "loop": true
+      }
+    ]
+  },
+  "attachment_sockets": [
+    "socket_head",
+    "socket_eyes",
+    "socket_neck",
+    "socket_chest",
+    "socket_back",
+    "socket_hand_L",
+    "socket_hand_R",
+    "socket_foot_L",
+    "socket_foot_R",
+    "socket_tail"
+  ],
+  "reimport_verification": {
+    "socket_count": 10,
+    "action_count": 5
+  },
+  "preview_renders": {
+    "rest_front": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_honey_panda_bakery_top_v01/piku_outfit_honey_panda_bakery_top_v01_rest_front.png",
+    "pose_wave": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_honey_panda_bakery_top_v01/piku_outfit_honey_panda_bakery_top_v01_pose_wave.png",
+    "pose_happy_jump": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_honey_panda_bakery_top_v01/piku_outfit_honey_panda_bakery_top_v01_pose_happy_jump.png",
+    "pose_walk": "/Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_outfit_honey_panda_bakery_top_v01/piku_outfit_honey_panda_bakery_top_v01_pose_walk.png"
+  },
+  "species": "honey_panda",
+  "theme": "bakery",
+  "state": "top",
+  "parent_companion": "PIKU_COMP_HONEY_PANDA_V01",
+  "facial_rig": {
+    "eyelid_bones": [
+      "eyelid_L",
+      "eyelid_R"
+    ],
+    "blinking_idle": true,
+    "closed_eyes_sleep": true,
+    "natural_v3": true
+  }
+}

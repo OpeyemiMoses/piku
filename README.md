@@ -13,13 +13,13 @@ PIKU is a cozy, non-punitive companion application where each user receives an e
 Key product pillars:
 - **Per-Companion Fly.io Sprite Runtime:** Every hatched companion is assigned an isolated Fly.io Sprite running a self-contained ESM simulation worker (`apps/sprite-runtime/dist/bundle.mjs`) with zero raw LLM API keys stored inside the Sprite.
 - **Deterministic Simulation + Grounded AI Expression:** Core state transitions (needs with a safe offline floor, bounded personality shifts, evidence-based traits, memory formation, and social outcomes) run deterministically in `@piku/engine`. OpenRouter via the Fly.io Sprites Connector enriches diary prose and memory-grounded conversation, protected by strict emotional-safety and prompt-injection validators.
-- **Hand-Painted 2.5D Open Worlds & Distinct Homes:** 12 custom-rigged 3D species (20 canonical NLA animations, 41/48 mix-and-match wardrobe variants complete), 12 unique furnished homes with swappable themes and furniture, 7 interactive open-world destinations with rideable vehicles, adventure kits, photo booths, mini-games, and 67 real-world CC0/Wikimedia foley and ambience audio tracks.
+- **Hand-Painted 2.5D Open Worlds & Distinct Homes:** 12 custom-rigged 3D species (20 canonical NLA animations, 44/48 mix-and-match wardrobe variants complete), 12 unique furnished homes with swappable themes and furniture, 7 interactive open-world destinations with rideable vehicles, adventure kits, photo booths, mini-games, and 67 real-world CC0/Wikimedia foley and ambience audio tracks.
 - **Strict Non-Punitive Philosophy:** Companions never starve, die, or guilt-trip users for stepping away.
 
 ## 2. Current Development Status
 
-- **Complete & Verified:** Core monorepo architecture, 6-module Hono API, 9 extracted web UI feature modules, Vite code-splitting + React ErrorBoundary + PWA service worker, 6-workspace TypeScript build & typecheck, 20 automated unit/integration/security/reliability tests, GitHub Actions CI, per-companion Sprite bundler & cleanup, Notification Center, Friend Home Visiting & Gift Exchange, persisted companion outfits & habit tracking, authoritative Account Export, wide 3D-flipping Fantasy Diary (newest-first + Read All + unread tracking), real-world audio design, and 212 published `.glb` models in `ASSET_MANIFEST`.
-- **In Progress / Deferred:** Final 7/48 wardrobe variants (Honey Red-Panda 3, Baby Snow Yeti 4), Admin/Ops dashboard UI, and Fly.io production deployment (`Dockerfile`s / `fly.toml`).
+- **Complete & Verified:** Core monorepo architecture, 6-module Hono API, 9 extracted web UI feature modules, Vite code-splitting + React ErrorBoundary + PWA service worker, 6-workspace TypeScript build & typecheck, 20 automated unit/integration/security/reliability tests, GitHub Actions CI, per-companion Sprite bundler & cleanup, Notification Center, Friend Home Visiting & Gift Exchange, persisted companion outfits & habit tracking, authoritative Account Export, wide 3D-flipping Fantasy Diary (newest-first + Read All + unread tracking), real-world audio design, and 215 published `.glb` models in `ASSET_MANIFEST`.
+- **In Progress / Deferred:** Final 4/48 wardrobe variants (Baby Snow Yeti), Admin/Ops dashboard UI, and Fly.io production deployment (`Dockerfile`s / `fly.toml`).
 
 ## 3. Technology Stack
 
