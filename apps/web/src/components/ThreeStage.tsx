@@ -183,6 +183,7 @@ const HOME_COLLIDERS: Array<WorldColliderSpec & { tag?: string }> = [
   { tag: 'bed', kind: 'circle', cx: -4.4, cz: -3.4, r: 0.98 }, // Pet Bed
   { tag: 'lamp', kind: 'circle', cx: -5.85, cz: -4.35, r: 0.48 }, // Species Lamp
   { tag: 'wardrobe', kind: 'box', cx: -5.95, cz: -0.4, hx: 0.68, hz: 0.92, yaw: 0 }, // Species Wardrobe
+  { tag: 'pedestal', kind: 'circle', cx: -3.95, cz: -0.65, r: 0.62 }, // Carved Display Pedestal (clear of Teddy!)
   { tag: 'bookshelf', kind: 'box', cx: 0.0, cz: -4.85, hx: 0.88, hz: 0.52, yaw: 0 }, // Species Bookcase
   { tag: 'armchair', kind: 'circle', cx: 1.95, cz: -3.15, r: 0.78 }, // Species Seat
   { tag: 'trophy_shelf', kind: 'box', cx: 3.65, cz: -4.25, hx: 0.95, hz: 0.58, yaw: -0.32 }, // Trophy Shelf
@@ -196,7 +197,68 @@ const HOME_COLLIDERS: Array<WorldColliderSpec & { tag?: string }> = [
   { tag: 'drum', kind: 'circle', cx: -3.85, cz: 3.15, r: 0.52 }, // Wooden Drum
 ];
 
-function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: string): boolean {
+// Authentic Garden Yard 1:1 colliders & Koi Pond water exclusion (matches PIKU_HOME_YARD_V01.glb!)
+const YARD_WALK_RADIUS = 6.75;
+const YARD_COLLIDERS: Array<WorldColliderSpec & { tag?: string }> = [
+  { tag: 'flowerbed_tulips', kind: 'box', cx: -4.4, cz: -1.8, hx: 1.24, hz: 0.88, yaw: 0 },
+  { tag: 'flowerbed_sunflowers', kind: 'box', cx: -4.4, cz: 2.0, hx: 1.24, hz: 0.88, yaw: 0 },
+  { tag: 'garden_pot', kind: 'circle', cx: -3.1, cz: 0.4, r: 0.58 },
+  { tag: 'yard_bench', kind: 'box', cx: 0.0, cz: -5.4, hx: 1.28, hz: 0.62, yaw: 0 },
+  { tag: 'yard_patio_table', kind: 'circle', cx: 4.2, cz: 2.5, r: 1.65 },
+  { tag: 'yard_oak', kind: 'circle', cx: -5.0, cz: -4.8, r: 1.38 },
+  { tag: 'birdhouse', kind: 'circle', cx: 4.8, cz: -5.6, r: 0.48 },
+  { tag: 'arch_l', kind: 'circle', cx: -1.85, cz: -7.5, r: 0.48 },
+  { tag: 'arch_r', kind: 'circle', cx: 1.85, cz: -7.5, r: 0.48 },
+  { tag: 'yard_lamp_w', kind: 'circle', cx: -2.2, cz: -4.8, r: 0.42 },
+  { tag: 'yard_lamp_e', kind: 'circle', cx: 2.2, cz: -4.8, r: 0.42 },
+  { tag: 'bush_1', kind: 'circle', cx: -6.4, cz: -0.2, r: 0.92 },
+  { tag: 'bush_2', kind: 'circle', cx: -6.2, cz: 4.0, r: 0.92 },
+  { tag: 'bush_3', kind: 'circle', cx: 6.4, cz: 0.0, r: 0.92 },
+  { tag: 'bush_4', kind: 'circle', cx: 6.2, cz: 4.2, r: 0.92 },
+  { tag: 'bush_5', kind: 'circle', cx: -3.2, cz: -6.2, r: 0.92 },
+  { tag: 'bush_6', kind: 'circle', cx: 3.0, cz: -6.2, r: 0.92 },
+];
+const YARD_WATER_ZONES: WorldWaterZoneSpec[] = [
+  { kind: 'oval_pond', cx: 4.2, cz: -2.8, rx: 2.45, rz: 2.45 },
+];
+
+// Per-destination walk boundaries so indoor rooms & compact worlds never let pets walk off edges or through walls!
+function clampDestinationWalkBounds(pos: THREE.Vector3, destId: string): void {
+  if (destId === 'bakery_interior') {
+    pos.x = THREE.MathUtils.clamp(pos.x, -9.2, 9.2);
+    pos.z = THREE.MathUtils.clamp(pos.z, -7.2, 7.2);
+    return;
+  }
+  const maxR =
+    destId === 'hotsprings'
+      ? 23.0
+      : destId === 'crystal_cave'
+        ? 24.5
+        : destId === 'floating_ruins'
+          ? 24.0
+          : destId === 'observatory'
+            ? 21.5
+            : EXPLORE_WALK_LIMIT;
+  const rNow = Math.hypot(pos.x, pos.z);
+  if (rNow > maxR) {
+    pos.x *= maxR / rNow;
+    pos.z *= maxR / rNow;
+  }
+}
+
+function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: string, isYard = false): boolean {
+  if (isYard) {
+    if (Math.hypot(x, z) > YARD_WALK_RADIUS || z > 5.0) return true;
+    const tmp = new THREE.Vector3(x, 0, z);
+    for (const wz of YARD_WATER_ZONES) {
+      if (pushOutOfWaterZone(tmp, wz, radius)) return true;
+    }
+    for (const col of YARD_COLLIDERS) {
+      if (exemptTag && col.tag === exemptTag) continue;
+      if (pushOutOfCollider(tmp, col, radius)) return true;
+    }
+    return false;
+  }
   if (x < -HOME_X_LIMIT || x > HOME_X_LIMIT || z < HOME_Z_MIN || z > HOME_Z_MAX) return true;
   const tmp = new THREE.Vector3(x, 0, z);
   for (const col of HOME_COLLIDERS) {
@@ -210,13 +272,15 @@ function isHomePointBlocked(x: number, z: number, radius: number, exemptTag?: st
   return false;
 }
 
-// Fast 2D BFS grid pathfinder across the 14m x 11m Home floor (0.45m cell size) so the pet NEVER circles furniture!
-function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: string): THREE.Vector3[] {
+// Fast 2D BFS grid pathfinder across the Home room OR Garden Yard so the pet NEVER clips furniture or pond water!
+function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: string, isYard = false): THREE.Vector3[] {
   const step = 0.45;
-  const minX = -6.0;
-  const minZ = -4.6;
-  const cols = Math.ceil((HOME_X_LIMIT * 2) / step) + 1;
-  const rows = Math.ceil((HOME_Z_MAX - HOME_Z_MIN) / step) + 1;
+  const minX = isYard ? -6.8 : -6.0;
+  const minZ = isYard ? -6.8 : -4.6;
+  const maxX = isYard ? 6.8 : HOME_X_LIMIT;
+  const maxZ = isYard ? 5.2 : HOME_Z_MAX;
+  const cols = Math.ceil((maxX - minX) / step) + 1;
+  const rows = Math.ceil((maxZ - minZ) / step) + 1;
   const toCell = (x: number, z: number): [number, number] => [
     Math.max(0, Math.min(cols - 1, Math.round((x - minX) / step))),
     Math.max(0, Math.min(rows - 1, Math.round((z - minZ) / step))),
@@ -229,7 +293,7 @@ function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: 
   let straightClear = true;
   for (let i = 1; i < samples; i++) {
     const u = i / samples;
-    if (isHomePointBlocked(start.x + (goal.x - start.x) * u, start.z + (goal.z - start.z) * u, 0.36, exemptTag)) {
+    if (isHomePointBlocked(start.x + (goal.x - start.x) * u, start.z + (goal.z - start.z) * u, 0.36, exemptTag, isYard)) {
       straightClear = false;
       break;
     }
@@ -278,7 +342,7 @@ function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: 
       if (visited[nIdx]) continue;
       const isGoalCell = nx === gx && nz === gz;
       const wp = toWorld(nx, nz);
-      if (!isGoalCell && isHomePointBlocked(wp.x, wp.z, 0.38, exemptTag)) continue;
+      if (!isGoalCell && isHomePointBlocked(wp.x, wp.z, 0.38, exemptTag, isYard)) continue;
       visited[nIdx] = 1;
       parent[nIdx] = cIdx;
       qx[tail] = nx;
@@ -307,8 +371,27 @@ function computeHomePath(start: THREE.Vector3, goal: THREE.Vector3, exemptTag?: 
   return rev;
 }
 
-function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: string): boolean {
+function resolveHomeCollisions(pos: THREE.Vector3, radius: number, exemptTag?: string, isYard = false): boolean {
   let hit = false;
+  if (isYard) {
+    for (let pass = 0; pass < 4; pass++) {
+      for (const wz of YARD_WATER_ZONES) {
+        if (pushOutOfWaterZone(pos, wz, radius)) hit = true;
+      }
+      for (const col of YARD_COLLIDERS) {
+        if (exemptTag && col.tag === exemptTag) continue;
+        if (pushOutOfCollider(pos, col, radius)) hit = true;
+      }
+      if (pos.z > 5.0) { pos.z = 5.0; hit = true; }
+      const r = Math.hypot(pos.x, pos.z);
+      if (r > YARD_WALK_RADIUS) {
+        pos.x *= YARD_WALK_RADIUS / r;
+        pos.z *= YARD_WALK_RADIUS / r;
+        hit = true;
+      }
+    }
+    return hit;
+  }
   for (let pass = 0; pass < 4; pass++) {
     for (const col of HOME_COLLIDERS) {
       if (exemptTag && col.tag === exemptTag) continue;
@@ -1235,6 +1318,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
+  const homeZoneRef = useRef<'room' | 'yard'>(homeZone);
+  homeZoneRef.current = homeZone;
 
   const onTapRef = useRef(onTapModel);
   onTapRef.current = onTapModel;
@@ -3305,8 +3390,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
       } else if (destRef.current === 'home') {
-        // ============ GRAND 14m×11m WALKABLE 3D HOME SANCTUARY ENGINE ============
-        const baseY = getHomeFloorY(posRef.current.x, posRef.current.z);
+        // ============ GRAND 14m×11m WALKABLE 3D HOME SANCTUARY / GARDEN YARD ENGINE ============
+        const isYardNow = homeZoneRef.current === 'yard';
+        const baseY = isYardNow ? 0.015 : getHomeFloorY(posRef.current.x, posRef.current.z);
         const walkSpeed = 2.15;
         const phase = phaseRef.current;
         phaseTimerRef.current += dt;
@@ -3315,7 +3401,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         const desiredScale = new THREE.Vector3(1, 1, 1);
         let desiredBowlLift = 0;
 
-        // Manual Joystick + WASD/Arrow free-roaming inside the grand 14m×11m 3D Home Sanctuary!
+        // Manual Joystick + WASD/Arrow free-roaming inside Home Sanctuary or Garden Yard!
         const hKeys = keysPressedRef.current;
         let hInX = dpadRef.current.x;
         let hInZ = dpadRef.current.y;
@@ -3345,11 +3431,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             switchClip(arriveClip, 0.22);
             return;
           }
-          // Compute BFS shortest path around ALL furniture colliders once per target!
-          const pKey = `${arrivePhase}:${target.x.toFixed(2)},${target.z.toFixed(2)}:${exemptTag ?? ''}`;
+          // Compute BFS shortest path around ALL furniture/garden colliders & pond water once per target!
+          const pKey = `${isYardNow ? 'y' : 'r'}:${arrivePhase}:${target.x.toFixed(2)},${target.z.toFixed(2)}:${exemptTag ?? ''}`;
           if (homePathKeyRef.current !== pKey || homePathQueueRef.current.length === 0) {
             homePathKeyRef.current = pKey;
-            homePathQueueRef.current = computeHomePath(posRef.current, target, exemptTag);
+            homePathQueueRef.current = computeHomePath(posRef.current, target, exemptTag, isYardNow);
           }
           // Advance through intermediate collision-free waypoints smoothly
           while (homePathQueueRef.current.length > 1) {
@@ -3370,17 +3456,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           posRef.current.x += (dx / dist) * step;
           posRef.current.z += (dz / dist) * step;
           const allowExempt = exemptTag && distEnd < 1.35 ? exemptTag : undefined;
-          resolveHomeCollisions(posRef.current, 0.34, allowExempt);
+          resolveHomeCollisions(posRef.current, 0.34, allowExempt, isYardNow);
           const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
           yawRef.current += shortestAngleDelta(yawRef.current, moveYaw) * Math.min(1, dt * 10);
           stepVfxTimerRef.current += dt;
           if (stepVfxTimerRef.current >= 0.34) {
             stepVfxTimerRef.current = 0;
-            const onRug = Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
-            pikuSfx.footstep(getSurfaceForDestination('home', false, onRug), false);
+            const onRug = !isYardNow && Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
+            pikuSfx.footstep(isYardNow ? 'grass' : getSurfaceForDestination('home', false, onRug), false);
           }
           if (actionsRef.current.walk) actionsRef.current.walk.timeScale = 1.35;
-          desiredY = getHomeFloorY(posRef.current.x, posRef.current.z) + 0.026;
+          desiredY = (isYardNow ? 0.015 : getHomeFloorY(posRef.current.x, posRef.current.z)) + 0.026;
         };
 
         if (hasHomeManual) {
@@ -3397,7 +3483,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const spd = 2.45 * mag;
           posRef.current.x += (vx / len) * spd * dt;
           posRef.current.z += (vz / len) * spd * dt;
-          resolveHomeCollisions(posRef.current, 0.36);
+          resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow);
           const moveYaw = Math.atan2(vx, vz);
           const turnDelta = shortestAngleDelta(yawRef.current, moveYaw);
           yawRef.current += turnDelta * Math.min(1, dt * 10.5);
@@ -3410,11 +3496,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           stepVfxTimerRef.current += dt;
           if (stepVfxTimerRef.current >= (sprinting ? 0.22 : 0.34)) {
             stepVfxTimerRef.current = 0;
-            const onRug = Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
-            pikuSfx.footstep(getSurfaceForDestination('home', false, onRug), sprinting);
-            spawnVfx('dust', new THREE.Vector3(posRef.current.x, getHomeFloorY(posRef.current.x, posRef.current.z) + 0.03, posRef.current.z), 1);
+            const onRug = !isYardNow && Math.hypot(posRef.current.x, posRef.current.z - 0.15) < 2.25;
+            pikuSfx.footstep(isYardNow ? 'grass' : getSurfaceForDestination('home', false, onRug), sprinting);
+            spawnVfx('dust', new THREE.Vector3(posRef.current.x, (isYardNow ? 0.015 : getHomeFloorY(posRef.current.x, posRef.current.z)) + 0.03, posRef.current.z), 1);
           }
-          desiredY = getHomeFloorY(posRef.current.x, posRef.current.z) + (sprinting ? 0.04 : 0.026);
+          desiredY = (isYardNow ? 0.015 : getHomeFloorY(posRef.current.x, posRef.current.z)) + (sprinting ? 0.04 : 0.026);
         } else if (phase === 'walk_to_bed') {
           walkToward(BED_POS, 'sleeping_in_bed', 'sleep', 'bed');
         } else if (phase === 'sleeping_in_bed') {
@@ -3672,12 +3758,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             if (dist > 1e-4) {
               posRef.current.x += (dx / dist) * step;
               posRef.current.z += (dz / dist) * step;
-              if (resolveHomeCollisions(posRef.current, 0.36)) {
+              if (resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow)) {
                 const sideX = (-dz / dist) * steerBiasRef.current;
                 const sideZ = (dx / dist) * steerBiasRef.current;
                 posRef.current.x += sideX * homeMoveSpeedRef.current * dt * 0.9;
                 posRef.current.z += sideZ * homeMoveSpeedRef.current * dt * 0.9;
-                resolveHomeCollisions(posRef.current, 0.36);
+                resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow);
                 if (Math.hypot(posRef.current.x - beforeX, posRef.current.z - beforeZ) < 0.005) {
                   steerBiasRef.current = -steerBiasRef.current;
                 }
@@ -3750,12 +3836,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             const step = Math.min(dist, homeMoveSpeedRef.current * dt);
             posRef.current.x += (dx / dist) * step;
             posRef.current.z += (dz / dist) * step;
-            if (resolveHomeCollisions(posRef.current, 0.36)) {
+            if (resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow)) {
               const sideX = (-dz / dist) * steerBiasRef.current;
               const sideZ = (dx / dist) * steerBiasRef.current;
               posRef.current.x += sideX * homeMoveSpeedRef.current * dt * 0.9;
               posRef.current.z += sideZ * homeMoveSpeedRef.current * dt * 0.9;
-              resolveHomeCollisions(posRef.current, 0.36);
+              resolveHomeCollisions(posRef.current, 0.36, undefined, isYardNow);
             }
             const moveYaw = Math.atan2(posRef.current.x - beforeX || dx, posRef.current.z - beforeZ || dz);
             const yawDelta = shortestAngleDelta(yawRef.current, moveYaw);
@@ -4484,11 +4570,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
 
-          const rNow = Math.hypot(posRef.current.x, posRef.current.z);
-          if (rNow > EXPLORE_WALK_LIMIT) {
-            posRef.current.x *= EXPLORE_WALK_LIMIT / rNow;
-            posRef.current.z *= EXPLORE_WALK_LIMIT / rNow;
-          }
+          clampDestinationWalkBounds(posRef.current, destRef.current);
 
           const bridgeGroundY = evaluateBridgeElevation(posRef.current, bridges, false).y;
           let sampledSurfaceY = 0;
@@ -5157,7 +5239,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                           ? 'petal'
                           : 'firefly';
 
-          wPts.visible = wMode !== 'sunny' || dId === 'park' || dId === 'beach' || dId === 'forest';
+          wPts.visible =
+            dId !== 'bakery_interior' &&
+            (wMode !== 'sunny' || dId === 'park' || dId === 'beach' || dId === 'forest' || dId === 'hotsprings');
           const wMat = wPts.material as THREE.PointsMaterial;
           if (activeWeatherKindRef.current !== resolvedKind) {
             activeWeatherKindRef.current = resolvedKind;
@@ -5820,11 +5904,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const destTheme = DEST_THEME[destinationId] ?? DEST_THEME.home;
     const hasEnvModel = inDest && Boolean(destTheme.envModelUrl);
 
+    const isIndoorDest = destinationId === 'bakery_interior';
     if (sceneRef.current) {
-      sceneRef.current.fog = inDest ? new THREE.FogExp2(destTheme.skyMid, 0.0022) : null;
+      sceneRef.current.fog = inDest && !isIndoorDest ? new THREE.FogExp2(destTheme.skyMid, 0.0022) : null;
     }
     if (horizonMeshRef.current) {
-      horizonMeshRef.current.visible = inDest;
+      horizonMeshRef.current.visible = inDest && !isIndoorDest;
       (horizonMeshRef.current.material as THREE.MeshStandardMaterial).color.set(
         HORIZON_GROUND_COLORS[destinationId] ?? destTheme.floorColor,
       );
@@ -5856,15 +5941,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       }
     }
 
+    const inIndoorHome = inRoom && homeZone === 'room';
     if (outdoorFloorRef.current) outdoorFloorRef.current.visible = mode !== 'egg' && !inRoom && !hasEnvModel;
     if (eggNestGroupRef.current) eggNestGroupRef.current.visible = mode === 'egg';
     if (eggCrackGroupRef.current && mode !== 'egg') eggCrackGroupRef.current.visible = false;
     if (roomGroupRef.current) roomGroupRef.current.visible = inRoom;
-    if (furnGroupRef.current) furnGroupRef.current.visible = inRoom;
-    if (photoWallGroupRef.current) photoWallGroupRef.current.visible = inRoom;
-    if (bowlRef.current) bowlRef.current.visible = inRoom;
-    if (trophyShelfGroupRef.current && !inRoom) trophyShelfGroupRef.current.visible = false;
-    if (bowlFoodGroupRef.current && !inRoom) bowlFoodGroupRef.current.visible = false;
+    if (furnGroupRef.current) furnGroupRef.current.visible = inIndoorHome;
+    if (photoWallGroupRef.current) photoWallGroupRef.current.visible = inIndoorHome;
+    if (bowlRef.current) bowlRef.current.visible = inIndoorHome;
+    if (trophyShelfGroupRef.current && !inIndoorHome) trophyShelfGroupRef.current.visible = false;
+    if (bowlFoodGroupRef.current && !inIndoorHome) bowlFoodGroupRef.current.visible = false;
     if (ballGroupRef.current && !inRoom) {
       ballGroupRef.current.visible = false;
       ballStateRef.current.active = false;
@@ -6032,14 +6118,6 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
       if (homeZone === 'yard') {
         loadPiece(roomGroup, '/models/PIKU_HOME_YARD_V01.glb', [0, 0, 0], 0, undefined, 1.0);
-        if (effectiveSeason.modelUrl) {
-          loadPiece(roomGroup, effectiveSeason.modelUrl, [-2.75, 0, -2.0], 0.35, undefined, 0.85, (o) =>
-            groundObjectToY(o, 0.01, false),
-          );
-        }
-        if (bowlGroup) {
-          loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25, (o) => groundObjectToY(o, 0.012, false));
-        }
       } else {
       loadPiece(roomGroup, roomCfg.roomModelUrl, [0, 0, 0], 0, undefined, 1.0, (roomObj) => {
         // Immediately apply active Wallpaper & Floor Style palette once the 14m×11m room loads!
@@ -6087,22 +6165,6 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       while (envGroup.children.length > 0) envGroup.remove(envGroup.children[0]);
 
       const loader = new GLTFLoader();
-      if (effectiveSeason.modelUrl) {
-        loader.load(effectiveSeason.modelUrl, (sGltf) => {
-          if (cancelled) return;
-          const sObj = sGltf.scene;
-          sObj.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
-          });
-          sObj.position.set(6.4, 0, -6.2);
-          sObj.rotation.y = -0.45;
-          envGroup.add(sObj);
-          groundObjectToY(sObj, 0.01, false);
-        });
-      }
       loader.load(
         targetUrl,
         (gltf) => {
@@ -6136,10 +6198,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               for (const box of pickFallback) {
                 pushOutOfBox(p, box, 1.0);
               }
-              const r = Math.hypot(p.x, p.z);
-              if (r > EXPLORE_WALK_LIMIT - 6.0) {
-                p.multiplyScalar((EXPLORE_WALK_LIMIT - 6.0) / r);
-              }
+              clampDestinationWalkBounds(p, destinationId);
             }
             let surfY = 0;
             if (walkableSurfacesRef.current.length > 0) {
@@ -6356,10 +6415,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             for (const box of initFallback) {
               pushOutOfBox(p, box, 1.0);
             }
-            const r = Math.hypot(p.x, p.z);
-            if (r > EXPLORE_WALK_LIMIT - 6.0) {
-              p.multiplyScalar((EXPLORE_WALK_LIMIT - 6.0) / r);
-            }
+            clampDestinationWalkBounds(p, destinationId);
           }
           pSpec.pos[0] = p.x;
           pSpec.pos[1] = p.z;
@@ -6807,8 +6863,14 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const loader = new GLTFLoader();
     const roomCfg = getHomeRoomConfig(roomSpeciesSlug || speciesSlug);
 
-    // Carved oak Display Pedestal with the player's chosen 3D treasure (Room or Yard)
-    const pedPos: [number, number, number] = homeZone === 'yard' ? [-2.1, 0, 2.2] : [-3.55, 0, 1.85];
+    // Carved oak Display Pedestal placed cleanly in open indoor gallery space (2.65m clear of Teddy Bear & Wardrobe!)
+    if (homeZone === 'yard') {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const pedPos: [number, number, number] = [-3.95, 0, -0.65];
     loader.load('/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', (gltf) => {
       if (cancelled) return;
       const ped = gltf.scene;
@@ -6845,12 +6907,6 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         furnGroup.add(showcase);
         trophySpinNodesRef.current.push(showcase);
       });
-    }
-
-    if (homeZone === 'yard') {
-      return () => {
-        cancelled = true;
-      };
     }
 
     const slotMap = new Map<string, string>();
@@ -7378,7 +7434,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const itemsHolder = trophyItemsHolderRef.current;
     if (!shelfGroup || !itemsHolder) return;
 
-    const shouldShow = inRoom;
+    const shouldShow = inRoom && homeZone === 'room';
     shelfGroup.visible = shouldShow;
     if (!shouldShow) return;
 
@@ -7476,7 +7532,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [mode, destinationId, trophyKey, placementKey]);
+  }, [mode, destinationId, trophyKey, placementKey, homeZone]);
 
   // 10. Interactive 3D Bouncy Ball Fetch Toss in Home Sanctuary!
   useEffect(() => {
@@ -7842,7 +7898,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   useEffect(() => {
     const grp = photoWallGroupRef.current;
     if (!grp) return;
-    const inRoom = mode === 'companion' && destinationId === 'home';
+    const inRoom = mode === 'companion' && destinationId === 'home' && homeZone === 'room';
     grp.visible = inRoom;
     if (!inRoom) return;
 
@@ -7911,7 +7967,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [wallPhotosKey, mode, destinationId, companionName, speciesSlug]);
+  }, [wallPhotosKey, mode, destinationId, companionName, speciesSlug, homeZone]);
 
   return (
     <div

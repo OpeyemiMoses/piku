@@ -22,6 +22,20 @@ export function getNextStageThreshold(stage: GrowthStage): number {
   return 600;
 }
 
+export function getStageFloor(stage: GrowthStage): number {
+  if (stage === 'baby') return 0;
+  if (stage === 'sprout') return 100;
+  if (stage === 'grown') return 300;
+  return 600;
+}
+
+export function getStageCoinMultiplier(stage: GrowthStage): number {
+  if (stage === 'radiant') return 1.3;
+  if (stage === 'grown') return 1.2;
+  if (stage === 'sprout') return 1.1;
+  return 1.0;
+}
+
 function todayUtcDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -53,9 +67,6 @@ export async function awardGrowthXpAndStreak(
   const row = res.rows[0];
   const prevXp = Number(row.growth_xp ?? 0);
   const prevStage = (row.growth_stage as GrowthStage) || 'baby';
-  const nextXp = prevXp + Math.max(0, Math.round(xpDelta));
-  const nextStage = deriveGrowthStage(nextXp);
-  const leveledUp = nextStage !== prevStage;
 
   let nextStreak = Number(row.care_streak_days ?? 1);
   let nextLastCare = row.last_care_date;
@@ -66,7 +77,7 @@ export async function awardGrowthXpAndStreak(
         const diffDays = Math.round(
           (new Date(`${today}T00:00:00Z`).getTime() - new Date(`${nextLastCare}T00:00:00Z`).getTime()) / 86_400_000,
         );
-        // Non-punitive: consecutive days increment streak; returning after a break starts fresh gently at 1
+        // Non-punitive: consecutive days increment streak; returning after a break gently resumes at 1
         nextStreak = diffDays === 1 ? nextStreak + 1 : Math.max(1, nextStreak);
       } else {
         nextStreak = 1;
@@ -74,6 +85,12 @@ export async function awardGrowthXpAndStreak(
       nextLastCare = today;
     }
   }
+
+  // Meaningful streak XP bonus (+2 XP per streak day, capped at +10 bonus XP per action)
+  const streakBonus = xpDelta > 0 ? Math.min(10, Math.max(0, (nextStreak - 1) * 2)) : 0;
+  const nextXp = prevXp + Math.max(0, Math.round(xpDelta + streakBonus));
+  const nextStage = deriveGrowthStage(nextXp);
+  const leveledUp = nextStage !== prevStage;
 
   await db.query(
     `UPDATE companions
@@ -111,7 +128,7 @@ export async function awardGrowthXpAndStreak(
   return { growthXp: nextXp, growthStage: nextStage, careStreakDays: nextStreak, leveledUp };
 }
 
-const DAILY_WISH_TEMPLATES: Array<{
+interface DailyWishTemplate {
   wishKey: string;
   title: string;
   description: string;
@@ -119,35 +136,157 @@ const DAILY_WISH_TEMPLATES: Array<{
   targetCount: number;
   rewardCoins: number;
   rewardXp: number;
-}> = [
-  {
-    wishKey: 'daily_cozy_care',
-    title: 'Cozy Sanctuary Moments',
-    description: 'Feed, play, rest, or comfort your companion twice today.',
-    category: 'care',
-    targetCount: 2,
-    rewardCoins: 20,
-    rewardXp: 30,
-  },
-  {
-    wishKey: 'daily_world_wander',
-    title: 'Open-World Discovery',
-    description: 'Collect a 3D treasure or enjoy a landmark activity out in any world.',
-    category: 'explore',
-    targetCount: 1,
-    rewardCoins: 25,
-    rewardXp: 35,
-  },
-  {
-    wishKey: 'daily_kitchen_craft',
-    title: 'Kitchen or Workshop Creation',
-    description: 'Craft a warm treat or handmade keepsake in the Cozy Workshop.',
-    category: 'craft',
-    targetCount: 1,
-    rewardCoins: 30,
-    rewardXp: 40,
-  },
-];
+}
+
+const DAILY_WISH_POOLS: Record<'care' | 'explore' | 'craft' | 'social', DailyWishTemplate[]> = {
+  care: [
+    {
+      wishKey: 'care_cuddle_day',
+      title: 'Warm Cuddles & Treats',
+      description: 'Feed, play, rest, or comfort your companion twice today.',
+      category: 'care',
+      targetCount: 2,
+      rewardCoins: 20,
+      rewardXp: 32,
+    },
+    {
+      wishKey: 'care_happy_hearts',
+      title: 'Happy Paws Check-In',
+      description: 'Spend a cozy care moment together in your Sanctuary.',
+      category: 'care',
+      targetCount: 1,
+      rewardCoins: 16,
+      rewardXp: 26,
+    },
+    {
+      wishKey: 'care_pamper_session',
+      title: 'Cozy Pamper Hour',
+      description: 'Share two care actions (snack, play, nap, or comfort) today.',
+      category: 'care',
+      targetCount: 2,
+      rewardCoins: 24,
+      rewardXp: 36,
+    },
+    {
+      wishKey: 'care_gentle_routine',
+      title: 'Sanctuary Wellness',
+      description: 'Keep spirits bright with two gentle care moments today.',
+      category: 'care',
+      targetCount: 2,
+      rewardCoins: 22,
+      rewardXp: 34,
+    },
+  ],
+  explore: [
+    {
+      wishKey: 'explore_quick_stroll',
+      title: 'Breezy Outing Discovery',
+      description: 'Collect a 3D treasure or enjoy a landmark activity in any world.',
+      category: 'explore',
+      targetCount: 1,
+      rewardCoins: 24,
+      rewardXp: 35,
+    },
+    {
+      wishKey: 'explore_treasure_hunt',
+      title: 'Open-World Treasure Hunt',
+      description: 'Discover two 3D treasures or mini-game rewards out exploring.',
+      category: 'explore',
+      targetCount: 2,
+      rewardCoins: 32,
+      rewardXp: 46,
+    },
+    {
+      wishKey: 'explore_world_wander',
+      title: 'Curious Trail Wander',
+      description: 'Pick up a shiny world find or visit a cozy shop counter.',
+      category: 'explore',
+      targetCount: 1,
+      rewardCoins: 25,
+      rewardXp: 38,
+    },
+    {
+      wishKey: 'explore_scenic_finds',
+      title: 'Pocketful of Curiosities',
+      description: 'Gather two treasures across any of the 12 open worlds.',
+      category: 'explore',
+      targetCount: 2,
+      rewardCoins: 34,
+      rewardXp: 48,
+    },
+  ],
+  craft: [
+    {
+      wishKey: 'craft_kitchen_bake',
+      title: 'Homemade Kitchen Treat',
+      description: 'Craft a fresh meal or snack inside the Cozy Workshop.',
+      category: 'craft',
+      targetCount: 1,
+      rewardCoins: 30,
+      rewardXp: 45,
+    },
+    {
+      wishKey: 'craft_artisan_bench',
+      title: 'Artisan Bench Creation',
+      description: 'Combine collected treasures into a crafted creation today.',
+      category: 'craft',
+      targetCount: 1,
+      rewardCoins: 32,
+      rewardXp: 48,
+    },
+    {
+      wishKey: 'craft_double_batch',
+      title: 'Workshop Inspiration',
+      description: 'Craft two treats or handmade keepsakes in the Workshop.',
+      category: 'craft',
+      targetCount: 2,
+      rewardCoins: 46,
+      rewardXp: 65,
+    },
+  ],
+  social: [
+    {
+      wishKey: 'social_heart_chat',
+      title: 'Heart-to-Heart Chat',
+      description: 'Have a friendly chat with your companion or greet a friend.',
+      category: 'social',
+      targetCount: 1,
+      rewardCoins: 20,
+      rewardXp: 32,
+    },
+    {
+      wishKey: 'social_story_share',
+      title: 'Share a Cozy Moment',
+      description: 'Talk with your companion, visit a friend, or send a trade offer.',
+      category: 'social',
+      targetCount: 1,
+      rewardCoins: 22,
+      rewardXp: 35,
+    },
+    {
+      wishKey: 'social_neighbor_hello',
+      title: 'Friendly Neighborhood Hello',
+      description: 'Chat twice or spend time with friends in the shared world.',
+      category: 'social',
+      targetCount: 2,
+      rewardCoins: 30,
+      rewardXp: 44,
+    },
+  ],
+};
+
+function pickRandomOne<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function pickRandomDailyTrio(): DailyWishTemplate[] {
+  const thirdPool = Math.random() < 0.5 ? DAILY_WISH_POOLS.craft : DAILY_WISH_POOLS.social;
+  return [
+    pickRandomOne(DAILY_WISH_POOLS.care),
+    pickRandomOne(DAILY_WISH_POOLS.explore),
+    pickRandomOne(thirdPool),
+  ];
+}
 
 function mapWishRow(r: Record<string, unknown>): CompanionWish {
   return {
@@ -168,7 +307,16 @@ function mapWishRow(r: Record<string, unknown>): CompanionWish {
 
 export async function getOrCreateDailyWishes(db: DbClient, companionId: string): Promise<CompanionWish[]> {
   const today = todayUtcDate();
-  for (const tpl of DAILY_WISH_TEMPLATES) {
+  const existing = await db.query<Record<string, unknown>>(
+    `SELECT * FROM companion_wishes WHERE companion_id = $1 AND wish_date = $2 ORDER BY created_at ASC`,
+    [companionId, today],
+  );
+  if (existing.rows.length >= 3) {
+    return existing.rows.map(mapWishRow);
+  }
+
+  const chosen = pickRandomDailyTrio();
+  for (const tpl of chosen) {
     await db.query(
       `INSERT INTO companion_wishes
         (id, companion_id, wish_date, wish_key, title, description, category, target_count, progress, reward_coins, reward_xp, created_at)
@@ -225,6 +373,13 @@ export async function claimDailyWish(
   if (wish.claimedAt) throw new Error('WISH_ALREADY_CLAIMED');
   if (wish.progress < wish.targetCount) throw new Error('WISH_INCOMPLETE');
 
+  // Apply companion growth-stage Star Coin multiplier perk!
+  const stageRes = await db.query<{ growth_stage: string }>('SELECT growth_stage FROM companions WHERE id = $1', [
+    companionId,
+  ]);
+  const curStage = (stageRes.rows[0]?.growth_stage ?? 'baby') as GrowthStage;
+  const finalCoins = Math.round(wish.rewardCoins * getStageCoinMultiplier(curStage));
+
   await db.transaction(async (tx) => {
     await tx.query('UPDATE companion_wishes SET claimed_at = NOW() WHERE id = $1', [wishId]);
     const coinRes = await tx.query<{ instance_id: string }>(
@@ -233,14 +388,14 @@ export async function claimDailyWish(
     );
     if (coinRes.rows.length > 0) {
       await tx.query('UPDATE inventory_items SET quantity = quantity + $1 WHERE instance_id = $2', [
-        wish.rewardCoins,
+        finalCoins,
         coinRes.rows[0].instance_id,
       ]);
     } else {
       await tx.query(
         `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
          VALUES ($1, $2, 'currency_star_coin', $3, 'daily_wish', NOW())`,
-        [generateId('inv'), companionId, wish.rewardCoins],
+        [generateId('inv'), companionId, finalCoins],
       );
     }
   });
@@ -249,7 +404,7 @@ export async function claimDailyWish(
   const updatedRes = await db.query<Record<string, unknown>>('SELECT * FROM companion_wishes WHERE id = $1', [wishId]);
   return {
     wish: mapWishRow(updatedRes.rows[0]),
-    starCoinsAdded: wish.rewardCoins,
+    starCoinsAdded: finalCoins,
     growth,
   };
 }

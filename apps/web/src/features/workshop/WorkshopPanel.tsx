@@ -1,10 +1,11 @@
 import React from 'react';
-import { FESTIVAL_SEASONS } from '../../lib/models.ts';
 
 export interface GrowthInfo {
   xp: number;
   stage: 'baby' | 'sprout' | 'grown' | 'radiant';
+  stageFloor?: number;
   nextThreshold: number;
+  coinMultiplier?: number;
   careStreakDays: number;
 }
 
@@ -36,45 +37,55 @@ export interface GrowthWishesCardProps {
   growth: GrowthInfo;
   wishes: DailyWishItem[];
   homeZone: 'room' | 'yard';
-  activeSeason: string;
   busy: boolean;
   onClaimWish: (wishId: string) => void;
   onChangeHomeZone: (zone: 'room' | 'yard') => void;
-  onChangeSeason: (seasonId: string) => void;
 }
 
-const STAGE_META: Record<GrowthInfo['stage'], { emoji: string; label: string }> = {
-  baby: { emoji: '🐣', label: 'Baby' },
-  sprout: { emoji: '🌱', label: 'Sprout' },
-  grown: { emoji: '🌿', label: 'Grown' },
-  radiant: { emoji: '✨', label: 'Radiant' },
-};
+const STAGE_ORDER: Array<{
+  id: GrowthInfo['stage'];
+  emoji: string;
+  label: string;
+  minXp: number;
+  perk: string;
+}> = [
+  { id: 'baby', emoji: '🐣', label: 'Baby', minXp: 0, perk: 'Starting Sanctuary bond' },
+  { id: 'sprout', emoji: '🌱', label: 'Sprout', minXp: 100, perk: '+10% Wish Coins & taller stature' },
+  { id: 'grown', emoji: '🌿', label: 'Grown', minXp: 300, perk: '+20% Wish Coins & proud stride' },
+  { id: 'radiant', emoji: '✨', label: 'Radiant', minXp: 600, perk: '+30% Wish Coins & golden aura' },
+];
 
 export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
   companionName,
   growth,
   wishes,
   homeZone,
-  activeSeason,
   busy,
   onClaimWish,
   onChangeHomeZone,
-  onChangeSeason,
 }) => {
-  const stageMeta = STAGE_META[growth.stage] ?? STAGE_META.baby;
-  const pct = growth.stage === 'radiant' ? 100 : Math.min(100, Math.round((growth.xp / Math.max(1, growth.nextThreshold)) * 100));
+  const curIdx = Math.max(0, STAGE_ORDER.findIndex((s) => s.id === growth.stage));
+  const curStage = STAGE_ORDER[curIdx] ?? STAGE_ORDER[0];
+  const nextStage = STAGE_ORDER[curIdx + 1] ?? null;
+  const floor = growth.stageFloor ?? curStage.minXp;
+  const span = Math.max(1, growth.nextThreshold - floor);
+  const progressInStage = Math.max(0, growth.xp - floor);
+  const pct = nextStage ? Math.min(100, Math.round((progressInStage / span) * 100)) : 100;
+  const xpLeft = nextStage ? Math.max(0, growth.nextThreshold - growth.xp) : 0;
+  const streakBonus = Math.min(10, Math.max(0, (growth.careStreakDays - 1) * 2));
 
   return (
     <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <div>
-          <div className="section-kicker">Growth &amp; Sanctuary</div>
+          <div className="section-kicker">Companion Growth &amp; Sanctuary</div>
           <h2 className="section-heading">
-            {stageMeta.emoji} {stageMeta.label} {companionName}
+            {curStage.emoji} {curStage.label} {companionName}
           </h2>
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span
+            title={streakBonus > 0 ? `+${streakBonus} bonus XP on every activity` : 'Care daily to build streak bonus XP'}
             style={{
               padding: '4px 10px',
               borderRadius: 999,
@@ -84,13 +95,14 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
               fontWeight: 800,
             }}
           >
-            🔥 {growth.careStreakDays}d streak
+            🔥 {growth.careStreakDays}d streak{streakBonus > 0 ? ` (+${streakBonus} XP)` : ''}
           </span>
           <span
             style={{
               padding: '4px 10px',
               borderRadius: 999,
-              background: 'var(--mist)',
+              background: '#111114',
+              color: '#FFFFFF',
               fontSize: 11.5,
               fontWeight: 800,
             }}
@@ -100,15 +112,67 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
         </div>
       </div>
 
-      <div className="meter-row" style={{ margin: 0 }}>
-        <span style={{ fontSize: 11.5 }}>{growth.stage === 'radiant' ? 'Max Stage' : `Next Stage (${growth.nextThreshold} XP)`}</span>
-        <div className="meter-track">
-          <div className="meter-fill" style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #42B883, #F2C763)' }} />
-        </div>
-        <span style={{ fontSize: 11.5 }}>{pct}%</span>
+      {/* 4-Stage Growth Roadmap Pills */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 5 }}>
+        {STAGE_ORDER.map((st, idx) => {
+          const unlocked = idx <= curIdx;
+          const active = idx === curIdx;
+          return (
+            <div
+              key={st.id}
+              title={`${st.label} (${st.minXp} XP): ${st.perk}`}
+              style={{
+                padding: '6px 6px',
+                borderRadius: 12,
+                textAlign: 'center',
+                background: active ? '#111114' : unlocked ? '#E8F7EE' : 'var(--mist)',
+                color: active ? '#FFFFFF' : unlocked ? '#157347' : 'var(--muted)',
+                fontSize: 11,
+                fontWeight: 800,
+              }}
+            >
+              <div>{st.emoji} {st.label}</div>
+              <div style={{ fontSize: 9.5, opacity: 0.78 }}>{st.minXp} XP</div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Multi-Room / Yard Switcher */}
+      {/* Stage-Relative Progress Bar + Perk Callout */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div className="meter-row" style={{ margin: 0 }}>
+          <span style={{ fontSize: 11.5, fontWeight: 700 }}>
+            {nextStage ? `${xpLeft} XP to ${nextStage.emoji} ${nextStage.label}` : '✨ Radiant Max Stage'}
+          </span>
+          <div className="meter-track">
+            <div className="meter-fill" style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #42B883, #F2C763)' }} />
+          </div>
+          <span style={{ fontSize: 11.5, fontWeight: 800 }}>{pct}%</span>
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+          <strong>Active Perk:</strong> {curStage.perk}
+          {nextStage ? ` · Next: ${nextStage.perk}` : ''}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 2 }}>
+          {['🍓 Care +15 XP', '🗺️ Explore +15 XP', '💬 Chat +12 XP', '🍳 Craft +30 XP', '✨ Wishes +30 XP'].map((tip) => (
+            <span
+              key={tip}
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: 999,
+                background: 'var(--mist)',
+                color: 'var(--muted)',
+              }}
+            >
+              {tip}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Indoor Room / Garden Yard Switcher */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <button
           type="button"
@@ -130,30 +194,13 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
         </button>
       </div>
 
-      {/* Seasonal Festival Switcher */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase' }}>
-          Festival:
-        </span>
-        {FESTIVAL_SEASONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            disabled={busy}
-            title={s.description}
-            className={activeSeason === s.id ? 'btn-black' : 'btn-mist'}
-            style={{ padding: '4px 9px', fontSize: 11 }}
-            onClick={() => onChangeSeason(s.id)}
-          >
-            {s.emoji} {s.id === 'auto' ? 'Auto' : s.label.split(' ')[0]}
-          </button>
-        ))}
-      </div>
-
-      {/* Daily Non-Punitive Wishes */}
+      {/* Daily Randomized Non-Punitive Wishes */}
       {wishes.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 6, borderTop: '1px solid var(--line)' }}>
-          <div className="section-kicker">Today&apos;s Cozy Wishes</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div className="section-kicker">Today&apos;s Cozy Wishes</div>
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Refreshes randomly daily</span>
+          </div>
           {wishes.map((w) => {
             const done = w.progress >= w.targetCount;
             const claimed = Boolean(w.claimedAt);
@@ -203,6 +250,13 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
   );
 };
 
+const CRAFTED_EMOJI: Record<string, string> = {
+  food_crafted_apple_tart: '🥧',
+  food_crafted_forest_cocoa: '☕',
+  food_crafted_starlight_elixir: '✨',
+  item_crafted_memory_charm: '🎀',
+};
+
 export interface WorkshopSectionProps {
   recipes: CraftRecipeItem[];
   inventoryItems: any[];
@@ -210,6 +264,7 @@ export interface WorkshopSectionProps {
   displayPedestalItemId: string | null;
   busy: boolean;
   onCraftRecipe: (recipeId: string) => void;
+  onEatCraftedFood: (itemDefinitionId: string, itemName: string) => void;
   onSelectPedestalItem: (itemDefinitionId: string | null) => void;
 }
 
@@ -220,6 +275,7 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
   displayPedestalItemId,
   busy,
   onCraftRecipe,
+  onEatCraftedFood,
   onSelectPedestalItem,
 }) => {
   const qtyByDef = new Map<string, number>();
@@ -228,6 +284,15 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
       qtyByDef.set(it.item_definition_id, (qtyByDef.get(it.item_definition_id) ?? 0) + Number(it.quantity ?? 0));
     }
   }
+
+  const recipeOutputIds = new Set(recipes.map((r) => r.outputItemDefinitionId));
+  const craftedCreations = inventoryItems.filter(
+    (it) =>
+      Number(it.quantity) > 0 &&
+      (recipeOutputIds.has(String(it.item_definition_id)) ||
+        String(it.item_definition_id).includes('_crafted_') ||
+        String(it.acquired_source) === 'cozy_crafting'),
+  );
 
   const showcaseableItems = inventoryItems.filter(
     (it) =>
@@ -239,6 +304,102 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
 
   return (
     <>
+      {/* Dedicated Showcase Shelf for Everything Crafted in the Workshop! */}
+      <div className="clean-card">
+        <div className="section-kicker">Handmade Pantry &amp; Keepsakes</div>
+        <h2 className="section-heading" style={{ marginBottom: 6 }}>
+          ✨ My Crafted Creations ({craftedCreations.length})
+        </h2>
+        <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--muted)' }}>
+          Every treat and keepsake you create in the Workshop is stored right here, ready to serve, display on your pedestal, or trade with friends.
+        </p>
+        {craftedCreations.length === 0 ? (
+          <div
+            style={{
+              padding: '14px 12px',
+              borderRadius: 14,
+              background: 'var(--mist)',
+              fontSize: 12.5,
+              color: 'var(--muted)',
+              textAlign: 'center',
+            }}
+          >
+            No crafted items yet! Craft any recipe below and your creations will appear right here on your Workshop Shelf.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {craftedCreations.map((it) => {
+              const defId = String(it.item_definition_id);
+              const def = inventoryCatalogue[defId];
+              const name = def?.name ?? defId;
+              const isEdible = defId.startsWith('food_') || Boolean(def?.consumable);
+              const emoji = CRAFTED_EMOJI[defId] ?? (isEdible ? '🍽️' : '🎁');
+              const isOnPedestal = displayPedestalItemId === defId;
+              return (
+                <div
+                  key={it.instance_id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: 14,
+                    background: '#FFFDF7',
+                    border: '1.5px solid var(--line)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ minWidth: 160, flex: 1 }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+                      {emoji} {name}{' '}
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: 'var(--mist)',
+                          marginLeft: 4,
+                        }}
+                      >
+                        ×{it.quantity}
+                      </span>
+                    </div>
+                    {def?.description && (
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{def.description}</div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {isEdible ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="btn-black"
+                        style={{ padding: '7px 12px', fontSize: 11.5 }}
+                        onClick={() => onEatCraftedFood(defId, name)}
+                      >
+                        🍽️ Serve &amp; Eat
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className={isOnPedestal ? 'btn-black' : 'btn-mist'}
+                        style={{ padding: '7px 12px', fontSize: 11.5 }}
+                        onClick={() => onSelectPedestalItem(isOnPedestal ? null : defId)}
+                      >
+                        {isOnPedestal ? '🏛️ On Pedestal ✓' : '🏛️ Display'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       <div className="clean-card">
         <div className="section-kicker">Cozy Kitchen &amp; Craft Bench</div>
         <h2 className="section-heading" style={{ marginBottom: 6 }}>
@@ -312,7 +473,7 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
           🏛️ Display Pedestal
         </h2>
         <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--muted)' }}>
-          Pick a discovered treasure to display rotating on your carved oak and velvet Sanctuary pedestal.
+          Pick a discovered treasure or crafted keepsake to display rotating on your carved oak and velvet Sanctuary pedestal.
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           <button

@@ -8383,34 +8383,76 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "iconKey": "fountain"
       },
       {
+        "id": "HotSprings_Bench1",
+        "kind": "seat",
+        "label": "Sit on Cedar Soak Bench",
+        "emoji": "🪑",
+        "pos": [-5.5, -2.5],
+        "seatY": 0.49,
+        "seatYaw": 0.25,
+        "radius": 2.5,
+        "text": "Warming up on the cedar bench beside the snowy pines~",
+        "iconKey": "bench"
+      },
+      {
+        "id": "HotSprings_Bench2",
+        "kind": "seat",
+        "label": "Sit on East Thermal Bench",
+        "emoji": "🪑",
+        "pos": [6.5, 2.0],
+        "seatY": 0.49,
+        "seatYaw": -0.5,
+        "radius": 2.5,
+        "text": "Watching soft snowflakes drift into the steaming hot spring!",
+        "iconKey": "bench"
+      },
+      {
         "id": "HotSprings_TeaStall",
         "kind": "coffee_shop",
         "label": "Visit Cedar Tea & Towel Stall",
         "emoji": "🍵",
         "pos": [11.0, -12.0],
-        "radius": 3.4,
+        "radius": 3.6,
         "text": "Picked up a warm mountain chamomile tea and cedar steam towel!",
         "iconKey": "bakery_stall",
         "drinkName": "Frostpeak Chamomile Tea"
       },
       {
         "id": "HotSprings_Bathhouse",
-        "kind": "landmark",
+        "kind": "locked_house",
         "label": "Inspect Cedar Bathhouse",
         "emoji": "🏡",
         "pos": [-11.0, -10.5],
-        "radius": 3.8,
-        "text": "The Frostpeak Cedar Bathhouse glows softly with paper lanterns and fresh pine scent.",
+        "radius": 4.2,
+        "text": "The Frostpeak Cedar Bathhouse glows warmly with paper lanterns and fresh pine scent.",
         "iconKey": "locked_house"
+      },
+      {
+        "id": "HotSprings_Waterfall",
+        "kind": "landmark",
+        "label": "Admire Thermal Waterfall",
+        "emoji": "💦",
+        "pos": [0.0, 17.5],
+        "radius": 4.8,
+        "text": "Warm alpine spring water cascades down the mossy rocks into the steaming pool!",
+        "iconKey": "fountain"
       }
     ],
     "colliders": [
-      { "kind": "circle", "cx": -11.0, "cz": -10.5, "r": 3.2 },
-      { "kind": "circle", "cx": 11.0, "cz": -12.0, "r": 2.2 }
+      { "kind": "box", "cx": -11.0, "cz": -10.5, "hx": 3.6, "hz": 3.2, "yaw": -0.32 },
+      { "kind": "box", "cx": 11.0, "cz": -12.0, "hx": 2.6, "hz": 2.1, "yaw": 0.55 },
+      { "kind": "box", "cx": -5.5, "cz": -2.5, "hx": 1.25, "hz": 0.65, "yaw": -0.25 },
+      { "kind": "box", "cx": 6.5, "cz": 2.0, "hx": 1.25, "hz": 0.65, "yaw": 0.5 },
+      { "kind": "circle", "cx": 0.0, "cz": 21.0, "r": 5.2 },
+      { "kind": "circle", "cx": -7.5, "cz": 5.5, "r": 0.45 },
+      { "kind": "circle", "cx": 7.5, "cz": 5.5, "r": 0.45 },
+      { "kind": "circle", "cx": -4.0, "cz": -6.0, "r": 0.45 },
+      { "kind": "circle", "cx": 5.0, "cz": -8.0, "r": 0.45 },
+      { "kind": "circle", "cx": 10.0, "cz": -1.0, "r": 0.45 }
     ],
     "waterZones": [
-      { "kind": "oval_pond", "cx": 0.0, "cz": 7.5, "rx": 5.5, "rz": 5.5 },
-      { "kind": "oval_pond", "cx": 13.5, "cz": -4.0, "rx": 3.4, "rz": 3.4 }
+      { "kind": "oval_pond", "cx": 0.0, "cz": 7.5, "rx": 6.7, "rz": 6.7 },
+      { "kind": "oval_pond", "cx": 13.5, "cz": -4.0, "rx": 4.4, "rz": 4.4 }
     ],
     "fountains": []
   },
@@ -8420,8 +8462,8 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "id": "Cave_Bridge",
         "pos": [0.0, 8.5],
         "dir": [0.0, 1.0],
-        "halfLen": 4.2,
-        "halfWidth": 1.6,
+        "halfLen": 4.4,
+        "halfWidth": 1.65,
         "archHeight": 0.55
       }
     ],
@@ -8433,7 +8475,7 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "label": "Inspect Giant Amethyst Cluster",
         "emoji": "💎",
         "pos": [0.0, -15.5],
-        "radius": 3.5,
+        "radius": 3.8,
         "text": "The amethyst crystals hum with a gentle musical chime when tapped!",
         "iconKey": "fountain"
       },
@@ -8443,7 +8485,7 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "label": "Browse Geode & Lantern Stall",
         "emoji": "🏮",
         "pos": [-10.0, -1.5],
-        "radius": 3.2,
+        "radius": 3.4,
         "text": "Polished cavern geodes and warm brass miner lanterns glitter on the counter!",
         "iconKey": "trinket_stall"
       },
@@ -8455,16 +8497,47 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "pos": [6.5, -4.5],
         "seatY": 0.48,
         "seatYaw": -0.35,
-        "radius": 2.4,
+        "radius": 2.6,
         "text": "Taking a peaceful rest watching the glowing crystal reflections!",
         "iconKey": "bench"
+      },
+      {
+        "id": "Cave_RestTable",
+        "kind": "seat",
+        "label": "Sit at Cavern Picnic Table",
+        "emoji": "🪑",
+        "pos": [9.0, 1.5],
+        "seatY": 0.49,
+        "seatYaw": 0.2,
+        "radius": 2.8,
+        "text": "Resting by the glowing lantern table inside the crystal cavern!",
+        "iconKey": "picnic_table"
       }
     ],
     "colliders": [
-      { "kind": "circle", "cx": 0.0, "cz": -15.5, "r": 2.0 },
-      { "kind": "circle", "cx": -10.0, "cz": -1.5, "r": 2.0 }
+      { "kind": "circle", "cx": -9.5, "cz": -9.0, "r": 2.1 },
+      { "kind": "circle", "cx": 10.5, "cz": -8.5, "r": 2.0 },
+      { "kind": "circle", "cx": -14.0, "cz": 3.0, "r": 1.9 },
+      { "kind": "circle", "cx": 14.5, "cz": 2.5, "r": 2.0 },
+      { "kind": "circle", "cx": 0.0, "cz": -15.5, "r": 2.4 },
+      { "kind": "circle", "cx": -6.0, "cz": 15.5, "r": 1.9 },
+      { "kind": "circle", "cx": 8.5, "cz": 15.0, "r": 1.9 },
+      { "kind": "box", "cx": -10.0, "cz": -1.5, "hx": 2.4, "hz": 1.9, "yaw": -0.55 },
+      { "kind": "box", "cx": 6.5, "cz": -4.5, "hx": 1.25, "hz": 0.65, "yaw": 0.35 },
+      { "kind": "box", "cx": 9.0, "cz": 1.5, "hx": 1.55, "hz": 1.25, "yaw": -0.2 },
+      { "kind": "circle", "cx": -5.5, "cz": -7.0, "r": 1.15 },
+      { "kind": "circle", "cx": 6.0, "cz": -9.5, "r": 1.05 },
+      { "kind": "circle", "cx": -12.5, "cz": 12.0, "r": 1.25 },
+      { "kind": "circle", "cx": 12.0, "cz": 12.5, "r": 1.15 },
+      { "kind": "circle", "cx": -4.0, "cz": -2.0, "r": 0.42 },
+      { "kind": "circle", "cx": 4.5, "cz": -2.0, "r": 0.42 },
+      { "kind": "circle", "cx": -4.0, "cz": 4.5, "r": 0.42 },
+      { "kind": "circle", "cx": 4.5, "cz": 4.5, "r": 0.42 },
+      { "kind": "circle", "cx": 0.0, "cz": -10.0, "r": 0.42 }
     ],
-    "waterZones": [],
+    "waterZones": [
+      { "kind": "stream", "baseY": -8.5, "amp": 0.0, "freq": 0.0, "halfWidth": 2.85 }
+    ],
     "fountains": []
   },
   "floating_ruins": {
@@ -8477,7 +8550,7 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "label": "Read the Sky Rune Sundial",
         "emoji": "✨",
         "pos": [0.0, 0.0],
-        "radius": 4.2,
+        "radius": 4.5,
         "text": "The turquoise crystal obelisk catches the afternoon sunlight and chimes softly in the sky breeze!",
         "iconKey": "fountain"
       },
@@ -8487,7 +8560,7 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "label": "Visit Skyward Cliff Gazebo",
         "emoji": "☁️",
         "pos": [15.5, -4.0],
-        "radius": 3.6,
+        "radius": 3.8,
         "text": "Fluffy white clouds drift right past the thatched gazebo railings!",
         "iconKey": "watchtower"
       },
@@ -8499,65 +8572,180 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "pos": [-8.0, -6.0],
         "seatY": 0.48,
         "seatYaw": 0.6,
-        "radius": 2.4,
+        "radius": 2.5,
         "text": "Watching the clouds float lazily across the sky terrace!",
+        "iconKey": "bench"
+      },
+      {
+        "id": "Ruins_Bench2",
+        "kind": "seat",
+        "label": "Sit on South Cloud Bench",
+        "emoji": "🪑",
+        "pos": [8.0, 6.5],
+        "seatY": 0.48,
+        "seatYaw": -2.2,
+        "radius": 2.5,
+        "text": "Gazing out across the endless sunlit clouds from the sky terrace!",
         "iconKey": "bench"
       }
     ],
     "colliders": [
-      { "kind": "circle", "cx": 0.0, "cz": 0.0, "r": 3.2 },
-      { "kind": "circle", "cx": 15.5, "cz": -4.0, "r": 2.8 }
+      { "kind": "circle", "cx": 0.0, "cz": 0.0, "r": 3.75 },
+      { "kind": "circle", "cx": 11.5, "cz": 0.0, "r": 1.15 },
+      { "kind": "circle", "cx": 8.13, "cz": -8.13, "r": 1.15 },
+      { "kind": "circle", "cx": 0.0, "cz": -11.5, "r": 1.15 },
+      { "kind": "circle", "cx": -8.13, "cz": -8.13, "r": 1.15 },
+      { "kind": "circle", "cx": -11.5, "cz": 0.0, "r": 1.15 },
+      { "kind": "circle", "cx": -8.13, "cz": 8.13, "r": 1.15 },
+      { "kind": "circle", "cx": 0.0, "cz": 11.5, "r": 1.15 },
+      { "kind": "circle", "cx": 8.13, "cz": 8.13, "r": 1.15 },
+      { "kind": "circle", "cx": 15.5, "cz": -4.0, "r": 3.25 },
+      { "kind": "box", "cx": -8.0, "cz": -6.0, "hx": 1.25, "hz": 0.65, "yaw": -0.6 },
+      { "kind": "box", "cx": 8.0, "cz": 6.5, "hx": 1.25, "hz": 0.65, "yaw": 2.2 },
+      { "kind": "circle", "cx": -14.5, "cz": 8.5, "r": 2.65 },
+      { "kind": "circle", "cx": -2.4, "cz": -15.0, "r": 0.85 },
+      { "kind": "circle", "cx": 2.4, "cz": -15.0, "r": 0.85 }
     ],
     "waterZones": [],
     "fountains": []
   },
   "bakery_interior": {
     "bridges": [],
-    "baristas": [],
-    "interactables": [
+    "baristas": [
       {
-        "id": "Bakery_HearthOven",
-        "kind": "landmark",
-        "label": "Warm Up by the Brick Oven",
-        "emoji": "🔥",
-        "pos": [-8.5, -9.5],
-        "radius": 3.4,
-        "text": "Golden croissants and cinnamon scones are baking inside the crackling brick hearth!",
-        "iconKey": "bakery_stall"
-      },
+        "id": "Bakery_Barista",
+        "name": "Biscuit the Baker",
+        "speciesSlug": "honey_panda",
+        "pos": [3.6, -6.15],
+        "yaw": 0.0,
+        "y": 0.22,
+        "shopLabel": "Golden Crumb Bakery",
+        "drinkName": "Honey Croissant & Latte"
+      }
+    ],
+    "interactables": [
       {
         "id": "Bakery_PastryCounter",
         "kind": "coffee_shop",
-        "label": "Sample Pastries at Golden Crumb",
+        "label": "Order Pastries from Biscuit",
         "emoji": "🥐",
-        "pos": [9.5, -8.5],
-        "radius": 3.5,
-        "text": "Enjoyed a flaky warm honey croissant straight from the pastry counter!",
+        "pos": [3.4, -3.55],
+        "radius": 2.8,
+        "text": "Biscuit handed over a warm flaky honey croissant & cinnamon latte straight from the case!",
         "iconKey": "bakery_stall",
-        "drinkName": "Golden Honey Croissant"
+        "baristaId": "Bakery_Barista",
+        "baristaName": "Biscuit the Baker",
+        "drinkName": "Honey Croissant & Latte",
+        "seatPos": [3.4, 1.55],
+        "seatY": 0.48,
+        "seatYaw": Math.PI
       },
       {
-        "id": "Bakery_Table",
+        "id": "Bakery_HearthOven",
+        "kind": "landmark",
+        "label": "Warm Up by the Brick Bread Oven",
+        "emoji": "🔥",
+        "pos": [-6.8, -4.5],
+        "radius": 2.8,
+        "text": "Crackling logs bake golden sourdough loaves and warm cinnamon rolls inside the brick hearth!",
+        "iconKey": "bakery_stall"
+      },
+      {
+        "id": "Bakery_BreadRack",
+        "kind": "landmark",
+        "label": "Smell the Artisan Bread Rack",
+        "emoji": "🍞",
+        "pos": [-1.8, -6.3],
+        "radius": 2.4,
+        "text": "Freshly baked crusty country loaves and honey brioche line every warm oak shelf!",
+        "iconKey": "bakery_stall"
+      },
+      {
+        "id": "Bakery_JamBar",
+        "kind": "landmark",
+        "label": "Sample Berry Jam & Honey Bar",
+        "emoji": "🍯",
+        "pos": [7.7, 0.4],
+        "radius": 2.5,
+        "text": "Sweet strawberry jam, clover honey, and warm butter jars glisten along the marble counter!",
+        "iconKey": "bakery_stall"
+      },
+      {
+        "id": "Bakery_Table_NW",
         "kind": "seat",
         "label": "Sit at Patisserie Table",
         "emoji": "🪑",
-        "pos": [5.5, -1.5],
+        "pos": [-4.4, 1.55],
         "seatY": 0.48,
-        "seatYaw": -0.4,
-        "radius": 2.5,
-        "text": "Settled into a sunlit bakery table with the scent of fresh butter and honey!",
+        "seatYaw": Math.PI,
+        "radius": 2.2,
+        "text": "Settled into a sunlit bakery stool beside a fresh strawberry tart!",
         "iconKey": "round_table"
+      },
+      {
+        "id": "Bakery_Table_NE",
+        "kind": "seat",
+        "label": "Sit at Patisserie Table",
+        "emoji": "🪑",
+        "pos": [3.4, 1.55],
+        "seatY": 0.48,
+        "seatYaw": Math.PI,
+        "radius": 2.2,
+        "text": "Enjoying the warm cinnamon aroma from the bakery display counter!",
+        "iconKey": "round_table"
+      },
+      {
+        "id": "Bakery_Table_SW",
+        "kind": "seat",
+        "label": "Sit at Patisserie Table",
+        "emoji": "🪑",
+        "pos": [-4.4, 5.75],
+        "seatY": 0.48,
+        "seatYaw": Math.PI,
+        "radius": 2.2,
+        "text": "Cozy seat right by the sunlit bakery window!",
+        "iconKey": "round_table"
+      },
+      {
+        "id": "Bakery_Table_SE",
+        "kind": "seat",
+        "label": "Sit at Patisserie Table",
+        "emoji": "🪑",
+        "pos": [3.4, 5.75],
+        "seatY": 0.48,
+        "seatYaw": Math.PI,
+        "radius": 2.2,
+        "text": "Relaxing at a warm timber patisserie table inside Golden Crumb Bakery!",
+        "iconKey": "round_table"
+      },
+      {
+        "id": "Bakery_WindowBench",
+        "kind": "seat",
+        "label": "Sit on Sunlit Window Bench",
+        "emoji": "🪑",
+        "pos": [-8.2, 1.6],
+        "seatY": 0.48,
+        "seatYaw": Math.PI * 0.5,
+        "radius": 2.2,
+        "text": "Watching the warm afternoon sunlight stream through the bakery panes~",
+        "iconKey": "bench"
       }
     ],
     "colliders": [
-      { "kind": "circle", "cx": 0.0, "cz": -12.0, "r": 4.0 },
-      { "kind": "circle", "cx": -8.5, "cz": -9.5, "r": 2.2 },
-      { "kind": "circle", "cx": 9.5, "cz": -8.5, "r": 2.2 }
+      { "kind": "box", "cx": -6.8, "cz": -6.4, "hx": 2.05, "hz": 1.55, "yaw": 0 },
+      { "kind": "circle", "cx": -9.1, "cz": -4.85, "r": 0.95 },
+      { "kind": "box", "cx": -1.8, "cz": -7.55, "hx": 1.85, "hz": 0.72, "yaw": 0 },
+      { "kind": "box", "cx": 3.6, "cz": -4.6, "hx": 3.3, "hz": 0.92, "yaw": 0 },
+      { "kind": "box", "cx": 3.6, "cz": -6.15, "hx": 2.9, "hz": 0.85, "yaw": 0 },
+      { "kind": "box", "cx": 9.1, "cz": 0.4, "hx": 0.95, "hz": 2.4, "yaw": 0 },
+      { "kind": "box", "cx": -8.8, "cz": 1.6, "hx": 0.68, "hz": 1.25, "yaw": 0 },
+      { "kind": "circle", "cx": -4.4, "cz": 0.4, "r": 1.48 },
+      { "kind": "circle", "cx": 3.4, "cz": 0.4, "r": 1.48 },
+      { "kind": "circle", "cx": -4.4, "cz": 4.6, "r": 1.48 },
+      { "kind": "circle", "cx": 3.4, "cz": 4.6, "r": 1.48 }
     ],
     "waterZones": [],
-    "fountains": [
-      { "id": "Bakery_Fountain", "pos": [0.0, 13.0], "scale": 1.05 }
-    ]
+    "fountains": []
   },
   "observatory": {
     "bridges": [],
@@ -8569,7 +8757,7 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "label": "Inspect Celestial Brass Orrery",
         "emoji": "🪐",
         "pos": [0.0, 0.0],
-        "radius": 3.4,
+        "radius": 3.6,
         "text": "Tiny glowing planets orbit smoothly around the warm brass sun!",
         "iconKey": "fountain"
       },
@@ -8586,17 +8774,27 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
       {
         "id": "Obs_MuseumWest",
         "kind": "landmark",
-        "label": "View Crystal Museum Exhibit",
+        "label": "View Amethyst Museum Exhibit",
         "emoji": "🏛️",
         "pos": [-11.5, -3.5],
-        "radius": 3.2,
+        "radius": 3.4,
         "text": "A glowing specimen of ancient Starlight Amethyst sits safely behind glass.",
         "iconKey": "trinket_stall"
       },
       {
-        "id": "Obs_Bench",
+        "id": "Obs_MuseumEast",
+        "kind": "landmark",
+        "label": "View Azure Crystal Exhibit",
+        "emoji": "🏛️",
+        "pos": [11.5, -3.5],
+        "radius": 3.4,
+        "text": "A rare turquoise meteorite crystal hums quietly inside its museum case.",
+        "iconKey": "trinket_stall"
+      },
+      {
+        "id": "Obs_BenchEast",
         "kind": "seat",
-        "label": "Rest on Observatory Bench",
+        "label": "Rest on East Observatory Bench",
         "emoji": "🪑",
         "pos": [11.5, 3.5],
         "seatY": 0.48,
@@ -8604,13 +8802,38 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "radius": 2.5,
         "text": "Gazing peacefully up at the starlit observatory dome!",
         "iconKey": "bench"
+      },
+      {
+        "id": "Obs_BenchWest",
+        "kind": "seat",
+        "label": "Rest on West Observatory Bench",
+        "emoji": "🪑",
+        "pos": [-11.5, 3.5],
+        "seatY": 0.48,
+        "seatYaw": 0.0,
+        "radius": 2.5,
+        "text": "Admiring the glowing brass orrery and constellation sky!",
+        "iconKey": "bench"
       }
     ],
     "colliders": [
-      { "kind": "circle", "cx": 0.0, "cz": -14.0, "r": 4.8 },
-      { "kind": "circle", "cx": 0.0, "cz": 0.0, "r": 2.2 },
-      { "kind": "circle", "cx": -11.5, "cz": -3.5, "r": 2.0 },
-      { "kind": "circle", "cx": 11.5, "cz": -3.5, "r": 2.0 }
+      { "kind": "circle", "cx": 0.0, "cz": -14.0, "r": 5.05 },
+      { "kind": "circle", "cx": 0.0, "cz": 0.0, "r": 2.45 },
+      { "kind": "box", "cx": -11.5, "cz": -3.5, "hx": 1.85, "hz": 1.05, "yaw": 0 },
+      { "kind": "box", "cx": 11.5, "cz": -3.5, "hx": 1.85, "hz": 1.05, "yaw": 0 },
+      { "kind": "box", "cx": -11.5, "cz": 3.5, "hx": 1.25, "hz": 0.65, "yaw": 0 },
+      { "kind": "box", "cx": 11.5, "cz": 3.5, "hx": 1.25, "hz": 0.65, "yaw": 0 },
+      { "kind": "circle", "cx": 0.0, "cz": 11.5, "r": 0.78 },
+      { "kind": "circle", "cx": 18.0, "cz": 0.0, "r": 0.5 },
+      { "kind": "circle", "cx": 14.56, "cz": -10.58, "r": 0.5 },
+      { "kind": "circle", "cx": 5.56, "cz": -17.12, "r": 0.5 },
+      { "kind": "circle", "cx": -5.56, "cz": -17.12, "r": 0.5 },
+      { "kind": "circle", "cx": -14.56, "cz": -10.58, "r": 0.5 },
+      { "kind": "circle", "cx": -18.0, "cz": 0.0, "r": 0.5 },
+      { "kind": "circle", "cx": -14.56, "cz": 10.58, "r": 0.5 },
+      { "kind": "circle", "cx": -5.56, "cz": 17.12, "r": 0.5 },
+      { "kind": "circle", "cx": 5.56, "cz": 17.12, "r": 0.5 },
+      { "kind": "circle", "cx": 14.56, "cz": 10.58, "r": 0.5 }
     ],
     "waterZones": [],
     "fountains": []

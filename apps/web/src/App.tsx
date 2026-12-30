@@ -54,7 +54,6 @@ import { WEATHER_OPTIONS, type WeatherMode, type WorldSocialPropSpec } from './l
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
   DEST_THEME,
-  FESTIVAL_SEASONS,
   HOME_DECOR_THEMES,
   SPECIES_CATALOGUE,
   generateRandomWorldSession,
@@ -756,8 +755,13 @@ export function App() {
           method: 'POST',
         });
         pikuSfx.sparkle();
+      if (res?.leveledUp || res?.growth?.leveledUp) {
+        triggerChoreo('celebrate', 'Whoa!! I just grew up to a new stage!!');
+        showNotice(`🌟 ${companion?.profile?.name ?? 'Your companion'} grew up to ${res.growth.growthStage}! +🪙${res?.starCoinsAdded ?? 20} & +${res?.wish?.rewardXp ?? 30} XP!`);
+      } else {
         triggerChoreo('celebrate', 'Yay!! Wish complete!');
-        showNotice(`✨ Wish claimed! +🪙${res?.rewardCoins ?? 15} & +${res?.rewardXp ?? 20} Growth XP!`);
+        showNotice(`✨ Wish claimed! +🪙${res?.starCoinsAdded ?? 20} & +${res?.wish?.rewardXp ?? 30} Growth XP!`);
+      }
         await loadAll();
       } catch (err) {
         showNotice(err instanceof Error ? err.message : 'Could not claim wish', true);
@@ -765,7 +769,7 @@ export function App() {
         setBusy(false);
       }
     },
-    [loadAll, showNotice, triggerChoreo],
+    [companion?.profile?.name, loadAll, showNotice, triggerChoreo],
   );
 
   const handleCraftRecipe = useCallback(
@@ -828,24 +832,6 @@ export function App() {
         });
       } catch (err) {
         showNotice(err instanceof Error ? err.message : 'Could not update pedestal', true);
-      }
-    },
-    [showNotice],
-  );
-
-  const handleChangeSeason = useCallback(
-    async (seasonId: string) => {
-      setActiveSeason(seasonId);
-      pikuSfx.tap();
-      const meta = FESTIVAL_SEASONS.find((s) => s.id === seasonId);
-      showNotice(`${meta?.emoji ?? '✨'} Festival Overlay: ${meta?.label ?? seasonId}`);
-      try {
-        await apiFetch('/api/account/settings', {
-          method: 'PATCH',
-          body: { activeSeason: seasonId },
-        });
-      } catch {
-        // non-blocking persistence
       }
     },
     [showNotice],
@@ -3522,17 +3508,15 @@ export function App() {
                 )}
               </div>
 
-              {/* Growth Stage, Garden Yard, Seasonal Festival & Daily Wishes */}
+              {/* Growth Stage, Garden Yard & Daily Random Wishes */}
               <GrowthWishesCard
                 companionName={companion.profile.name}
                 growth={growth}
                 wishes={wishes}
                 homeZone={homeZone}
-                activeSeason={activeSeason}
                 busy={busy}
                 onClaimWish={(wishId) => void handleClaimWish(wishId)}
                 onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
-                onChangeSeason={(seasonId) => void handleChangeSeason(seasonId)}
               />
 
               {/* Personality & Recent Memories */}

@@ -101,6 +101,7 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
           displayPedestalItemId={displayPedestalItemId}
           busy={busy}
           onCraftRecipe={onCraftRecipe}
+          onEatCraftedFood={(id, name) => onEatInventoryFood(id, name)}
           onSelectPedestalItem={onSelectPedestalItem}
         />
       )}

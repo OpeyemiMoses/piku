@@ -79,7 +79,21 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
     ['food_pancake_stack', 'Maple Pancake Stack', '🥞', '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb', '/item-icons/croissant.png', 'Fluffy golden buttermilk pancakes topped with warm honey & berries.', 'uncommon'],
     ['food_ramen_bowl', 'Golden Broth Ramen', '🍜', '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb', '/item-icons/mug.png', 'Steaming ceramic bowl of hand-painted noodles and soft egg.', 'uncommon'],
     ['food_berry_pie', 'Meadow Lattice Berry Pie', '🥧', '/models/PIKU_FOOD_BERRY_PIE_V01.glb', '/item-icons/croissant.png', 'Warm woven lattice-crust berry pie baked in a teal ceramic dish.', 'rare'],
+    ['food_crafted_apple_tart', 'Spiced Apple Tart (Crafted)', '🥧', '/models/PIKU_FOOD_BERRY_PIE_V01.glb', '/item-icons/apple.png', 'Hand-baked warm orchard apple tart crafted in your Cozy Kitchen.', 'rare'],
+    ['food_crafted_forest_cocoa', 'Spiced Forest Cocoa (Crafted)', '☕', '/models/PIKU_ITEM_MUG_V01.glb', '/item-icons/mug.png', 'Steaming mug of cinnamon woodland cocoa crafted from trail finds.', 'rare'],
+    ['food_crafted_starlight_elixir', 'Starlight Honey Elixir (Crafted)', '✨', '/models/PIKU_FOOD_SMOOTHIE_V01.glb', '/item-icons/potion.png', 'Sparkling revitalizing drink brewed from tideglass shells and magic dew.', 'rare'],
   ];
+  list.push({
+    id: 'item_crafted_memory_charm',
+    inventoryIds: ['item_crafted_memory_charm'],
+    name: 'Woven Friendship Charm (Crafted)',
+    category: 'treasure',
+    rarity: 'rare',
+    description: 'A lucky handmade ribbon and pebble keepsake crafted at your Workshop bench.',
+    modelUrl: '/models/PIKU_ITEM_GIFT_BOX_V01.glb',
+    iconUrl: '/item-icons/gift_box.png',
+    emoji: '🎀',
+  });
   for (const [id, name, emoji, modelUrl, iconUrl, desc, rarity] of foods) {
     list.push({
       id,

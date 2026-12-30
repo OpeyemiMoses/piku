@@ -1076,8 +1076,42 @@ const BEACH_DRY_SECTORS: Array<{ angleMin: number; angleMax: number; rMin: numbe
   { angleMin: 2.34, angleMax: 2.98, rMin: 18.0, rMax: 78.0 },
 ];
 
+const BAKERY_INDOOR_SPOTS: [number, number][] = [
+  [-7.2, -1.8],
+  [-1.2, -2.6],
+  [5.8, -2.1],
+  [-0.5, 2.4],
+  [-7.0, 5.8],
+  [6.8, 5.8],
+  [0.2, 6.4],
+  [6.6, 2.5],
+];
+
+const COMPACT_WORLD_RINGS: Array<{ angleMin: number; angleMax: number; rMin: number; rMax: number }> = [
+  { angleMin: -0.35, angleMax: 0.35, rMin: 6.5, rMax: 17.5 },
+  { angleMin: 0.55, angleMax: 1.25, rMin: 7.0, rMax: 17.5 },
+  { angleMin: 1.45, angleMax: 2.15, rMin: 6.5, rMax: 17.0 },
+  { angleMin: 2.35, angleMax: 3.05, rMin: 7.0, rMax: 17.5 },
+  { angleMin: 3.25, angleMax: 3.95, rMin: 6.5, rMax: 17.5 },
+  { angleMin: 4.15, angleMax: 4.85, rMin: 7.0, rMax: 17.0 },
+  { angleMin: 5.05, angleMax: 5.75, rMin: 6.5, rMax: 17.5 },
+];
+
+const COMPACT_WORLDS = new Set(['hotsprings', 'crystal_cave', 'floating_ruins', 'observatory']);
+
 function pickFarScatteredSpots(count: number, minSeparation = 22.0, destinationId = ''): [number, number][] {
-  const sectors = shuffleArray(destinationId === 'beach' ? BEACH_DRY_SECTORS : SECTOR_ITEM_RINGS);
+  if (destinationId === 'bakery_interior') {
+    return shuffleArray(BAKERY_INDOOR_SPOTS).slice(0, Math.min(count, BAKERY_INDOOR_SPOTS.length));
+  }
+  const isCompact = COMPACT_WORLDS.has(destinationId);
+  const effectiveSep = isCompact ? Math.min(minSeparation, 6.5) : minSeparation;
+  const sectors = shuffleArray(
+    destinationId === 'beach'
+      ? BEACH_DRY_SECTORS
+      : isCompact
+        ? COMPACT_WORLD_RINGS
+        : SECTOR_ITEM_RINGS,
+  );
   const placed: [number, number][] = [];
   for (let i = 0; i < count; i++) {
     const sec = sectors[i % sectors.length];
@@ -1087,7 +1121,7 @@ function pickFarScatteredSpots(count: number, minSeparation = 22.0, destinationI
       const rad = sec.rMin + Math.random() * (sec.rMax - sec.rMin);
       const x = Math.cos(ang) * rad;
       const z = Math.sin(ang) * rad;
-      const tooClose = placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < minSeparation);
+      const tooClose = placed.some(([px, pz]) => Math.hypot(x - px, z - pz) < effectiveSep);
       if (!tooClose) {
         best = [Math.round(x * 10) / 10, Math.round(z * 10) / 10];
         break;
@@ -1141,7 +1175,23 @@ export function generateRandomWorldSession(
   livePresenceAtDest: LivePresenceEntry[] = [],
 ): { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[]; digSpots: WorldDigSpotSpec[] } {
   // 1. ONLY show companions who are ACTUALLY at this destination at this particular time!
-  const npcSpots = shuffleArray(FAR_NPC_SPOTS);
+  const npcPool: [number, number][] =
+    destinationId === 'bakery_interior'
+      ? [
+          [-1.5, -2.0],
+          [0.4, 2.8],
+          [-6.2, 2.4],
+          [6.2, 2.8],
+        ]
+      : COMPACT_WORLDS.has(destinationId)
+        ? [
+            [-6.5, 4.5],
+            [6.5, 4.5],
+            [-8.0, -5.5],
+            [8.0, -5.5],
+          ]
+        : FAR_NPC_SPOTS;
+  const npcSpots = shuffleArray(npcPool);
   const greetings = shuffleArray(LIVE_GREETINGS);
   const npcs: WorldNpcSpec[] = livePresenceAtDest.map((p, i) => {
     const sp = resolveSpeciesForPresence(p);
@@ -1157,8 +1207,9 @@ export function generateRandomWorldSession(
     };
   });
 
-  // 2. Pure random selection of 12 items from all 24 real 3D items, guaranteed reachable & >= 22m apart across the massive 220m world!
-  const chosenItems = shuffleArray(REAL_WORLD_ITEMS).slice(0, 12);
+  // 2. Pure random selection of items scaled to room/world size, guaranteed reachable inside bounds!
+  const pickupCount = destinationId === 'bakery_interior' ? 6 : COMPACT_WORLDS.has(destinationId) ? 9 : 12;
+  const chosenItems = shuffleArray(REAL_WORLD_ITEMS).slice(0, pickupCount);
   const spots = pickFarScatteredSpots(chosenItems.length, 22.0, destinationId);
   const pickups: WorldPickupSpec[] = chosenItems.map((it, i) => ({
     id: `${destinationId}_${it.itemId}_${i}_${Math.floor(Math.random() * 10000)}`,
@@ -1436,6 +1487,11 @@ export const PRIMARY_KIT_BY_DESTINATION: Record<string, string> = {
   cafe: 'kit_sketch_studio',
   city: 'kit_sketch_studio',
   arcade: 'kit_sketch_studio',
+  hotsprings: 'kit_cozy_picnic',
+  crystal_cave: 'kit_forest_explorer',
+  floating_ruins: 'kit_forest_explorer',
+  bakery_interior: 'kit_cozy_picnic',
+  observatory: 'kit_sketch_studio',
 };
 
 export function getRecommendedKitForDestination(destinationId?: string | null): string {

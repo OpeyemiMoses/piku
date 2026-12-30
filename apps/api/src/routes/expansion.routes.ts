@@ -12,6 +12,8 @@ import {
   createTradeOffer,
   getNextStageThreshold,
   getOrCreateDailyWishes,
+  getStageCoinMultiplier,
+  getStageFloor,
   listTradeOffers,
   respondToTradeOffer,
   updateDisplayPedestal,
@@ -37,7 +39,9 @@ export function registerExpansionRoutes(app: PikuApp, deps: RouteDeps): void {
       growth: {
         xp: Number(row?.growth_xp ?? 0),
         stage,
+        stageFloor: getStageFloor(stage),
         nextThreshold: getNextStageThreshold(stage),
+        coinMultiplier: getStageCoinMultiplier(stage),
         careStreakDays: Number(row?.care_streak_days ?? 1),
       },
     });

@@ -11,6 +11,7 @@ import { retrieveRelevantMemories } from '@piku/engine';
 import { converseWithConnector, loadConnectorConfigFromEnv } from '@piku/sprite-runtime';
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
 import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
@@ -271,6 +272,9 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         ],
       );
     });
+
+    await advanceWishProgress(db, compId, 'social', 1);
+    await awardGrowthXpAndStreak(db, compId, 12, true);
 
     return c.json({
       reply: turn.reply,
