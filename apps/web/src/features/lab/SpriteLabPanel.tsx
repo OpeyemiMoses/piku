@@ -172,7 +172,10 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
       <div className="clean-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
           <div>
-            <div className="section-kicker">Partner Integration · Pinecone Sprites Connector</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <img src="/partner-logos/pinecone.png" alt="Pinecone" style={{ height: 18, width: 'auto', objectFit: 'contain' }} />
+              <span className="section-kicker" style={{ margin: 0 }}>Sprites Connector</span>
+            </div>
             <h2 className="section-heading">Semantic Long-Term Memory Brain</h2>
           </div>
           <span
@@ -330,7 +333,10 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
       <div className="clean-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
           <div>
-            <div className="section-kicker">Partner Integration · Deepgram Sprites Connector</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <img src="/partner-logos/deepgram.png" alt="Deepgram" style={{ height: 17, width: 'auto', objectFit: 'contain' }} />
+              <span className="section-kicker" style={{ margin: 0 }}>Sprites Connector</span>
+            </div>
             <h2 className="section-heading">Cute Companion Voice Studio</h2>
           </div>
           <span
@@ -440,7 +446,10 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
       <div className="clean-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
           <div>
-            <div className="section-kicker">Partner Integration · Box Sprites OAuth Connector</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <img src="/partner-logos/box.png" alt="Box" style={{ height: 18, width: 'auto', objectFit: 'contain' }} />
+              <span className="section-kicker" style={{ margin: 0 }}>Sprites OAuth Connector</span>
+            </div>
             <h2 className="section-heading">Living Keepsake Vault &amp; Two-Way Mailbox</h2>
           </div>
           <span
@@ -587,7 +596,10 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
       <div className="clean-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
           <div>
-            <div className="section-kicker">Partner Integration · WorkOS AuthKit &amp; Delegated Agent Auth</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+              <img src="/partner-logos/workos.png" alt="WorkOS" style={{ height: 17, width: 'auto', objectFit: 'contain' }} />
+              <span className="section-kicker" style={{ margin: 0 }}>AuthKit &amp; Delegated Agent Auth</span>
+            </div>
             <h2 className="section-heading">Sprite Security Blueprint &amp; Audit Trail</h2>
           </div>
           <span
@@ -678,7 +690,10 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
       </div>
 
       <div className="clean-card">
-        <div className="section-kicker">Fly.io Hack-mas Telemetry</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+          <img src="/partner-logos/flyio.svg" alt="Fly.io" style={{ height: 22, width: 'auto', objectFit: 'contain' }} />
+          <span className="section-kicker" style={{ margin: 0 }}>Hack-mas Telemetry</span>
+        </div>
         <h2 className="section-heading" style={{ marginBottom: 10 }}>
           Live Sprite & Partner Connectors
         </h2>

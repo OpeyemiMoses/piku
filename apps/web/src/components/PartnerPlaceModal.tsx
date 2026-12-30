@@ -431,20 +431,38 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
               }}
             />
             <div style={{ minWidth: 0 }}>
-              <div
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 800,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  color: place.accentColor,
-                }}
-              >
-                {place.destinationLabel} · {place.partnerName}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 800,
+                    letterSpacing: '0.08em',
+                    textTransform: 'uppercase',
+                    color: place.accentColor,
+                  }}
+                >
+                  {place.destinationLabel}
+                </span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    background: '#FFFFFF',
+                    border: `1px solid ${place.accentBorder}`,
+                    borderRadius: '999px',
+                    padding: '3px 10px',
+                  }}
+                >
+                  <img
+                    src={place.officialLogoUrl}
+                    alt={place.partnerName}
+                    style={{ height: '16px', width: 'auto', objectFit: 'contain', display: 'block' }}
+                  />
+                </span>
               </div>
               <h2
                 style={{
-                  margin: '2px 0 0',
+                  margin: '4px 0 0',
                   fontSize: '21px',
                   fontWeight: 800,
                   color: '#171A26',
@@ -1281,7 +1299,8 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
           ) : (
             /* ILLUSTRATED STORIES & GAZETTE BLOG READER */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {place.stories.map((st, idx) => (
                   <button
                     key={st.id}
@@ -1301,6 +1320,28 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
                     {idx + 1}. {st.tag}
                   </button>
                 ))}
+                </div>
+                <a
+                  href={place.siteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '5px 12px',
+                    borderRadius: '999px',
+                    background: '#FFFFFF',
+                    border: '1px solid #E5E7EB',
+                    textDecoration: 'none',
+                  }}
+                >
+                  <img
+                    src={place.officialLogoUrl}
+                    alt={place.partnerName}
+                    style={{ height: '18px', width: 'auto', objectFit: 'contain', display: 'block' }}
+                  />
+                </a>
               </div>
 
               {activeStory && (

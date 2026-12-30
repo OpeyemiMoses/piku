@@ -157,10 +157,24 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <button
                   type="button"
                   className="btn-mist"
-                  style={{ width: '100%', padding: '11px 14px', fontSize: 13, fontWeight: 800 }}
+                  style={{
+                    width: '100%',
+                    padding: '11px 14px',
+                    fontSize: 13,
+                    fontWeight: 800,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                  }}
                   onClick={onWorkosSignIn}
                 >
-                  🛡️ Continue with WorkOS AuthKit {workosAuthKitUrl ? '(SSO / Passkey / Magic Auth)' : ''}
+                  <span>Continue with</span>
+                  <img
+                    src="/partner-logos/workos.png"
+                    alt="WorkOS"
+                    style={{ height: 18, width: 'auto', objectFit: 'contain', display: 'block' }}
+                  />
                 </button>
               </div>
             )}

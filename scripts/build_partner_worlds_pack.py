@@ -42,6 +42,7 @@ EXPORTS_DIR = os.path.join(BASE_DIR, "assets", "blender", "exports")
 PUBLIC_MODELS_DIR = os.path.join(BASE_DIR, "apps", "web", "public", "models")
 ICONS_DIR = os.path.join(BASE_DIR, "apps", "web", "public", "item-icons")
 PARTNER_ICONS_DIR = os.path.join(BASE_DIR, "apps", "web", "public", "partner-icons")
+PARTNER_LOGOS_DIR = os.path.join(BASE_DIR, "apps", "web", "public", "partner-logos")
 QC_DIR = os.path.join(BASE_DIR, "assets", "blender", "previews", "partner_pack_qc")
 
 for d in (EXPORTS_DIR, PUBLIC_MODELS_DIR, ICONS_DIR, PARTNER_ICONS_DIR, QC_DIR):
@@ -227,6 +228,60 @@ def add_3d_text(name, text_str, size, extrude, bevel, mat, loc, rot=(math.pi * 0
     sw.auto_uv_box(mesh_obj, scale=2.0)
     sw.apply_vertex_gradient(mesh_obj, bot_tint=(0.94, 0.94, 0.95), top_tint=(1.05, 1.05, 1.04))
     return mesh_obj
+
+
+def add_official_logo_plaque(name, logo_filename, width, height, loc, parent=None):
+    """Mount a crisp official partner logo PNG onto a clean porcelain signboard plane facing -Y (+Z in Three.js)."""
+    img_path = os.path.join(PARTNER_LOGOS_DIR, logo_filename)
+    img = bpy.data.images.load(img_path, check_existing=False)
+    img.pack()
+
+    mat = bpy.data.materials.new(name=f"LogoMat_{name}")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.28
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tex.extension = "CLIP"
+    # Composite transparent logo cleanly onto warm white porcelain signboard!
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (0.985, 0.982, 0.975, 1.0)
+    nt.links.new(tex.outputs["Alpha"], mix.inputs["Factor"])
+    nt.links.new(tex.outputs["Color"], mix.inputs["B"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    # Build a flat quad facing -Y with exact upright UVs (u: 0->1 left-to-right, v: 0->1 bottom-to-top)
+    hw, hh = width * 0.5, height * 0.5
+    bm = bmesh.new()
+    v0 = bm.verts.new((-hw, 0.0, -hh))
+    v1 = bm.verts.new(( hw, 0.0, -hh))
+    v2 = bm.verts.new(( hw, 0.0,  hh))
+    v3 = bm.verts.new((-hw, 0.0,  hh))
+    face = bm.faces.new([v0, v1, v2, v3])
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+    for loop, uv in zip(face.loops, uvs):
+        loop[uv_layer].uv = uv
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Ensure normal points toward -Y (viewer front)
+    if face.normal.y > 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    obj.location = Vector(loc)
+    if parent is not None:
+        obj.parent = parent
+    obj.data.materials.append(mat)
+    return obj
 
 
 def make_partner_materials():
@@ -570,10 +625,10 @@ def build_bldg_box_post():
     add_obj("LanternArm", mk_box(0.06, 0.32, 0.06, 0.01, 2), m["brass"], loc=(0.98, -1.04, 1.82), parent=root)
     add_obj("LanternOrb", mk_sphere(0.11, 14, 10), m["glass_warm"], loc=(0.98, -1.16, 1.66), parent=root, grad=False)
 
-    # Prominent Front Signboard with Sculpted 3D Cobalt `box` Wordmark + POST OFFICE subtitle!
+    # Prominent Front Signboard featuring the ACTUAL official cobalt `box` logo!
     add_obj("SignBoard", mk_box(1.56, 0.14, 0.68, 0.04, 3), m["porcelain"], loc=(0, -1.04, 2.24), parent=root)
     add_obj("SignFrame", mk_box(1.64, 0.10, 0.76, 0.04, 3), m["box_blue"], loc=(0, -1.01, 2.24), parent=root)
-    build_sculpted_box_logo(root, m["box_blue"], loc=(0.0, -1.14, 2.24), scale=0.88, prefix="PostBoxLogo")
+    add_official_logo_plaque("PostBoxLogoPlaque", "box.png", 0.96, 0.56, loc=(0.0, -1.118, 2.24), parent=root)
     return ground_and_export("PIKU_BLDG_BOX_POST_V01", PARTNER_ICONS_DIR, "bldg_box_post", cam_mult=2.45, cam_elev=0.52, is_building=True)
 
 
@@ -617,13 +672,12 @@ def build_bldg_pinecone_library():
     add_obj("RoofCap", mk_cyl(0.70, 0.08, 0.50, 20, 0.03), m["pine_green"], loc=(0, 0.12, 3.40), parent=root)
     add_obj("RoofFinial", mk_sphere(0.14, 16, 12, sx=1.0, sy=1.0, sz=1.35), m["pine_glow"], loc=(0, 0.12, 3.74), parent=root, grad=False)
 
-    # Prominent Sculpted Pinecone Emblem + "Pinecone" Signboard mounted cleanly IN FRONT OF the eaves!
+    # Prominent Front Signboard featuring the ACTUAL official Pinecone logo mounted cleanly in front of the eaves!
     for bx in (-0.72, 0.72):
         add_obj(f"SignBracket_{bx}", mk_box(0.10, 0.44, 0.10, 0.015, 2), m["oak_dark"], loc=(bx, -1.32, 2.28), parent=root)
     add_obj("PineSignBack", mk_box(1.88, 0.14, 0.64, 0.04, 3), m["porcelain"], loc=(0, -1.56, 2.28), parent=root)
     add_obj("PineSignTrim", mk_box(1.96, 0.10, 0.72, 0.04, 3), m["pine_indigo"], loc=(0, -1.53, 2.28), parent=root)
-    build_sculpted_pinecone_emblem(root, m["pine_indigo"], m["pine_glow"], loc=(-0.58, -1.66, 2.28), scale=0.88, prefix="LibPineLogo")
-    add_3d_text("LibPineText", "Pinecone", 0.28, 0.028, 0.006, m["pine_indigo"], loc=(0.24, -1.64, 2.27), parent=root)
+    add_official_logo_plaque("LibPineLogoPlaque", "pinecone.png", 1.66, 0.48, loc=(0.0, -1.638, 2.28), parent=root)
     return ground_and_export("PIKU_BLDG_PINECONE_LIBRARY_V01", PARTNER_ICONS_DIR, "bldg_pinecone_library", cam_mult=2.50, cam_elev=0.52, is_building=True)
 
 
@@ -662,13 +716,12 @@ def build_bldg_deepgram_radio():
     add_obj("AntennaRing2", mk_torus(0.14, 0.022, 20, 10), m["dg_glow"], loc=(0.82, 0.22, 3.52), parent=root, grad=False)
     add_obj("AntennaOrb", mk_sphere(0.11, 16, 12), m["dg_glow"], loc=(0.82, 0.22, 3.78), parent=root, grad=False)
 
-    # Glowing Coral "ON AIR" Box + Prominent Sculpted Deepgram Marquee!
+    # Glowing Coral "ON AIR" Box + Prominent Marquee featuring the ACTUAL official Deepgram serif wordmark!
     add_obj("OnAirBox", mk_box(0.86, 0.16, 0.28, 0.03, 2), m["dg_onair"], loc=(-0.72, -1.04, 2.82), parent=root, grad=False)
     add_3d_text("OnAirTxt", "ON AIR", 0.16, 0.02, 0.004, m["porcelain"], loc=(-0.72, -1.14, 2.81), parent=root)
     add_obj("DGMarqueeBack", mk_box(1.96, 0.14, 0.56, 0.04, 3), m["porcelain"], loc=(0, -1.06, 2.28), parent=root)
     add_obj("DGMarqueeFrame", mk_box(2.04, 0.10, 0.64, 0.04, 3), m["obsidian"], loc=(0, -1.03, 2.28), parent=root)
-    build_sculpted_deepgram_emblem(root, m["obsidian"], m["dg_glow"], loc=(-0.72, -1.16, 2.28), scale=0.66, prefix="RadioDGLogo")
-    add_3d_text("RadioDGText", "Deepgram", 0.27, 0.028, 0.006, m["obsidian"], loc=(0.18, -1.15, 2.27), parent=root)
+    add_official_logo_plaque("RadioDGLogoPlaque", "deepgram.png", 1.72, 0.46, loc=(0.0, -1.138, 2.28), parent=root)
     return ground_and_export("PIKU_BLDG_DEEPGRAM_RADIO_V01", PARTNER_ICONS_DIR, "bldg_deepgram_radio", cam_mult=2.55, cam_elev=0.52, is_building=True)
 
 
@@ -744,8 +797,7 @@ def build_bldg_workos_gatehouse():
     add_obj("GateRoofR", mk_box(1.76, 1.98, 0.20, 0.04, 3), m["wos_roof"], loc=(0.78, 0.08, 2.86), rot=(0, math.radians(26), 0), parent=root)
     add_obj("GateCrestBack", mk_box(1.94, 0.16, 0.62, 0.04, 3), m["porcelain"], loc=(0, -0.82, 2.52), parent=root)
     add_obj("GateCrestFrame", mk_box(2.02, 0.12, 0.70, 0.04, 3), m["obsidian"], loc=(0, -0.79, 2.52), parent=root)
-    build_sculpted_workos_prism(root, m["obsidian"], m["wos_indigo"], loc=(-0.58, -0.94, 2.52), scale=0.84, prefix="GateWOSLogo")
-    add_3d_text("GateWOSText", "WorkOS", 0.28, 0.028, 0.006, m["obsidian"], loc=(0.24, -0.92, 2.51), parent=root)
+    add_official_logo_plaque("GateWOSLogoPlaque", "workos.png", 1.74, 0.48, loc=(0.0, -0.908, 2.52), parent=root)
     return ground_and_export("PIKU_BLDG_WORKOS_GATEHOUSE_V01", PARTNER_ICONS_DIR, "bldg_workos_gatehouse", cam_mult=2.50, cam_elev=0.52, is_building=True)
 
 
