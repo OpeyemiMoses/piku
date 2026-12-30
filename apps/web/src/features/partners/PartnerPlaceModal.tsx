@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { PartnerPlaceSpec } from '../lib/partnerWorlds.ts';
-import { stopCompanionSpeech } from '../shared/lib/pet-voice.ts';
-import {
-  BoxPlayRoom,
-  DeepgramPlayRoom,
-  FlyioPlayRoom,
-  PartnerEmblemVaultTab,
-  PineconePlayRoom,
-  WorkosPlayRoom,
-} from './PartnerHouseGames.tsx';
-import { LockIcon, SparkleIcon } from '../shared/components/UiIcons.tsx';
+import type { PartnerPlaceSpec } from './partner-worlds.constants.ts';
+import { stopCompanionSpeech } from '../../shared/lib/pet-voice.ts';
+import { PartnerEmblemVaultTab } from './PartnerEmblemVault.tsx';
+import { BoxPlayRoom } from './games/BoxPlayRoom.tsx';
+import { PineconePlayRoom } from './games/PineconePlayRoom.tsx';
+import { DeepgramPlayRoom } from './games/DeepgramPlayRoom.tsx';
+import { FlyioPlayRoom } from './games/FlyioPlayRoom.tsx';
+import { WorkosPlayRoom } from './games/WorkosPlayRoom.tsx';
+import { LockIcon, SparkleIcon } from '../../shared/components/UiIcons.tsx';
 
 interface FriendOption {
   companionId: string;

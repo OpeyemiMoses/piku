@@ -61,8 +61,8 @@ import {
 } from './components/ThreeStage.tsx';
 import { VirtualJoystick } from './shared/components/VirtualJoystick.tsx';
 import { WorldMiniGameModal, isInteractiveActivity } from './features/explore/WorldMiniGameModal.tsx';
-import { PartnerPlaceModal } from './components/PartnerPlaceModal.tsx';
-import type { PartnerPlaceSpec } from './lib/partnerWorlds.ts';
+import { PartnerPlaceModal } from './features/partners/PartnerPlaceModal.tsx';
+import type { PartnerPlaceSpec } from './features/partners/partner-worlds.constants.ts';
 import { CatchUpModal, type CatchUpPayload } from './features/home/CatchUpModal.tsx';
 import { VoiceCommandOverlay, type VoiceCommandAction } from './features/voice/VoiceCommandOverlay.tsx';
 import type { AccountSettingsState } from './features/settings/settings.types.ts';

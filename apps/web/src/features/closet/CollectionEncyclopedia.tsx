@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../../lib/models.ts';
-import { PARTNER_PLACES } from '../../lib/partnerWorlds.ts';
+import { PARTNER_PLACES } from '../partners/partner-worlds.constants.ts';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
 
 export type CollectionCategory = 'all' | 'treasure' | 'food' | 'furniture' | 'toy' | 'kit';

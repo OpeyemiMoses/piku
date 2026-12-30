@@ -36,7 +36,7 @@ import {
   getPartnerPlaceForDestination,
   PARTNER_PLACES,
   type PartnerPlaceSpec,
-} from '../lib/partnerWorlds.ts';
+} from '../features/partners/partner-worlds.constants.ts';
 import {
   drawPhotoIntoWallFrameCanvas,
   type CompanionPhotoRecord,

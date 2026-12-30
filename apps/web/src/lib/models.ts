@@ -1,4 +1,4 @@
-import { getPartnerPlaceForDestination } from './partnerWorlds.ts';
+import { getPartnerPlaceForDestination } from '../features/partners/partner-worlds.constants.ts';
 
 export type OutfitStateId = 'bare' | 'hat' | 'top' | 'bottoms' | 'full';
 export type AnimationClipName =
