@@ -5,7 +5,6 @@ import {
   ArrowLeftIcon,
   CaptionsIcon,
   ChatBubbleIcon,
-  DownloadIcon,
   LockIcon,
   LogOutIcon,
   MicIcon,
@@ -55,7 +54,6 @@ export interface SettingsPageProps {
   onChangeVoiceLanguage: (lang: string) => void;
   onPreviewPetVoice?: () => void;
   onSaveSettings: (next: AccountSettingsState) => Promise<void>;
-  onExportData: () => void;
   onSignOut: () => void;
   onDeleteAccount: () => Promise<void>;
 }
@@ -89,7 +87,6 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onChangeVoiceLanguage,
   onPreviewPetVoice,
   onSaveSettings,
-  onExportData,
   onSignOut,
   onDeleteAccount,
 }) => {
@@ -625,20 +622,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         </button>
       </div>
 
-      {/* 5. ACCOUNT, DATA, SIGN OUT & DELETE ACCOUNT (AT VERY BOTTOM) */}
+      {/* 5. ACCOUNT, SIGN OUT & DELETE ACCOUNT (AT VERY BOTTOM) */}
       <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 15, fontWeight: 800 }}>Account &amp; Data</div>
-
-        <button
-          type="button"
-          className="btn-mist"
-          style={{ width: '100%', justifyContent: 'flex-start', padding: '12px 16px' }}
-          disabled={busy}
-          onClick={onExportData}
-        >
-          <DownloadIcon size={16} />
-          <span>Export My Sanctuary Data (JSON)</span>
-        </button>
+        <div style={{ fontSize: 15, fontWeight: 800 }}>Account</div>
 
         <button
           type="button"

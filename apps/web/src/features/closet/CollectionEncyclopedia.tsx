@@ -89,13 +89,13 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
 
   // 2. All 7 Meals & Shop Treats (Edible!)
   const foods: Array<[string, string, string, string, string, string, 'common' | 'uncommon' | 'rare']> = [
-    ['food_honey_apple', 'Honey-Glazed Apple', '🍎', '/models/PIKU_FOOD_HONEY_APPLE_V01.glb', '/item-icons/croissant.png', 'Crisp orchard apple dipped in golden meadow honey.', 'common'],
-    ['food_frosted_donut', 'Sprinkle Cloud Donut', '🍩', '/models/PIKU_FOOD_DONUT_V01.glb', '/item-icons/croissant.png', 'Fluffy golden ring donut glazed in strawberry icing.', 'common'],
-    ['food_berry_smoothie', 'Meadow Berry Smoothie', '🥤', '/models/PIKU_FOOD_SMOOTHIE_V01.glb', '/item-icons/mug.png', 'Chilled wild-berry smoothie topped with whipped cream.', 'uncommon'],
-    ['food_starlight_cupcake', 'Starlight Berry Cupcake', '🧁', '/models/PIKU_FOOD_CUPCAKE_V01.glb', '/item-icons/croissant.png', 'Swirled pink berry frosting crowned with rainbow sprinkles.', 'uncommon'],
-    ['food_pancake_stack', 'Maple Pancake Stack', '🥞', '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb', '/item-icons/croissant.png', 'Fluffy golden buttermilk pancakes topped with warm honey & berries.', 'uncommon'],
-    ['food_ramen_bowl', 'Golden Broth Ramen', '🍜', '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb', '/item-icons/mug.png', 'Steaming ceramic bowl of hand-painted noodles and soft egg.', 'uncommon'],
-    ['food_berry_pie', 'Meadow Lattice Berry Pie', '🥧', '/models/PIKU_FOOD_BERRY_PIE_V01.glb', '/item-icons/croissant.png', 'Warm woven lattice-crust berry pie baked in a teal ceramic dish.', 'rare'],
+    ['food_honey_apple', 'Honey-Glazed Apple', '🍎', '/models/PIKU_FOOD_HONEY_APPLE_V01.glb', '/item-icons/food_honey_apple.png', 'Crisp orchard apple dipped in golden meadow honey.', 'common'],
+    ['food_frosted_donut', 'Sprinkle Cloud Donut', '🍩', '/models/PIKU_FOOD_DONUT_V01.glb', '/item-icons/food_frosted_donut.png', 'Fluffy golden ring donut glazed in strawberry icing.', 'common'],
+    ['food_berry_smoothie', 'Meadow Berry Smoothie', '🥤', '/models/PIKU_FOOD_SMOOTHIE_V01.glb', '/item-icons/food_berry_smoothie.png', 'Chilled wild-berry smoothie topped with whipped cream.', 'uncommon'],
+    ['food_starlight_cupcake', 'Starlight Berry Cupcake', '🧁', '/models/PIKU_FOOD_CUPCAKE_V01.glb', '/item-icons/food_starlight_cupcake.png', 'Swirled pink berry frosting crowned with rainbow sprinkles.', 'uncommon'],
+    ['food_pancake_stack', 'Maple Pancake Stack', '🥞', '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb', '/item-icons/food_pancake_stack.png', 'Fluffy golden buttermilk pancakes topped with warm honey & berries.', 'uncommon'],
+    ['food_ramen_bowl', 'Golden Broth Ramen', '🍜', '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb', '/item-icons/food_ramen_bowl.png', 'Steaming ceramic bowl of hand-painted noodles and soft egg.', 'uncommon'],
+    ['food_berry_pie', 'Meadow Lattice Berry Pie', '🥧', '/models/PIKU_FOOD_BERRY_PIE_V01.glb', '/item-icons/food_berry_pie.png', 'Warm woven lattice-crust berry pie baked in a teal ceramic dish.', 'rare'],
     ['food_crafted_apple_tart', 'Spiced Apple Tart (Crafted)', '🥧', '/models/PIKU_CRAFT_APPLE_TART_V01.glb', '/item-icons/crafted_apple_tart.png', 'Hand-baked warm orchard apple tart crafted in your Cozy Kitchen.', 'rare'],
     ['food_crafted_forest_cocoa', 'Spiced Forest Cocoa (Crafted)', '☕', '/models/PIKU_CRAFT_FOREST_COCOA_V01.glb', '/item-icons/crafted_forest_cocoa.png', 'Steaming mug of cinnamon woodland cocoa crafted from trail finds.', 'rare'],
     ['food_crafted_starlight_elixir', 'Starlight Honey Elixir (Crafted)', '✨', '/models/PIKU_CRAFT_STARLIGHT_ELIXIR_V01.glb', '/item-icons/crafted_starlight_elixir.png', 'Sparkling revitalizing drink brewed from tideglass shells and magic dew.', 'rare'],
@@ -154,21 +154,21 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
 
   // 3. Home Furniture & Swappable Luxury Shop Decor
   const furn: Array<[string, string, string, string, string, string, string, 'common' | 'uncommon' | 'rare']> = [
-    ['item_royal_bed', 'Royal Velvet Pet Bed', '🛏️', '/models/PIKU_FURN_ROYAL_PET_BED_V01.glb', '/item-icons/mini_crown.png', 'Plush royal tufted velvet bed with golden trim. Swap with your base bed anytime!', 'slot_bed', 'rare'],
-    ['item_starlight_rug', 'Starlight Constellation Rug', '🌌', '/models/PIKU_FURN_STARLIGHT_RUG_V01.glb', '/item-icons/diamond.png', 'Deep twilight woven rug dusted with golden stars. Swap with your base rug anytime!', 'slot_rug', 'rare'],
+    ['item_royal_bed', 'Royal Velvet Pet Bed', '🛏️', '/models/PIKU_FURN_ROYAL_PET_BED_V01.glb', '/item-icons/furn_royal_bed.png', 'Plush royal tufted velvet bed with golden trim. Swap with your base bed anytime!', 'slot_bed', 'rare'],
+    ['item_starlight_rug', 'Starlight Constellation Rug', '🌌', '/models/PIKU_FURN_STARLIGHT_RUG_V01.glb', '/item-icons/furn_starlight_rug.png', 'Deep twilight woven rug dusted with golden stars. Swap with your base rug anytime!', 'slot_rug', 'rare'],
     ['item_velvet_armchair', 'Berry Velvet Wingback Chair', '🛋️', '/models/PIKU_FURN_VELVET_ARMCHAIR_V01.glb', '/item-icons/velvet_armchair.png', 'Tufted berry-rose velvet armchair with brass feet and buttercream throw pillow!', 'slot_armchair', 'rare'],
     ['item_moonstone_lamp', 'Moonstone Lantern Lamp', '🌙', '/models/PIKU_FURN_MOONSTONE_LAMP_V01.glb', '/item-icons/moonstone_lamp.png', 'Arched crescent-brass floor lamp with a luminous pearlescent moonstone shade.', 'slot_lamp', 'rare'],
-    ['item_cozy_armchair', 'Cozy Reading Armchair', '🪑', '/models/PIKU_FURN_COZY_ARMCHAIR_V01.glb', '/item-icons/velvet_armchair.png', 'Classic quilted cottage reading chair for curling up with stories.', 'slot_armchair', 'uncommon'],
-    ['item_warm_lamp', 'Warm Bedside Lamp', '💡', '/models/PIKU_FURN_WARM_LAMP_V01.glb', '/item-icons/lantern.png', 'Soft warm cottage lamp that clicks on and off inside your room.', 'slot_lamp', 'common'],
-    ['item_woven_rug', 'Sunlit Woven Rug', '🧶', '/models/PIKU_FURN_WOVEN_RUG_V01.glb', '/item-icons/bell.png', 'Cozy striped meadow rug braided from soft pastel yarn.', 'slot_rug', 'common'],
-    ['item_potted_fern', 'Sunlit Potted Fern', '🪴', '/models/PIKU_FURN_POTTED_FERN_V01.glb', '/item-icons/bell.png', 'Lush terracotta-potted fern that rustles softly when tapped.', 'slot_plant', 'common'],
-    ['item_floor_cushion', 'Plush Floor Cushion', '🛋️', '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb', '/item-icons/croissant.png', 'Soft stitched meadow cushion for lounging right in the middle of the room.', 'slot_cushion', 'common'],
-    ['item_wall_clock', 'Pendulum Cottage Clock', '🕰️', '/models/PIKU_FURN_WALL_CLOCK_V01.glb', '/item-icons/pocket_watch.png', 'Carved wooden wall clock with brass pendulum chiming softly. Included by default in every home!', 'slot_clock', 'uncommon'],
-    ['item_bookshelf', 'Storybook Oak Bookcase', '📚', '/models/PIKU_FURN_BOOKSHELF_V01.glb', '/item-icons/fantasy_diary.png', 'Carved oak bookcase packed with colorful volumes and your Fantasy Diary!', 'slot_bookshelf', 'rare'],
-    ['item_wardrobe', 'Cottage Oak Wardrobe', '🚪', '/models/PIKU_FURN_WARDROBE_V01.glb', '/item-icons/backpack.png', 'Painted cottage wardrobe storing all your companion outfits and room themes.', 'slot_wardrobe', 'rare'],
-    ['item_trophy_shelf', 'Treasure Trophy Shelf', '🏆', '/models/PIKU_FURN_TROPHY_SHELF_V01.glb', '/item-icons/mini_crown.png', '2-tier velvet-lined oak trophy display shelf holding up to 10 real 3D treasures!', 'slot_trophy_shelf', 'rare'],
-    ['item_dining_table', 'Cozy Dining Table', '🍽️', '/models/PIKU_FURN_DINING_TABLE_V01.glb', '/item-icons/croissant.png', 'Bespoke dining table where your bought hearty meals sit plated in 3D inside your room!', 'slot_dining_table', 'uncommon'],
-    ['item_display_pedestal', 'Velvet Display Pedestal', '🏛️', '/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', '/item-icons/mini_crown.png', 'Carved oak and crimson velvet pedestal that rotates your favorite crafted creation or treasure in 3D!', 'slot_pedestal', 'uncommon'],
+    ['item_cozy_armchair', 'Cozy Reading Armchair', '🪑', '/models/PIKU_FURN_COZY_ARMCHAIR_V01.glb', '/item-icons/furn_cozy_armchair.png', 'Classic quilted cottage reading chair for curling up with stories.', 'slot_armchair', 'uncommon'],
+    ['item_warm_lamp', 'Warm Bedside Lamp', '💡', '/models/PIKU_FURN_WARM_LAMP_V01.glb', '/item-icons/furn_warm_lamp.png', 'Soft warm cottage lamp that clicks on and off inside your room.', 'slot_lamp', 'common'],
+    ['item_woven_rug', 'Sunlit Woven Rug', '🧶', '/models/PIKU_FURN_WOVEN_RUG_V01.glb', '/item-icons/furn_woven_rug.png', 'Cozy striped meadow rug braided from soft pastel yarn.', 'slot_rug', 'common'],
+    ['item_potted_fern', 'Sunlit Potted Fern', '🪴', '/models/PIKU_FURN_POTTED_FERN_V01.glb', '/item-icons/furn_potted_fern.png', 'Lush terracotta-potted fern that rustles softly when tapped.', 'slot_plant', 'common'],
+    ['item_floor_cushion', 'Plush Floor Cushion', '🛋️', '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb', '/item-icons/furn_floor_cushion.png', 'Soft stitched meadow cushion for lounging right in the middle of the room.', 'slot_cushion', 'common'],
+    ['item_wall_clock', 'Pendulum Cottage Clock', '🕰️', '/models/PIKU_FURN_WALL_CLOCK_V01.glb', '/item-icons/furn_wall_clock.png', 'Carved wooden wall clock with brass pendulum chiming softly. Included by default in every home!', 'slot_clock', 'uncommon'],
+    ['item_bookshelf', 'Storybook Oak Bookcase', '📚', '/models/PIKU_FURN_BOOKSHELF_V01.glb', '/item-icons/furn_bookshelf.png', 'Carved oak bookcase packed with colorful volumes and your Fantasy Diary!', 'slot_bookshelf', 'rare'],
+    ['item_wardrobe', 'Cottage Oak Wardrobe', '🚪', '/models/PIKU_FURN_WARDROBE_V01.glb', '/item-icons/furn_wardrobe.png', 'Painted cottage wardrobe storing all your companion outfits and room themes.', 'slot_wardrobe', 'rare'],
+    ['item_trophy_shelf', 'Treasure Trophy Shelf', '🏆', '/models/PIKU_FURN_TROPHY_SHELF_V01.glb', '/item-icons/furn_trophy_shelf.png', '2-tier velvet-lined oak trophy display shelf holding up to 10 real 3D treasures!', 'slot_trophy_shelf', 'rare'],
+    ['item_dining_table', 'Cozy Dining Table', '🍽️', '/models/PIKU_FURN_DINING_TABLE_V01.glb', '/item-icons/furn_dining_table.png', 'Bespoke dining table where your bought hearty meals sit plated in 3D inside your room!', 'slot_dining_table', 'uncommon'],
+    ['item_display_pedestal', 'Velvet Display Pedestal', '🏛️', '/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', '/item-icons/furn_display_pedestal.png', 'Carved oak and crimson velvet pedestal that rotates your favorite crafted creation or treasure in 3D!', 'slot_pedestal', 'uncommon'],
   ];
   for (const [id, name, emoji, modelUrl, iconUrl, desc, slotId, rarity] of furn) {
     list.push({
@@ -188,10 +188,10 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
 
   // 4. Interactive 3D Room Toys
   const toys: Array<[string, string, string, string, string, string, string]> = [
-    ['toy_bouncy_ball', 'Starlight Bouncy Ball', '🏐', '/models/PIKU_TOY_BOUNCY_BALL_V01.glb', '/item-icons/diamond.png', 'Glossy pastel fetch ball your companion loves chasing across the room!', 'slot_ball'],
-    ['toy_plush_teddy', 'Stitched Plush Teddy', '🧸', '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb', '/item-icons/bell.png', 'Cozy stitched teddy bear. Tap it in your room for cuddly hearts!', 'slot_teddy'],
-    ['toy_bubble_wand', 'Starlight Bubble Wand', '🫧', '/models/PIKU_TOY_BUBBLE_WAND_V01.glb', '/item-icons/potion.png', 'Blows iridescent floating soap bubbles right across the sanctuary!', 'slot_bubble_wand'],
-    ['toy_wooden_drum', 'Storybook Toy Drum', '🥁', '/models/PIKU_TOY_WOODEN_DRUM_V01.glb', '/item-icons/bell.png', 'Striped wooden drum & mallets for cheerful cottage drumbeats!', 'slot_drum'],
+    ['toy_bouncy_ball', 'Starlight Bouncy Ball', '🏐', '/models/PIKU_TOY_BOUNCY_BALL_V01.glb', '/item-icons/toy_bouncy_ball.png', 'Glossy pastel fetch ball your companion loves chasing across the room!', 'slot_ball'],
+    ['toy_plush_teddy', 'Stitched Plush Teddy', '🧸', '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb', '/item-icons/toy_plush_teddy.png', 'Cozy stitched teddy bear. Tap it in your room for cuddly hearts!', 'slot_teddy'],
+    ['toy_bubble_wand', 'Starlight Bubble Wand', '🫧', '/models/PIKU_TOY_BUBBLE_WAND_V01.glb', '/item-icons/toy_bubble_wand.png', 'Blows iridescent floating soap bubbles right across the sanctuary!', 'slot_bubble_wand'],
+    ['toy_wooden_drum', 'Storybook Toy Drum', '🥁', '/models/PIKU_TOY_WOODEN_DRUM_V01.glb', '/item-icons/toy_wooden_drum.png', 'Striped wooden drum & mallets for cheerful cottage drumbeats!', 'slot_drum'],
   ];
   for (const [id, name, emoji, modelUrl, iconUrl, desc, slotId] of toys) {
     list.push({

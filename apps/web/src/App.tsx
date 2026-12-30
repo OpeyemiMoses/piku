@@ -4966,22 +4966,6 @@ export function App() {
                   setBusy(false);
                 }
               }}
-              onExportData={async () => {
-                try {
-                  const payload = await apiFetch('/api/account/export', { token });
-                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `piku-${companion.profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-export.json`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  pikuSfx.tap();
-                  showNotice('Exported your complete PIKU sanctuary data!');
-                } catch (err) {
-                  showNotice(err instanceof Error ? err.message : 'Could not export data', true);
-                }
-              }}
               onSignOut={handleLogout}
               onDeleteAccount={async () => {
                 setBusy(true);
