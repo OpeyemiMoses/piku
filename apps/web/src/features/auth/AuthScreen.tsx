@@ -1,4 +1,5 @@
 import React from 'react';
+import { PikuLogoMark } from '../../shared/components/PikuLogoMark.tsx';
 import { ThreeMeadowHero } from '../stage/ThreeMeadowHero.tsx';
 
 export interface AuthScreenProps {
@@ -57,6 +58,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
       <div className="landing-overlay">
         <div className="landing-header">
+          <div
+            style={{
+              padding: 6,
+              borderRadius: 22,
+              background: 'rgba(255, 255, 255, 0.72)',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 10px 30px rgba(17, 17, 20, 0.14)',
+              marginBottom: 4,
+            }}
+          >
+            <PikuLogoMark size={58} />
+          </div>
           <h1 className="landing-title">PIKU</h1>
           <p className="landing-subtitle">A little life of its own.</p>
         </div>
@@ -93,7 +106,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button className="icon-circle modal-close" onClick={onCloseAuthModal} aria-label="Close">
               ✕
             </button>
-            <div className="section-kicker">Welcome to PIKU</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+              <PikuLogoMark size={38} />
+              <div>
+                <div className="section-kicker" style={{ marginBottom: 0 }}>Welcome to PIKU</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>A little life of its own</div>
+              </div>
+            </div>
             <h2 className="section-heading" style={{ fontSize: 24, marginBottom: 6 }}>
               {authMode === 'register' ? 'Receive your starter egg' : 'Welcome back'}
             </h2>

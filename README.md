@@ -1,3 +1,11 @@
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/brand/piku-logo-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="apps/web/public/brand/piku-logo.svg" />
+    <img src="apps/web/public/brand/piku-logo.svg" alt="PIKU logo" height="58" />
+  </picture>
+</p>
+
 # PIKU
 
 **A 3D virtual companion whose offline life runs inside an isolated Fly.io Sprite with zero raw provider keys inside the VM, backed by deterministic state rules, five live partner integrations, and real-player multiplayer.**

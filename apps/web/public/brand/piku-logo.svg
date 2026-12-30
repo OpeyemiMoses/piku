@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" width="640" height="180" fill="none">
+  <!-- Serene Squircle Companion Mark -->
+  <g transform="translate(20, 14)">
+    <rect x="0" y="0" width="152" height="152" rx="42" fill="#111114"/>
+    <g transform="translate(76, 76) scale(0.432)">
+      <path d="M -86 -16 C -92 -66, -72 -106, -46 -106 C -26 -106, -18 -74, -14 -56 C -5 -58, 5 -58, 14 -56 C 18 -74, 26 -106, 46 -106 C 72 -106, 92 -66, 86 -16 C 102 6, 108 32, 102 58 C 94 96, 54 112, 0 112 C -54 112, -94 96, -102 58 C -108 32, -102 6, -86 -16 Z" fill="#FAF9F6"/>
+      <path d="M -52 24 Q -36 10, -20 24" fill="none" stroke="#111114" stroke-width="14" stroke-linecap="round"/>
+      <path d="M 20 24 Q 36 10, 52 24" fill="none" stroke="#111114" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="96" cy="-94" r="18" fill="#FBBF24"/>
+    </g>
+  </g>
+  <!-- Crisp Geometric PIKU Wordmark (pure vector paths) -->
+  <g transform="translate(212, 46)" fill="#111114">
+    <!-- P -->
+    <path d="M 0 0 H 38 C 60 0, 74 12, 74 31 C 74 50, 60 62, 38 62 H 20 V 88 H 0 V 0 Z M 20 17 V 45 H 36 C 47 45, 53 40, 53 31 C 53 22, 47 17, 36 17 H 20 Z"/>
+    <!-- I -->
+    <rect x="108" y="0" width="20" height="88" rx="3"/>
+    <!-- K -->
+    <path d="M 164 0 H 184 V 38 L 222 0 H 248 L 208 40 L 250 88 H 224 L 194 52 L 184 62 V 88 H 164 V 0 Z"/>
+    <!-- U -->
+    <path d="M 282 0 H 302 V 51 C 302 64, 310 71, 323 71 C 336 71, 344 64, 344 51 V 0 H 364 V 52 C 364 76, 348 90, 323 90 C 298 90, 282 76, 282 52 V 0 Z"/>
+  </g>
+</svg>
