@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { loadConnectorConfigFromEnv, buildConnectorGatewayUrl } from './connector.js';
+import { loadConnectorConfigFromEnv, buildConnectorGatewayUrl } from './adapters/openrouter.adapter.js';
 import { executeSimulationCycle, type CycleInput } from './cycle.js';
 
 async function runCycleCommand() {

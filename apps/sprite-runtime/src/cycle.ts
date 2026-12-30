@@ -32,7 +32,7 @@ import {
   updatePreferenceScore,
 } from '@piku/engine';
 import crypto from 'node:crypto';
-import { composeDiaryWithConnector, type SpritesConnectorConfig } from './connector.js';
+import { composeDiaryWithConnector, type SpritesConnectorConfig } from './adapters/openrouter.adapter.js';
 
 export interface CycleInput {
   jobId: string;
