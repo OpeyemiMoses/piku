@@ -473,6 +473,15 @@ export interface CompanionPresence {
   visibility: PresenceVisibility;
   availableForEncounter: boolean;
   updatedAt: string;
+  ownerUserId?: string;
+  ownerName?: string;
+  petHandle?: string;
+  isOnline?: boolean;
+  isFriend?: boolean;
+  liveX?: number | null;
+  liveZ?: number | null;
+  liveYaw?: number | null;
+  animationClip?: string | null;
 }
 
 export interface CompanionRelationship {
@@ -481,6 +490,12 @@ export interface CompanionRelationship {
   companionBId: string;
   otherCompanionId: string;
   otherCompanionName: string;
+  otherOwnerUserId?: string;
+  otherOwnerName?: string;
+  otherPetHandle?: string;
+  otherSpeciesId?: string;
+  otherDestinationId?: DestinationId | null;
+  otherIsOnline?: boolean;
   stage: RelationshipStage;
   familiarity: number; // 0..100
   comfort: number;     // 0..100

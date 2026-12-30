@@ -4,6 +4,7 @@ import {
   type WorldNpcSpec,
   type WorldPickupSpec,
 } from '../../lib/models.ts';
+import { ModalSelect } from '../../components/ModalSelect.tsx';
 
 export interface ExplorePanelProps {
   companionName: string;
@@ -162,14 +163,20 @@ export const ExplorePanel: React.FC<ExplorePanelProps> = ({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
-          <select className="piku-select" value={advKit} onChange={(e) => onChangeKit(e.target.value)}>
-            <option value="">Travel Light (No Kit)</option>
-            {kits.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.name}
-              </option>
-            ))}
-          </select>
+          <ModalSelect
+            kicker="Adventure Kit"
+            title="Choose Outing Kit"
+            value={advKit}
+            onChange={onChangeKit}
+            options={[
+              { value: '', label: 'Travel Light (No Kit)', subtitle: 'Head out with empty paws' },
+              ...kits.map((k) => ({
+                value: k.id,
+                label: k.name,
+                subtitle: k.description || 'Field kit equipped for this biome',
+              })),
+            ]}
+          />
           <input
             className="piku-input"
             value={advObjective}

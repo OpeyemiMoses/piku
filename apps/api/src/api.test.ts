@@ -553,4 +553,168 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(Array.isArray(catchup.json.selfCareActions)).toBe(true);
     expect(catchup.json.selfCareActions.length).toBeGreaterThan(0);
   }, 15_000);
+
+  it('powers Phase 4: real-only live multiplayer presence, friend requests by Pet Tag, persistent noticeboard, owner chat, and meetups with +20 coin bonus', async () => {
+    // Register two real users (Alice + Bob) and hatch both
+    const regA = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email: 'alice-p4@piku.test', password: 'password123', displayName: 'Alice', acceptedPrivacyTerms: true },
+    });
+    expect(regA.status).toBe(201);
+    const tokA = regA.json.token as string;
+    const userAId = regA.json.user.id as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: tokA, body: { action } });
+    }
+    const hatchA = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokA,
+      body: { companionName: 'Pippin' },
+    });
+    expect(hatchA.status).toBe(201);
+    const compAId = hatchA.json.companion.profile.id as string;
+    const handleA = hatchA.json.companion.profile.petHandle as string;
+
+    const regB = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email: 'bob-p4@piku.test', password: 'password123', displayName: 'Bob', acceptedPrivacyTerms: true },
+    });
+    expect(regB.status).toBe(201);
+    const tokB = regB.json.token as string;
+    const userBId = regB.json.user.id as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: tokB, body: { action } });
+    }
+    const hatchB = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokB,
+      body: { companionName: 'Bramble' },
+    });
+    expect(hatchB.status).toBe(201);
+    const compBId = hatchB.json.companion.profile.id as string;
+
+    // 1. Live multiplayer heartbeat & zero seed_% filler bots
+    const hbA = await req('/api/world/live-presence', {
+      method: 'POST',
+      token: tokA,
+      body: { destinationId: 'beach', x: 14.5, z: -8.2, yaw: 1.25, animationClip: 'walk', outfitState: 'full', isOnline: true },
+    });
+    expect(hbA.status).toBe(200);
+
+    const peersForB = await req('/api/world/live-presence?destination=beach', { token: tokB });
+    expect(peersForB.status).toBe(200);
+    expect(peersForB.json.peers.every((p: any) => !String(p.ownerUserId).startsWith('seed_'))).toBe(true);
+    const alicePeer = peersForB.json.peers.find((p: any) => p.companionId === compAId);
+    expect(alicePeer).toBeDefined();
+    expect(alicePeer.isOnline).toBe(true);
+    expect(alicePeer.x).toBeCloseTo(14.5, 1);
+    expect(alicePeer.animationClip).toBe('walk');
+
+    // 2. Search by Pet Tag + two-way Friend Request -> Accept -> Remove
+    const searchRes = await req(`/api/friends/search?q=${encodeURIComponent(handleA)}`, { token: tokB });
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.json.results.some((r: any) => r.companionId === compAId)).toBe(true);
+
+    const sendReq = await req('/api/friends/requests', {
+      method: 'POST',
+      token: tokB,
+      body: { targetCompanionId: compAId },
+    });
+    expect(sendReq.status).toBe(201);
+    expect(sendReq.json.status).toBe('pending');
+
+    const reqsA = await req('/api/friends/requests', { token: tokA });
+    expect(reqsA.status).toBe(200);
+    expect(reqsA.json.incoming.length).toBe(1);
+    const reqId = reqsA.json.incoming[0].id as string;
+
+    const acceptRes = await req(`/api/friends/requests/${reqId}/respond`, {
+      method: 'POST',
+      token: tokA,
+      body: { action: 'accept' },
+    });
+    expect(acceptRes.status).toBe(200);
+    expect(acceptRes.json.status).toBe('ACCEPTED');
+
+    const relsA = await req('/api/social/relationships', { token: tokA });
+    expect(relsA.json.relationships.some((r: any) => r.otherCompanionId === compBId && r.stage === 'friend')).toBe(true);
+
+    // 3. Persistent Shared Community Noticeboard (post -> list -> like -> delete)
+    const postNote = await req('/api/world/noticeboard', {
+      method: 'POST',
+      token: tokA,
+      body: { destinationId: 'beach', text: 'Found a glowing seashell by Tideglass Pier!' },
+    });
+    expect(postNote.status).toBe(201);
+    const noteId = postNote.json.note.id as string;
+
+    const notesB = await req('/api/world/noticeboard?destination=beach', { token: tokB });
+    expect(notesB.status).toBe(200);
+    expect(notesB.json.notes.some((n: any) => n.id === noteId && n.authorPetName === 'Pippin')).toBe(true);
+
+    const likeNote = await req(`/api/world/noticeboard/${noteId}/like`, { method: 'POST', token: tokB });
+    expect(likeNote.status).toBe(200);
+    expect(likeNote.json.liked).toBe(true);
+    expect(likeNote.json.likesCount).toBe(1);
+
+    const delNote = await req(`/api/world/noticeboard/${noteId}`, { method: 'DELETE', token: tokA });
+    expect(delNote.status).toBe(200);
+
+    // 4. Owner-to-Owner Direct Chat + World Chat
+    const dmSend = await req(`/api/owners/chat/${userBId}`, {
+      method: 'POST',
+      token: tokA,
+      body: { body: 'Hey Bob! Want to meet at Tideglass Beach?' },
+    });
+    expect(dmSend.status).toBe(201);
+
+    const threadsB = await req('/api/owners/chat/threads', { token: tokB });
+    expect(threadsB.status).toBe(200);
+    expect(threadsB.json.totalUnread).toBeGreaterThanOrEqual(1);
+
+    const dmReadB = await req(`/api/owners/chat/${userAId}`, { token: tokB });
+    expect(dmReadB.status).toBe(200);
+    expect(dmReadB.json.messages.some((m: any) => m.body.includes('Tideglass Beach'))).toBe(true);
+
+    const wChatA = await req('/api/world/chat', {
+      method: 'POST',
+      token: tokA,
+      body: { destinationId: 'beach', body: 'Hello everyone on the boardwalk!' },
+    });
+    expect(wChatA.status).toBe(201);
+    const wChatList = await req('/api/world/chat?destination=beach', { token: tokB });
+    expect(wChatList.json.messages.some((m: any) => m.body.includes('boardwalk'))).toBe(true);
+
+    // 5. Owner Meetups: Host -> Join (+20 coins for joiner & host!) -> Close
+    const invBBefore = await req('/api/inventory', { token: tokB });
+    const coinsBBefore = Number(
+      invBBefore.json.items.find((i: any) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
+    );
+
+    const hostMeetup = await req('/api/meetups', {
+      method: 'POST',
+      token: tokA,
+      body: { destinationId: 'beach', title: 'Sunset Bonfire Meetup', spotX: 4, spotZ: 8 },
+    });
+    expect(hostMeetup.status).toBe(201);
+    const meetupId = hostMeetup.json.meetup.id as string;
+
+    const joinMeetup = await req(`/api/meetups/${meetupId}/join`, { method: 'POST', token: tokB });
+    expect(joinMeetup.status).toBe(200);
+    expect(joinMeetup.json.bonusCoins).toBe(20);
+    expect(joinMeetup.json.destinationId).toBe('beach');
+
+    const invBAfter = await req('/api/inventory', { token: tokB });
+    const coinsBAfter = Number(
+      invBAfter.json.items.find((i: any) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
+    );
+    expect(coinsBAfter).toBe(coinsBBefore + 20);
+
+    const closeRes = await req(`/api/meetups/${meetupId}/close`, { method: 'POST', token: tokA });
+    expect(closeRes.status).toBe(200);
+
+    // 6. Remove friend cleanly
+    const unfriend = await req(`/api/friends/${compBId}`, { method: 'DELETE', token: tokA });
+    expect(unfriend.status).toBe(200);
+  }, 20_000);
 });

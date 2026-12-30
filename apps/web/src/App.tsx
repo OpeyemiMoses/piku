@@ -6,7 +6,15 @@ import { NotificationDrawerModal } from './features/notifications/NotificationDr
 import { ChatPanel, type ChatSemanticHit } from './features/chat/ChatPanel.tsx';
 import { ClosetPanel, type ClosetSubTab } from './features/closet/ClosetPanel.tsx';
 import { ExplorePanel } from './features/explore/ExplorePanel.tsx';
-import { FriendsPanel, type FriendHomeVisitState, type VisitChatState } from './features/friends/FriendsPanel.tsx';
+import {
+  FriendsPanel,
+  type FriendHomeVisitState,
+  type FriendRequestItem,
+  type PlayerSearchHit,
+  type VisitChatState,
+  type WorldMeetupItem,
+} from './features/friends/FriendsPanel.tsx';
+import { OwnerChatModal, type OwnerChatContact } from './features/friends/OwnerChatModal.tsx';
 import { GiftExchangeModal } from './features/friends/GiftExchangeModal.tsx';
 import { GiftUnwrapModal, type ReceivedGiftDelivery } from './features/friends/GiftUnwrapModal.tsx';
 import type { BazaarDataView } from './features/closet/PlayerBazaarPanel.tsx';
@@ -412,29 +420,56 @@ export function App() {
     earnedCoins: number;
   } | null>(null);
   const [noticeNoteInput, setNoticeNoteInput] = useState('');
-  const [boardNotes, setBoardNotes] = useState<Array<{ id: string; author: string; dest: string; text: string; color: string }>>([
-    {
-      id: 'seed_1',
-      author: 'Pip (Whisker Cafe)',
-      dest: 'cafe',
-      text: 'Fresh honey oat lattes & berry tarts ready at the counter all afternoon!',
-      color: '#FFF4C7',
-    },
-    {
-      id: 'seed_2',
-      author: 'Mochi',
-      dest: 'park',
-      text: 'Took the Hot-Air Balloon up to 10m over Sunbeam Park, the view is unreal!!',
-      color: '#FFE5EC',
-    },
-    {
-      id: 'seed_3',
-      author: 'Lyra',
-      dest: 'beach',
-      text: 'Rowed the wooden boat past Tideglass Pier and spotted sparkling sea glass on the sand!',
-      color: '#E3F6FF',
-    },
-  ]);
+  const [boardNotes, setBoardNotes] = useState<
+    Array<{
+      id: string;
+      destinationId: string;
+      authorPetName: string;
+      authorOwnerName: string;
+      text: string;
+      color: string;
+      likesCount: number;
+      likedByMe: boolean;
+      isMine: boolean;
+      createdAt: string;
+    }>
+  >([]);
+  const [boardLoading, setBoardLoading] = useState(false);
+  const [friendRequests, setFriendRequests] = useState<{
+    incoming: FriendRequestItem[];
+    outgoing: FriendRequestItem[];
+  }>({ incoming: [], outgoing: [] });
+  const [meetups, setMeetups] = useState<WorldMeetupItem[]>([]);
+  const [ownerChatOpen, setOwnerChatOpen] = useState(false);
+  const [ownerChatTarget, setOwnerChatTarget] = useState<OwnerChatContact | null>(null);
+  const [ownerChatInitialMode, setOwnerChatInitialMode] = useState<'dm' | 'world'>('dm');
+  const [ownerUnreadCount, setOwnerUnreadCount] = useState(0);
+  const [livePeers, setLivePeers] = useState<
+    Array<{
+      companionId: string;
+      companionName: string;
+      speciesId: string;
+      ownerUserId: string;
+      ownerName: string;
+      petHandle: string;
+      destinationId: string;
+      x: number;
+      z: number;
+      yaw: number;
+      animationClip: string;
+      outfitState: string;
+      isOnline: boolean;
+      isFriend: boolean;
+    }>
+  >([]);
+  const playerPoseRef = useRef<{ x: number; z: number; yaw: number; animationClip: string }>({
+    x: 0,
+    z: 0.4,
+    yaw: 0.42,
+    animationClip: 'idle',
+  });
+  const [teleportSpot, setTeleportSpot] = useState<{ key: number; x: number; z: number } | null>(null);
+  const [inspectedWorldPeer, setInspectedWorldPeer] = useState<WorldNpcSpec | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -761,6 +796,9 @@ export function App() {
           mechanicsRes,
           bazaarRes,
           giftInboxRes,
+          friendReqRes,
+          meetupsRes,
+          ownerThreadsRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -790,6 +828,9 @@ export function App() {
           apiFetch('/api/companion/mechanics', { token }).catch(() => ({ mechanics: null })),
           apiFetch('/api/bazaar', { token }).catch(() => null),
           apiFetch('/api/social/gifts/inbox', { token }).catch(() => ({ unopened: [], recent: [] })),
+          apiFetch('/api/friends/requests', { token }).catch(() => ({ incoming: [], outgoing: [] })),
+          apiFetch('/api/meetups', { token }).catch(() => ({ meetups: [] })),
+          apiFetch('/api/owners/chat/threads', { token }).catch(() => ({ threads: [], totalUnread: 0 })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -835,6 +876,12 @@ export function App() {
         if (Array.isArray(giftInboxRes?.unopened)) {
           setUnopenedGifts(giftInboxRes.unopened as ReceivedGiftDelivery[]);
         }
+        setFriendRequests({
+          incoming: Array.isArray(friendReqRes?.incoming) ? friendReqRes.incoming : [],
+          outgoing: Array.isArray(friendReqRes?.outgoing) ? friendReqRes.outgoing : [],
+        });
+        setMeetups(Array.isArray(meetupsRes?.meetups) ? meetupsRes.meetups : []);
+        setOwnerUnreadCount(Number(ownerThreadsRes?.totalUnread ?? 0));
         if (acctRes?.user) {
           setAccountInfo({
             email: String(acctRes.user.email ?? ''),
@@ -1115,6 +1162,82 @@ export function App() {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [token, companion?.profile?.id, companion?.profile?.name, loadAll, showNotice]);
+
+  // Live multiplayer position & animation sync when exploring shared worlds (real players only, zero filler bots)
+  useEffect(() => {
+    const dest = stageDestOverride ?? companion?.currentDestination;
+    if (!token || !companion?.profile?.id || !dest || dest === 'home') {
+      setLivePeers([]);
+      return;
+    }
+
+    let cancelled = false;
+    const syncLive = async () => {
+      try {
+        const pose = playerPoseRef.current;
+        await apiFetch('/api/world/live-presence', {
+          method: 'POST',
+          token,
+          body: {
+            destinationId: dest,
+            x: pose.x,
+            z: pose.z,
+            yaw: pose.yaw,
+            animationClip: pose.animationClip,
+            outfitState,
+            isOnline: true,
+          },
+        });
+        const res: any = await apiFetch(`/api/world/live-presence?destination=${encodeURIComponent(dest)}`, { token });
+        if (cancelled) return;
+        const peers = Array.isArray(res?.peers) ? res.peers : [];
+        setLivePeers(peers);
+        // Merge live peers into world presence so newly arrived online players spawn smoothly in 3D
+        setPresence((prev) => {
+          const others = prev.filter((p) => p.destinationId !== dest);
+          const mapped = peers.map((peer: any) => ({
+            companionId: peer.companionId,
+            companionName: peer.companionName,
+            speciesId: peer.speciesId,
+            activeOutfitState: peer.outfitState ?? 'bare',
+            destinationId: peer.destinationId,
+            ownerUserId: peer.ownerUserId,
+            ownerName: peer.ownerName,
+            petHandle: peer.petHandle,
+            isOnline: peer.isOnline,
+            isFriend: peer.isFriend,
+            liveX: peer.x,
+            liveZ: peer.z,
+            liveYaw: peer.yaw,
+            animationClip: peer.animationClip,
+          }));
+          return [...mapped, ...others];
+        });
+      } catch {
+        // non-blocking multiplayer sync
+      }
+    };
+
+    void syncLive();
+    const iv = window.setInterval(() => void syncLive(), 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(iv);
+    };
+  }, [token, companion?.profile?.id, stageDestOverride, companion?.currentDestination, outfitState]);
+
+  // Load real DB-backed community noticeboard notes when noticeboard modal opens
+  useEffect(() => {
+    if (!noticeboardOpen || !token) return;
+    const dest = stageDestOverride ?? companion?.currentDestination ?? 'park';
+    setBoardLoading(true);
+    apiFetch(`/api/world/noticeboard?destination=${encodeURIComponent(dest)}`, { token })
+      .then((res: any) => {
+        setBoardNotes(Array.isArray(res?.notes) ? res.notes : []);
+      })
+      .catch(() => {})
+      .finally(() => setBoardLoading(false));
+  }, [noticeboardOpen, token, stageDestOverride, companion?.currentDestination]);
 
   // Populate world session with ONLY live companions actually present at that destination + 8 random far-scattered items
   useEffect(() => {
@@ -1824,6 +1947,164 @@ export function App() {
         />
       )}
 
+      {ownerChatOpen && token && (
+        <OwnerChatModal
+          token={token}
+          initialOtherUser={ownerChatTarget}
+          initialMode={ownerChatInitialMode}
+          currentDestination={activeStageDest}
+          contacts={[
+            ...relationships
+              .filter((r) => r.otherOwnerUserId)
+              .map((r) => ({
+                userId: String(r.otherOwnerUserId),
+                ownerName: String(r.otherOwnerName ?? 'Owner'),
+                petName: String(r.otherCompanionName),
+                petHandle: String(r.otherPetHandle ?? r.otherCompanionName),
+                isOnline: Boolean(r.otherIsOnline),
+              })),
+            ...presence
+              .filter((p) => p.ownerUserId)
+              .map((p) => ({
+                userId: String(p.ownerUserId),
+                ownerName: String(p.ownerName ?? 'Owner'),
+                petName: String(p.companionName),
+                petHandle: String(p.petHandle ?? p.companionName),
+                isOnline: Boolean(p.isOnline),
+              })),
+          ]}
+          onUnreadChange={setOwnerUnreadCount}
+          onClose={() => {
+            setOwnerChatOpen(false);
+            setOwnerChatTarget(null);
+          }}
+        />
+      )}
+
+      {inspectedWorldPeer && (
+        <div
+          className="modal-backdrop"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10030,
+            background: 'rgba(17, 20, 24, 0.45)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setInspectedWorldPeer(null)}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 380, width: '100%', padding: 18, borderRadius: 22 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <div>
+                <div className="section-kicker">
+                  {inspectedWorldPeer.isOnline ? 'Online Real Player' : 'Exploring Solo'}
+                </div>
+                <h3 className="section-heading" style={{ margin: 0 }}>
+                  🐾 {inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name}
+                </h3>
+                {inspectedWorldPeer.ownerName && (
+                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                    Owner: {inspectedWorldPeer.ownerName}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="icon-circle"
+                onClick={() => setInspectedWorldPeer(null)}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {inspectedWorldPeer.companionId && !inspectedWorldPeer.isFriend && (
+                <button
+                  type="button"
+                  className="btn-black"
+                  style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: 12.5 }}
+                  disabled={busy}
+                  onClick={() => {
+                    const targetId = inspectedWorldPeer.companionId!;
+                    const targetName = inspectedWorldPeer.name;
+                    setInspectedWorldPeer(null);
+                    void runAction(
+                      () =>
+                        apiFetch('/api/friends/requests', {
+                          method: 'POST',
+                          token,
+                          body: { targetCompanionId: targetId },
+                        }),
+                      `Sent a friend request to ${targetName}!`,
+                    );
+                  }}
+                >
+                  + Add Friend
+                </button>
+              )}
+              {inspectedWorldPeer.ownerUserId && (
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: 12.5 }}
+                  onClick={() => {
+                    setOwnerChatTarget({
+                      userId: inspectedWorldPeer.ownerUserId!,
+                      ownerName: inspectedWorldPeer.ownerName ?? 'Owner',
+                      petName: inspectedWorldPeer.name,
+                      petHandle: inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name,
+                      isOnline: Boolean(inspectedWorldPeer.isOnline),
+                    });
+                    setOwnerChatInitialMode('dm');
+                    setInspectedWorldPeer(null);
+                    setOwnerChatOpen(true);
+                  }}
+                >
+                  💬 Message Owner
+                </button>
+              )}
+              {inspectedWorldPeer.companionId && (
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ flex: '1 1 120px', padding: '9px 12px', fontSize: 12.5 }}
+                  onClick={() => {
+                    const cid = inspectedWorldPeer.companionId!;
+                    const nm = inspectedWorldPeer.name;
+                    setInspectedWorldPeer(null);
+                    setGiftTarget({ companionId: cid, companionName: nm });
+                  }}
+                >
+                  🎁 Send Gift
+                </button>
+              )}
+              {inspectedWorldPeer.companionId && (
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ flex: '1 1 120px', padding: '9px 12px', fontSize: 12.5 }}
+                  onClick={() => {
+                    const cid = inspectedWorldPeer.companionId!;
+                    setInspectedWorldPeer(null);
+                    void handleVisitFriendHome(cid);
+                  }}
+                >
+                  🏡 Visit Home
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {settingsOpen && (
         <SettingsModal
           userEmail={accountInfo.email}
@@ -2065,6 +2346,43 @@ export function App() {
             aria-label={sfxOn || ambienceOn ? 'Mute audio' : 'Unmute audio'}
           >
             {sfxOn || ambienceOn ? '🔊' : '🔇'}
+          </button>
+          <button
+            className="icon-circle"
+            style={{ position: 'relative' }}
+            onClick={() => {
+              pikuSfx.tap();
+              setOwnerChatTarget(null);
+              setOwnerChatInitialMode(activeStageDest !== 'home' ? 'world' : 'dm');
+              setOwnerChatOpen(true);
+            }}
+            title={ownerUnreadCount > 0 ? `Owner Chat (${ownerUnreadCount} unread)` : 'Owner Chat & World Chat'}
+            aria-label={ownerUnreadCount > 0 ? `Open Owner Chat (${ownerUnreadCount} unread)` : 'Open Owner Chat'}
+          >
+            💬
+            {ownerUnreadCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: -3,
+                  right: -3,
+                  minWidth: 17,
+                  height: 17,
+                  padding: '0 4px',
+                  borderRadius: 999,
+                  background: '#16a34a',
+                  color: '#ffffff',
+                  fontSize: 10,
+                  fontWeight: 900,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxShadow: '0 2px 6px rgba(22,163,74,0.4)',
+                }}
+              >
+                {ownerUnreadCount > 9 ? '9+' : ownerUnreadCount}
+              </span>
+            )}
           </button>
           <button
             className="icon-circle"
@@ -2447,6 +2765,9 @@ export function App() {
             worldNpcs={activeSession?.npcs ?? []}
             worldPickups={activeSession?.pickups ?? []}
             worldDigSpots={activeSession?.digSpots ?? []}
+            livePeers={livePeers}
+            playerPoseRef={playerPoseRef}
+            teleportSpot={teleportSpot}
             collectedPickupIds={foundPickups.map((p) => p.id)}
             dpadVector={dpadVec}
             autoExplore={autoExplore}
@@ -2985,9 +3306,10 @@ export function App() {
               setMetFriends((prev) =>
                 prev.some((f) => f.id === npc.id) ? prev : [...prev, { ...npc, destId: activeStageDest }],
               );
-              showNotice(`🐾 Met ${npc.name} in ${destInfo.label}!`);
-              // Record real encounter in shared world DB when meeting a live companion!
+              showNotice(`🐾 Met ${npc.petHandle ?? npc.name} in ${destInfo.label}!`);
+              // Offer quick in-world actions (Add Friend, Message Owner, Gift, Visit Home) for real players!
               if (npc.companionId) {
+                setInspectedWorldPeer(npc);
                 apiFetch('/api/social/interact', {
                   method: 'POST',
                   body: { targetCompanionId: npc.companionId, destinationId: activeStageDest },
@@ -3179,24 +3501,99 @@ export function App() {
                 </div>
 
                 <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-                  Pinned Community Notes
+                  Pinned Community Notes ({boardNotes.length})
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 9, maxHeight: 205, overflowY: 'auto', marginBottom: 12 }}>
-                  {boardNotes.map((note) => (
-                    <div
-                      key={note.id}
-                      style={{
-                        background: note.color,
-                        borderRadius: 16,
-                        padding: '11px 12px',
-                        boxShadow: '0 4px 12px rgba(24, 18, 12, 0.08)',
-                        border: '1px solid rgba(17, 17, 20, 0.06)',
-                      }}
-                    >
-                      <div style={{ fontSize: 11, fontWeight: 900, opacity: 0.72, marginBottom: 4 }}>📌 {note.author}</div>
-                      <div style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.4, color: '#1e1c24' }}>{note.text}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 9, maxHeight: 215, overflowY: 'auto', marginBottom: 12 }}>
+                  {boardLoading ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>Loading pinned notes...</div>
+                  ) : boardNotes.length === 0 ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+                      No notes pinned here yet. Be the first owner to leave a note for everyone exploring {destInfo.label}!
                     </div>
-                  ))}
+                  ) : (
+                    boardNotes.map((note) => (
+                      <div
+                        key={note.id}
+                        style={{
+                          background: note.color,
+                          borderRadius: 16,
+                          padding: '11px 12px',
+                          boxShadow: '0 4px 12px rgba(24, 18, 12, 0.08)',
+                          border: '1px solid rgba(17, 17, 20, 0.06)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 11, fontWeight: 900, opacity: 0.78, marginBottom: 4 }}>
+                            📌 {note.authorPetName} ({note.authorOwnerName})
+                          </div>
+                          <div style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.4, color: '#1e1c24' }}>{note.text}</div>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <button
+                            type="button"
+                            style={{
+                              border: 'none',
+                              background: 'rgba(255,255,255,0.72)',
+                              borderRadius: 999,
+                              padding: '3px 8px',
+                              fontSize: 11,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              color: note.likedByMe ? '#be123c' : '#374151',
+                            }}
+                            onClick={() => {
+                              pikuSfx.tap();
+                              apiFetch(`/api/world/noticeboard/${encodeURIComponent(note.id)}/like`, {
+                                method: 'POST',
+                                token,
+                              })
+                                .then((res: any) => {
+                                  setBoardNotes((prev) =>
+                                    prev.map((n) =>
+                                      n.id === note.id
+                                        ? { ...n, likedByMe: Boolean(res?.liked), likesCount: Number(res?.likesCount ?? n.likesCount) }
+                                        : n,
+                                    ),
+                                  );
+                                })
+                                .catch(() => {});
+                            }}
+                          >
+                            {note.likedByMe ? '❤️' : '🤍'} {note.likesCount}
+                          </button>
+                          {note.isMine && (
+                            <button
+                              type="button"
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                fontSize: 11,
+                                fontWeight: 800,
+                                color: '#991b1b',
+                                cursor: 'pointer',
+                              }}
+                              onClick={() => {
+                                apiFetch(`/api/world/noticeboard/${encodeURIComponent(note.id)}`, {
+                                  method: 'DELETE',
+                                  token,
+                                })
+                                  .then(() => {
+                                    setBoardNotes((prev) => prev.filter((n) => n.id !== note.id));
+                                  })
+                                  .catch(() => {});
+                              }}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
 
                 <form
@@ -3205,25 +3602,27 @@ export function App() {
                     e.preventDefault();
                     const trimmed = noticeNoteInput.trim();
                     if (!trimmed) return;
-                    const palette = ['#FFF4C7', '#FFE5EC', '#E3F6FF', '#E5F8EA', '#F2E8FF'];
-                    setBoardNotes((prev) => [
-                      {
-                        id: `note_${Date.now()}`,
-                        author: companion.profile.name,
-                        dest: activeStageDest,
-                        text: trimmed,
-                        color: palette[prev.length % palette.length],
-                      },
-                      ...prev,
-                    ]);
-                    setNoticeNoteInput('');
-                    pikuSfx.sparkle();
-                    showNotice(`📌 Pinned ${companion.profile.name}'s note onto ${noticeboardOpen.name}!`);
+                    apiFetch('/api/world/noticeboard', {
+                      method: 'POST',
+                      token,
+                      body: { destinationId: activeStageDest, text: trimmed },
+                    })
+                      .then((res: any) => {
+                        if (res?.note) {
+                          setBoardNotes((prev) => [res.note, ...prev]);
+                        }
+                        setNoticeNoteInput('');
+                        pikuSfx.sparkle();
+                        showNotice(`📌 Pinned ${companion.profile.name}'s note onto ${noticeboardOpen.name}!`);
+                      })
+                      .catch((err) => {
+                        showNotice(err instanceof Error ? err.message : 'Could not pin note', true);
+                      });
                   }}
                 >
                   <input
-                    placeholder={`Pin a cheerful note from ${companion.profile.name}...`}
-                    maxLength={120}
+                    placeholder={`Pin a real note for all players in ${destInfo.label}...`}
+                    maxLength={220}
                     value={noticeNoteInput}
                     onChange={(e) => setNoticeNoteInput(e.target.value)}
                   />
@@ -4230,14 +4629,127 @@ export function App() {
             <FriendsPanel
               companionId={companion.profile.id}
               companionName={companion.profile.name}
+              myPetHandle={companion.profile.petHandle || mechanicsSheet?.petHandle}
               presence={presence}
               relationships={relationships}
               encounters={encounters}
               trades={trades}
+              friendRequests={friendRequests}
+              meetups={meetups}
               inventoryCatalogue={inventory.catalogue ?? {}}
               visitingHome={visitingHome}
               visitChat={visitChat}
               busy={busy}
+              onSearchPlayers={async (query) => {
+                const res: any = await apiFetch(`/api/friends/search?q=${encodeURIComponent(query)}`, { token });
+                return (Array.isArray(res?.results) ? res.results : []) as PlayerSearchHit[];
+              }}
+              onSendFriendRequest={(targetCompanionId, targetName) =>
+                runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/friends/requests', {
+                      method: 'POST',
+                      token,
+                      body: { targetCompanionId },
+                    });
+                    showNotice(res?.message ?? `Friend request sent to ${targetName}!`);
+                  },
+                  undefined,
+                )
+              }
+              onRespondFriendRequest={(requestId, action) =>
+                runAction(
+                  () =>
+                    apiFetch(`/api/friends/requests/${encodeURIComponent(requestId)}/respond`, {
+                      method: 'POST',
+                      token,
+                      body: { action },
+                    }),
+                  action === 'accept'
+                    ? 'Friend request accepted!'
+                    : action === 'decline'
+                      ? 'Friend request declined.'
+                      : 'Friend request cancelled.',
+                )
+              }
+              onRemoveFriend={(targetCompanionId, targetName) =>
+                runAction(
+                  () =>
+                    apiFetch(`/api/friends/${encodeURIComponent(targetCompanionId)}`, {
+                      method: 'DELETE',
+                      token,
+                    }),
+                  `Removed ${targetName} from your friends list.`,
+                )
+              }
+              onJoinWorld={(destinationId, friendName) => {
+                leaveFriendHome(true);
+                setStageDestOverride(destinationId);
+                setAdvDest(destinationId);
+                setTab('explore');
+                pikuSfx.sparkle();
+                showNotice(`🧭 Joined ${friendName} in ${DEST_THEME[destinationId]?.label ?? destinationId}!`);
+              }}
+              onOpenOwnerChat={(target) => {
+                setOwnerChatTarget(target);
+                setOwnerChatInitialMode('dm');
+                setOwnerChatOpen(true);
+              }}
+              onCreateMeetup={(destinationId, title) =>
+                runAction(
+                  async () => {
+                    await apiFetch('/api/meetups', {
+                      method: 'POST',
+                      token,
+                      body: { destinationId, title },
+                    });
+                    leaveFriendHome(true);
+                    setStageDestOverride(destinationId);
+                    setAdvDest(destinationId);
+                    setTab('explore');
+                    pikuSfx.sparkle();
+                  },
+                  `📣 Hosted "${title}" and notified your friends!`,
+                )
+              }
+              onJoinMeetup={(meetupId) =>
+                runAction(
+                  async () => {
+                    const res: any = await apiFetch(`/api/meetups/${encodeURIComponent(meetupId)}/join`, {
+                      method: 'POST',
+                      token,
+                    });
+                    const destId = String(res?.destinationId ?? 'park');
+                    leaveFriendHome(true);
+                    setStageDestOverride(destId);
+                    setAdvDest(destId);
+                    setTeleportSpot({
+                      key: Date.now(),
+                      x: Number(res?.spotX ?? 0),
+                      z: Number(res?.spotZ ?? 6),
+                    });
+                    setTab('explore');
+                    pikuSfx.sparkle();
+                    const bonus = Number(res?.bonusCoins ?? 0);
+                    showNotice(
+                      bonus > 0
+                        ? `🎉 Joined "${res?.title ?? 'Meetup'}"! Earned +${bonus} Star Coin Meetup Bonus!`
+                        : `🧭 Teleported to "${res?.title ?? 'Meetup'}"!`,
+                    );
+                  },
+                  undefined,
+                )
+              }
+              onCloseMeetup={(meetupId) =>
+                runAction(
+                  () =>
+                    apiFetch(`/api/meetups/${encodeURIComponent(meetupId)}/close`, {
+                      method: 'POST',
+                      token,
+                    }),
+                  'Closed your meetup.',
+                )
+              }
               onSayHello={(targetCompanionId, targetCompanionName) =>
                 runAction(
                   () =>

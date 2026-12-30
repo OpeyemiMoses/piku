@@ -24,12 +24,24 @@ export async function getVisibleCompanions(
   destinationFilter?: DestinationId,
 ): Promise<CompanionPresence[]> {
   const res = await db.query<Record<string, unknown>>(
-    `SELECT p.*, c.name AS companion_name, c.species_id, c.active_outfit_state, c.owner_user_id,
-            COALESCE(us.presence_visibility, p.visibility) AS effective_visibility
+    `SELECT p.*, c.name AS companion_name, c.species_id, c.active_outfit_state, c.owner_user_id, c.pet_tag,
+            u.display_name AS owner_name,
+            lp.x AS live_x, lp.z AS live_z, lp.yaw AS live_yaw, lp.animation_clip AS live_anim, lp.updated_at AS live_updated_at,
+            COALESCE(us.presence_visibility, p.visibility) AS effective_visibility,
+            EXISTS (
+              SELECT 1 FROM companion_relationships r2
+              WHERE ((r2.companion_a_id = $1 AND r2.companion_b_id = p.companion_id)
+                  OR (r2.companion_a_id = p.companion_id AND r2.companion_b_id = $1))
+                AND r2.muted = FALSE
+                AND r2.stage IN ('friend', 'close_friend')
+            ) AS is_friend
      FROM companion_presence p
      JOIN companions c ON c.id = p.companion_id
+     JOIN users u ON u.id = c.owner_user_id
      LEFT JOIN user_settings us ON us.user_id = c.owner_user_id
+     LEFT JOIN world_live_presence lp ON lp.companion_id = p.companion_id AND lp.destination_id = p.destination_id
      WHERE p.companion_id != $1
+       AND c.owner_user_id NOT LIKE 'seed_%'
        AND COALESCE(us.presence_visibility, p.visibility) != 'private'
        AND (
          COALESCE(us.presence_visibility, p.visibility) = 'public'
@@ -50,22 +62,38 @@ export async function getVisibleCompanions(
             OR (b.blocker_user_id = c.owner_user_id AND b.blocked_user_id = $2)
        )
        ${destinationFilter ? 'AND p.destination_id = $3' : ''}
-     ORDER BY p.updated_at DESC
+     ORDER BY COALESCE(lp.updated_at, p.updated_at) DESC
      LIMIT 50`,
     destinationFilter ? [viewerCompanionId, viewerUserId, destinationFilter] : [viewerCompanionId, viewerUserId],
   );
 
-  return res.rows.map((r) => ({
-    companionId: String(r.companion_id),
-    companionName: String(r.companion_name),
-    speciesId: String(r.species_id),
-    activeOutfitState: (r.active_outfit_state as CompanionPresence['activeOutfitState']) ?? 'bare',
-    destinationId: r.destination_id as DestinationId,
-    activityId: r.activity_id ? String(r.activity_id) : null,
-    visibility: r.visibility as CompanionPresence['visibility'],
-    availableForEncounter: Boolean(r.available_for_encounter),
-    updatedAt: new Date(String(r.updated_at)).toISOString(),
-  }));
+  const nowMs = Date.now();
+  return res.rows.map((r) => {
+    const liveUpdatedMs = r.live_updated_at ? new Date(String(r.live_updated_at)).getTime() : 0;
+    const isOnline = liveUpdatedMs > 0 && nowMs - liveUpdatedMs <= 45_000;
+    const petName = String(r.companion_name);
+    const petTag = r.pet_tag ? String(r.pet_tag) : '';
+    return {
+      companionId: String(r.companion_id),
+      companionName: petName,
+      speciesId: String(r.species_id),
+      activeOutfitState: (r.active_outfit_state as CompanionPresence['activeOutfitState']) ?? 'bare',
+      destinationId: r.destination_id as DestinationId,
+      activityId: r.activity_id ? String(r.activity_id) : null,
+      visibility: r.visibility as CompanionPresence['visibility'],
+      availableForEncounter: Boolean(r.available_for_encounter),
+      updatedAt: new Date(String(r.updated_at)).toISOString(),
+      ownerUserId: String(r.owner_user_id),
+      ownerName: String(r.owner_name ?? 'Owner'),
+      petHandle: petTag ? `${petName}#${petTag}` : petName,
+      isOnline,
+      isFriend: Boolean(r.is_friend),
+      liveX: r.live_x !== null && r.live_x !== undefined ? Number(r.live_x) : null,
+      liveZ: r.live_z !== null && r.live_z !== undefined ? Number(r.live_z) : null,
+      liveYaw: r.live_yaw !== null && r.live_yaw !== undefined ? Number(r.live_yaw) : null,
+      animationClip: r.live_anim ? String(r.live_anim) : null,
+    };
+  });
 }
 
 export async function createSharedEncounter(
@@ -321,23 +349,46 @@ export async function listRelationshipsForCompanion(
   companionId: string,
 ): Promise<CompanionRelationship[]> {
   const res = await db.query<Record<string, unknown>>(
-    `SELECT r.*, ca.name AS name_a, cb.name AS name_b
+    `SELECT r.*,
+            ca.name AS name_a, ca.owner_user_id AS owner_a, ca.pet_tag AS tag_a, ca.species_id AS species_a, ua.display_name AS owner_name_a,
+            pa.destination_id AS dest_a, lpa.updated_at AS live_a,
+            cb.name AS name_b, cb.owner_user_id AS owner_b, cb.pet_tag AS tag_b, cb.species_id AS species_b, ub.display_name AS owner_name_b,
+            pb.destination_id AS dest_b, lpb.updated_at AS live_b
      FROM companion_relationships r
      JOIN companions ca ON ca.id = r.companion_a_id
+     JOIN users ua ON ua.id = ca.owner_user_id
+     LEFT JOIN companion_presence pa ON pa.companion_id = ca.id
+     LEFT JOIN world_live_presence lpa ON lpa.companion_id = ca.id
      JOIN companions cb ON cb.id = r.companion_b_id
-     WHERE r.companion_a_id = $1 OR r.companion_b_id = $1
+     JOIN users ub ON ub.id = cb.owner_user_id
+     LEFT JOIN companion_presence pb ON pb.companion_id = cb.id
+     LEFT JOIN world_live_presence lpb ON lpb.companion_id = cb.id
+     WHERE (r.companion_a_id = $1 OR r.companion_b_id = $1)
+       AND ca.owner_user_id NOT LIKE 'seed_%'
+       AND cb.owner_user_id NOT LIKE 'seed_%'
      ORDER BY r.familiarity DESC, r.updated_at DESC`,
     [companionId],
   );
 
+  const nowMs = Date.now();
   return res.rows.map((r) => {
     const isA = String(r.companion_a_id) === companionId;
+    const otherName = isA ? String(r.name_b) : String(r.name_a);
+    const otherTag = isA ? (r.tag_b ? String(r.tag_b) : '') : (r.tag_a ? String(r.tag_a) : '');
+    const otherLiveRaw = isA ? r.live_b : r.live_a;
+    const otherLiveMs = otherLiveRaw ? new Date(String(otherLiveRaw)).getTime() : 0;
     return {
       id: String(r.id),
       companionAId: String(r.companion_a_id),
       companionBId: String(r.companion_b_id),
       otherCompanionId: isA ? String(r.companion_b_id) : String(r.companion_a_id),
-      otherCompanionName: isA ? String(r.name_b) : String(r.name_a),
+      otherCompanionName: otherName,
+      otherOwnerUserId: isA ? String(r.owner_b) : String(r.owner_a),
+      otherOwnerName: isA ? String(r.owner_name_b ?? 'Owner') : String(r.owner_name_a ?? 'Owner'),
+      otherPetHandle: otherTag ? `${otherName}#${otherTag}` : otherName,
+      otherSpeciesId: isA ? String(r.species_b) : String(r.species_a),
+      otherDestinationId: (isA ? r.dest_b : r.dest_a) as DestinationId | null,
+      otherIsOnline: otherLiveMs > 0 && nowMs - otherLiveMs <= 45_000,
       stage: r.stage as CompanionRelationship['stage'],
       familiarity: Number(r.familiarity),
       comfort: Number(r.comfort),

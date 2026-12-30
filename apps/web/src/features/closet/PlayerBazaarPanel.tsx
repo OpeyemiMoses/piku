@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../../components/CollectionEncyclopedia.tsx';
+import { ModalSelect } from '../../components/ModalSelect.tsx';
 
 export interface BazaarListingItem {
   id: string;
@@ -223,19 +224,18 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)' }}>Choose item to list</label>
-              <select
-                className="piku-input"
+              <ModalSelect
+                kicker="Player Bazaar"
+                title="Choose Item to List"
                 value={selectedSellItem?.itemDefinitionId ?? ''}
-                onChange={(e) => handleSelectSell(e.target.value)}
-                style={{ padding: '9px 12px', fontSize: 13 }}
-              >
-                {bazaar.listableItems.map((it) => (
-                  <option key={it.itemDefinitionId} value={it.itemDefinitionId}>
-                    {it.name} (×{it.availableQty} spare · {it.category}
-                    {it.retailPrice ? ` · Shop ${it.retailPrice} 🪙` : ''})
-                  </option>
-                ))}
-              </select>
+                onChange={handleSelectSell}
+                options={bazaar.listableItems.map((it) => ({
+                  value: it.itemDefinitionId,
+                  label: it.name,
+                  subtitle: `${it.category}${it.retailPrice ? ` · Shop ${it.retailPrice} 🪙` : ''}`,
+                  badge: `×${it.availableQty} spare`,
+                }))}
+              />
             </div>
 
             {selectedSellItem && (

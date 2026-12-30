@@ -193,6 +193,16 @@ interface ThreeStageProps {
     bonusCoins?: number;
     lanternActive?: boolean;
   }) => void;
+  livePeers?: Array<{
+    companionId: string;
+    x: number;
+    z: number;
+    yaw: number;
+    animationClip: string;
+    isOnline: boolean;
+  }>;
+  playerPoseRef?: React.MutableRefObject<{ x: number; z: number; yaw: number; animationClip: string }>;
+  teleportSpot?: { key: number; x: number; z: number } | null;
 }
 
 const BED_POS = new THREE.Vector3(-4.4, 0.0, -3.4);
@@ -1397,11 +1407,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onWallPhotoTap,
   onRestStateChange,
   onKitToolResult,
+  livePeers = [],
+  playerPoseRef,
+  teleportSpot = null,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const homeZoneRef = useRef<'room' | 'yard'>(homeZone);
   homeZoneRef.current = homeZone;
+  const livePeersRef = useRef(livePeers);
+  livePeersRef.current = livePeers;
+  const playerPoseOutRef = useRef(playerPoseRef);
+  playerPoseOutRef.current = playerPoseRef;
 
   const ownedKey = ownedItemIds.slice().sort().join(',');
   const diningFoodsKey = ownedDiningFoods
@@ -5320,10 +5337,24 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
 
-        // 5. Animate roaming live Companion NPCs & check nearby encounter!
+        // Report live player pose to external multiplayer heartbeat ref (zero React re-renders)
+        if (playerPoseOutRef.current) {
+          playerPoseOutRef.current.current = {
+            x: Math.round(posRef.current.x * 100) / 100,
+            z: Math.round(posRef.current.z * 100) / 100,
+            yaw: Math.round(yawRef.current * 100) / 100,
+            animationClip: currentClipRef.current,
+          };
+        }
+
+        // 5. Animate roaming / live-synced real Companion players & check nearby encounter!
         for (const npc of npcsRuntimeRef.current) {
           if (npc.mixer) npc.mixer.update(dt);
           if (npc.cooldown > 0) npc.cooldown -= dt;
+
+          const livePeer = npc.spec.companionId
+            ? livePeersRef.current.find((p) => p.companionId === npc.spec.companionId && p.isOnline)
+            : undefined;
 
           const distToPlayer = Math.hypot(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
           if (distToPlayer < closestFarDist) closestFarDist = distToPlayer;
@@ -5331,7 +5362,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             triggerGreetNpc(npc);
           } else if (!isSeatedNow && distToPlayer < 2.6 && distToPlayer < nearestDist) {
             nearestDist = distToPlayer;
-            nearestTarget = { kind: 'npc', id: npc.spec.id, label: `Say Hi to ${npc.spec.name}`, emoji: '👋' };
+            nearestTarget = {
+              kind: 'npc',
+              id: npc.spec.id,
+              label: livePeer ? `Meet ${npc.spec.name} (Online)` : `Say Hi to ${npc.spec.name}`,
+              emoji: '👋',
+            };
           }
 
           let npcClip: AnimationClipName = 'idle';
@@ -5340,6 +5376,28 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             npcClip = 'wave';
             const facePlayer = Math.atan2(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
             npc.yaw += shortestAngleDelta(npc.yaw, facePlayer) * Math.min(1, dt * 8);
+          } else if (livePeer) {
+            // Smoothly interpolate toward the real online player's live world coordinates!
+            npc.targetPos.set(
+              THREE.MathUtils.clamp(livePeer.x, -88.0, 88.0),
+              0,
+              THREE.MathUtils.clamp(livePeer.z, -88.0, 88.0),
+            );
+            const dx = npc.targetPos.x - npc.pos.x;
+            const dz = npc.targetPos.z - npc.pos.z;
+            const d = Math.hypot(dx, dz);
+            if (d > 0.12) {
+              npcClip = d > 3.2 ? 'run' : 'walk';
+              const step = Math.min(d, (d > 3.2 ? 4.4 : 2.6) * dt);
+              npc.pos.x += (dx / d) * step;
+              npc.pos.z += (dz / d) * step;
+              const moveYaw = Math.atan2(dx, dz);
+              npc.yaw += shortestAngleDelta(npc.yaw, moveYaw) * Math.min(1, dt * 8);
+            } else {
+              const synced = (livePeer.animationClip || 'idle') as AnimationClipName;
+              npcClip = npc.actions[synced] ? synced : 'idle';
+              npc.yaw += shortestAngleDelta(npc.yaw, livePeer.yaw) * Math.min(1, dt * 7);
+            }
           } else {
             const dx = npc.targetPos.x - npc.pos.x;
             const dz = npc.targetPos.z - npc.pos.z;
@@ -8425,6 +8483,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       });
     }
   }, [kitToolTrigger?.key]);
+
+  // Teleport to a specific world spot (e.g. joining an Owner Meetup)
+  useEffect(() => {
+    if (!teleportSpot || destinationId === 'home') return;
+    posRef.current.set(
+      THREE.MathUtils.clamp(teleportSpot.x, -86, 86),
+      0,
+      THREE.MathUtils.clamp(teleportSpot.z, -86, 86),
+    );
+    velRef.current.set(0, 0);
+  }, [teleportSpot?.key]);
 
   // 14. 3D Framed Home Photo Wall: ONLY hangs REAL photos captured in Photo Booth / Field Camera (zero empty frames if none taken yet!)
   const realWallPhotos = wallPhotos.filter(

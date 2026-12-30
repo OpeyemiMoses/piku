@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { ChatSemanticHit } from '../chat/ChatPanel.tsx';
 import type { ClientVoiceProfile } from '../../lib/petVoice.ts';
+import { ModalSelect } from '../../components/ModalSelect.tsx';
 
 export interface DeepgramVoiceStatusView {
   configured: boolean;
@@ -245,18 +246,20 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-          <select
-            className="piku-input"
-            style={{ width: 118, padding: '8px 10px', fontSize: 12.5 }}
+          <ModalSelect
+            kicker="Memory Filter"
+            title="Filter Memory Category"
             value={searchCategory}
-            onChange={(e) => setSearchCategory(e.target.value)}
-          >
-            <option value="all">All types</option>
-            <option value="world">World</option>
-            <option value="social">Social</option>
-            <option value="personal">Personal</option>
-            <option value="preference">Preference</option>
-          </select>
+            onChange={setSearchCategory}
+            style={{ width: 136, padding: '8px 10px', fontSize: 12.5 }}
+            options={[
+              { value: 'all', label: 'All types', subtitle: 'Search every memory category' },
+              { value: 'world', label: 'World', subtitle: 'Explorations and discoveries' },
+              { value: 'social', label: 'Social', subtitle: 'Friends, visits, and meetups' },
+              { value: 'personal', label: 'Personal', subtitle: 'Moods, care, and home moments' },
+              { value: 'preference', label: 'Preference', subtitle: 'Likes, habits, and favorites' },
+            ]}
+          />
           <button
             type="submit"
             className="btn-black"

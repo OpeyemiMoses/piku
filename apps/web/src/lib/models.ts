@@ -986,6 +986,13 @@ export interface WorldNpcSpec {
   modelUrl: string;
   pos: [number, number]; // [x, z] in Three.js world space
   greeting: string;
+  ownerUserId?: string;
+  ownerName?: string;
+  petHandle?: string;
+  isOnline?: boolean;
+  isFriend?: boolean;
+  liveYaw?: number | null;
+  liveAnim?: string | null;
 }
 
 export interface WorldPickupSpec {
@@ -1050,6 +1057,15 @@ export interface LivePresenceEntry {
   activeOutfitState?: OutfitStateId;
   destinationId: string;
   activityId?: string | null;
+  ownerUserId?: string;
+  ownerName?: string;
+  petHandle?: string;
+  isOnline?: boolean;
+  isFriend?: boolean;
+  liveX?: number | null;
+  liveZ?: number | null;
+  liveYaw?: number | null;
+  animationClip?: string | null;
 }
 
 const LIVE_GREETINGS = [
@@ -1242,14 +1258,23 @@ export function generateRandomWorldSession(
   const npcs: WorldNpcSpec[] = livePresenceAtDest.map((p, i) => {
     const sp = resolveSpeciesForPresence(p);
     const chosenOutfit = getOutfitOption(sp.slug, p.activeOutfitState ?? 'bare');
+    const fallbackSpot = npcSpots[i % npcSpots.length];
+    const hasLivePos = typeof p.liveX === 'number' && typeof p.liveZ === 'number' && Number.isFinite(p.liveX) && Number.isFinite(p.liveZ);
     return {
       id: `live_${p.companionId}`,
       companionId: p.companionId,
       speciesSlug: sp.slug,
       name: p.companionName,
       modelUrl: chosenOutfit.modelUrl,
-      pos: npcSpots[i % npcSpots.length],
+      pos: hasLivePos ? [p.liveX as number, p.liveZ as number] : fallbackSpot,
       greeting: greetings[i % greetings.length],
+      ownerUserId: p.ownerUserId,
+      ownerName: p.ownerName,
+      petHandle: p.petHandle,
+      isOnline: Boolean(p.isOnline),
+      isFriend: Boolean(p.isFriend),
+      liveYaw: p.liveYaw ?? null,
+      liveAnim: p.animationClip ?? null,
     };
   });
 

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ModalSelect } from '../../components/ModalSelect.tsx';
 
 export interface TradeOfferModalProps {
   target: { companionId: string; companionName: string };
@@ -52,9 +54,23 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
 
   const canSubmit = !busy && (Boolean(offerItemDefId) || (offerCoins > 0 && offerCoins <= starCoins));
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
+  const modalContent = (
+    <div
+      className="modal-backdrop"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10025,
+        background: 'rgba(17, 20, 24, 0.5)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+      onClick={onClose}
+    >
+      <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440, width: '100%' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div>
             <div className="section-kicker">Consented Friend Trade</div>
@@ -68,18 +84,20 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
             <div className="section-kicker" style={{ marginBottom: 4 }}>Offer an Item (Optional)</div>
-            <select
-              className="piku-select"
+            <ModalSelect
+              kicker="Your Offer"
+              title="Choose an Item to Offer"
               value={offerItemDefId}
-              onChange={(e) => setOfferItemDefId(e.target.value)}
-            >
-              <option value="">No item (Coins only)</option>
-              {tradeableOwned.map((it) => (
-                <option key={it.instance_id} value={it.item_definition_id}>
-                  {inventoryCatalogue[it.item_definition_id]?.name ?? it.item_definition_id} (×{it.quantity})
-                </option>
-              ))}
-            </select>
+              onChange={setOfferItemDefId}
+              options={[
+                { value: '', label: 'No item (Coins only)', subtitle: 'Trade Star Coins without an item' },
+                ...tradeableOwned.map((it) => ({
+                  value: it.item_definition_id,
+                  label: inventoryCatalogue[it.item_definition_id]?.name ?? it.item_definition_id,
+                  badge: `×${it.quantity}`,
+                })),
+              ]}
+            />
           </div>
 
           <div>
@@ -98,17 +116,16 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
 
           <div>
             <div className="section-kicker" style={{ marginBottom: 4 }}>Request from {target.companionName}</div>
-            <select
-              className="piku-select"
+            <ModalSelect
+              kicker="Requested Keepsake"
+              title={`Request from ${target.companionName}`}
               value={requestItemDefId}
-              onChange={(e) => setRequestItemDefId(e.target.value)}
-            >
-              {REQUESTABLE_ITEMS.map((req) => (
-                <option key={req.id} value={req.id}>
-                  {req.label}
-                </option>
-              ))}
-            </select>
+              onChange={setRequestItemDefId}
+              options={REQUESTABLE_ITEMS.map((req) => ({
+                value: req.id,
+                label: req.label,
+              }))}
+            />
           </div>
 
           <input
@@ -145,4 +162,6 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
