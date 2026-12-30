@@ -29,10 +29,13 @@ export interface VisitChatState {
 }
 
 export interface FriendsPanelProps {
+  companionId: string;
   companionName: string;
   presence: any[];
   relationships: any[];
   encounters: any[];
+  trades: any[];
+  inventoryCatalogue: Record<string, any>;
   visitingHome: FriendHomeVisitState | null;
   visitChat: VisitChatState | null;
   busy: boolean;
@@ -41,15 +44,20 @@ export interface FriendsPanelProps {
   onLeaveFriendHome: () => void;
   onStartVisitChat: () => void;
   onOpenGift: (targetCompanionId: string, targetCompanionName: string) => void;
+  onOpenTrade: (targetCompanionId: string, targetCompanionName: string) => void;
+  onRespondTrade: (tradeId: string, action: 'accept' | 'decline' | 'cancel') => void;
   onOpenReport: (targetCompanionId: string, targetCompanionName: string) => void;
   onBlock: (targetCompanionId: string, targetCompanionName: string) => void;
 }
 
 export const FriendsPanel: React.FC<FriendsPanelProps> = ({
+  companionId,
   companionName,
   presence,
   relationships,
   encounters,
+  trades,
+  inventoryCatalogue,
   visitingHome,
   visitChat,
   busy,
@@ -58,6 +66,8 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
   onLeaveFriendHome,
   onStartVisitChat,
   onOpenGift,
+  onOpenTrade,
+  onRespondTrade,
   onOpenReport,
   onBlock,
 }) => {
@@ -203,6 +213,14 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 </button>
                 <button
                   className="btn-mist"
+                  style={{ padding: '7px 11px', fontSize: 12 }}
+                  disabled={busy}
+                  onClick={() => onOpenTrade(p.companionId, p.companionName)}
+                >
+                  🤝 Trade
+                </button>
+                <button
+                  className="btn-mist"
                   style={{ padding: '7px 10px', fontSize: 12 }}
                   disabled={busy}
                   onClick={() => onOpenReport(p.companionId, p.companionName)}
@@ -222,6 +240,77 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
           );
         })}
       </div>
+
+      {trades.length > 0 && (
+        <div className="clean-card">
+          <div className="section-kicker">Consented Item Exchange</div>
+          <h2 className="section-heading" style={{ marginBottom: 8 }}>
+            🤝 Friend Trades ({trades.length})
+          </h2>
+          {trades.map((tr) => {
+            const isIncoming = tr.toCompanionId === companionId;
+            const isPending = tr.status === 'PENDING';
+            const offerParts: string[] = [];
+            if (tr.offerItemDefId) {
+              offerParts.push(inventoryCatalogue[tr.offerItemDefId]?.name ?? tr.offerItemDefId);
+            }
+            if (Number(tr.offerCoins) > 0) offerParts.push(`🪙 ${tr.offerCoins}`);
+            const reqName = inventoryCatalogue[tr.requestItemDefId]?.name ?? tr.requestItemDefId;
+            return (
+              <div key={tr.id} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 800 }}>
+                    {isIncoming
+                      ? `${tr.fromCompanionName ?? 'Friend'} offers ${offerParts.join(' + ')} for your ${reqName}`
+                      : `You offered ${offerParts.join(' + ')} to ${tr.toCompanionName ?? 'Friend'} for ${reqName}`}
+                  </div>
+                  {tr.note && (
+                    <div style={{ fontSize: 11.5, color: 'var(--muted)', fontStyle: 'italic' }}>“{tr.note}”</div>
+                  )}
+                </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {isPending && isIncoming ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-black"
+                        style={{ padding: '6px 11px', fontSize: 11.5 }}
+                        disabled={busy}
+                        onClick={() => onRespondTrade(tr.id, 'accept')}
+                      >
+                        ✓ Accept
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-mist danger"
+                        style={{ padding: '6px 10px', fontSize: 11.5 }}
+                        disabled={busy}
+                        onClick={() => onRespondTrade(tr.id, 'decline')}
+                      >
+                        Decline
+                      </button>
+                    </>
+                  ) : isPending && !isIncoming ? (
+                    <button
+                      type="button"
+                      className="btn-mist"
+                      style={{ padding: '6px 10px', fontSize: 11.5 }}
+                      disabled={busy}
+                      onClick={() => onRespondTrade(tr.id, 'cancel')}
+                    >
+                      Cancel
+                    </button>
+                  ) : (
+                    <span style={{ fontSize: 11, fontWeight: 800, padding: '3px 9px', borderRadius: 999, background: 'var(--mist)' }}>
+                      {tr.status}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="clean-card">
         <div className="section-kicker">Relationships</div>
@@ -262,6 +351,15 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                     onClick={() => onOpenGift(r.otherCompanionId, r.otherCompanionName)}
                   >
                     🎁 Gift
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ padding: '5px 10px', fontSize: 11.5 }}
+                    disabled={busy}
+                    onClick={() => onOpenTrade(r.otherCompanionId, r.otherCompanionName)}
+                  >
+                    🤝 Trade
                   </button>
                 </div>
               </div>

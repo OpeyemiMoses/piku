@@ -8365,5 +8365,254 @@ export const WORLD_LANDMARKS: Record<string, DestinationLandmarks> = {
         "scale": 1.12
       }
     ]
+  },
+  "hotsprings": {
+    "bridges": [],
+    "baristas": [],
+    "interactables": [
+      {
+        "id": "HotSprings_SoakDeck",
+        "kind": "seat",
+        "label": "Relax on Cedar Soak Deck",
+        "emoji": "♨️",
+        "pos": [0.0, 0.5],
+        "seatY": 0.34,
+        "seatYaw": 0.0,
+        "radius": 2.8,
+        "text": "Mmm... warm mineral steam rising right beside the cedar deck!",
+        "iconKey": "fountain"
+      },
+      {
+        "id": "HotSprings_TeaStall",
+        "kind": "coffee_shop",
+        "label": "Visit Cedar Tea & Towel Stall",
+        "emoji": "🍵",
+        "pos": [11.0, -12.0],
+        "radius": 3.4,
+        "text": "Picked up a warm mountain chamomile tea and cedar steam towel!",
+        "iconKey": "bakery_stall",
+        "drinkName": "Frostpeak Chamomile Tea"
+      },
+      {
+        "id": "HotSprings_Bathhouse",
+        "kind": "landmark",
+        "label": "Inspect Cedar Bathhouse",
+        "emoji": "🏡",
+        "pos": [-11.0, -10.5],
+        "radius": 3.8,
+        "text": "The Frostpeak Cedar Bathhouse glows softly with paper lanterns and fresh pine scent.",
+        "iconKey": "locked_house"
+      }
+    ],
+    "colliders": [
+      { "kind": "circle", "cx": -11.0, "cz": -10.5, "r": 3.2 },
+      { "kind": "circle", "cx": 11.0, "cz": -12.0, "r": 2.2 }
+    ],
+    "waterZones": [
+      { "kind": "oval_pond", "cx": 0.0, "cz": 7.5, "rx": 5.5, "rz": 5.5 },
+      { "kind": "oval_pond", "cx": 13.5, "cz": -4.0, "rx": 3.4, "rz": 3.4 }
+    ],
+    "fountains": []
+  },
+  "crystal_cave": {
+    "bridges": [
+      {
+        "id": "Cave_Bridge",
+        "pos": [0.0, 8.5],
+        "dir": [0.0, 1.0],
+        "halfLen": 4.2,
+        "halfWidth": 1.6,
+        "archHeight": 0.55
+      }
+    ],
+    "baristas": [],
+    "interactables": [
+      {
+        "id": "Cave_AmethystSpire",
+        "kind": "landmark",
+        "label": "Inspect Giant Amethyst Cluster",
+        "emoji": "💎",
+        "pos": [0.0, -15.5],
+        "radius": 3.5,
+        "text": "The amethyst crystals hum with a gentle musical chime when tapped!",
+        "iconKey": "fountain"
+      },
+      {
+        "id": "Cave_GeodeStall",
+        "kind": "landmark",
+        "label": "Browse Geode & Lantern Stall",
+        "emoji": "🏮",
+        "pos": [-10.0, -1.5],
+        "radius": 3.2,
+        "text": "Polished cavern geodes and warm brass miner lanterns glitter on the counter!",
+        "iconKey": "trinket_stall"
+      },
+      {
+        "id": "Cave_Bench",
+        "kind": "seat",
+        "label": "Sit on Cavern Bench",
+        "emoji": "🪑",
+        "pos": [6.5, -4.5],
+        "seatY": 0.48,
+        "seatYaw": -0.35,
+        "radius": 2.4,
+        "text": "Taking a peaceful rest watching the glowing crystal reflections!",
+        "iconKey": "bench"
+      }
+    ],
+    "colliders": [
+      { "kind": "circle", "cx": 0.0, "cz": -15.5, "r": 2.0 },
+      { "kind": "circle", "cx": -10.0, "cz": -1.5, "r": 2.0 }
+    ],
+    "waterZones": [],
+    "fountains": []
+  },
+  "floating_ruins": {
+    "bridges": [],
+    "baristas": [],
+    "interactables": [
+      {
+        "id": "Ruins_Sundial",
+        "kind": "landmark",
+        "label": "Read the Sky Rune Sundial",
+        "emoji": "✨",
+        "pos": [0.0, 0.0],
+        "radius": 4.2,
+        "text": "The turquoise crystal obelisk catches the afternoon sunlight and chimes softly in the sky breeze!",
+        "iconKey": "fountain"
+      },
+      {
+        "id": "Ruins_Gazebo",
+        "kind": "landmark",
+        "label": "Visit Skyward Cliff Gazebo",
+        "emoji": "☁️",
+        "pos": [15.5, -4.0],
+        "radius": 3.6,
+        "text": "Fluffy white clouds drift right past the thatched gazebo railings!",
+        "iconKey": "watchtower"
+      },
+      {
+        "id": "Ruins_Bench",
+        "kind": "seat",
+        "label": "Rest Beside Mossy Columns",
+        "emoji": "🪑",
+        "pos": [-8.0, -6.0],
+        "seatY": 0.48,
+        "seatYaw": 0.6,
+        "radius": 2.4,
+        "text": "Watching the clouds float lazily across the sky terrace!",
+        "iconKey": "bench"
+      }
+    ],
+    "colliders": [
+      { "kind": "circle", "cx": 0.0, "cz": 0.0, "r": 3.2 },
+      { "kind": "circle", "cx": 15.5, "cz": -4.0, "r": 2.8 }
+    ],
+    "waterZones": [],
+    "fountains": []
+  },
+  "bakery_interior": {
+    "bridges": [],
+    "baristas": [],
+    "interactables": [
+      {
+        "id": "Bakery_HearthOven",
+        "kind": "landmark",
+        "label": "Warm Up by the Brick Oven",
+        "emoji": "🔥",
+        "pos": [-8.5, -9.5],
+        "radius": 3.4,
+        "text": "Golden croissants and cinnamon scones are baking inside the crackling brick hearth!",
+        "iconKey": "bakery_stall"
+      },
+      {
+        "id": "Bakery_PastryCounter",
+        "kind": "coffee_shop",
+        "label": "Sample Pastries at Golden Crumb",
+        "emoji": "🥐",
+        "pos": [9.5, -8.5],
+        "radius": 3.5,
+        "text": "Enjoyed a flaky warm honey croissant straight from the pastry counter!",
+        "iconKey": "bakery_stall",
+        "drinkName": "Golden Honey Croissant"
+      },
+      {
+        "id": "Bakery_Table",
+        "kind": "seat",
+        "label": "Sit at Patisserie Table",
+        "emoji": "🪑",
+        "pos": [5.5, -1.5],
+        "seatY": 0.48,
+        "seatYaw": -0.4,
+        "radius": 2.5,
+        "text": "Settled into a sunlit bakery table with the scent of fresh butter and honey!",
+        "iconKey": "round_table"
+      }
+    ],
+    "colliders": [
+      { "kind": "circle", "cx": 0.0, "cz": -12.0, "r": 4.0 },
+      { "kind": "circle", "cx": -8.5, "cz": -9.5, "r": 2.2 },
+      { "kind": "circle", "cx": 9.5, "cz": -8.5, "r": 2.2 }
+    ],
+    "waterZones": [],
+    "fountains": [
+      { "id": "Bakery_Fountain", "pos": [0.0, 13.0], "scale": 1.05 }
+    ]
+  },
+  "observatory": {
+    "bridges": [],
+    "baristas": [],
+    "interactables": [
+      {
+        "id": "Obs_Orrery",
+        "kind": "landmark",
+        "label": "Inspect Celestial Brass Orrery",
+        "emoji": "🪐",
+        "pos": [0.0, 0.0],
+        "radius": 3.4,
+        "text": "Tiny glowing planets orbit smoothly around the warm brass sun!",
+        "iconKey": "fountain"
+      },
+      {
+        "id": "Obs_Telescope",
+        "kind": "landmark",
+        "label": "Peer Through Deck Telescope",
+        "emoji": "🔭",
+        "pos": [0.0, 11.5],
+        "radius": 3.0,
+        "text": "Spotted the Twin Meadow Stars and a sparkling crescent moon through the brass lens!",
+        "iconKey": "watchtower"
+      },
+      {
+        "id": "Obs_MuseumWest",
+        "kind": "landmark",
+        "label": "View Crystal Museum Exhibit",
+        "emoji": "🏛️",
+        "pos": [-11.5, -3.5],
+        "radius": 3.2,
+        "text": "A glowing specimen of ancient Starlight Amethyst sits safely behind glass.",
+        "iconKey": "trinket_stall"
+      },
+      {
+        "id": "Obs_Bench",
+        "kind": "seat",
+        "label": "Rest on Observatory Bench",
+        "emoji": "🪑",
+        "pos": [11.5, 3.5],
+        "seatY": 0.48,
+        "seatYaw": 0.0,
+        "radius": 2.5,
+        "text": "Gazing peacefully up at the starlit observatory dome!",
+        "iconKey": "bench"
+      }
+    ],
+    "colliders": [
+      { "kind": "circle", "cx": 0.0, "cz": -14.0, "r": 4.8 },
+      { "kind": "circle", "cx": 0.0, "cz": 0.0, "r": 2.2 },
+      { "kind": "circle", "cx": -11.5, "cz": -3.5, "r": 2.0 },
+      { "kind": "circle", "cx": 11.5, "cz": -3.5, "r": 2.0 }
+    ],
+    "waterZones": [],
+    "fountains": []
   }
 };

@@ -7,6 +7,7 @@ import {
   REAL_WORLD_ITEMS,
   getHomeRoomConfig,
   getSpecies,
+  resolveEffectiveSeason,
   type AnimationClipName,
   type WorldDigSpotSpec,
   type WorldNpcSpec,
@@ -149,6 +150,11 @@ interface ThreeStageProps {
   companionName?: string;
   roomSpeciesSlug?: string;
   visitingHost?: WorldNpcSpec | null;
+  homeZone?: 'room' | 'yard';
+  displayPedestalItemId?: string | null;
+  activeSeason?: string;
+  growthStage?: 'baby' | 'sprout' | 'grown' | 'radiant';
+  emotionPrimary?: string;
   onWallPhotoTap?: (photo: CompanionPhotoRecord) => void;
   onRestStateChange?: (rest: { active: boolean; kind: 'tent' | 'bed' | null }) => void;
   onKitToolResult?: (result: {
@@ -1218,6 +1224,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   companionName = 'Piku',
   roomSpeciesSlug,
   visitingHost = null,
+  homeZone = 'room',
+  displayPedestalItemId = null,
+  activeSeason = 'auto',
+  growthStage = 'baby',
+  emotionPrimary = 'happy',
   onWallPhotoTap,
   onRestStateChange,
   onKitToolResult,
@@ -5820,7 +5831,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
 
     if (domeMatRef.current) {
-      if (inRoom) {
+      if (inRoom && homeZone === 'yard') {
+        domeMatRef.current.uniforms.uTop.value.set('#5AB8FF');
+        domeMatRef.current.uniforms.uMid.value.set('#BEEAFF');
+        domeMatRef.current.uniforms.uBot.value.set('#EDF8E4');
+      } else if (inRoom) {
         domeMatRef.current.uniforms.uTop.value.set(roomCfg.skyTop);
         domeMatRef.current.uniforms.uMid.value.set(roomCfg.skyMid);
         domeMatRef.current.uniforms.uBot.value.set(roomCfg.skyBot);
@@ -5973,8 +5988,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const npcGroup = npcGroupRef.current;
     const baristaGroup = baristaGroupRef.current;
     const pickupGroup = pickupGroupRef.current;
-    const roomKey = `${roomCfg.roomModelUrl}|${roomCfg.bedModelUrl}|${roomCfg.rugModelUrl}|${roomPlacements.map((p) => `${p.room_id ?? ''}:${p.item_definition_id}`).sort().join(',')}`;
+    const effectiveSeason = resolveEffectiveSeason(activeSeason);
+    const roomKey = `${homeZone}|${effectiveSeason.id}|${roomCfg.roomModelUrl}|${roomCfg.bedModelUrl}|${roomCfg.rugModelUrl}|${roomPlacements.map((p) => `${p.room_id ?? ''}:${p.item_definition_id}`).sort().join(',')}`;
     let cancelled = false;
+    if (photoWallGroupRef.current) {
+      photoWallGroupRef.current.visible = inRoom && homeZone === 'room';
+    }
 
     if (inRoom && roomGroup && (loadedRoomKeyRef.current !== roomKey || roomGroup.children.length === 0)) {
       loadedRoomKeyRef.current = roomKey;
@@ -6011,6 +6030,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         });
       };
 
+      if (homeZone === 'yard') {
+        loadPiece(roomGroup, '/models/PIKU_HOME_YARD_V01.glb', [0, 0, 0], 0, undefined, 1.0);
+        if (effectiveSeason.modelUrl) {
+          loadPiece(roomGroup, effectiveSeason.modelUrl, [-2.75, 0, -2.0], 0.35, undefined, 0.85, (o) =>
+            groundObjectToY(o, 0.01, false),
+          );
+        }
+        if (bowlGroup) {
+          loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25, (o) => groundObjectToY(o, 0.012, false));
+        }
+      } else {
       loadPiece(roomGroup, roomCfg.roomModelUrl, [0, 0, 0], 0, undefined, 1.0, (roomObj) => {
         // Immediately apply active Wallpaper & Floor Style palette once the 14m×11m room loads!
         const th = HOME_DECOR_THEMES.find((t) => t.id === homeDecorThemeId) ?? HOME_DECOR_THEMES[0];
@@ -6042,19 +6072,37 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (bowlGroup) {
         loadPiece(bowlGroup, roomCfg.bowlModelUrl, [0, 0, 0], 0, 'bowl', 1.25, (o) => groundObjectToY(o, 0.012, false));
       }
+      }
     }
 
+    const envKeyWithSeason = destTheme.envModelUrl ? `${destTheme.envModelUrl}|${effectiveSeason.id}` : '';
     if (
       hasEnvModel &&
       envGroup &&
       destTheme.envModelUrl &&
-      (loadedEnvUrlRef.current !== destTheme.envModelUrl || envGroup.children.length === 0)
+      (loadedEnvUrlRef.current !== envKeyWithSeason || envGroup.children.length === 0)
     ) {
       const targetUrl = destTheme.envModelUrl;
-      loadedEnvUrlRef.current = targetUrl;
+      loadedEnvUrlRef.current = envKeyWithSeason;
       while (envGroup.children.length > 0) envGroup.remove(envGroup.children[0]);
 
       const loader = new GLTFLoader();
+      if (effectiveSeason.modelUrl) {
+        loader.load(effectiveSeason.modelUrl, (sGltf) => {
+          if (cancelled) return;
+          const sObj = sGltf.scene;
+          sObj.traverse((n) => {
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          sObj.position.set(6.4, 0, -6.2);
+          sObj.rotation.y = -0.45;
+          envGroup.add(sObj);
+          groundObjectToY(sObj, 0.01, false);
+        });
+      }
       loader.load(
         targetUrl,
         (gltf) => {
@@ -6651,7 +6699,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (roomGroup && roomGroup.children.length === 0) loadedRoomKeyRef.current = '';
       if (envGroup && envGroup.children.length === 0) loadedEnvUrlRef.current = '';
     };
-  }, [destinationId, mode, speciesSlug, roomSpeciesSlug, worldSessionKey, placementKey]);
+  }, [destinationId, mode, speciesSlug, roomSpeciesSlug, worldSessionKey, placementKey, homeZone, activeSeason]);
 
   // 2b. Spawn or clear the live 3D Friend Host standing right inside their Home during a Friend Visit!
   useEffect(() => {
@@ -6759,6 +6807,52 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const loader = new GLTFLoader();
     const roomCfg = getHomeRoomConfig(roomSpeciesSlug || speciesSlug);
 
+    // Carved oak Display Pedestal with the player's chosen 3D treasure (Room or Yard)
+    const pedPos: [number, number, number] = homeZone === 'yard' ? [-2.1, 0, 2.2] : [-3.55, 0, 1.85];
+    loader.load('/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', (gltf) => {
+      if (cancelled) return;
+      const ped = gltf.scene;
+      ped.userData.homeInteract = 'trophy_shelf';
+      ped.traverse((n) => {
+        if ((n as THREE.Mesh).isMesh) {
+          n.castShadow = true;
+          n.receiveShadow = true;
+        }
+      });
+      ped.position.set(...pedPos);
+      ped.scale.setScalar(1.05);
+      furnGroup.add(ped);
+      groundObjectToY(ped, 0.01, false);
+    });
+
+    if (displayPedestalItemId) {
+      const slug = displayPedestalItemId.startsWith('world_')
+        ? displayPedestalItemId.slice('world_'.length)
+        : displayPedestalItemId.replace(/^item_/, '');
+      const matchedItem = REAL_WORLD_ITEMS.find((it) => it.itemId === slug);
+      const itemUrl = matchedItem?.modelUrl ?? '/models/PIKU_ITEM_DIAMOND_V01.glb';
+      loader.load(itemUrl, (gltf) => {
+        if (cancelled) return;
+        const showcase = gltf.scene;
+        showcase.traverse((n) => {
+          if ((n as THREE.Mesh).isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+          }
+        });
+        showcase.position.set(pedPos[0], 1.16, pedPos[2]);
+        showcase.scale.setScalar(0.85);
+        furnGroup.add(showcase);
+        trophySpinNodesRef.current.push(showcase);
+      });
+    }
+
+    if (homeZone === 'yard') {
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const slotMap = new Map<string, string>();
     for (const p of roomPlacements) {
       if (p.room_id) slotMap.set(p.room_id, p.item_definition_id);
@@ -6857,7 +6951,28 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [placementKey, mode, destinationId, speciesSlug, roomSpeciesSlug]);
+  }, [placementKey, mode, destinationId, speciesSlug, roomSpeciesSlug, homeZone, displayPedestalItemId]);
+
+  // 3c. Companion Growth Stage scale + Radiant golden aura & Expressive Emotion VFX
+  useEffect(() => {
+    const holder = holderRef.current;
+    if (!holder || mode !== 'companion') return;
+    const stageScale =
+      growthStage === 'radiant'
+        ? 1.12
+        : growthStage === 'grown'
+          ? 1.07
+          : growthStage === 'sprout'
+            ? 1.0
+            : 0.92;
+    holder.scale.setScalar(stageScale);
+
+    if (emotionPrimary === 'excited' || emotionPrimary === 'proud' || growthStage === 'radiant') {
+      spawnVfx('sparkle', new THREE.Vector3(posRef.current.x, 1.0, posRef.current.z), 4);
+    } else if (emotionPrimary === 'affectionate' || emotionPrimary === 'happy') {
+      spawnVfx('heart', new THREE.Vector3(posRef.current.x, 1.0, posRef.current.z), 2);
+    }
+  }, [growthStage, emotionPrimary, mode]);
 
   // 4. Load or hot-swap companion/egg GLB
   useEffect(() => {

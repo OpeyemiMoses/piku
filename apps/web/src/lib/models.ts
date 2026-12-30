@@ -831,7 +831,145 @@ export const DEST_THEME: Record<
     hemiGround: '#C2A880',
     envModelUrl: '/models/PIKU_ENV_BRAMBLE_MARKET_V01.glb',
   },
+  hotsprings: {
+    label: 'Frostpeak Hot Springs',
+    shortDesc: 'Steaming mineral pools & snow pines',
+    emoji: '♨️',
+    cardBg: 'linear-gradient(135deg, #5FD2F4 0%, #2B8BC4 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#64B2F5',
+    skyMid: '#C8ECFF',
+    skyBot: '#F2FAFF',
+    floorColor: '#EAF5FF',
+    hemiGround: '#B8D4E8',
+    envModelUrl: '/models/PIKU_WORLD_HOTSPRINGS_V01.glb',
+  },
+  crystal_cave: {
+    label: 'Crystal Lantern Cave',
+    shortDesc: 'Glowing amethyst spires & cavern bridge',
+    emoji: '💎',
+    cardBg: 'linear-gradient(135deg, #7C4DFF 0%, #4527A0 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#15122C',
+    skyMid: '#2D2159',
+    skyBot: '#46347A',
+    floorColor: '#2B2B46',
+    hemiGround: '#3E3668',
+    envModelUrl: '/models/PIKU_WORLD_CRYSTAL_CAVE_V01.glb',
+  },
+  floating_ruins: {
+    label: 'Skyward Floating Ruins',
+    shortDesc: 'Cloud-ringed columns & rune sundial',
+    emoji: '☁️',
+    cardBg: 'linear-gradient(135deg, #54C7EC 0%, #86E3CE 100%)',
+    cardText: '#11222C',
+    skyTop: '#4CA6FF',
+    skyMid: '#A6E1FF',
+    skyBot: '#FFF5E1',
+    floorColor: '#E5D8BF',
+    hemiGround: '#CBBBA0',
+    envModelUrl: '/models/PIKU_WORLD_FLOATING_RUINS_V01.glb',
+  },
+  bakery_interior: {
+    label: 'Golden Crumb Bakery',
+    shortDesc: 'Warm brick ovens & fresh pastries',
+    emoji: '🥐',
+    cardBg: 'linear-gradient(135deg, #FF9A5A 0%, #E06338 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#F8BE82',
+    skyMid: '#FCE0BA',
+    skyBot: '#FFF4E4',
+    floorColor: '#DFC7A8',
+    hemiGround: '#B89772',
+    envModelUrl: '/models/PIKU_WORLD_BAKERY_V01.glb',
+  },
+  observatory: {
+    label: 'Starlight Observatory',
+    shortDesc: 'Brass telescopes, orrery & museum',
+    emoji: '🔭',
+    cardBg: 'linear-gradient(135deg, #2C3E7A 0%, #172147 100%)',
+    cardText: '#FFFFFF',
+    skyTop: '#0E1535',
+    skyMid: '#24346B',
+    skyBot: '#47578F',
+    floorColor: '#364166',
+    hemiGround: '#2A3352',
+    envModelUrl: '/models/PIKU_WORLD_OBSERVATORY_V01.glb',
+  },
 };
+
+export interface FestivalSeasonOption {
+  id: 'auto' | 'spring_easter' | 'summer' | 'autumn' | 'winter' | 'valentine';
+  label: string;
+  emoji: string;
+  modelUrl: string | null;
+  accentColor: string;
+  description: string;
+}
+
+export const FESTIVAL_SEASONS: FestivalSeasonOption[] = [
+  {
+    id: 'auto',
+    label: 'Auto (Current Season)',
+    emoji: '🗓️',
+    modelUrl: null,
+    accentColor: '#69BA63',
+    description: 'Matches the real calendar season automatically.',
+  },
+  {
+    id: 'spring_easter',
+    label: 'Spring Blossom & Easter',
+    emoji: '🌸',
+    modelUrl: '/models/PIKU_SEASON_SPRING_EASTER_V01.glb',
+    accentColor: '#FF9EBB',
+    description: 'Blossom archway, painted eggs, and drifting petals.',
+  },
+  {
+    id: 'summer',
+    label: 'Sunlit Summer Splash',
+    emoji: '☀️',
+    modelUrl: '/models/PIKU_SEASON_SUMMER_V01.glb',
+    accentColor: '#FFB838',
+    description: 'Tropical sun umbrella, surfboard stand, and golden shimmer.',
+  },
+  {
+    id: 'autumn',
+    label: 'Autumn Harvest Glow',
+    emoji: '🎃',
+    modelUrl: '/models/PIKU_SEASON_AUTUMN_V01.glb',
+    accentColor: '#EB6D24',
+    description: 'Glowing pumpkin lanterns, hay bales, and falling maple leaves.',
+  },
+  {
+    id: 'winter',
+    label: 'Winter Frost Festival',
+    emoji: '🎄',
+    modelUrl: '/models/PIKU_SEASON_WINTER_V01.glb',
+    accentColor: '#76C9FF',
+    description: 'Sparkling evergreen tree, wrapped gifts, and gentle snowfall.',
+  },
+  {
+    id: 'valentine',
+    label: 'Valentine Rose Garden',
+    emoji: '💖',
+    modelUrl: '/models/PIKU_SEASON_VALENTINE_V01.glb',
+    accentColor: '#F55B8C',
+    description: 'Rose-twined heart gazebo and floating warm hearts.',
+  },
+];
+
+export function resolveEffectiveSeason(setting?: string | null): FestivalSeasonOption {
+  if (setting && setting !== 'auto') {
+    const found = FESTIVAL_SEASONS.find((s) => s.id === setting);
+    if (found) return found;
+  }
+  const m = new Date().getMonth(); // 0-11
+  if (m === 1) return FESTIVAL_SEASONS.find((s) => s.id === 'valentine')!;
+  if (m >= 2 && m <= 4) return FESTIVAL_SEASONS.find((s) => s.id === 'spring_easter')!;
+  if (m >= 5 && m <= 7) return FESTIVAL_SEASONS.find((s) => s.id === 'summer')!;
+  if (m >= 8 && m <= 10) return FESTIVAL_SEASONS.find((s) => s.id === 'autumn')!;
+  return FESTIVAL_SEASONS.find((s) => s.id === 'winter')!;
+}
 
 export interface WorldNpcSpec {
   id: string;

@@ -4,10 +4,17 @@ import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
 import { ChatPanel } from './features/chat/ChatPanel.tsx';
-import { ClosetPanel } from './features/closet/ClosetPanel.tsx';
+import { ClosetPanel, type ClosetSubTab } from './features/closet/ClosetPanel.tsx';
 import { ExplorePanel } from './features/explore/ExplorePanel.tsx';
 import { FriendsPanel, type FriendHomeVisitState, type VisitChatState } from './features/friends/FriendsPanel.tsx';
 import { GiftExchangeModal } from './features/friends/GiftExchangeModal.tsx';
+import { TradeOfferModal } from './features/friends/TradeOfferModal.tsx';
+import {
+  GrowthWishesCard,
+  type CraftRecipeItem,
+  type DailyWishItem,
+  type GrowthInfo,
+} from './features/workshop/WorkshopPanel.tsx';
 import { SpriteLabPanel } from './features/lab/SpriteLabPanel.tsx';
 import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
 import {
@@ -47,6 +54,7 @@ import { WEATHER_OPTIONS, type WeatherMode, type WorldSocialPropSpec } from './l
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
   DEST_THEME,
+  FESTIVAL_SEASONS,
   HOME_DECOR_THEMES,
   SPECIES_CATALOGUE,
   generateRandomWorldSession,
@@ -285,7 +293,20 @@ export function App() {
   const [exploreModalOpen, setExploreModalOpen] = useState(false);
   const [chatModalOpen, setChatModalOpen] = useState(false);
   const [collectionModalOpen, setCollectionModalOpen] = useState(false);
-  const [closetSubTab, setClosetSubTab] = useState<'wardrobe' | 'collection' | 'furniture'>('wardrobe');
+  const [closetSubTab, setClosetSubTab] = useState<ClosetSubTab>('wardrobe');
+  const [wishes, setWishes] = useState<DailyWishItem[]>([]);
+  const [growth, setGrowth] = useState<GrowthInfo>({
+    xp: 0,
+    stage: 'baby',
+    nextThreshold: 100,
+    careStreakDays: 1,
+  });
+  const [craftRecipes, setCraftRecipes] = useState<CraftRecipeItem[]>([]);
+  const [trades, setTrades] = useState<any[]>([]);
+  const [tradeTarget, setTradeTarget] = useState<{ companionId: string; companionName: string } | null>(null);
+  const [homeZone, setHomeZone] = useState<'room' | 'yard'>('room');
+  const [displayPedestalItemId, setDisplayPedestalItemId] = useState<string | null>(null);
+  const [activeSeason, setActiveSeason] = useState<string>('auto');
   const [wallPhotos, setWallPhotos] = useState<CompanionPhotoRecord[]>([]);
   const [viewedWallPhoto, setViewedWallPhoto] = useState<CompanionPhotoRecord | null>(null);
   const [activeVehicle, setActiveVehicle] = useState<ActiveVehicleUiState | null>(null);
@@ -598,6 +619,13 @@ export function App() {
         } else {
           setOutfitState(loadSavedOutfit(resolvedSpecies));
         }
+        if (compRes.companion.profile.homeZone === 'yard' || compRes.companion.profile.homeZone === 'room') {
+          setHomeZone(compRes.companion.profile.homeZone);
+        }
+        setDisplayPedestalItemId(compRes.companion.profile.displayPedestalItemId ?? null);
+        if (compRes.companion.growth) {
+          setGrowth(compRes.companion.growth as GrowthInfo);
+        }
       } else if (eggRes.egg?.speciesId && SPECIES_CATALOGUE.some((s) => s.slug === eggRes.egg.speciesId)) {
         setSelectedSpecies(eggRes.egg.speciesId);
         localStorage.setItem(SPECIES_KEY, eggRes.egg.speciesId);
@@ -623,6 +651,9 @@ export function App() {
           acctRes,
           photosRes,
           notifRes,
+          wishesRes,
+          recipesRes,
+          tradesRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -642,6 +673,9 @@ export function App() {
           apiFetch('/api/account', { token }),
           apiFetch('/api/photos', { token }).catch(() => ({ photos: [] })),
           apiFetch('/api/notifications', { token }).catch(() => ({ notifications: [], unreadCount: 0 })),
+          apiFetch('/api/companion/wishes', { token }).catch(() => ({ wishes: [], growth: null })),
+          apiFetch('/api/craft/recipes', { token }).catch(() => ({ recipes: [] })),
+          apiFetch('/api/social/trades', { token }).catch(() => ({ trades: [] })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -660,6 +694,12 @@ export function App() {
         setWallPhotos(photosRes?.photos ?? []);
         setNotifications(notifRes?.notifications ?? []);
         setUnreadNotifs(Number(notifRes?.unreadCount ?? 0));
+        setWishes(wishesRes?.wishes ?? []);
+        if (wishesRes?.growth) {
+          setGrowth(wishesRes.growth as GrowthInfo);
+        }
+        setCraftRecipes(recipesRes?.recipes ?? []);
+        setTrades(tradesRes?.trades ?? []);
         if (acctRes?.user) {
           setAccountInfo({
             email: String(acctRes.user.email ?? ''),
@@ -673,6 +713,9 @@ export function App() {
             diaryNotifications: Boolean(acctRes.settings.diary_notifications ?? true),
             socialNotifications: Boolean(acctRes.settings.social_notifications ?? true),
           });
+          if (typeof acctRes.settings.active_season === 'string' && acctRes.settings.active_season) {
+            setActiveSeason(acctRes.settings.active_season);
+          }
           if (typeof acctRes.settings.home_decor_theme === 'string' && acctRes.settings.home_decor_theme) {
             setHomeDecorThemeId(acctRes.settings.home_decor_theme);
             try {
@@ -704,6 +747,162 @@ export function App() {
       }
     }
   }, [token, showNotice]);
+
+  const handleClaimWish = useCallback(
+    async (wishId: string) => {
+      setBusy(true);
+      try {
+        const res: any = await apiFetch(`/api/companion/wishes/${encodeURIComponent(wishId)}/claim`, {
+          method: 'POST',
+        });
+        pikuSfx.sparkle();
+        triggerChoreo('celebrate', 'Yay!! Wish complete!');
+        showNotice(`✨ Wish claimed! +🪙${res?.rewardCoins ?? 15} & +${res?.rewardXp ?? 20} Growth XP!`);
+        await loadAll();
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not claim wish', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadAll, showNotice, triggerChoreo],
+  );
+
+  const handleCraftRecipe = useCallback(
+    async (recipeId: string) => {
+      setBusy(true);
+      try {
+        const res: any = await apiFetch('/api/craft', {
+          method: 'POST',
+          body: { recipeId },
+        });
+        if (Array.isArray(res?.items)) {
+          setInventory((prev) => ({ ...prev, items: res.items }));
+        }
+        pikuSfx.sparkle();
+        triggerChoreo('celebrate', `Look what we crafted: ${res?.recipe?.name ?? 'a new treat'}!!`);
+        showNotice(`🍳 Crafted ${res?.recipe?.name ?? 'recipe'} (+${res?.recipe?.rewardXp ?? 25} Growth XP)!`);
+        await loadAll();
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Crafting failed', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadAll, showNotice, triggerChoreo],
+  );
+
+  const handleChangeHomeZone = useCallback(
+    async (zone: 'room' | 'yard') => {
+      setHomeZone(zone);
+      pikuSfx.doorOpen();
+      if (zone === 'yard') {
+        triggerChoreo('wave', 'Fresh air out in the Garden Yard!!');
+        showNotice('🌿 Stepped out into your Sunlit Garden Yard!');
+      } else {
+        triggerChoreo('wave', 'Back inside my cozy room!');
+        showNotice('🏡 Stepped back inside your Sanctuary Room!');
+      }
+      try {
+        await apiFetch('/api/home/zone', { method: 'PATCH', body: { homeZone: zone } });
+      } catch {
+        // non-blocking persistence
+      }
+    },
+    [showNotice, triggerChoreo],
+  );
+
+  const handleSelectPedestalItem = useCallback(
+    async (itemDefinitionId: string | null) => {
+      setDisplayPedestalItemId(itemDefinitionId);
+      pikuSfx.sparkle();
+      showNotice(
+        itemDefinitionId
+          ? '🏛️ Placed your treasure onto the Sanctuary Display Pedestal!'
+          : '🏛️ Cleared the Display Pedestal cushion.',
+      );
+      try {
+        await apiFetch('/api/home/pedestal', {
+          method: 'PATCH',
+          body: { itemDefinitionId },
+        });
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not update pedestal', true);
+      }
+    },
+    [showNotice],
+  );
+
+  const handleChangeSeason = useCallback(
+    async (seasonId: string) => {
+      setActiveSeason(seasonId);
+      pikuSfx.tap();
+      const meta = FESTIVAL_SEASONS.find((s) => s.id === seasonId);
+      showNotice(`${meta?.emoji ?? '✨'} Festival Overlay: ${meta?.label ?? seasonId}`);
+      try {
+        await apiFetch('/api/account/settings', {
+          method: 'PATCH',
+          body: { activeSeason: seasonId },
+        });
+      } catch {
+        // non-blocking persistence
+      }
+    },
+    [showNotice],
+  );
+
+  const handleCreateTrade = useCallback(
+    async (payload: {
+      targetCompanionId: string;
+      offerItemDefId: string | null;
+      offerCoins: number;
+      requestItemDefId: string;
+      note?: string;
+    }) => {
+      setBusy(true);
+      try {
+        await apiFetch('/api/social/trades', {
+          method: 'POST',
+          body: payload,
+        });
+        setTradeTarget(null);
+        pikuSfx.sparkle();
+        showNotice('🤝 Trade offer sent! Your friend can accept or decline anytime.');
+        await loadAll();
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not send trade offer', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadAll, showNotice],
+  );
+
+  const handleRespondTrade = useCallback(
+    async (tradeId: string, action: 'accept' | 'decline' | 'cancel') => {
+      setBusy(true);
+      try {
+        await apiFetch(`/api/social/trades/${encodeURIComponent(tradeId)}/respond`, {
+          method: 'POST',
+          body: { action },
+        });
+        pikuSfx.sparkle();
+        showNotice(
+          action === 'accept'
+            ? '🤝 Trade accepted! Items & coins exchanged safely!'
+            : action === 'decline'
+              ? 'Declined trade offer.'
+              : 'Cancelled your trade offer.',
+        );
+        await loadAll();
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not update trade', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [loadAll, showNotice],
+  );
 
   useEffect(() => {
     loadAll();
@@ -1102,7 +1301,13 @@ export function App() {
     }));
   };
   const roomDisplayTitle =
-    activeStageDest === 'home' ? `🏡 ${homeRoomCfg.roomName}` : `${destInfo.emoji} ${destInfo.label}`;
+    activeStageDest === 'home'
+      ? visitingHome
+        ? `🏡 ${visitingHome.companionName}'s Home`
+        : homeZone === 'yard'
+          ? `🌿 ${homeRoomCfg.roomName} · Garden Yard`
+          : `🏡 ${homeRoomCfg.roomName}`
+      : `${destInfo.emoji} ${destInfo.label}`;
   const activeKitLoadout = getAdventureKitLoadout(
     advKit || companion.activeAdventure?.kitId || getRecommendedKitForDestination(activeStageDest),
   );
@@ -1542,6 +1747,18 @@ export function App() {
           busy={busy}
           onClose={() => setGiftTarget(null)}
           onSendGift={(payload) => void handleSendFriendGift(payload)}
+        />
+      )}
+
+      {tradeTarget && (
+        <TradeOfferModal
+          target={tradeTarget}
+          starCoins={starCoins}
+          inventoryItems={inventory.items}
+          inventoryCatalogue={inventory.catalogue ?? {}}
+          busy={busy}
+          onClose={() => setTradeTarget(null)}
+          onSubmitTrade={(payload) => void handleCreateTrade(payload)}
         />
       )}
 
@@ -2132,6 +2349,36 @@ export function App() {
                   { choreo: 'shy', line: 'Ooh, I wonder what is at that stall~' },
                   { choreo: 'surprised', line: 'Smells like fresh market croissants!' },
                 ],
+                hotsprings: [
+                  { choreo: 'stretch', line: 'Ahh, the warm mineral mist feels wonderful~' },
+                  { choreo: 'wave', line: 'Snowflakes and warm steam all around!' },
+                  { choreo: 'celebrate', line: 'Best alpine hot springs day!!' },
+                  { choreo: 'shy', line: 'So peaceful beneath the frosted pines~' },
+                ],
+                crystal_cave: [
+                  { choreo: 'surprised', line: 'Whoa!! These amethyst crystals are glowing!' },
+                  { choreo: 'wave', line: 'Listen to the echo inside the grotto!' },
+                  { choreo: 'hop', line: 'Hopping past the glowing crystal clusters!' },
+                  { choreo: 'celebrate', line: 'What a magical underground cavern!!' },
+                ],
+                floating_ruins: [
+                  { choreo: 'glide', line: 'Floating right above the sunlit clouds!!' },
+                  { choreo: 'surprised', line: 'Look at the ancient sky runes spinning!' },
+                  { choreo: 'hop', line: 'Cloud-high skyward leap!!' },
+                  { choreo: 'celebrate', line: 'I can see the whole valley from up here!' },
+                ],
+                bakery_interior: [
+                  { choreo: 'celebrate', line: 'Smells like warm cinnamon rolls and honey glaze!!' },
+                  { choreo: 'hop', line: 'Happy pastry hop!!' },
+                  { choreo: 'wave', line: 'Ooh, let us peek inside the display case!' },
+                  { choreo: 'shy', line: 'May I taste a tiny strawberry tart~?' },
+                ],
+                observatory: [
+                  { choreo: 'surprised', line: 'Look at the brass telescope and spinning planets!!' },
+                  { choreo: 'wave', line: 'So many star charts and ancient fossils!' },
+                  { choreo: 'glide', line: 'Drifting among the hanging constellations~' },
+                  { choreo: 'celebrate', line: 'Starlight Observatory is amazing!!' },
+                ],
               };
               const list = cycles[activeStageDest] ?? cycles.home;
               const curIdx = petTapIdxRef.current[activeStageDest] ?? 0;
@@ -2267,6 +2514,11 @@ export function App() {
             companionName={visitingHome ? visitingHome.companionName : companion.profile.name}
             roomSpeciesSlug={visitingHostSpec ? visitingHostSpec.speciesSlug : selectedSpecies}
             visitingHost={visitingHostSpec}
+            homeZone={visitingHome ? 'room' : homeZone}
+            displayPedestalItemId={visitingHome ? null : displayPedestalItemId}
+            activeSeason={activeSeason}
+            growthStage={growth.stage}
+            emotionPrimary={companion.emotion?.primary}
             onWallPhotoTap={(pic) => setViewedWallPhoto(pic)}
             onRestStateChange={(rest) => setActiveRest(rest)}
             onSocialPropInteract={({ spec, snapshotDataUrl }) => {
@@ -3270,6 +3522,19 @@ export function App() {
                 )}
               </div>
 
+              {/* Growth Stage, Garden Yard, Seasonal Festival & Daily Wishes */}
+              <GrowthWishesCard
+                companionName={companion.profile.name}
+                growth={growth}
+                wishes={wishes}
+                homeZone={homeZone}
+                activeSeason={activeSeason}
+                busy={busy}
+                onClaimWish={(wishId) => void handleClaimWish(wishId)}
+                onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
+                onChangeSeason={(seasonId) => void handleChangeSeason(seasonId)}
+              />
+
               {/* Personality & Recent Memories */}
               <div className="clean-card">
                 <div className="section-kicker">Who {companion.profile.name} Is Becoming</div>
@@ -3335,6 +3600,8 @@ export function App() {
               shopItems={shopItems}
               inventory={inventory}
               placements={placements}
+              craftRecipes={craftRecipes}
+              displayPedestalItemId={displayPedestalItemId}
               busy={busy}
               onSelectOutfit={selectOutfitState}
               onWearConfirm={() => {
@@ -3345,6 +3612,8 @@ export function App() {
               onEatInventoryFood={(id, name) => void handleEatInventoryFood(id, name)}
               onSwapFurnitureSlot={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
               onBuyShopItem={(itemDefinitionId) => void handleBuyShopItem(itemDefinitionId)}
+              onCraftRecipe={(recipeId) => void handleCraftRecipe(recipeId)}
+              onSelectPedestalItem={(itemDefId) => void handleSelectPedestalItem(itemDefId)}
             />
           )}
 
@@ -3463,10 +3732,13 @@ export function App() {
           {/* ---------------- FRIENDS TAB ---------------- */}
           {tab === 'friends' && (
             <FriendsPanel
+              companionId={companion.profile.id}
               companionName={companion.profile.name}
               presence={presence}
               relationships={relationships}
               encounters={encounters}
+              trades={trades}
+              inventoryCatalogue={inventory.catalogue ?? {}}
               visitingHome={visitingHome}
               visitChat={visitChat}
               busy={busy}
@@ -3488,6 +3760,10 @@ export function App() {
               onOpenGift={(targetCompanionId, targetCompanionName) =>
                 setGiftTarget({ companionId: targetCompanionId, companionName: targetCompanionName })
               }
+              onOpenTrade={(targetCompanionId, targetCompanionName) =>
+                setTradeTarget({ companionId: targetCompanionId, companionName: targetCompanionName })
+              }
+              onRespondTrade={(tradeId, action) => void handleRespondTrade(tradeId, action)}
               onOpenReport={(targetCompanionId, targetCompanionName) => {
                 setReportReason('Inappropriate companion name or behavior');
                 setReportTarget({ companionId: targetCompanionId, companionName: targetCompanionName });

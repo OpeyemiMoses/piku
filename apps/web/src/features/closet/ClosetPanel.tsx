@@ -10,8 +10,9 @@ import {
   type OutfitStateOption,
   type SpeciesEntry,
 } from '../../lib/models.ts';
+import { WorkshopSection, type CraftRecipeItem } from '../workshop/WorkshopPanel.tsx';
 
-export type ClosetSubTab = 'wardrobe' | 'collection' | 'furniture';
+export type ClosetSubTab = 'wardrobe' | 'collection' | 'furniture' | 'workshop';
 
 export interface ClosetPanelProps {
   companionName: string;
@@ -27,6 +28,8 @@ export interface ClosetPanelProps {
   shopItems: any[];
   inventory: { items: any[]; catalogue: Record<string, any> };
   placements: any[];
+  craftRecipes: CraftRecipeItem[];
+  displayPedestalItemId: string | null;
   busy: boolean;
   onSelectOutfit: (id: OutfitStateId) => void;
   onWearConfirm: () => void;
@@ -34,6 +37,8 @@ export interface ClosetPanelProps {
   onEatInventoryFood: (itemDefinitionId: string, itemName: string) => void;
   onSwapFurnitureSlot: (slotId: string, itemId: string, label: string) => void;
   onBuyShopItem: (itemDefinitionId: string) => void;
+  onCraftRecipe: (recipeId: string) => void;
+  onSelectPedestalItem: (itemDefinitionId: string | null) => void;
 }
 
 export const ClosetPanel: React.FC<ClosetPanelProps> = ({
@@ -49,6 +54,8 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
   shopItems,
   inventory,
   placements,
+  craftRecipes,
+  displayPedestalItemId,
   busy,
   onSelectOutfit,
   onWearConfirm,
@@ -56,6 +63,8 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
   onEatInventoryFood,
   onSwapFurnitureSlot,
   onBuyShopItem,
+  onCraftRecipe,
+  onSelectPedestalItem,
 }) => {
   const ownedFoods = inventory.items.filter(
     (it: any) => String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0,
@@ -67,6 +76,7 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
         {(
           [
             ['wardrobe', '🚪 Wardrobe & Shop'],
+            ['workshop', '🍳 Workshop & Pedestal'],
             ['collection', '🎒 All Inventory (3D)'],
             ['furniture', '🛋️ Room Furniture'],
           ] as const
@@ -75,13 +85,25 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
             key={key}
             type="button"
             className={closetSubTab === key ? 'btn-black' : 'btn-mist'}
-            style={{ flex: 1, padding: '8px 10px', fontSize: 12 }}
+            style={{ flex: 1, minWidth: 115, padding: '8px 10px', fontSize: 12 }}
             onClick={() => onChangeSubTab(key)}
           >
             {label}
           </button>
         ))}
       </div>
+
+      {closetSubTab === 'workshop' && (
+        <WorkshopSection
+          recipes={craftRecipes}
+          inventoryItems={inventory.items}
+          inventoryCatalogue={inventory.catalogue}
+          displayPedestalItemId={displayPedestalItemId}
+          busy={busy}
+          onCraftRecipe={onCraftRecipe}
+          onSelectPedestalItem={onSelectPedestalItem}
+        />
+      )}
 
       {closetSubTab === 'collection' && (
         <div className="clean-card">

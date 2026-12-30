@@ -36,7 +36,7 @@ Base URL (local dev): `http://localhost:4000`
 - `POST /api/auth/logout` -> Revokes active session token
 - `GET /api/account` -> Returns user profile + `user_settings` (including `home_decor_theme`)
 - `GET /api/account/export` -> Authoritative JSON export of account profile, settings, egg, companion, snapshot, traits, preferences, habits, events, memories, diary, conversations, inventory, placements, adventures, relationships, encounters, photos metadata, and notifications (never includes `password_hash`)
-- `PATCH /api/account/settings` -> Updates `presenceVisibility`, `notificationsEnabled`, `diaryNotifications`, `socialNotifications`, `homeDecorTheme`
+- `PATCH /api/account/settings` -> Updates `presenceVisibility`, `notificationsEnabled`, `diaryNotifications`, `socialNotifications`, `homeDecorTheme`, `activeSeason`
 - `GET /api/notifications` -> Lists latest 40 notifications + `unreadCount`
 - `POST /api/notifications/read-all` -> Marks all user notifications read
 - `POST /api/notifications/:id/read` -> Marks a single notification read
@@ -59,9 +59,9 @@ Base URL (local dev): `http://localhost:4000`
 - `POST /api/companion/catchup/ack` -> Updates `last_player_seen_at`
 
 ### World & Adventures (`routes/world.routes.ts`)
-- `GET /api/world/destinations` -> Public destination and activity catalogue
+- `GET /api/world/destinations` -> Public destination and activity catalogue (12 open-world destinations)
 - `GET /api/world/conditions` -> Current world clock & biome weather conditions
-- `GET /api/world/assets` -> Versioned 3D `ASSET_MANIFEST` (212 published `.glb` entries)
+- `GET /api/world/assets` -> Versioned 3D `ASSET_MANIFEST` (227 published `.glb` entries)
 - `POST /api/world/collect` -> Persists collected 3D open-world treasure + awards Star Coins + creates event/memory
 - `POST /api/world/activity` -> Persists interactive mini-game / stall / landmark activity reward + event/memory
 - `GET /api/adventures` -> Recent adventures
@@ -88,6 +88,17 @@ Base URL (local dev): `http://localhost:4000`
 - `POST /api/companion/eat-item` -> Consumes an owned food/treat item and boosts companion needs
 - `POST /api/home/swap-slot` -> Swaps a room furniture slot (`slot_*`) between species base furniture and owned shop items
 - `GET /api/home/placements` / `POST /api/home/placements` / `DELETE /api/home/placements/:id` -> Manages placed furniture/decor
+
+### Expansion Mechanics: Growth, Wishes, Crafting, Yard, Pedestal & Trades (`routes/expansion.routes.ts`)
+- `GET /api/companion/wishes` -> Returns today's 3 non-punitive daily wishes + Growth XP, Growth Stage (`baby`, `sprout`, `grown`, `radiant`), next stage threshold, and gentle care streak
+- `POST /api/companion/wishes/:id/claim` -> Claims Star Coins and Growth XP once a daily wish reaches its target count
+- `GET /api/craft/recipes` -> Lists Cozy Kitchen & Craft Bench recipes
+- `POST /api/craft` -> Transactionally consumes required collected ingredients to craft gourmet meals/keepsakes and award Growth XP
+- `PATCH /api/home/zone` -> Toggles companion home between `'room'` (Indoor Sanctuary) and `'yard'` (Outdoor Garden Yard)
+- `PATCH /api/home/pedestal` -> Places or clears a discovered treasure on the Sanctuary Display Pedestal
+- `GET /api/social/trades` -> Lists incoming and outgoing consented friend trade offers
+- `POST /api/social/trades` -> Creates a consented trade offer (item and/or Star Coins in exchange for a requested item)
+- `POST /api/social/trades/:id/respond` -> Accepts (atomically swaps items & coins with memories/notifications), declines, or cancels a trade offer
 
 ### Social, Ops & Internal Sprite Worker (`routes/social-ops.routes.ts`)
 - `GET /api/social/presence` -> Visible nearby companions filtered by blocks and `public`/`friends`/`private` privacy rules

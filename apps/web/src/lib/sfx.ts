@@ -317,6 +317,16 @@ function getBiomeAmbienceTrack(destId: string): { url: string; gain: number } {
       return { url: '/audio/ambience/amb_plaza.m4a', gain: 0.26 };
     case 'arcade':
       return { url: '/audio/ambience/amb_cafe.m4a', gain: 0.16 };
+    case 'hotsprings':
+      return { url: '/audio/ambience/amb_forest.m4a', gain: 0.24 };
+    case 'crystal_cave':
+      return { url: '/audio/ambience/amb_plaza.m4a', gain: 0.18 };
+    case 'floating_ruins':
+      return { url: '/audio/ambience/amb_park.m4a', gain: 0.22 };
+    case 'bakery_interior':
+      return { url: '/audio/ambience/amb_cafe.m4a', gain: 0.24 };
+    case 'observatory':
+      return { url: '/audio/ambience/amb_home.m4a', gain: 0.22 };
     default:
       return { url: '/audio/ambience/amb_park.m4a', gain: 0.28 };
   }
@@ -496,7 +506,7 @@ export function setAudioEnvironment(destId: string, weatherMode = 'biome'): void
 export function getSurfaceForDestination(destId: string, onBridge = false, onRug = false): FootstepSurface {
   if (onBridge) return 'wood';
   if (destId === 'home') return onRug ? 'carpet' : 'wood';
-  if (destId === 'beach') return 'sand';
+  if (destId === 'beach' || destId === 'hotsprings') return 'sand';
   if (destId === 'park' || destId === 'forest') return 'grass';
   return 'stone';
 }

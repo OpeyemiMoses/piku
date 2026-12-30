@@ -13,19 +13,19 @@ PIKU is a cozy, non-punitive companion application where each user receives an e
 Key product pillars:
 - **Per-Companion Fly.io Sprite Runtime:** Every hatched companion is assigned an isolated Fly.io Sprite running a self-contained ESM simulation worker (`apps/sprite-runtime/dist/bundle.mjs`) with zero raw LLM API keys stored inside the Sprite.
 - **Deterministic Simulation + Grounded AI Expression:** Core state transitions (needs with a safe offline floor, bounded personality shifts, evidence-based traits, memory formation, and social outcomes) run deterministically in `@piku/engine`. OpenRouter via the Fly.io Sprites Connector enriches diary prose and memory-grounded conversation, protected by strict emotional-safety and prompt-injection validators.
-- **Hand-Painted 2.5D Open Worlds & Distinct Homes:** 12 custom-rigged 3D species (20 canonical NLA animations, 44/48 mix-and-match wardrobe variants complete), 12 unique furnished homes with swappable themes and furniture, 7 interactive open-world destinations with rideable vehicles, adventure kits, photo booths, mini-games, and 67 real-world CC0/Wikimedia foley and ambience audio tracks.
+- **Hand-Painted 2.5D Open Worlds & Distinct Homes:** 12 custom-rigged 3D species (20 canonical NLA animations, 44/48 mix-and-match wardrobe variants complete), 12 unique furnished homes with swappable themes, Outdoor Garden Yard, Display Pedestal, and Growth Stages, 12 interactive open-world destinations with 5 seasonal festival overlays, rideable vehicles, adventure kits, photo booths, mini-games, Cozy Kitchen crafting, Daily Wishes, Consented Friend Trading, and 67 real-world CC0/Wikimedia foley and ambience audio tracks.
 - **Strict Non-Punitive Philosophy:** Companions never starve, die, or guilt-trip users for stepping away.
 
 ## 2. Current Development Status
 
-- **Complete & Verified:** Core monorepo architecture, 6-module Hono API, 9 extracted web UI feature modules, Vite code-splitting + React ErrorBoundary + PWA service worker, 6-workspace TypeScript build & typecheck, 20 automated unit/integration/security/reliability tests, GitHub Actions CI, per-companion Sprite bundler & cleanup, Notification Center, Friend Home Visiting & Gift Exchange, persisted companion outfits & habit tracking, authoritative Account Export, wide 3D-flipping Fantasy Diary (newest-first + Read All + unread tracking), real-world audio design, and 215 published `.glb` models in `ASSET_MANIFEST`.
+- **Complete & Verified:** Core monorepo architecture, 7-module Hono API, 10 extracted web UI feature modules, Vite code-splitting + React ErrorBoundary + PWA service worker, 6-workspace TypeScript build & typecheck, 21 automated unit/integration/security/reliability tests, GitHub Actions CI, per-companion Sprite bundler & cleanup, Notification Center, Friend Home Visiting, Gift Exchange & Consented Friend Trading, Cozy Kitchen Crafting, Daily Wishes, Companion Growth Stages, Garden Yard & Display Pedestal, 12 Open Worlds + 5 Seasonal Festival Overlays, persisted companion outfits & habit tracking, authoritative Account Export, wide 3D-flipping Fantasy Diary (newest-first + Read All + unread tracking), real-world audio design, and 227 published `.glb` models in `ASSET_MANIFEST`.
 - **In Progress / Deferred:** Final 4/48 wardrobe variants (Baby Snow Yeti), Admin/Ops dashboard UI, and Fly.io production deployment (`Dockerfile`s / `fly.toml`).
 
 ## 3. Technology Stack
 
 - **Runtime & Language:** Node.js 24+, TypeScript 5.7 (strict ESM monorepo via npm workspaces)
 - **Backend API:** Hono + `@hono/node-server`, Zod validation, sliding-window rate limiting, `X-Request-Id` request correlation
-- **Database:** PostgreSQL (`pg`) in production, embedded PostgreSQL (`@electric-sql/pglite`) zero-config in local development and tests, with versioned SQL migrations (`001` through `005`)
+- **Database:** PostgreSQL (`pg`) in production, embedded PostgreSQL (`@electric-sql/pglite`) zero-config in local development and tests, with versioned SQL migrations (`001` through `006`)
 - **Sprite Worker & AI:** `@piku/sprite-runtime` bundled via `esbuild` (`dist/bundle.mjs`) + Fly.io Sprites Connector for OpenRouter
 - **Frontend:** React 19, Vite 6, Three.js 0.172 (WebGL 2.5D world & companion renderer), Web Audio API real-world foley & biome ambience engine
 - **Testing & CI:** Vitest 3 + GitHub Actions (`.github/workflows/ci.yml`)

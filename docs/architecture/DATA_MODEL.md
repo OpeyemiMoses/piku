@@ -15,17 +15,20 @@
 | `003_decor_and_notifications.sql` | Adds `home_decor_theme` to `user_settings`, adds `next_retry_at` and `max_attempts` to `simulation_jobs`, and indexes retry queues and `notification_jobs(user_id, created_at DESC)`. |
 | `004_diary_read_state.sql` | Adds `read_at TIMESTAMPTZ` and partial unread index on `diary_entries` to power accurate unread counts, per-page read marking, and `Read All`. |
 | `005_outfit_persistence.sql` | Adds `active_outfit_state TEXT NOT NULL DEFAULT 'bare'` on `companions` so modular outfit selection persists in Postgres and syncs to Open World presence and Friend Home Visits. |
+| `006_expansion_mechanics.sql` | Adds `growth_xp`, `growth_stage`, `care_streak_days`, `last_care_date`, `home_zone`, and `display_pedestal_item_id` on `companions`; adds `active_season` on `user_settings`; creates `companion_wishes` and `trade_offers` tables with indexes. |
 
 ## Core Relational Tables
 
 ### Identity & Preferences
 - `users`: Account identity (`id`, unique lowercase `email`, `password_hash`, `display_name`, `accepted_privacy_terms`, `deleted_at`). Deleting a user cascades across owned companions, sessions, and settings.
-- `user_settings`: `presence_visibility` (`'public' | 'friends' | 'private'`), `notifications_enabled`, `diary_notifications`, `social_notifications`, `home_decor_theme`.
+- `user_settings`: `presence_visibility` (`'public' | 'friends' | 'private'`), `notifications_enabled`, `diary_notifications`, `social_notifications`, `home_decor_theme`, `active_season` (`'auto' | 'spring_easter' | 'summer' | 'autumn' | 'winter' | 'valentine'`).
 - `sessions`: Bearer session tokens with `expires_at`.
 
 ### Companion & Life State
 - `eggs`: One starter egg per user (`INCUBATING` -> `READY_TO_HATCH` -> `HATCHED`) with `incubation_progress`.
-- `companions`: Enforces **one primary companion per user** via a unique DB constraint on `owner_user_id`, and stores `active_outfit_state` (`bare`, `hat`, `top`, `bottoms`, `full`).
+- `companions`: Enforces **one primary companion per user** via a unique DB constraint on `owner_user_id`, and stores `active_outfit_state`, `growth_xp`, `growth_stage`, `care_streak_days`, `last_care_date`, `home_zone` (`'room' | 'yard'`), and `display_pedestal_item_id`.
+- `companion_wishes`: Non-punitive daily wishes (`wish_date`, `wish_key`, `progress`, `target_count`, `reward_coins`, `reward_xp`, `claimed_at`) unique per companion/date/wish_key.
+- `trade_offers`: Consented friend-to-friend item & Star Coin trades (`from_companion_id`, `to_companion_id`, `offer_item_def_id`, `offer_coins`, `request_item_def_id`, `status`).
 - `companion_state_snapshots`: Authoritative mutable state (`version` for optimistic concurrency, `needs_json`, `personality_json`, `emotion_json`, `current_destination`, `owner_bond`, `last_simulated_at`, `last_player_seen_at`).
 - `companion_traits`, `companion_preferences` & `companion_habits`: Evidence-tracked earned traits, activity/destination affinity scores, and recurring care/autonomous routine strengths by time of day.
 - `idempotency_keys`: Durable request deduplication table preventing duplicate egg/care mutations on retries.
