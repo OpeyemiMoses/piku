@@ -1352,6 +1352,77 @@ function createVfxSpriteTexture(kind: VfxKind): THREE.CanvasTexture {
   return tex;
 }
 
+// Crisp floating 3D nameplate pill rendered above other players' pets so identical species are easy to tell apart!
+function createPetNameplateSprite(name: string, handle?: string, isFriend?: boolean): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 144;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const petLabel = (name || 'Companion').slice(0, 20);
+    const rawHandle = (handle || '').trim();
+    const subLabel = rawHandle && rawHandle.toLowerCase() !== petLabel.toLowerCase() ? rawHandle.slice(0, 22) : '';
+
+    ctx.font = '800 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const nameW = ctx.measureText(petLabel).width;
+    ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const subW = subLabel ? ctx.measureText(subLabel).width : 0;
+
+    const padX = 36;
+    const pillW = Math.min(488, Math.max(176, Math.max(nameW, subW) + padX * 2));
+    const pillH = subLabel ? 112 : 76;
+    const pillX = (canvas.width - pillW) / 2;
+    const pillY = (canvas.height - pillH) / 2;
+    const r = pillH / 2;
+
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, r);
+    ctx.fillStyle = 'rgba(17, 17, 22, 0.82)';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = isFriend ? 'rgba(253, 224, 71, 0.92)' : 'rgba(255, 255, 255, 0.42)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 44px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(petLabel, canvas.width / 2, subLabel ? pillY + 40 : canvas.height / 2 + 1);
+
+    if (subLabel) {
+      ctx.fillStyle = isFriend ? '#FDE68A' : 'rgba(226, 232, 240, 0.92)';
+      ctx.font = '700 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+      ctx.fillText(subLabel, canvas.width / 2, pillY + 82);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.9, 0.54, 1);
+  sprite.renderOrder = 25;
+  return sprite;
+}
+
+function getNpcHeadY(model: THREE.Object3D): number {
+  const box = new THREE.Box3().setFromObject(model);
+  if (Number.isFinite(box.max.y) && box.max.y > 0.3) {
+    return box.max.y + 0.42;
+  }
+  return 1.75;
+}
+
 export const ThreeStage: React.FC<ThreeStageProps> = ({
   mode,
   speciesSlug = 'easter_bunny',
@@ -5581,6 +5652,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
           wPts.visible =
             dId !== 'bakery_interior' &&
+            dId !== 'crystal_cave' &&
             (wMode !== 'sunny' || dId === 'park' || dId === 'beach' || dId === 'forest' || dId === 'hotsprings');
           const wMat = wPts.material as THREE.PointsMaterial;
           if (activeWeatherKindRef.current !== resolvedKind) {
@@ -7026,6 +7098,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             });
             groundCharacterModel(model, 0.016);
             wrap.add(model);
+            const nameplate = createPetNameplateSprite(nSpec.name, nSpec.petHandle || (nSpec.ownerName ? `@${nSpec.ownerName}` : undefined), nSpec.isFriend);
+            nameplate.position.set(0, getNpcHeadY(model), 0);
+            wrap.add(nameplate);
             wrap.position.set(nSpec.pos[0], 0, nSpec.pos[1]);
             npcGroup.add(wrap);
 
@@ -7258,6 +7333,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           });
           groundCharacterModel(model, 0.016);
           wrap.add(model);
+          const homeNameplate = createPetNameplateSprite(
+            spec.name,
+            spec.petHandle || (spec.ownerName ? `@${spec.ownerName}` : undefined),
+            spec.isFriend ?? true,
+          );
+          homeNameplate.position.set(0, getNpcHeadY(model), 0);
+          wrap.add(homeNameplate);
           const npcY = getHomeFloorY(npcX, npcZ);
           const initYaw = Math.atan2(posRef.current.x - npcX, posRef.current.z - npcZ);
           wrap.position.set(npcX, npcY, npcZ);

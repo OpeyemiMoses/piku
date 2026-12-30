@@ -87,7 +87,14 @@ import {
   setSfxEnabled,
   setSfxVolume,
 } from './lib/sfx.ts';
-import { WEATHER_OPTIONS, type WeatherMode, type WorldSocialPropSpec } from './lib/socialWorld.ts';
+import {
+  describeWeatherShift,
+  INDOOR_DESTINATIONS,
+  pickRandomWeatherForDestination,
+  WEATHER_OPTIONS,
+  type WeatherMode,
+  type WorldSocialPropSpec,
+} from './lib/socialWorld.ts';
 import type { WorldInteractableSpec } from './lib/worldLandmarks.ts';
 import {
   DEST_THEME,
@@ -1435,6 +1442,36 @@ export function App() {
     }
   }, [stageDestOverride, companion?.currentDestination, selectedSpecies, presence]);
 
+  // Organic random weather: rolls fresh on stepping outdoors and shifts naturally while exploring
+  useEffect(() => {
+    const dest = !token || !companion ? 'park' : (stageDestOverride ?? companion.currentDestination ?? 'home');
+    if (INDOOR_DESTINATIONS.has(dest)) {
+      setWeatherMode('auto');
+      return;
+    }
+    const initial = pickRandomWeatherForDestination(dest);
+    setWeatherMode(initial);
+
+    let timerId: number | null = null;
+    const scheduleNextShift = (current: WeatherMode) => {
+      // Shift organically every 80 to 130 seconds while actively exploring outdoors
+      const delayMs = 80_000 + Math.floor(Math.random() * 50_000);
+      timerId = window.setTimeout(() => {
+        const next = pickRandomWeatherForDestination(dest, current);
+        setWeatherMode(next);
+        if (token && companion) {
+          const destLabel = DEST_THEME[dest]?.label ?? dest;
+          showNotice(describeWeatherShift(next, destLabel));
+        }
+        scheduleNextShift(next);
+      }, delayMs);
+    };
+    scheduleNextShift(initial);
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [token, stageDestOverride, companion?.currentDestination]);
+
   // Keep real-world biome & weather ambient soundscape smoothly crossfaded with active location & weather!
   useEffect(() => {
     const dest = !token || !companion ? 'park' : (stageDestOverride ?? companion.currentDestination ?? 'home');
@@ -2667,23 +2704,17 @@ export function App() {
                     <CoinValue amount={starCoins} size={13} />
                   </span>
                 )}
-                {activeStageDest !== 'home' && (() => {
+                {!INDOOR_DESTINATIONS.has(activeStageDest) && (() => {
                   const curW = WEATHER_OPTIONS.find((w) => w.id === weatherMode) ?? WEATHER_OPTIONS[0];
                   return (
-                    <button
-                      className="stage-glass-btn"
-                      title={`Weather: ${curW.label} (click to switch)`}
-                      onClick={() => {
-                        const idx = WEATHER_OPTIONS.findIndex((w) => w.id === weatherMode);
-                        const next = WEATHER_OPTIONS[(idx + 1) % WEATHER_OPTIONS.length];
-                        setWeatherMode(next.id);
-                        pikuSfx.tap();
-                        showNotice(`${next.emoji} Weather: ${next.label}`);
-                      }}
+                    <span
+                      className="stage-glass-pill"
+                      title={`Current sky: ${curW.label} (changes naturally as you explore)`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
                     >
                       <span>{curW.emoji}</span>
                       <span>{curW.label}</span>
-                    </button>
+                    </span>
                   );
                 })()}
                 <button
@@ -2811,23 +2842,17 @@ export function App() {
                     <CoinValue amount={starCoins} size={13} />
                   </span>
                 )}
-                {activeStageDest !== 'home' && (() => {
+                {!INDOOR_DESTINATIONS.has(activeStageDest) && (() => {
                   const curW = WEATHER_OPTIONS.find((w) => w.id === weatherMode) ?? WEATHER_OPTIONS[0];
                   return (
-                    <button
-                      className="stage-glass-btn"
-                      title={`Weather: ${curW.label} (click to switch)`}
-                      onClick={() => {
-                        const idx = WEATHER_OPTIONS.findIndex((w) => w.id === weatherMode);
-                        const next = WEATHER_OPTIONS[(idx + 1) % WEATHER_OPTIONS.length];
-                        setWeatherMode(next.id);
-                        pikuSfx.tap();
-                        showNotice(`${next.emoji} Weather: ${next.label}`);
-                      }}
+                    <span
+                      className="stage-glass-pill"
+                      title={`Current sky: ${curW.label} (changes naturally as you explore)`}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
                     >
                       <span>{curW.emoji}</span>
                       <span>{curW.label}</span>
-                    </button>
+                    </span>
                   );
                 })()}
                 <button
@@ -3046,6 +3071,7 @@ export function App() {
                     destinationId: activeStageDest,
                     activityTitle: `Used ${activeKitLoadout.name}`,
                     summary: res.message,
+                    weather: weatherMode === 'auto' ? 'breezy' : weatherMode,
                     emoji: '🎒',
                     coins: res.bonusCoins,
                   },
@@ -3565,6 +3591,7 @@ export function App() {
                     destinationId: destNow,
                     activityTitle: reward.title,
                     summary: reward.summary,
+                    weather: weatherMode === 'auto' ? 'breezy' : weatherMode,
                     emoji: reward.emoji,
                     coins: reward.coins,
                   },
@@ -4832,7 +4859,6 @@ export function App() {
             <div className="clean-card diary-page-stage">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                 <div>
-                  <div className="section-kicker">Written strictly by {companion.profile.name}</div>
                   <h2 className="section-heading">{companion.profile.name}&apos;s Fantasy Diary</h2>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

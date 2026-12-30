@@ -257,6 +257,53 @@ export function buildVerifiedFallbackDiary(params: {
   );
 
   const primaryDest = destinations[0] ?? 'Home Sanctuary';
+  const weatherFact = sourceEvents
+    .map((e) => {
+      const f = e.facts as Record<string, unknown> | undefined;
+      return typeof f?.weather === 'string' ? f.weather.toLowerCase().trim() : '';
+    })
+    .find((w) => w.length > 0 && w !== 'auto');
+
+  const weatherSentenceMap: Record<string, string[]> = {
+    rain: [
+      'A gentle rain shower was falling while I was out, making everything smell fresh and cozy.',
+      'Soft rain tapped lightly around me on the outing, which honestly made the whole walk extra peaceful.',
+    ],
+    rainy: [
+      'A gentle rain shower was falling while I was out, making everything smell fresh and cozy.',
+      'Soft rain tapped lightly around me on the outing, which honestly made the whole walk extra peaceful.',
+    ],
+    snow: [
+      'Soft pastel snowflakes were drifting down the whole time I was out exploring.',
+      'There was a gentle snowfall in the air today, turning every path into a cozy winter scene.',
+    ],
+    autumn: [
+      'Golden autumn leaves were swirling on a crisp breeze while I wandered around.',
+      'A breezy autumn sky drifted overhead with warm golden leaves floating past.',
+    ],
+    sunny: [
+      'Warm golden sunshine followed me out the door and made the whole outing glow.',
+      'The skies were bright and sunny today, perfect for taking my time outdoors.',
+    ],
+    breezy: [
+      'A light, easygoing breeze swept through the paths while I stretched my paws outside.',
+      'The air felt fresh and breezy out there, just right for a relaxed wander.',
+    ],
+    cloudy: [
+      'Soft drifting clouds kept the day cool and mellow while I explored.',
+      'A calm, overcast sky hung gently overhead and made wandering feel unhurried.',
+    ],
+    starry: [
+      'Clear starry skies sparkled overhead while I took a quiet stroll.',
+      'A soft starlit glow lit up the evening air during my wander.',
+    ],
+  };
+
+  const weatherLine =
+    weatherFact && weatherSentenceMap[weatherFact]
+      ? pickFrom(weatherSentenceMap[weatherFact], seed + 41)
+      : '';
+
   const titleOptions =
     destinations.length === 1
       ? [
@@ -277,7 +324,10 @@ export function buildVerifiedFallbackDiary(params: {
   const opening = pickFrom(RANDOM_OPENINGS, seed + 17);
   const closing = pickFrom(RANDOM_CLOSINGS, seed + 29);
 
-  const paragraphs = [opening, narrativeSentences.join(' ')];
+  const mainNarrative = weatherLine
+    ? `${weatherLine} ${narrativeSentences.join(' ')}`
+    : narrativeSentences.join(' ');
+  const paragraphs = [opening, mainNarrative];
   if (closing) paragraphs.push(closing);
 
   return {

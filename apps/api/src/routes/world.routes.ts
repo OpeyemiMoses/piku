@@ -172,12 +172,17 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
       summary?: string;
       emoji?: string;
       coins?: number;
+      weather?: string;
     };
     const title = String(body.activityTitle ?? 'Open World Activity').slice(0, 100);
     const rawSummary = String(body.summary ?? `I had fun with ${title}!`).slice(0, 260);
     const destId = (DESTINATIONS[body.destinationId as DestinationId]?.id ?? 'arcade') as DestinationId;
     const destName = DESTINATIONS[destId]?.name ?? destId;
     const rawCoins = Math.max(0, Math.min(100, Math.round(Number(body.coins ?? 15))));
+    const rawWeather = typeof body.weather === 'string' ? body.weather.trim().toLowerCase().slice(0, 24) : '';
+    const weather = ['sunny', 'rain', 'rainy', 'snow', 'autumn', 'breezy', 'cloudy', 'starry'].includes(rawWeather)
+      ? rawWeather
+      : undefined;
 
     // Anti-farming cooldown: each world landmark/activity can only pay Star Coins once every 10 minutes
     const COOLDOWN_MS = 10 * 60_000;
@@ -262,7 +267,13 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
             compId,
             destId,
             memSummary,
-            JSON.stringify({ activityTitle: title, summary: rawSummary, destinationId: destId, earnedCoins }),
+            JSON.stringify({
+              activityTitle: title,
+              summary: rawSummary,
+              destinationId: destId,
+              earnedCoins,
+              ...(weather ? { weather } : {}),
+            }),
             now,
           ],
         );

@@ -286,9 +286,11 @@ export async function composeDiaryWithConnector(params: {
   connectorRecord: ConnectorCallRecord;
 }> {
   const personalityLines = describePersonality(params.personality, params.traits);
-  const eventFacts = params.sourceEvents.map(
-    (e) => `- [${e.id}] (${DESTINATIONS[e.destinationId]?.name ?? e.destinationId}) ${e.summary}`,
-  );
+  const eventFacts = params.sourceEvents.map((e) => {
+    const f = e.facts as Record<string, unknown> | undefined;
+    const weatherTag = typeof f?.weather === 'string' && f.weather ? ` [weather: ${f.weather}]` : '';
+    return `- [${e.id}] (${DESTINATIONS[e.destinationId]?.name ?? e.destinationId}${weatherTag}) ${e.summary}`;
+  });
   const memoryLines = params.memories.slice(0, 4).map((m) => `- ${m.summary}`);
 
   const openingStyles = [

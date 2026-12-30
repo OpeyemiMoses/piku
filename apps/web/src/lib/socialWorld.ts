@@ -28,12 +28,48 @@ export interface WeatherOptionMeta {
 }
 
 export const WEATHER_OPTIONS: WeatherOptionMeta[] = [
-  { id: 'auto', label: 'Biome', emoji: '✨', description: 'Natural biome atmosphere (blossoms, fireflies, seafoam, steam)' },
+  { id: 'auto', label: 'Breezy', emoji: '✨', description: 'Natural biome atmosphere (blossoms, fireflies, seafoam, steam)' },
   { id: 'sunny', label: 'Sunny', emoji: '☀️', description: 'Crisp sunlit storybook skies' },
   { id: 'rain', label: 'Rain', emoji: '🌧️', description: 'Gentle shimmering rain showers' },
   { id: 'snow', label: 'Snow', emoji: '❄️', description: 'Cozy drifting pastel snowflakes' },
   { id: 'autumn', label: 'Autumn', emoji: '🍂', description: 'Swirling golden-hour autumn leaves' },
 ];
+
+export const INDOOR_DESTINATIONS = new Set(['home', 'bakery_interior', 'crystal_cave']);
+
+/**
+ * Picks an organic random weather condition suited to the current outdoor destination.
+ * When `previous` is provided (e.g. during an active exploration weather shift), avoids repeating it.
+ */
+export function pickRandomWeatherForDestination(destId: string, previous?: WeatherMode): WeatherMode {
+  if (INDOOR_DESTINATIONS.has(destId)) return 'auto';
+  const pool: WeatherMode[] =
+    destId === 'hotsprings' || destId === 'observatory'
+      ? ['snow', 'auto', 'sunny', 'rain']
+      : destId === 'beach'
+        ? ['sunny', 'auto', 'rain']
+        : destId === 'forest' || destId === 'park' || destId === 'garden'
+          ? ['sunny', 'auto', 'rain', 'autumn', 'snow']
+          : ['sunny', 'auto', 'rain', 'autumn'];
+  const candidates = previous ? pool.filter((w) => w !== previous) : pool;
+  const pickPool = candidates.length > 0 ? candidates : pool;
+  return pickPool[Math.floor(Math.random() * pickPool.length)] ?? 'auto';
+}
+
+export function describeWeatherShift(weather: WeatherMode, destLabel: string): string {
+  switch (weather) {
+    case 'rain':
+      return `🌧️ A gentle rain shower drifted in over ${destLabel}.`;
+    case 'snow':
+      return `❄️ Soft snowflakes began drifting down across ${destLabel}.`;
+    case 'autumn':
+      return `🍂 A golden autumn breeze started swirling leaves through ${destLabel}.`;
+    case 'sunny':
+      return `☀️ The clouds parted into warm sunshine over ${destLabel}.`;
+    default:
+      return `✨ The air shifted to a calm, breezy atmosphere across ${destLabel}.`;
+  }
+}
 
 // Each social prop sits in its OWN wide-open clearing (7m-9m clear of benches, picnic tables, trees, and vehicles!).
 export const SOCIAL_PROPS_BY_DEST: Record<string, WorldSocialPropSpec[]> = {
