@@ -3,8 +3,12 @@ import { ModalSelect } from '../../components/ModalSelect.tsx';
 import { DEST_THEME, HOME_DECOR_THEMES } from '../../lib/models.ts';
 
 export interface FriendHomeVisitState {
+  visitId?: string | null;
   companionId: string;
   companionName: string;
+  hostOwnerUserId?: string;
+  hostOwnerName?: string;
+  hostUsername?: string;
   speciesId: string;
   activeOutfitState?: string;
   homeDecorTheme: string;
@@ -14,6 +18,22 @@ export interface FriendHomeVisitState {
   relationshipStage: string;
   familiarity: number;
   comfort: number;
+}
+
+export interface ActiveHomeVisitorItem {
+  visitId: string;
+  visitorUserId: string;
+  visitorCompanionId: string;
+  visitorName: string;
+  visitorSpeciesId: string;
+  visitorOutfitState: string;
+  visitorOwnerName: string;
+  visitorUsername: string;
+  x: number;
+  z: number;
+  yaw: number;
+  animationClip: string;
+  startedAt: string;
 }
 
 export interface VisitChatTurn {
@@ -87,10 +107,12 @@ export interface FriendsPanelProps {
   trades: any[];
   friendRequests: { incoming: FriendRequestItem[]; outgoing: FriendRequestItem[] };
   meetups: WorldMeetupItem[];
+  activeHomeVisitors?: ActiveHomeVisitorItem[];
   inventoryCatalogue: Record<string, any>;
   visitingHome: FriendHomeVisitState | null;
   visitChat: VisitChatState | null;
   busy: boolean;
+  onKickVisitor?: (visitId: string, visitorName: string) => void;
   onSearchPlayers: (query: string) => Promise<PlayerSearchHit[]>;
   onSendFriendRequest: (targetCompanionId: string, targetName: string) => void;
   onRespondFriendRequest: (requestId: string, action: 'accept' | 'decline' | 'cancel') => void;
@@ -121,10 +143,12 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
   trades,
   friendRequests,
   meetups,
+  activeHomeVisitors = [],
   inventoryCatalogue,
   visitingHome,
   visitChat,
   busy,
+  onKickVisitor,
   onSearchPlayers,
   onSendFriendRequest,
   onRespondFriendRequest,
@@ -280,12 +304,53 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
         </div>
       )}
 
-      {/* 1. FIND REAL FRIENDS BY PET TAG */}
+      {!visitingHome && activeHomeVisitors.length > 0 && (
+        <div
+          className="clean-card"
+          style={{
+            background: 'linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%)',
+            border: '1.5px solid rgba(217, 119, 6, 0.35)',
+          }}
+        >
+          <div className="section-kicker" style={{ color: '#b45309' }}>Live Guests in Your Sanctuary</div>
+          <h2 className="section-heading" style={{ marginBottom: 8 }}>
+            🏡 Visitors in Your Home ({activeHomeVisitors.length})
+          </h2>
+          {activeHomeVisitors.map((v) => (
+            <div key={v.visitId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+                  🐾 {v.visitorName}{' '}
+                  {v.visitorUsername && (
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>@{v.visitorUsername}</span>
+                  )}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  Owner: {v.visitorOwnerName} is hanging out in your sanctuary right now
+                </div>
+              </div>
+              {onKickVisitor && (
+                <button
+                  type="button"
+                  className="btn-mist danger"
+                  style={{ padding: '7px 12px', fontSize: 12, fontWeight: 800 }}
+                  disabled={busy}
+                  onClick={() => onKickVisitor(v.visitId, v.visitorName)}
+                >
+                  🚪 Kick Out
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 1. FIND REAL FRIENDS BY @USERNAME */}
       <div className="clean-card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
           <div>
             <div className="section-kicker">Add Real Players</div>
-            <h2 className="section-heading">🔍 Find Friends by Pet Tag</h2>
+            <h2 className="section-heading">🔍 Find Friends by @username</h2>
           </div>
           {myPetHandle && (
             <span
@@ -298,7 +363,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 color: '#111114',
               }}
             >
-              Your Tag: {myPetHandle}
+              Your Handle: {myPetHandle}
             </span>
           )}
         </div>
@@ -307,7 +372,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
           <input
             className="piku-input"
             style={{ flex: 1, padding: '9px 12px', fontSize: 13 }}
-            placeholder="Search Pet Tag (e.g. Mochi#4821), pet name, or owner..."
+            placeholder="Search @username (e.g. @opeyemi), owner name, or pet name..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -320,7 +385,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
           <div style={{ marginTop: 10 }}>
             {searchResults.length === 0 ? (
               <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-                No real players matched &ldquo;{searchQuery}&rdquo;. Ask your friend for their Pet Tag!
+                No real players matched &ldquo;{searchQuery}&rdquo;. Ask your friend for their @username!
               </div>
             ) : (
               searchResults.map((hit) => (
@@ -330,10 +395,11 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       {hit.isOnline && (
                         <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
                       )}
-                      {hit.petHandle}
+                      <span>{hit.companionName}</span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{hit.petHandle}</span>
                     </div>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                      Owner: {hit.ownerName} · {hit.isOnline ? 'Online now' : `Last at ${DEST_THEME[hit.destinationId]?.label ?? hit.destinationId}`}
+                      Owner: {hit.ownerName} · {hit.isOnline ? 'Online now' : `Offline · Last at ${DEST_THEME[hit.destinationId]?.label ?? hit.destinationId}`}
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -537,7 +603,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
         </h2>
         {presence.length === 0 && (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-            No other real players are exploring right now. Share your Pet Tag ({myPetHandle ?? companionName}) or host a Meetup to explore together!
+            No other real players are exploring right now. Share your handle ({myPetHandle ?? companionName}) or host a Meetup to explore together!
           </p>
         )}
         {presence.map((p) => {
@@ -546,7 +612,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
           return (
             <div key={p.companionId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div>
-                <div style={{ fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span
                     style={{
                       width: 8,
@@ -556,7 +622,10 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       display: 'inline-block',
                     }}
                   />
-                  {p.petHandle ?? p.companionName}
+                  <span>{p.companionName}</span>
+                  {p.petHandle && p.petHandle !== p.companionName && (
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{p.petHandle}</span>
+                  )}
                   <span
                     style={{
                       fontSize: 10.5,
@@ -567,7 +636,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       color: p.isOnline ? '#157347' : '#6b7280',
                     }}
                   >
-                    {p.isOnline ? 'Online now' : 'Exploring solo'}
+                    {p.isOnline ? 'Online now' : 'Offline'}
                   </span>
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--muted)' }}>
@@ -623,13 +692,14 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 </button>
                 <button
                   className="btn-mist"
-                  style={{ padding: '7px 11px', fontSize: 12 }}
-                  disabled={busy}
+                  style={{ padding: '7px 11px', fontSize: 12, opacity: !p.isOnline && !isVisitingThis ? 0.55 : 1 }}
+                  disabled={busy || (!p.isOnline && !isVisitingThis)}
+                  title={!p.isOnline && !isVisitingThis ? 'You can only visit a player while they are online' : 'Visit their home'}
                   onClick={() =>
                     isVisitingThis ? onLeaveFriendHome() : onVisitHome(p.companionId)
                   }
                 >
-                  {isVisitingThis ? '↩ Leave Home' : '🏡 Visit Home'}
+                  {isVisitingThis ? '↩ Leave Home' : p.isOnline ? '🏡 Visit Home' : '🌙 Offline'}
                 </button>
                 <button
                   className="btn-mist"
@@ -749,7 +819,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
         </h2>
         {relationships.length === 0 && (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-            No friendships yet. Search a friend&apos;s Pet Tag above or meet a real player while exploring!
+            No friendships yet. Search a friend&apos;s @username above or meet a real player while exploring!
           </p>
         )}
         {relationships.map((r) => {
@@ -769,8 +839,13 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       marginRight: 6,
                     }}
                   />
-                  <strong>{r.otherPetHandle ?? r.otherCompanionName}</strong>{' '}
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#157347', marginLeft: 4 }}>
+                  <strong>{r.otherCompanionName}</strong>{' '}
+                  {r.otherPetHandle && r.otherPetHandle !== r.otherCompanionName && (
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', marginLeft: 3 }}>
+                      {r.otherPetHandle}
+                    </span>
+                  )}
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#157347', marginLeft: 6 }}>
                     {r.stage.replace('_', ' ')}
                   </span>
                   {r.otherOwnerName && (
@@ -813,13 +888,14 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                   <button
                     type="button"
                     className="btn-mist"
-                    style={{ padding: '5px 10px', fontSize: 11.5 }}
-                    disabled={busy}
+                    style={{ padding: '5px 10px', fontSize: 11.5, opacity: !r.otherIsOnline && !isVisitingThis ? 0.55 : 1 }}
+                    disabled={busy || (!r.otherIsOnline && !isVisitingThis)}
+                    title={!r.otherIsOnline && !isVisitingThis ? 'You can only visit a friend while they are online' : 'Visit their home'}
                     onClick={() =>
                       isVisitingThis ? onLeaveFriendHome() : onVisitHome(r.otherCompanionId)
                     }
                   >
-                    {isVisitingThis ? '↩ Leave' : '🏡 Visit'}
+                    {isVisitingThis ? '↩ Leave' : r.otherIsOnline ? '🏡 Visit' : '🌙 Offline'}
                   </button>
                   <button
                     type="button"

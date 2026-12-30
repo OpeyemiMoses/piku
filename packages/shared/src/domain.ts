@@ -475,6 +475,7 @@ export interface CompanionPresence {
   updatedAt: string;
   ownerUserId?: string;
   ownerName?: string;
+  ownerUsername?: string;
   petHandle?: string;
   isOnline?: boolean;
   isFriend?: boolean;
@@ -492,6 +493,7 @@ export interface CompanionRelationship {
   otherCompanionName: string;
   otherOwnerUserId?: string;
   otherOwnerName?: string;
+  otherOwnerUsername?: string;
   otherPetHandle?: string;
   otherSpeciesId?: string;
   otherDestinationId?: DestinationId | null;

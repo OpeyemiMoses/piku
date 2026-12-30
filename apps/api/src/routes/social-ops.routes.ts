@@ -90,6 +90,9 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
       if (msg.startsWith('TARGET_NOT_FOUND')) {
         return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
       }
+      if (msg.startsWith('HOST_OFFLINE')) {
+        return c.json({ error: 'HOST_OFFLINE', message: msg.replace(/^HOST_OFFLINE:\s*/, '') }, 409);
+      }
       return c.json({ error: 'VISIT_ERROR', message: msg }, 400);
     }
   });
@@ -107,6 +110,9 @@ export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void 
       }
       if (msg.startsWith('TARGET_NOT_FOUND')) {
         return c.json({ error: 'TARGET_NOT_FOUND', message: msg }, 404);
+      }
+      if (msg.startsWith('HOST_OFFLINE')) {
+        return c.json({ error: 'HOST_OFFLINE', message: msg.replace(/^HOST_OFFLINE:\s*/, '') }, 409);
       }
       return c.json({ error: 'VISIT_ERROR', message: msg }, 400);
     }

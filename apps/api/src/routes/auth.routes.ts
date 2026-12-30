@@ -27,12 +27,22 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     const userId = generateId('usr');
     const token = generateSessionToken();
     const expiresAt = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+    const baseUser =
+      (parsed.data.displayName || email.split('@')[0] || 'player')
+        .toLowerCase()
+        .replace(/[^a-z0-9_]/g, '')
+        .slice(0, 14) || 'player';
+    let chosenUsername = baseUser.length >= 3 ? baseUser : `${baseUser}piku`;
+    const taken = await db.query('SELECT 1 FROM users WHERE LOWER(username) = LOWER($1)', [chosenUsername]);
+    if (taken.rows.length > 0) {
+      chosenUsername = `${chosenUsername.slice(0, 15)}_${Math.floor(10 + Math.random() * 89)}`;
+    }
 
     await db.transaction(async (tx) => {
       await tx.query(
-        `INSERT INTO users (id, email, password_hash, display_name, accepted_privacy_terms)
-         VALUES ($1, $2, $3, $4, TRUE)`,
-        [userId, email, hashPassword(parsed.data.password), parsed.data.displayName],
+        `INSERT INTO users (id, email, password_hash, display_name, username, last_seen_at, accepted_privacy_terms)
+         VALUES ($1, $2, $3, $4, $5, NOW(), TRUE)`,
+        [userId, email, hashPassword(parsed.data.password), parsed.data.displayName, chosenUsername],
       );
       await tx.query(`INSERT INTO user_settings (user_id) VALUES ($1)`, [userId]);
       await tx.query(`INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)`, [
@@ -52,7 +62,14 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       targetId: egg.id,
       metadata: { authProvider: 'local' },
     });
-    return c.json({ token, user: { id: userId, email, displayName: parsed.data.displayName }, egg }, 201);
+    return c.json(
+      {
+        token,
+        user: { id: userId, email, displayName: parsed.data.displayName, username: chosenUsername },
+        egg,
+      },
+      201,
+    );
   });
 
   app.post('/api/auth/login', async (c) => {
@@ -61,7 +78,7 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
 
     const email = parsed.data.email.toLowerCase();
     const res = await db.query<Record<string, unknown>>(
-      'SELECT id, email, password_hash, display_name FROM users WHERE email = $1 AND deleted_at IS NULL',
+      'SELECT id, email, password_hash, display_name, username FROM users WHERE email = $1 AND deleted_at IS NULL',
       [email],
     );
     if (res.rows.length === 0 || !verifyPassword(parsed.data.password, String(res.rows[0].password_hash))) {
@@ -76,16 +93,30 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       String(user.id),
       expiresAt,
     ]);
+    await db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [String(user.id)]);
 
     return c.json({
       token,
-      user: { id: String(user.id), email: String(user.email), displayName: String(user.display_name) },
+      user: {
+        id: String(user.id),
+        email: String(user.email),
+        displayName: String(user.display_name),
+        username: user.username ? String(user.username) : null,
+      },
     });
   });
 
   app.post('/api/auth/logout', requireAuth, async (c) => {
     const token = (c.req.header('Authorization') || '').slice(7).trim();
+    const userId = c.get('userId');
     await db.query('DELETE FROM sessions WHERE token = $1', [token]);
+    await db.query(`UPDATE users SET last_seen_at = NOW() - INTERVAL '5 minutes' WHERE id = $1`, [userId]);
+    await db.query(`UPDATE world_live_presence SET is_online = FALSE WHERE user_id = $1`, [userId]);
+    await db.query(
+      `UPDATE active_home_visits SET status = 'LEFT', ended_at = NOW()
+       WHERE status = 'ACTIVE' AND (visitor_user_id = $1 OR host_user_id = $1)`,
+      [userId],
+    );
     return c.json({ ok: true });
   });
 
@@ -210,11 +241,45 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
 
   app.get('/api/account', requireAuth, async (c) => {
     const userId = c.get('userId');
+    await db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [userId]);
     const [uRes, sRes] = await Promise.all([
-      db.query<Record<string, unknown>>('SELECT id, email, display_name, created_at FROM users WHERE id = $1', [userId]),
+      db.query<Record<string, unknown>>(
+        'SELECT id, email, display_name, username, created_at FROM users WHERE id = $1',
+        [userId],
+      ),
       db.query<Record<string, unknown>>('SELECT * FROM user_settings WHERE user_id = $1', [userId]),
     ]);
     return c.json({ user: uRes.rows[0], settings: sRes.rows[0] ?? null });
+  });
+
+  app.post('/api/account/heartbeat', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    await db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [userId]);
+    return c.json({ ok: true });
+  });
+
+  app.patch('/api/account/username', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const body = (await c.req.json().catch(() => ({}))) as { username?: string };
+    const clean = String(body.username ?? '')
+      .trim()
+      .replace(/^@+/, '')
+      .toLowerCase();
+    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+      return c.json(
+        {
+          error: 'INVALID_USERNAME',
+          message: 'Username must be 3 to 20 lowercase letters, numbers, or underscores.',
+        },
+        400,
+      );
+    }
+    const taken = await db.query('SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) AND id != $2', [clean, userId]);
+    if (taken.rows.length > 0) {
+      return c.json({ error: 'USERNAME_TAKEN', message: `@${clean} is already taken. Try another handle!` }, 409);
+    }
+    await db.query('UPDATE users SET username = $1 WHERE id = $2', [clean, userId]);
+    return c.json({ ok: true, username: clean });
   });
 
   app.patch('/api/account/settings', requireAuth, async (c) => {

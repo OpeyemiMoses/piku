@@ -58,7 +58,7 @@ export async function listBazaarMarketplace(db: DbClient, viewerCompanionId: str
     db.query<Record<string, unknown>>(
       `SELECT l.*,
               c.name AS seller_name,
-              c.pet_tag AS seller_pet_tag,
+              u.username AS seller_username,
               u.display_name AS seller_owner_name
        FROM marketplace_listings l
        JOIN companions c ON c.id = l.seller_companion_id
@@ -89,12 +89,12 @@ export async function listBazaarMarketplace(db: DbClient, viewerCompanionId: str
     const retail = r.retail_price_coins != null ? Number(r.retail_price_coins) : null;
     const discountPct = retail && retail > price ? Math.round(((retail - price) / retail) * 100) : null;
     const sellerName = String(r.seller_name ?? 'Companion');
-    const sellerTag = r.seller_pet_tag ? String(r.seller_pet_tag) : null;
+    const sellerUsername = r.seller_username ? String(r.seller_username) : '';
     return {
       id: String(r.id),
       sellerCompanionId: String(r.seller_companion_id),
       sellerCompanionName: sellerName,
-      sellerPetHandle: formatPetHandle(sellerName, sellerTag),
+      sellerPetHandle: sellerUsername ? `@${sellerUsername}` : sellerName,
       sellerOwnerName: String(r.seller_owner_name ?? 'Owner'),
       itemDefinitionId: defId,
       itemName: def?.name ?? defId.replace(/^world_/, '').replace(/_/g, ' '),

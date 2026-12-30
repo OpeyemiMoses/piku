@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { apiFetch, getStoredToken, setStoredToken } from './api.ts';
 import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
@@ -8,6 +9,7 @@ import { ClosetPanel, type ClosetSubTab } from './features/closet/ClosetPanel.ts
 import { ExplorePanel } from './features/explore/ExplorePanel.tsx';
 import {
   FriendsPanel,
+  type ActiveHomeVisitorItem,
   type FriendHomeVisitState,
   type FriendRequestItem,
   type PlayerSearchHit,
@@ -200,9 +202,10 @@ export function App() {
   const [ambienceOn, setAmbienceOn] = useState<boolean>(() => isAmbienceEnabled());
   const [ambVol, setAmbVol] = useState<number>(() => getAmbienceVolume());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string }>({
+  const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string; username: string }>({
     email: '',
     displayName: '',
+    username: '',
   });
   const [accountSettings, setAccountSettings] = useState<AccountSettingsState>({
     presenceVisibility: 'public',
@@ -470,6 +473,32 @@ export function App() {
   });
   const [teleportSpot, setTeleportSpot] = useState<{ key: number; x: number; z: number } | null>(null);
   const [inspectedWorldPeer, setInspectedWorldPeer] = useState<WorldNpcSpec | null>(null);
+  const [activeHomeVisitors, setActiveHomeVisitors] = useState<ActiveHomeVisitorItem[]>([]);
+  const homeVisitorSpecs = useMemo<WorldNpcSpec[]>(() => {
+    if (visitingHome || activeHomeVisitors.length === 0) return [];
+    return activeHomeVisitors.map((v, idx) => {
+      const sp = resolveSpeciesForPresence({
+        companionId: v.visitorCompanionId,
+        companionName: v.visitorName,
+        speciesId: v.visitorSpeciesId,
+        destinationId: 'home',
+      });
+      const outfit = getOutfitOption(sp.slug, (v.visitorOutfitState as OutfitStateId) ?? 'bare');
+      return {
+        id: `guest_${v.visitId}`,
+        companionId: v.visitorCompanionId,
+        speciesSlug: sp.slug,
+        name: v.visitorName,
+        modelUrl: outfit.modelUrl,
+        pos: [v.x || (-1.15 + idx * 1.4), v.z || (1.15 + idx * 0.35)],
+        greeting: `Hi!! ${v.visitorName} came over to visit your cozy home!`,
+        ownerUserId: v.visitorUserId,
+        ownerName: v.visitorOwnerName,
+        petHandle: v.visitorUsername ? `@${v.visitorUsername}` : v.visitorName,
+        isOnline: true,
+      };
+    });
+  }, [visitingHome, activeHomeVisitors]);
   const [chatInput, setChatInput] = useState('');
   const [simMinutes, setSimMinutes] = useState(90);
 
@@ -646,6 +675,13 @@ export function App() {
 
   const leaveFriendHome = useCallback(
     (quiet = false) => {
+      const activeVisitId = visitingHome?.visitId;
+      if (activeVisitId && token) {
+        apiFetch(`/api/social/visit/${encodeURIComponent(activeVisitId)}/leave`, {
+          method: 'POST',
+          token,
+        }).catch(() => {});
+      }
       clearVisitChatTimers();
       setVisitingHome(null);
       setVisitChat(null);
@@ -655,7 +691,27 @@ export function App() {
         showNotice('Returned to your own home!');
       }
     },
-    [clearVisitChatTimers, showNotice],
+    [visitingHome?.visitId, token, clearVisitChatTimers, showNotice],
+  );
+
+  const handleKickHomeVisitor = useCallback(
+    async (visitId: string, visitorName: string) => {
+      setBusy(true);
+      try {
+        await apiFetch(`/api/social/home/visitors/${encodeURIComponent(visitId)}/kick`, {
+          method: 'POST',
+          token,
+        });
+        setActiveHomeVisitors((prev) => prev.filter((v) => v.visitId !== visitId));
+        pikuSfx.tap();
+        showNotice(`🚪 Sent ${visitorName} back to their own sanctuary.`);
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not remove visitor', true);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [token, showNotice],
   );
 
   const handleVisitFriendHome = useCallback(
@@ -886,6 +942,7 @@ export function App() {
           setAccountInfo({
             email: String(acctRes.user.email ?? ''),
             displayName: String(acctRes.user.display_name ?? ''),
+            username: String(acctRes.user.username ?? ''),
           });
         }
         if (acctRes?.settings) {
@@ -1162,6 +1219,92 @@ export function App() {
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [token, companion?.profile?.id, companion?.profile?.name, loadAll, showNotice]);
+
+  // Global online presence heartbeat (every 20s) so real online status works everywhere, including at Home!
+  useEffect(() => {
+    if (!token) return;
+    const ping = () => {
+      apiFetch('/api/account/heartbeat', { method: 'POST', token }).catch(() => {});
+    };
+    ping();
+    const iv = window.setInterval(ping, 20_000);
+    return () => window.clearInterval(iv);
+  }, [token]);
+
+  // Live Mutual Home Visit Sync:
+  // - When you are hosting at home: poll live visitors every 2.5s so you see them in 3D & can kick them out!
+  // - When you are visiting a friend's home: heartbeat every 2.5s & return home immediately if kicked or host goes offline!
+  useEffect(() => {
+    if (!token || !companion?.profile?.id) return;
+    let cancelled = false;
+
+    if (visitingHome?.visitId) {
+      const visitId = visitingHome.visitId;
+      const syncGuest = async () => {
+        try {
+          const pose = playerPoseRef.current;
+          const res: any = await apiFetch(`/api/social/visit/${encodeURIComponent(visitId)}/heartbeat`, {
+            method: 'POST',
+            token,
+            body: { x: pose.x, z: pose.z, yaw: pose.yaw, animationClip: pose.animationClip },
+          });
+          if (cancelled) return;
+          if (res?.status === 'KICKED') {
+            clearVisitChatTimers();
+            setVisitingHome(null);
+            setVisitChat(null);
+            visitChatRoundRef.current = 0;
+            showNotice(
+              `🚪 ${res.hostUsername ? `@${res.hostUsername}` : res.hostName} asked visitors to head home. You are back in your own sanctuary!`,
+            );
+          } else if (res?.status === 'HOST_OFFLINE') {
+            clearVisitChatTimers();
+            setVisitingHome(null);
+            setVisitChat(null);
+            visitChatRoundRef.current = 0;
+            showNotice(
+              `🌙 ${res.hostUsername ? `@${res.hostUsername}` : res.hostName} went offline. Returned to your own sanctuary!`,
+            );
+          }
+        } catch {
+          // non-blocking visit heartbeat
+        }
+      };
+      void syncGuest();
+      const iv = window.setInterval(() => void syncGuest(), 2500);
+      return () => {
+        cancelled = true;
+        window.clearInterval(iv);
+      };
+    }
+
+    const pollHostVisitors = async () => {
+      try {
+        const res: any = await apiFetch('/api/social/home/visitors', { token });
+        if (cancelled) return;
+        const nextList: ActiveHomeVisitorItem[] = Array.isArray(res?.visitors) ? res.visitors : [];
+        setActiveHomeVisitors((prev) => {
+          const prevIds = prev.map((v) => v.visitId).join(',');
+          const nextIds = nextList.map((v) => v.visitId).join(',');
+          if (nextList.length > prev.length && nextIds !== prevIds) {
+            const newest = nextList[nextList.length - 1];
+            showNotice(
+              `🏡 ${newest.visitorName} (${newest.visitorUsername ? `@${newest.visitorUsername}` : newest.visitorOwnerName}) just entered your home!`,
+            );
+          }
+          return nextList;
+        });
+      } catch {
+        // non-blocking host poll
+      }
+    };
+    void pollHostVisitors();
+    const iv = window.setInterval(() => void pollHostVisitors(), 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(iv);
+    };
+  }, [token, companion?.profile?.id, visitingHome?.visitId, clearVisitChatTimers, showNotice]);
 
   // Live multiplayer position & animation sync when exploring shared worlds (real players only, zero filler bots)
   useEffect(() => {
@@ -1981,146 +2124,183 @@ export function App() {
         />
       )}
 
-      {inspectedWorldPeer && (
-        <div
-          className="modal-backdrop"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 10030,
-            background: 'rgba(17, 20, 24, 0.45)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-          }}
-          onClick={() => setInspectedWorldPeer(null)}
-        >
+      {inspectedWorldPeer &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="modal-card"
-            onClick={(e) => e.stopPropagation()}
-            style={{ maxWidth: 380, width: '100%', padding: 18, borderRadius: 22 }}
+            className="modal-backdrop"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 10030,
+              background: 'rgba(17, 20, 24, 0.52)',
+              backdropFilter: 'blur(8px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 16,
+            }}
+            onClick={() => setInspectedWorldPeer(null)}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div>
-                <div className="section-kicker">
-                  {inspectedWorldPeer.isOnline ? 'Online Real Player' : 'Exploring Solo'}
-                </div>
-                <h3 className="section-heading" style={{ margin: 0 }}>
-                  🐾 {inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name}
-                </h3>
-                {inspectedWorldPeer.ownerName && (
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                    Owner: {inspectedWorldPeer.ownerName}
+            <div
+              className="modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                maxWidth: 400,
+                width: '100%',
+                padding: 20,
+                borderRadius: 24,
+                background: '#ffffff',
+                color: '#111114',
+                boxShadow: '0 24px 64px rgba(0, 0, 0, 0.3)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 14 }}>
+                <div>
+                  <div
+                    className="section-kicker"
+                    style={{ color: inspectedWorldPeer.isOnline ? '#157347' : '#6b7280' }}
+                  >
+                    {inspectedWorldPeer.isOnline ? '● Online Real Player' : 'Offline Player'}
                   </div>
+                  <h3 className="section-heading" style={{ margin: '2px 0 0', color: '#111114', fontSize: 20 }}>
+                    🐾 {inspectedWorldPeer.name}
+                  </h3>
+                  <div style={{ fontSize: 12.5, color: '#4b5563', fontWeight: 600, marginTop: 3 }}>
+                    Owner: {inspectedWorldPeer.ownerName ?? 'Player'}
+                    {inspectedWorldPeer.petHandle && inspectedWorldPeer.petHandle !== inspectedWorldPeer.name
+                      ? ` · ${inspectedWorldPeer.petHandle}`
+                      : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="icon-circle"
+                  onClick={() => setInspectedWorldPeer(null)}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {inspectedWorldPeer.companionId && !inspectedWorldPeer.isFriend && (
+                  <button
+                    type="button"
+                    className="btn-black"
+                    style={{ flex: '1 1 130px', padding: '10px 12px', fontSize: 12.5 }}
+                    disabled={busy}
+                    onClick={() => {
+                      const targetId = inspectedWorldPeer.companionId!;
+                      const targetName = inspectedWorldPeer.name;
+                      setInspectedWorldPeer(null);
+                      void runAction(
+                        () =>
+                          apiFetch('/api/friends/requests', {
+                            method: 'POST',
+                            token,
+                            body: { targetCompanionId: targetId },
+                          }),
+                        `Sent a friend request to ${targetName}!`,
+                      );
+                    }}
+                  >
+                    + Add Friend
+                  </button>
+                )}
+                {inspectedWorldPeer.ownerUserId && (
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ flex: '1 1 130px', padding: '10px 12px', fontSize: 12.5 }}
+                    onClick={() => {
+                      setOwnerChatTarget({
+                        userId: inspectedWorldPeer.ownerUserId!,
+                        ownerName: inspectedWorldPeer.ownerName ?? 'Owner',
+                        petName: inspectedWorldPeer.name,
+                        petHandle: inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name,
+                        isOnline: Boolean(inspectedWorldPeer.isOnline),
+                      });
+                      setOwnerChatInitialMode('dm');
+                      setInspectedWorldPeer(null);
+                      setOwnerChatOpen(true);
+                    }}
+                  >
+                    💬 Message Owner
+                  </button>
+                )}
+                {inspectedWorldPeer.companionId && (
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ flex: '1 1 120px', padding: '10px 12px', fontSize: 12.5 }}
+                    onClick={() => {
+                      const cid = inspectedWorldPeer.companionId!;
+                      const nm = inspectedWorldPeer.name;
+                      setInspectedWorldPeer(null);
+                      setGiftTarget({ companionId: cid, companionName: nm });
+                    }}
+                  >
+                    🎁 Send Gift
+                  </button>
+                )}
+                {inspectedWorldPeer.companionId && (
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{
+                      flex: '1 1 120px',
+                      padding: '10px 12px',
+                      fontSize: 12.5,
+                      opacity: inspectedWorldPeer.isOnline ? 1 : 0.55,
+                    }}
+                    disabled={!inspectedWorldPeer.isOnline}
+                    title={inspectedWorldPeer.isOnline ? 'Visit their home' : 'You can only visit a player while they are online'}
+                    onClick={() => {
+                      const cid = inspectedWorldPeer.companionId!;
+                      setInspectedWorldPeer(null);
+                      void handleVisitFriendHome(cid);
+                    }}
+                  >
+                    {inspectedWorldPeer.isOnline ? '🏡 Visit Home' : '🌙 Host Offline'}
+                  </button>
                 )}
               </div>
-              <button
-                type="button"
-                className="icon-circle"
-                onClick={() => setInspectedWorldPeer(null)}
-                aria-label="Close"
-              >
-                ✕
-              </button>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {inspectedWorldPeer.companionId && !inspectedWorldPeer.isFriend && (
-                <button
-                  type="button"
-                  className="btn-black"
-                  style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: 12.5 }}
-                  disabled={busy}
-                  onClick={() => {
-                    const targetId = inspectedWorldPeer.companionId!;
-                    const targetName = inspectedWorldPeer.name;
-                    setInspectedWorldPeer(null);
-                    void runAction(
-                      () =>
-                        apiFetch('/api/friends/requests', {
-                          method: 'POST',
-                          token,
-                          body: { targetCompanionId: targetId },
-                        }),
-                      `Sent a friend request to ${targetName}!`,
-                    );
-                  }}
-                >
-                  + Add Friend
-                </button>
-              )}
-              {inspectedWorldPeer.ownerUserId && (
-                <button
-                  type="button"
-                  className="btn-mist"
-                  style={{ flex: '1 1 130px', padding: '9px 12px', fontSize: 12.5 }}
-                  onClick={() => {
-                    setOwnerChatTarget({
-                      userId: inspectedWorldPeer.ownerUserId!,
-                      ownerName: inspectedWorldPeer.ownerName ?? 'Owner',
-                      petName: inspectedWorldPeer.name,
-                      petHandle: inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name,
-                      isOnline: Boolean(inspectedWorldPeer.isOnline),
-                    });
-                    setOwnerChatInitialMode('dm');
-                    setInspectedWorldPeer(null);
-                    setOwnerChatOpen(true);
-                  }}
-                >
-                  💬 Message Owner
-                </button>
-              )}
-              {inspectedWorldPeer.companionId && (
-                <button
-                  type="button"
-                  className="btn-mist"
-                  style={{ flex: '1 1 120px', padding: '9px 12px', fontSize: 12.5 }}
-                  onClick={() => {
-                    const cid = inspectedWorldPeer.companionId!;
-                    const nm = inspectedWorldPeer.name;
-                    setInspectedWorldPeer(null);
-                    setGiftTarget({ companionId: cid, companionName: nm });
-                  }}
-                >
-                  🎁 Send Gift
-                </button>
-              )}
-              {inspectedWorldPeer.companionId && (
-                <button
-                  type="button"
-                  className="btn-mist"
-                  style={{ flex: '1 1 120px', padding: '9px 12px', fontSize: 12.5 }}
-                  onClick={() => {
-                    const cid = inspectedWorldPeer.companionId!;
-                    setInspectedWorldPeer(null);
-                    void handleVisitFriendHome(cid);
-                  }}
-                >
-                  🏡 Visit Home
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
       {settingsOpen && (
         <SettingsModal
           userEmail={accountInfo.email}
           displayName={accountInfo.displayName || 'Caretaker'}
+          username={accountInfo.username}
           companionName={companion.profile.name}
-          petHandle={companion.profile.petHandle || mechanicsSheet?.petHandle}
           settings={accountSettings}
+          onUpdateUsername={async (nextUsername) => {
+            await runAction(
+              async () => {
+                const res: any = await apiFetch('/api/account/username', {
+                  method: 'PATCH',
+                  token,
+                  body: { username: nextUsername },
+                });
+                setAccountInfo((prev) => ({ ...prev, username: String(res?.username ?? nextUsername) }));
+                showNotice(`✨ Updated your handle to @${res?.username ?? nextUsername}!`);
+              },
+              undefined,
+              'Updating your @username...',
+            );
+          }}
           onRenameCompanion={async (nextName) => {
             await runAction(
               async () => {
-                const res: any = await apiFetch('/api/companion/name', {
+                await apiFetch('/api/companion/name', {
                   method: 'PATCH',
                   token,
                   body: { name: nextName },
                 });
-                showNotice(`🏷️ Renamed companion to ${res?.petHandle ?? nextName}!`);
+                showNotice(`🐾 Renamed companion to ${nextName}!`);
               },
               undefined,
               'Updating companion name...',
@@ -3125,6 +3305,7 @@ export function App() {
             companionName={visitingHome ? visitingHome.companionName : companion.profile.name}
             roomSpeciesSlug={visitingHostSpec ? visitingHostSpec.speciesSlug : selectedSpecies}
             visitingHost={visitingHostSpec}
+            homeVisitors={homeVisitorSpecs}
             homeZone={visitingHome ? 'room' : homeZone}
             displayPedestalItemId={visitingHome ? null : displayPedestalItemId}
             ownedItemIds={
@@ -3295,7 +3476,7 @@ export function App() {
                   // non-blocking persistence sync
                 });
             }}
-            onNpcEncounter={(npc) => {
+            onNpcEncounter={(npc, meta) => {
               if (visitingHome && npc.id.startsWith('host_')) {
                 void startHomeVisitChat(visitingHome.companionId);
                 return;
@@ -3306,10 +3487,12 @@ export function App() {
               setMetFriends((prev) =>
                 prev.some((f) => f.id === npc.id) ? prev : [...prev, { ...npc, destId: activeStageDest }],
               );
-              showNotice(`🐾 Met ${npc.petHandle ?? npc.name} in ${destInfo.label}!`);
-              // Offer quick in-world actions (Add Friend, Message Owner, Gift, Visit Home) for real players!
+              showNotice(`🐾 Waved at ${npc.name} in ${destInfo.label}!`);
+              // ONLY open the Player Action Modal when the user explicitly clicks/taps another player's pet (never on proximity!)
               if (npc.companionId) {
-                setInspectedWorldPeer(npc);
+                if (meta?.explicitClick) {
+                  setInspectedWorldPeer(npc);
+                }
                 apiFetch('/api/social/interact', {
                   method: 'POST',
                   body: { targetCompanionId: npc.companionId, destinationId: activeStageDest },
@@ -4287,10 +4470,51 @@ export function App() {
                 onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
               />
 
+              {/* Live Home Visitors Banner (Host sees guests right in their home & can kick them out!) */}
+              {!visitingHome && activeHomeVisitors.length > 0 && (
+                <div
+                  className="clean-card"
+                  style={{
+                    background: 'linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%)',
+                    border: '1.5px solid rgba(217, 119, 6, 0.35)',
+                  }}
+                >
+                  <div className="section-kicker" style={{ color: '#b45309' }}>Live Guests in Your Sanctuary</div>
+                  <h2 className="section-heading" style={{ marginBottom: 8 }}>
+                    🏡 Visitors in Your Home ({activeHomeVisitors.length})
+                  </h2>
+                  {activeHomeVisitors.map((v) => (
+                    <div key={v.visitId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                      <div>
+                        <div style={{ fontSize: 13.5, fontWeight: 800 }}>
+                          🐾 {v.visitorName}{' '}
+                          {v.visitorUsername && (
+                            <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>@{v.visitorUsername}</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                          Owner: {v.visitorOwnerName} is visiting your room right now
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-mist danger"
+                        style={{ padding: '7px 12px', fontSize: 12, fontWeight: 800 }}
+                        disabled={busy}
+                        onClick={() => void handleKickHomeVisitor(v.visitId, v.visitorName)}
+                      >
+                        🚪 Kick Out
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Phase 1: Species Perks, Life-Stage Needs, Active Room Buffs & Coin Manager */}
               {mechanicsSheet && (
                 <PetMechanicsCard
                   mechanics={mechanicsSheet}
+                  ownerUsername={accountInfo.username}
                   busy={busy}
                   onCopyHandle={(handle) => {
                     try {
@@ -4629,17 +4853,19 @@ export function App() {
             <FriendsPanel
               companionId={companion.profile.id}
               companionName={companion.profile.name}
-              myPetHandle={companion.profile.petHandle || mechanicsSheet?.petHandle}
+              myPetHandle={accountInfo.username ? `@${accountInfo.username}` : companion.profile.name}
               presence={presence}
               relationships={relationships}
               encounters={encounters}
               trades={trades}
               friendRequests={friendRequests}
               meetups={meetups}
+              activeHomeVisitors={activeHomeVisitors}
               inventoryCatalogue={inventory.catalogue ?? {}}
               visitingHome={visitingHome}
               visitChat={visitChat}
               busy={busy}
+              onKickVisitor={(visitId, visitorName) => void handleKickHomeVisitor(visitId, visitorName)}
               onSearchPlayers={async (query) => {
                 const res: any = await apiFetch(`/api/friends/search?q=${encodeURIComponent(query)}`, { token });
                 return (Array.isArray(res?.results) ? res.results : []) as PlayerSearchHit[];

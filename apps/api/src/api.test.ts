@@ -713,7 +713,57 @@ describe('@piku/api end-to-end & reliability tests', () => {
     const closeRes = await req(`/api/meetups/${meetupId}/close`, { method: 'POST', token: tokA });
     expect(closeRes.status).toBe(200);
 
-    // 6. Remove friend cleanly
+    // 6. Clean @username handle update & search
+    const updUserA = await req('/api/account/username', {
+      method: 'PATCH',
+      token: tokA,
+      body: { username: 'alice_meadow' },
+    });
+    expect(updUserA.status).toBe(200);
+    expect(updUserA.json.username).toBe('alice_meadow');
+
+    const searchByUsername = await req('/api/friends/search?q=@alice_meadow', { token: tokB });
+    expect(searchByUsername.status).toBe(200);
+    expect(searchByUsername.json.results.some((r: any) => r.companionId === compAId && r.petHandle === '@alice_meadow')).toBe(
+      true,
+    );
+
+    // 7. Online-only Home Visits, Host sees Live Visitor, and Host Kick-Out!
+    // First simulate Alice offline -> Bob's visit MUST be rejected with 409 HOST_OFFLINE
+    await db.query(`UPDATE users SET last_seen_at = NOW() - INTERVAL '5 minutes' WHERE id = $1`, [userAId]);
+    await db.query(`UPDATE world_live_presence SET is_online = FALSE, updated_at = NOW() - INTERVAL '5 minutes' WHERE user_id = $1`, [
+      userAId,
+    ]);
+    const offlineVisit = await req(`/api/social/visit/${compAId}`, { method: 'POST', token: tokB });
+    expect(offlineVisit.status).toBe(409);
+    expect(offlineVisit.json.error).toBe('HOST_OFFLINE');
+
+    // Bring Alice back online via heartbeat -> Bob can visit & Alice sees Bob live in her home!
+    const pingA = await req('/api/account/heartbeat', { method: 'POST', token: tokA });
+    expect(pingA.status).toBe(200);
+
+    const liveVisit = await req(`/api/social/visit/${compAId}`, { method: 'POST', token: tokB });
+    expect(liveVisit.status).toBe(201);
+    const visitId = liveVisit.json.visit.visitId as string;
+    expect(visitId).toBeTruthy();
+
+    const hostSees = await req('/api/social/home/visitors', { token: tokA });
+    expect(hostSees.status).toBe(200);
+    expect(hostSees.json.visitors.some((v: any) => v.visitId === visitId && v.visitorCompanionId === compBId)).toBe(true);
+
+    // Alice kicks Bob out -> Bob's visit heartbeat immediately reports KICKED!
+    const kickRes = await req(`/api/social/home/visitors/${visitId}/kick`, { method: 'POST', token: tokA });
+    expect(kickRes.status).toBe(200);
+
+    const bobPoll = await req(`/api/social/visit/${visitId}/heartbeat`, {
+      method: 'POST',
+      token: tokB,
+      body: { x: 0, z: 1, yaw: 0, animationClip: 'idle' },
+    });
+    expect(bobPoll.status).toBe(200);
+    expect(bobPoll.json.status).toBe('KICKED');
+
+    // 8. Remove friend cleanly
     const unfriend = await req(`/api/friends/${compBId}`, { method: 'DELETE', token: tokA });
     expect(unfriend.status).toBe(200);
   }, 20_000);

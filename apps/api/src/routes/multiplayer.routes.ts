@@ -6,7 +6,11 @@ import {
   deleteNoticeboardNote,
   getLiveWorldPeers,
   getOwnerChatMessages,
+  heartbeatActiveHomeVisit,
   joinWorldMeetup,
+  kickHomeVisitor,
+  leaveActiveHomeVisit,
+  listActiveHomeVisitorsForHost,
   listFriendRequests,
   listNoticeboardNotes,
   listOwnerChatThreads,
@@ -268,5 +272,41 @@ export function registerMultiplayerRoutes(app: PikuApp, deps: RouteDeps): void {
       const msg = err instanceof Error ? err.message : 'Could not close meetup';
       return c.json({ error: 'FORBIDDEN', message: msg }, 403);
     }
+  });
+
+  // ------------------------------------------------------------------
+  // 6. LIVE MUTUAL HOME VISITS (HOST SEES GUESTS + CAN KICK OUT)
+  // ------------------------------------------------------------------
+  app.get('/api/social/home/visitors', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const visitors = await listActiveHomeVisitorsForHost(db, c.get('userId'), compId);
+    return c.json({ visitors });
+  });
+
+  app.post('/api/social/home/visitors/:visitId/kick', requireAuth, async (c) => {
+    try {
+      const res = await kickHomeVisitor(db, c.get('userId'), c.req.param('visitId'));
+      return c.json(res);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Visit not found';
+      return c.json({ error: 'VISIT_NOT_FOUND', message: msg }, 404);
+    }
+  });
+
+  app.post('/api/social/visit/:visitId/leave', requireAuth, async (c) => {
+    const res = await leaveActiveHomeVisit(db, c.get('userId'), c.req.param('visitId'));
+    return c.json(res);
+  });
+
+  app.post('/api/social/visit/:visitId/heartbeat', requireAuth, async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as {
+      x?: number;
+      z?: number;
+      yaw?: number;
+      animationClip?: string;
+    };
+    const res = await heartbeatActiveHomeVisit(db, c.get('userId'), c.req.param('visitId'), body);
+    return c.json(res);
   });
 }

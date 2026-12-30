@@ -161,7 +161,7 @@ interface ThreeStageProps {
     },
   ) => void;
   onPickupCollect?: (pickup: WorldPickupSpec) => void;
-  onNpcEncounter?: (npc: WorldNpcSpec) => void;
+  onNpcEncounter?: (npc: WorldNpcSpec, meta?: { explicitClick?: boolean }) => void;
   onLandmarkInteract?: (spec: WorldInteractableSpec) => void;
   onNearbyTargetChange?: (target: NearbyWorldTarget) => void;
   onManualMove?: () => void;
@@ -175,6 +175,7 @@ interface ThreeStageProps {
   companionName?: string;
   roomSpeciesSlug?: string;
   visitingHost?: WorldNpcSpec | null;
+  homeVisitors?: WorldNpcSpec[];
   homeZone?: 'room' | 'yard';
   displayPedestalItemId?: string | null;
   ownedItemIds?: string[];
@@ -1397,6 +1398,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   companionName = 'Piku',
   roomSpeciesSlug,
   visitingHost = null,
+  homeVisitors = [],
   homeZone = 'room',
   displayPedestalItemId = null,
   ownedItemIds = [],
@@ -1857,8 +1859,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     onPickupRef.current?.(entry.spec);
   };
 
-  // Helper: greet a roaming companion cleanly
-  const triggerGreetNpc = (npc: LiveNpcRuntime) => {
+  // Helper: greet a roaming companion cleanly (only explicit clicks open the player modal!)
+  const triggerGreetNpc = (npc: LiveNpcRuntime, explicitClick = false) => {
     npc.waveTimer = 3.2;
     npc.cooldown = 7.0;
     npc.met = true;
@@ -1869,7 +1871,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     phaseRef.current = 'waving';
     phaseTimerRef.current = 0;
     autoWaitRef.current = 2.2;
-    onNpcRef.current?.(npc.spec);
+    onNpcRef.current?.(npc.spec, { explicitClick });
   };
 
   // 1. Setup persistent Three.js WebGL scene once
@@ -2932,7 +2934,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
 
-          // 3. Tapped a roaming companion -> walk over & greet!
+          // 3. Explicitly clicked a roaming companion -> greet & open player action modal!
           const npcRoots = npcsRuntimeRef.current.map((n) => n.group);
           const npcHits = raycaster.intersectObjects(npcRoots, true);
           if (npcHits.length > 0) {
@@ -2941,14 +2943,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             const npc = npcsRuntimeRef.current.find((n) => n.spec.id === cur?.userData?.npcId);
             if (npc) {
               clearWorldInteraction();
-              const dir = posRef.current.clone().sub(npc.pos);
-              if (dir.length() > 1.55) {
-                dir.normalize().multiplyScalar(1.1);
-                exploreTargetRef.current = npc.pos.clone().add(dir);
-                exploreTargetRef.current.y = 0;
-              } else {
-                triggerGreetNpc(npc);
-              }
+              triggerGreetNpc(npc, true);
               dragging = false;
               try {
                 renderer.domElement.releasePointerCapture(e.pointerId);
@@ -5359,7 +5354,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const distToPlayer = Math.hypot(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
           if (distToPlayer < closestFarDist) closestFarDist = distToPlayer;
           if (!isSeatedNow && distToPlayer < 1.35 && npc.cooldown <= 0) {
-            triggerGreetNpc(npc);
+            triggerGreetNpc(npc, false);
           } else if (!isSeatedNow && distToPlayer < 2.6 && distToPlayer < nearestDist) {
             nearestDist = distToPlayer;
             nearestTarget = {
@@ -6242,7 +6237,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       }
     }
     if (bestNpc && bestNpcD < 2.55) {
-      triggerGreetNpc(bestNpc);
+      triggerGreetNpc(bestNpc, true);
       return;
     }
 
@@ -6330,7 +6325,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       ballGroupRef.current.visible = true;
     }
     if (envGroupRef.current) envGroupRef.current.visible = hasEnvModel;
-    if (npcGroupRef.current) npcGroupRef.current.visible = inDest || (inRoom && Boolean(visitingHost));
+    if (npcGroupRef.current) {
+      npcGroupRef.current.visible = inDest || (inRoom && (Boolean(visitingHost) || homeVisitors.length > 0));
+    }
     if (baristaGroupRef.current) baristaGroupRef.current.visible = inDest;
     if (fountainFxGroupRef.current) fountainFxGroupRef.current.visible = inDest;
     if (pickupGroupRef.current) pickupGroupRef.current.visible = inDest;
@@ -7211,88 +7208,100 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     };
   }, [destinationId, mode, speciesSlug, roomSpeciesSlug, worldSessionKey, placementKey, ownedKey, homeZone, activeSeason]);
 
-  // 2b. Spawn or clear the live 3D Friend Host standing right inside their Home during a Friend Visit!
+  // 2b. Spawn or clear the live 3D Friend Host (when visiting) OR live Guests visiting YOUR home!
+  const homeVisitorsKey = homeVisitors.map((v) => `${v.id}:${v.modelUrl}`).join('|');
   useEffect(() => {
     const npcGroup = npcGroupRef.current;
     if (!npcGroup || mode !== 'companion' || destinationId !== 'home') return;
 
     while (npcGroup.children.length > 0) npcGroup.remove(npcGroup.children[0]);
     npcsRuntimeRef.current = [];
-    if (!visitingHost) {
+    const specsToSpawn: Array<{ spec: WorldNpcSpec; x: number; z: number }> = visitingHost
+      ? [{ spec: visitingHost, x: 1.05, z: -0.35 }]
+      : homeVisitors.map((v, idx) => ({
+          spec: v,
+          x: v.pos?.[0] ?? (-1.15 + idx * 1.45),
+          z: v.pos?.[1] ?? (1.15 + idx * 0.35),
+        }));
+
+    if (specsToSpawn.length === 0) {
       npcGroup.visible = false;
       return;
     }
 
     npcGroup.visible = true;
-    // Place visitor slightly in front of the center rug facing the host warmly
-    posRef.current.set(-0.95, 0, 1.15);
-    yawRef.current = Math.atan2(1.05 - -0.95, -0.35 - 1.15);
-    phaseRef.current = 'waving';
-    phaseTimerRef.current = 0;
+    if (visitingHost) {
+      // Place visitor slightly in front of the center rug facing the host warmly
+      posRef.current.set(-0.95, 0, 1.15);
+      yawRef.current = Math.atan2(1.05 - -0.95, -0.35 - 1.15);
+      phaseRef.current = 'waving';
+      phaseTimerRef.current = 0;
+    }
 
     let cancelled = false;
     const loader = new GLTFLoader();
-    loader.load(
-      visitingHost.modelUrl,
-      (gltf) => {
-        if (cancelled || !npcGroupRef.current) return;
-        const wrap = new THREE.Group();
-        wrap.userData = { npcId: visitingHost.id };
-        const model = gltf.scene;
-        stripStudioFloor(model);
-        model.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
-        groundCharacterModel(model, 0.016);
-        wrap.add(model);
-        const hostX = 1.05;
-        const hostZ = -0.35;
-        const hostY = getHomeFloorY(hostX, hostZ);
-        const initYaw = Math.atan2(-0.95 - hostX, 1.15 - hostZ);
-        wrap.position.set(hostX, hostY, hostZ);
-        wrap.rotation.y = initYaw;
-        npcGroupRef.current.add(wrap);
+    for (const item of specsToSpawn) {
+      const { spec, x: npcX, z: npcZ } = item;
+      loader.load(
+        spec.modelUrl,
+        (gltf) => {
+          if (cancelled || !npcGroupRef.current) return;
+          const wrap = new THREE.Group();
+          wrap.userData = { npcId: spec.id };
+          const model = gltf.scene;
+          stripStudioFloor(model);
+          model.traverse((o) => {
+            if ((o as THREE.Mesh).isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          groundCharacterModel(model, 0.016);
+          wrap.add(model);
+          const npcY = getHomeFloorY(npcX, npcZ);
+          const initYaw = Math.atan2(posRef.current.x - npcX, posRef.current.z - npcZ);
+          wrap.position.set(npcX, npcY, npcZ);
+          wrap.rotation.y = initYaw;
+          npcGroupRef.current.add(wrap);
 
-        let mixer: THREE.AnimationMixer | null = null;
-        const actions: Partial<Record<AnimationClipName, THREE.AnimationAction>> = {};
-        if (gltf.animations.length > 0) {
-          mixer = new THREE.AnimationMixer(model);
-          for (const clip of gltf.animations) {
-            const nm = clip.name.toLowerCase() as AnimationClipName;
-            const act = mixer.clipAction(clip);
-            act.setLoop(THREE.LoopRepeat, Infinity);
-            actions[nm] = act;
+          let mixer: THREE.AnimationMixer | null = null;
+          const actions: Partial<Record<AnimationClipName, THREE.AnimationAction>> = {};
+          if (gltf.animations.length > 0) {
+            mixer = new THREE.AnimationMixer(model);
+            for (const clip of gltf.animations) {
+              const nm = clip.name.toLowerCase() as AnimationClipName;
+              const act = mixer.clipAction(clip);
+              act.setLoop(THREE.LoopRepeat, Infinity);
+              actions[nm] = act;
+            }
+            (actions.wave ?? actions.idle ?? Object.values(actions)[0])?.play();
           }
-          (actions.wave ?? actions.idle ?? Object.values(actions)[0])?.play();
-        }
 
-        npcsRuntimeRef.current.push({
-          spec: visitingHost,
-          group: wrap,
-          mixer,
-          actions,
-          currentClip: actions.wave ? 'wave' : 'idle',
-          homePos: new THREE.Vector3(hostX, 0, hostZ),
-          pos: new THREE.Vector3(hostX, 0, hostZ),
-          targetPos: new THREE.Vector3(hostX, 0, hostZ),
-          yaw: initYaw,
-          waitTimer: 2.0,
-          waveTimer: 2.8,
-          cooldown: 8.0,
-          met: true,
-        });
-      },
-      undefined,
-      (err) => console.warn('Failed to load Friend Host GLB:', visitingHost.modelUrl, err),
-    );
+          npcsRuntimeRef.current.push({
+            spec,
+            group: wrap,
+            mixer,
+            actions,
+            currentClip: actions.wave ? 'wave' : 'idle',
+            homePos: new THREE.Vector3(npcX, 0, npcZ),
+            pos: new THREE.Vector3(npcX, 0, npcZ),
+            targetPos: new THREE.Vector3(npcX, 0, npcZ),
+            yaw: initYaw,
+            waitTimer: 2.0,
+            waveTimer: 2.8,
+            cooldown: 8.0,
+            met: true,
+          });
+        },
+        undefined,
+        (err) => console.warn('Failed to load Home Companion GLB:', spec.modelUrl, err),
+      );
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [mode, destinationId, visitingHost?.id, visitingHost?.modelUrl]);
+  }, [mode, destinationId, visitingHost?.id, visitingHost?.modelUrl, homeVisitorsKey]);
 
   // Keep collectible visibility synced with collectedPickupIds prop
   useEffect(() => {

@@ -25,8 +25,8 @@ export async function getVisibleCompanions(
 ): Promise<CompanionPresence[]> {
   const res = await db.query<Record<string, unknown>>(
     `SELECT p.*, c.name AS companion_name, c.species_id, c.active_outfit_state, c.owner_user_id, c.pet_tag,
-            u.display_name AS owner_name,
-            lp.x AS live_x, lp.z AS live_z, lp.yaw AS live_yaw, lp.animation_clip AS live_anim, lp.updated_at AS live_updated_at,
+            u.display_name AS owner_name, u.username AS owner_username, u.last_seen_at AS user_last_seen_at,
+            lp.x AS live_x, lp.z AS live_z, lp.yaw AS live_yaw, lp.animation_clip AS live_anim, lp.is_online AS lp_online, lp.updated_at AS live_updated_at,
             COALESCE(us.presence_visibility, p.visibility) AS effective_visibility,
             EXISTS (
               SELECT 1 FROM companion_relationships r2
@@ -62,7 +62,7 @@ export async function getVisibleCompanions(
             OR (b.blocker_user_id = c.owner_user_id AND b.blocked_user_id = $2)
        )
        ${destinationFilter ? 'AND p.destination_id = $3' : ''}
-     ORDER BY COALESCE(lp.updated_at, p.updated_at) DESC
+     ORDER BY COALESCE(lp.updated_at, u.last_seen_at, p.updated_at) DESC
      LIMIT 50`,
     destinationFilter ? [viewerCompanionId, viewerUserId, destinationFilter] : [viewerCompanionId, viewerUserId],
   );
@@ -70,9 +70,12 @@ export async function getVisibleCompanions(
   const nowMs = Date.now();
   return res.rows.map((r) => {
     const liveUpdatedMs = r.live_updated_at ? new Date(String(r.live_updated_at)).getTime() : 0;
-    const isOnline = liveUpdatedMs > 0 && nowMs - liveUpdatedMs <= 45_000;
+    const lastSeenMs = r.user_last_seen_at ? new Date(String(r.user_last_seen_at)).getTime() : 0;
+    const isOnline =
+      (Boolean(r.lp_online) && liveUpdatedMs > 0 && nowMs - liveUpdatedMs <= 45_000) ||
+      (lastSeenMs > 0 && nowMs - lastSeenMs <= 45_000);
     const petName = String(r.companion_name);
-    const petTag = r.pet_tag ? String(r.pet_tag) : '';
+    const ownerUsername = r.owner_username ? String(r.owner_username) : '';
     return {
       companionId: String(r.companion_id),
       companionName: petName,
@@ -85,7 +88,8 @@ export async function getVisibleCompanions(
       updatedAt: new Date(String(r.updated_at)).toISOString(),
       ownerUserId: String(r.owner_user_id),
       ownerName: String(r.owner_name ?? 'Owner'),
-      petHandle: petTag ? `${petName}#${petTag}` : petName,
+      ownerUsername: ownerUsername || undefined,
+      petHandle: ownerUsername ? `@${ownerUsername}` : petName,
       isOnline,
       isFriend: Boolean(r.is_friend),
       liveX: r.live_x !== null && r.live_x !== undefined ? Number(r.live_x) : null,
@@ -350,10 +354,12 @@ export async function listRelationshipsForCompanion(
 ): Promise<CompanionRelationship[]> {
   const res = await db.query<Record<string, unknown>>(
     `SELECT r.*,
-            ca.name AS name_a, ca.owner_user_id AS owner_a, ca.pet_tag AS tag_a, ca.species_id AS species_a, ua.display_name AS owner_name_a,
-            pa.destination_id AS dest_a, lpa.updated_at AS live_a,
-            cb.name AS name_b, cb.owner_user_id AS owner_b, cb.pet_tag AS tag_b, cb.species_id AS species_b, ub.display_name AS owner_name_b,
-            pb.destination_id AS dest_b, lpb.updated_at AS live_b
+            ca.name AS name_a, ca.owner_user_id AS owner_a, ca.species_id AS species_a,
+            ua.display_name AS owner_name_a, ua.username AS username_a, ua.last_seen_at AS seen_a,
+            pa.destination_id AS dest_a, lpa.is_online AS lp_on_a, lpa.updated_at AS live_a,
+            cb.name AS name_b, cb.owner_user_id AS owner_b, cb.species_id AS species_b,
+            ub.display_name AS owner_name_b, ub.username AS username_b, ub.last_seen_at AS seen_b,
+            pb.destination_id AS dest_b, lpb.is_online AS lp_on_b, lpb.updated_at AS live_b
      FROM companion_relationships r
      JOIN companions ca ON ca.id = r.companion_a_id
      JOIN users ua ON ua.id = ca.owner_user_id
@@ -374,9 +380,15 @@ export async function listRelationshipsForCompanion(
   return res.rows.map((r) => {
     const isA = String(r.companion_a_id) === companionId;
     const otherName = isA ? String(r.name_b) : String(r.name_a);
-    const otherTag = isA ? (r.tag_b ? String(r.tag_b) : '') : (r.tag_a ? String(r.tag_a) : '');
+    const otherUsername = isA ? (r.username_b ? String(r.username_b) : '') : (r.username_a ? String(r.username_a) : '');
     const otherLiveRaw = isA ? r.live_b : r.live_a;
+    const otherLpOn = isA ? Boolean(r.lp_on_b) : Boolean(r.lp_on_a);
+    const otherSeenRaw = isA ? r.seen_b : r.seen_a;
     const otherLiveMs = otherLiveRaw ? new Date(String(otherLiveRaw)).getTime() : 0;
+    const otherSeenMs = otherSeenRaw ? new Date(String(otherSeenRaw)).getTime() : 0;
+    const otherIsOnline =
+      (otherLpOn && otherLiveMs > 0 && nowMs - otherLiveMs <= 45_000) ||
+      (otherSeenMs > 0 && nowMs - otherSeenMs <= 45_000);
     return {
       id: String(r.id),
       companionAId: String(r.companion_a_id),
@@ -385,10 +397,11 @@ export async function listRelationshipsForCompanion(
       otherCompanionName: otherName,
       otherOwnerUserId: isA ? String(r.owner_b) : String(r.owner_a),
       otherOwnerName: isA ? String(r.owner_name_b ?? 'Owner') : String(r.owner_name_a ?? 'Owner'),
-      otherPetHandle: otherTag ? `${otherName}#${otherTag}` : otherName,
+      otherOwnerUsername: otherUsername || undefined,
+      otherPetHandle: otherUsername ? `@${otherUsername}` : otherName,
       otherSpeciesId: isA ? String(r.species_b) : String(r.species_a),
       otherDestinationId: (isA ? r.dest_b : r.dest_a) as DestinationId | null,
-      otherIsOnline: otherLiveMs > 0 && nowMs - otherLiveMs <= 45_000,
+      otherIsOnline,
       stage: r.stage as CompanionRelationship['stage'],
       familiarity: Number(r.familiarity),
       comfort: Number(r.comfort),
@@ -467,8 +480,12 @@ async function assertSocialPairAccess(
 }
 
 export interface FriendHomeVisitSnapshot {
+  visitId?: string | null;
   companionId: string;
   companionName: string;
+  hostOwnerUserId?: string;
+  hostOwnerName?: string;
+  hostUsername?: string;
   speciesId: string;
   activeOutfitState: string;
   homeDecorTheme: string;
@@ -496,10 +513,39 @@ export async function visitFriendHome(
     targetCompanionId,
   );
 
+  const hostOwnerId = String(targetComp.owner_user_id);
+  const visitorOwnerId = String(viewerComp.owner_user_id);
+  if (hostOwnerId.startsWith('seed_')) {
+    throw new Error('TARGET_NOT_FOUND: You can only visit real players.');
+  }
+
+  // Enforce online-only real home visits!
+  const hostUserRes = await db.query<{ display_name: string; username: string | null; last_seen_at: string | null }>(
+    'SELECT display_name, username, last_seen_at FROM users WHERE id = $1',
+    [hostOwnerId],
+  );
+  const hostUser = hostUserRes.rows[0];
+  const lpRes = await db.query<{ is_online: boolean; updated_at: string }>(
+    'SELECT is_online, updated_at FROM world_live_presence WHERE companion_id = $1',
+    [targetCompanionId],
+  );
+  const nowMs = Date.now();
+  const seenMs = hostUser?.last_seen_at ? new Date(String(hostUser.last_seen_at)).getTime() : 0;
+  const lpMs = lpRes.rows[0]?.updated_at ? new Date(String(lpRes.rows[0].updated_at)).getTime() : 0;
+  const hostOnline =
+    (seenMs > 0 && nowMs - seenMs <= 45_000) ||
+    (Boolean(lpRes.rows[0]?.is_online) && lpMs > 0 && nowMs - lpMs <= 45_000);
+  if (!hostOnline) {
+    throw new Error(
+      `HOST_OFFLINE: ${String(targetComp.name)}'s owner is currently offline. You can only visit homes while the owner is online.`,
+    );
+  }
+
   const visitorName = String(viewerComp.name);
   const hostName = String(targetComp.name);
   const hostDest = String(targetComp.current_destination ?? 'home');
   const now = new Date().toISOString();
+  let visitId: string | null = null;
 
   let relationshipStage = existingRel ? String(existingRel.stage) : 'stranger';
   let familiarity = existingRel ? Number(existingRel.familiarity) : 0;
@@ -508,6 +554,18 @@ export async function visitFriendHome(
   let visitSummary = `${visitorName} stopped by to visit ${hostName}'s cozy home!`;
 
   if (options.recordVisit) {
+    visitId = generateId('hvis');
+    await db.query(
+      `UPDATE active_home_visits SET status = 'LEFT', ended_at = NOW()
+       WHERE visitor_companion_id = $1 AND status = 'ACTIVE'`,
+      [viewerCompanionId],
+    );
+    await db.query(
+      `INSERT INTO active_home_visits
+        (id, host_user_id, host_companion_id, visitor_user_id, visitor_companion_id, status, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, 'ACTIVE', NOW(), NOW())`,
+      [visitId, hostOwnerId, targetCompanionId, visitorOwnerId, viewerCompanionId],
+    );
     const encounterId = generateId('enc');
     const relId = existingRel ? String(existingRel.id) : generateId('rel');
     const priorShared = existingRel ? Number(existingRel.shared_experience_count) : 0;
@@ -680,8 +738,12 @@ export async function visitFriendHome(
   ]);
 
   return {
+    visitId,
     companionId: String(targetComp.id),
     companionName: hostName,
+    hostOwnerUserId: hostOwnerId,
+    hostOwnerName: hostUser?.display_name ?? 'Owner',
+    hostUsername: hostUser?.username ?? undefined,
     speciesId: String(targetComp.species_id),
     activeOutfitState: String(targetComp.active_outfit_state ?? 'bare'),
     homeDecorTheme: String(targetComp.home_decor_theme ?? 'meadow_sunbeam'),

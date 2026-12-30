@@ -83,6 +83,7 @@ export interface MechanicsSheetView {
 
 interface PetMechanicsCardProps {
   mechanics: MechanicsSheetView;
+  ownerUsername?: string;
   busy: boolean;
   onClaimDividend: () => void;
   onQuickSellItem: (itemDefinitionId: string, name: string, unitPrice: number) => void;
@@ -91,6 +92,7 @@ interface PetMechanicsCardProps {
 
 export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
   mechanics,
+  ownerUsername,
   busy,
   onClaimDividend,
   onQuickSellItem,
@@ -98,6 +100,7 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
 }) => {
   const [subView, setSubView] = useState<'life' | 'buffs' | 'coins'>('life');
   const { speciesPerk, lifeStage, roomBuffs, trophyDividend, economy } = mechanics;
+  const shareableHandle = ownerUsername ? `@${ownerUsername}` : mechanics.petHandle;
 
   const pctProgress =
     lifeStage.stage === 'radiant'
@@ -126,10 +129,10 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
           type="button"
           className="btn-mist"
           style={{ padding: '6px 11px', fontSize: 11.5, fontWeight: 800 }}
-          onClick={() => onCopyHandle(mechanics.petHandle)}
-          title="Copy shareable pet tag for friends"
+          onClick={() => onCopyHandle(shareableHandle)}
+          title="Copy your handle for friends"
         >
-          🏷️ {mechanics.petHandle} · Copy
+          ✨ {shareableHandle} · Copy
         </button>
       </div>
 

@@ -19,6 +19,7 @@ export interface WorkosSecuritySummary {
 interface SettingsModalProps {
   userEmail: string;
   displayName: string;
+  username?: string;
   companionName: string;
   petHandle?: string;
   settings: AccountSettingsState;
@@ -34,6 +35,7 @@ interface SettingsModalProps {
   onChangeAmbienceVolume: (vol: number) => void;
   onSaveSettings: (next: AccountSettingsState) => Promise<void>;
   onRenameCompanion?: (nextName: string) => Promise<void>;
+  onUpdateUsername?: (nextUsername: string) => Promise<void>;
   onExportData: () => void;
   onDeleteAccount: () => Promise<void>;
   onClose: () => void;
@@ -42,8 +44,8 @@ interface SettingsModalProps {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   userEmail,
   displayName,
+  username,
   companionName,
-  petHandle,
   settings,
   workosSummary = null,
   sfxEnabled,
@@ -57,6 +59,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeAmbienceVolume,
   onSaveSettings,
   onRenameCompanion,
+  onUpdateUsername,
   onExportData,
   onDeleteAccount,
   onClose,
@@ -66,6 +69,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [notifDiary, setNotifDiary] = useState(settings.diaryNotifications);
   const [notifSocial, setNotifSocial] = useState(settings.socialNotifications);
   const [renameDraft, setRenameDraft] = useState(companionName);
+  const [usernameDraft, setUsernameDraft] = useState(username ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   return createPortal(
@@ -80,15 +84,45 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           Settings & Privacy
         </h2>
         <p style={{ margin: '0 0 16px', fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>
-          {displayName} ({userEmail}) · Companion: <b>{petHandle || companionName}</b>
+          {displayName} ({username ? `@${username}` : userEmail}) · Companion: <b>{companionName}</b>
         </p>
+
+        {/* Clean Owner @username Handle */}
+        {onUpdateUsername && (
+          <div className="settings-block" style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>✨ Your Owner Handle (@username)</div>
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
+              Friends search and add you cleanly with <b>@{username || 'yourhandle'}</b> (3 to 20 lowercase letters, numbers, or underscores).
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="text"
+                className="piku-input"
+                maxLength={20}
+                value={usernameDraft}
+                onChange={(e) => setUsernameDraft(e.target.value.replace(/[^a-zA-Z0-9_@]/g, '').replace(/^@+/, '').toLowerCase())}
+                placeholder="your_username"
+                style={{ flex: 1, padding: '8px 12px', fontSize: 13 }}
+              />
+              <button
+                type="button"
+                className="btn-black"
+                disabled={busy || usernameDraft.trim().length < 3 || usernameDraft.trim() === (username ?? '')}
+                style={{ padding: '8px 14px', fontSize: 12.5 }}
+                onClick={() => void onUpdateUsername(usernameDraft.trim())}
+              >
+                Save Handle
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Companion Naming Convention & Rename */}
         {onRenameCompanion && (
           <div className="settings-block" style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>🏷️ Companion Name &amp; Shareable Tag</div>
+            <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>🐾 Companion Name</div>
             <div style={{ fontSize: 11.5, color: 'var(--muted)', marginBottom: 8 }}>
-              2 to 18 characters (letters, spaces, hyphens, apostrophes). Friends can find you by <b>{petHandle || companionName}</b>.
+              2 to 18 characters (letters, spaces, hyphens, apostrophes).
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <input

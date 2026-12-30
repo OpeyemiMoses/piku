@@ -18,6 +18,7 @@ export interface LiveWorldPeer {
   speciesId: string;
   ownerUserId: string;
   ownerName: string;
+  ownerUsername?: string;
   petHandle: string;
   destinationId: DestinationId;
   x: number;
@@ -45,6 +46,7 @@ export async function upsertLiveWorldPresence(
   const isOnline = input.isOnline !== false;
 
   await db.transaction(async (tx) => {
+    await tx.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [userId]);
     await tx.query(
       `INSERT INTO world_live_presence
         (companion_id, user_id, destination_id, x, z, yaw, animation_clip, outfit_state, is_online, updated_at)
@@ -96,7 +98,7 @@ export async function getLiveWorldPeers(
 ): Promise<LiveWorldPeer[]> {
   const res = await db.query<Record<string, unknown>>(
     `SELECT c.id AS companion_id, c.name AS companion_name, c.species_id, c.owner_user_id, c.pet_tag,
-            c.active_outfit_state, u.display_name AS owner_name,
+            c.active_outfit_state, u.display_name AS owner_name, u.username AS owner_username, u.last_seen_at AS user_last_seen_at,
             COALESCE(lp.x, 0) AS x, COALESCE(lp.z, 0) AS z, COALESCE(lp.yaw, 0) AS yaw,
             COALESCE(lp.animation_clip, 'idle') AS animation_clip,
             COALESCE(lp.outfit_state, c.active_outfit_state, 'bare') AS outfit_state,
@@ -137,7 +139,7 @@ export async function getLiveWorldPeers(
          WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = c.owner_user_id)
             OR (b.blocker_user_id = c.owner_user_id AND b.blocked_user_id = $2)
        )
-     ORDER BY COALESCE(lp.updated_at, p.updated_at) DESC
+     ORDER BY COALESCE(lp.updated_at, u.last_seen_at, p.updated_at) DESC
      LIMIT 30`,
     [viewerCompanionId, viewerUserId, destinationId],
   );
@@ -145,16 +147,20 @@ export async function getLiveWorldPeers(
   const nowMs = Date.now();
   return res.rows.map((r) => {
     const lpUpdatedMs = r.lp_updated_at ? new Date(String(r.lp_updated_at)).getTime() : 0;
-    const isOnline = Boolean(r.lp_is_online) && lpUpdatedMs > 0 && nowMs - lpUpdatedMs <= 45_000;
+    const seenMs = r.user_last_seen_at ? new Date(String(r.user_last_seen_at)).getTime() : 0;
+    const isOnline =
+      (Boolean(r.lp_is_online) && lpUpdatedMs > 0 && nowMs - lpUpdatedMs <= 45_000) ||
+      (seenMs > 0 && nowMs - seenMs <= 45_000);
     const petName = String(r.companion_name);
-    const petTag = r.pet_tag ? String(r.pet_tag) : '';
+    const ownerUsername = r.owner_username ? String(r.owner_username) : '';
     return {
       companionId: String(r.companion_id),
       companionName: petName,
       speciesId: String(r.species_id),
       ownerUserId: String(r.owner_user_id),
       ownerName: String(r.owner_name ?? 'Owner'),
-      petHandle: petTag ? `${petName}#${petTag}` : petName,
+      ownerUsername: ownerUsername || undefined,
+      petHandle: ownerUsername ? `@${ownerUsername}` : petName,
       destinationId,
       x: Number(r.x ?? 0),
       z: Number(r.z ?? 0),
@@ -169,7 +175,7 @@ export async function getLiveWorldPeers(
 }
 
 // ============================================================
-// TWO-WAY FRIEND REQUESTS & PET TAG SEARCH
+// TWO-WAY FRIEND REQUESTS & @USERNAME / PET SEARCH
 // ============================================================
 
 export async function searchRealPlayers(
@@ -180,14 +186,16 @@ export async function searchRealPlayers(
 ) {
   const q = rawQuery.trim();
   if (!q) return [];
-  const hasHash = q.includes('#');
-  const [namePart, tagPart] = hasHash ? q.split('#') : [q, ''];
-  const nameLike = `%${(namePart || q).trim().toLowerCase()}%`;
+  const stripped = q.replace(/^@+/, '').trim();
+  const hasHash = stripped.includes('#');
+  const [namePart, tagPart] = hasHash ? stripped.split('#') : [stripped, ''];
+  const nameLike = `%${(namePart || stripped).trim().toLowerCase()}%`;
   const tagClean = tagPart.replace(/[^0-9]/g, '').trim();
 
   const res = await db.query<Record<string, unknown>>(
     `SELECT c.id AS companion_id, c.name AS companion_name, c.species_id, c.pet_tag, c.owner_user_id,
-            u.display_name AS owner_name, p.destination_id, lp.updated_at AS live_updated_at
+            u.display_name AS owner_name, u.username AS owner_username, u.last_seen_at AS user_last_seen_at,
+            p.destination_id, lp.is_online AS lp_is_online, lp.updated_at AS live_updated_at
      FROM companions c
      JOIN users u ON u.id = c.owner_user_id
      LEFT JOIN companion_presence p ON p.companion_id = c.id
@@ -200,14 +208,14 @@ export async function searchRealPlayers(
             OR (b.blocker_user_id = c.owner_user_id AND b.blocked_user_id = $2)
        )
        AND (
-         LOWER(c.name) LIKE $3
+         LOWER(COALESCE(u.username, '')) LIKE $3
+         OR LOWER(c.name) LIKE $3
          OR LOWER(u.display_name) LIKE $3
          OR COALESCE(c.pet_tag, '') = $4
-         OR ($4 != '' AND LOWER(c.name) LIKE $3 AND COALESCE(c.pet_tag, '') = $4)
        )
-     ORDER BY c.created_at DESC
+     ORDER BY u.last_seen_at DESC, c.created_at DESC
      LIMIT 20`,
-    [viewerCompanionId, viewerUserId, nameLike, tagClean || q.replace(/^#/, '')],
+    [viewerCompanionId, viewerUserId, nameLike, tagClean || stripped],
   );
 
   const nowMs = Date.now();
@@ -238,17 +246,22 @@ export async function searchRealPlayers(
     }
 
     const petName = String(r.companion_name);
-    const petTag = r.pet_tag ? String(r.pet_tag) : '';
+    const ownerUsername = r.owner_username ? String(r.owner_username) : '';
     const liveMs = r.live_updated_at ? new Date(String(r.live_updated_at)).getTime() : 0;
+    const seenMs = r.user_last_seen_at ? new Date(String(r.user_last_seen_at)).getTime() : 0;
+    const isOnline =
+      (Boolean(r.lp_is_online) && liveMs > 0 && nowMs - liveMs <= 45_000) ||
+      (seenMs > 0 && nowMs - seenMs <= 45_000);
     results.push({
       companionId: targetCompId,
       companionName: petName,
-      petHandle: petTag ? `${petName}#${petTag}` : petName,
+      ownerUsername: ownerUsername || undefined,
+      petHandle: ownerUsername ? `@${ownerUsername}` : petName,
       speciesId: String(r.species_id),
       ownerUserId: String(r.owner_user_id),
       ownerName: String(r.owner_name ?? 'Owner'),
       destinationId: r.destination_id ? String(r.destination_id) : 'home',
-      isOnline: liveMs > 0 && nowMs - liveMs <= 45_000,
+      isOnline,
       friendshipStatus,
     });
   }
@@ -258,8 +271,8 @@ export async function searchRealPlayers(
 export async function listFriendRequests(db: DbClient, companionId: string) {
   const res = await db.query<Record<string, unknown>>(
     `SELECT fr.*,
-            sc.name AS sender_pet_name, sc.species_id AS sender_species_id, sc.pet_tag AS sender_pet_tag, su.display_name AS sender_owner_name,
-            tc.name AS target_pet_name, tc.species_id AS target_species_id, tc.pet_tag AS target_pet_tag, tu.display_name AS target_owner_name
+            sc.name AS sender_pet_name, sc.species_id AS sender_species_id, su.username AS sender_username, su.display_name AS sender_owner_name,
+            tc.name AS target_pet_name, tc.species_id AS target_species_id, tu.username AS target_username, tu.display_name AS target_owner_name
      FROM friend_requests fr
      JOIN companions sc ON sc.id = fr.sender_companion_id
      JOIN users su ON su.id = fr.sender_user_id
@@ -275,22 +288,22 @@ export async function listFriendRequests(db: DbClient, companionId: string) {
   const outgoing: any[] = [];
   for (const r of res.rows) {
     const senderPet = String(r.sender_pet_name);
-    const senderTag = r.sender_pet_tag ? String(r.sender_pet_tag) : '';
+    const senderUsername = r.sender_username ? String(r.sender_username) : '';
     const targetPet = String(r.target_pet_name);
-    const targetTag = r.target_pet_tag ? String(r.target_pet_tag) : '';
+    const targetUsername = r.target_username ? String(r.target_username) : '';
     const mapped = {
       id: String(r.id),
       status: String(r.status),
       senderUserId: String(r.sender_user_id),
       senderCompanionId: String(r.sender_companion_id),
       senderCompanionName: senderPet,
-      senderPetHandle: senderTag ? `${senderPet}#${senderTag}` : senderPet,
+      senderPetHandle: senderUsername ? `@${senderUsername}` : senderPet,
       senderOwnerName: String(r.sender_owner_name ?? 'Owner'),
       senderSpeciesId: String(r.sender_species_id),
       targetUserId: String(r.target_user_id),
       targetCompanionId: String(r.target_companion_id),
       targetCompanionName: targetPet,
-      targetPetHandle: targetTag ? `${targetPet}#${targetTag}` : targetPet,
+      targetPetHandle: targetUsername ? `@${targetUsername}` : targetPet,
       targetOwnerName: String(r.target_owner_name ?? 'Owner'),
       targetSpeciesId: String(r.target_species_id),
       createdAt: new Date(String(r.created_at)).toISOString(),
@@ -669,7 +682,7 @@ export async function listOwnerChatThreads(db: DbClient, userId: string) {
   const userInfo = new Map<string, { ownerName: string; petName: string; petHandle: string; companionId: string | null }>();
   if (otherIds.length > 0) {
     const infoRes = await db.query<Record<string, unknown>>(
-      `SELECT u.id AS user_id, u.display_name, c.id AS companion_id, c.name AS pet_name, c.pet_tag
+      `SELECT u.id AS user_id, u.display_name, u.username, c.id AS companion_id, c.name AS pet_name
        FROM users u
        LEFT JOIN companions c ON c.owner_user_id = u.id
        WHERE u.id = ANY($1::text[])`,
@@ -677,11 +690,11 @@ export async function listOwnerChatThreads(db: DbClient, userId: string) {
     );
     for (const row of infoRes.rows) {
       const petName = row.pet_name ? String(row.pet_name) : 'Companion';
-      const tag = row.pet_tag ? String(row.pet_tag) : '';
+      const uname = row.username ? String(row.username) : '';
       userInfo.set(String(row.user_id), {
         ownerName: String(row.display_name ?? 'Owner'),
         petName,
-        petHandle: tag ? `${petName}#${tag}` : petName,
+        petHandle: uname ? `@${uname}` : petName,
         companionId: row.companion_id ? String(row.companion_id) : null,
       });
     }
@@ -1095,4 +1108,131 @@ async function grantCoinsTx(
     );
   }
   await recordCoinLedgerEntry(tx, companionId, amount, nextBal, source, description);
+}
+
+// ============================================================
+// LIVE MUTUAL HOME VISITS (HOST SEES VISITORS + CAN KICK OUT)
+// ============================================================
+
+export async function listActiveHomeVisitorsForHost(db: DbClient, hostUserId: string, hostCompanionId: string) {
+  // Auto-expire visits where the visitor stopped heartbeating for > 60s
+  await db.query(
+    `UPDATE active_home_visits
+     SET status = 'LEFT', ended_at = NOW()
+     WHERE host_companion_id = $1
+       AND status = 'ACTIVE'
+       AND updated_at < NOW() - INTERVAL '60 seconds'`,
+    [hostCompanionId],
+  );
+
+  const res = await db.query<Record<string, unknown>>(
+    `SELECT v.*,
+            c.name AS visitor_pet_name, c.species_id AS visitor_species_id, c.active_outfit_state AS visitor_outfit_state,
+            u.display_name AS visitor_owner_name, u.username AS visitor_username
+     FROM active_home_visits v
+     JOIN companions c ON c.id = v.visitor_companion_id
+     JOIN users u ON u.id = v.visitor_user_id
+     WHERE v.host_user_id = $1
+       AND v.host_companion_id = $2
+       AND v.status = 'ACTIVE'
+     ORDER BY v.created_at ASC`,
+    [hostUserId, hostCompanionId],
+  );
+
+  return res.rows.map((r) => ({
+    visitId: String(r.id),
+    visitorUserId: String(r.visitor_user_id),
+    visitorCompanionId: String(r.visitor_companion_id),
+    visitorName: String(r.visitor_pet_name),
+    visitorSpeciesId: String(r.visitor_species_id),
+    visitorOutfitState: String(r.visitor_outfit_state ?? 'bare'),
+    visitorOwnerName: String(r.visitor_owner_name ?? 'Owner'),
+    visitorUsername: r.visitor_username ? String(r.visitor_username) : '',
+    x: Number(r.visitor_x ?? -0.95),
+    z: Number(r.visitor_z ?? 1.15),
+    yaw: Number(r.visitor_yaw ?? 0.6),
+    animationClip: String(r.visitor_anim ?? 'idle'),
+    startedAt: new Date(String(r.created_at)).toISOString(),
+  }));
+}
+
+export async function kickHomeVisitor(db: DbClient, hostUserId: string, visitId: string) {
+  const res = await db.query<Record<string, unknown>>(
+    `UPDATE active_home_visits
+     SET status = 'KICKED', ended_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND host_user_id = $2 AND status = 'ACTIVE'
+     RETURNING *`,
+    [visitId, hostUserId],
+  );
+  if (res.rows.length === 0) {
+    throw new Error('VISIT_NOT_FOUND: Active guest visit not found.');
+  }
+  const row = res.rows[0];
+  return {
+    ok: true,
+    visitId: String(row.id),
+    visitorCompanionId: String(row.visitor_companion_id),
+  };
+}
+
+export async function leaveActiveHomeVisit(db: DbClient, visitorUserId: string, visitId: string) {
+  await db.query(
+    `UPDATE active_home_visits
+     SET status = 'LEFT', ended_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND visitor_user_id = $2 AND status = 'ACTIVE'`,
+    [visitId, visitorUserId],
+  );
+  return { ok: true };
+}
+
+export async function heartbeatActiveHomeVisit(
+  db: DbClient,
+  visitorUserId: string,
+  visitId: string,
+  pose?: { x?: number; z?: number; yaw?: number; animationClip?: string },
+) {
+  await db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [visitorUserId]);
+
+  const res = await db.query<Record<string, unknown>>(
+    `SELECT v.*, hc.name AS host_pet_name, hu.display_name AS host_owner_name, hu.username AS host_username, hu.last_seen_at AS host_last_seen_at
+     FROM active_home_visits v
+     JOIN companions hc ON hc.id = v.host_companion_id
+     JOIN users hu ON hu.id = v.host_user_id
+     WHERE v.id = $1 AND v.visitor_user_id = $2`,
+    [visitId, visitorUserId],
+  );
+  if (res.rows.length === 0) {
+    return { status: 'LEFT', hostName: 'Host', hostUsername: '' };
+  }
+  const row = res.rows[0];
+  const hostSeenMs = row.host_last_seen_at ? new Date(String(row.host_last_seen_at)).getTime() : 0;
+  const hostOnline = hostSeenMs > 0 && Date.now() - hostSeenMs <= 60_000;
+
+  if (row.status === 'ACTIVE' && !hostOnline) {
+    await db.query(`UPDATE active_home_visits SET status = 'LEFT', ended_at = NOW() WHERE id = $1`, [visitId]);
+    return {
+      status: 'HOST_OFFLINE',
+      hostName: String(row.host_pet_name),
+      hostUsername: row.host_username ? String(row.host_username) : '',
+    };
+  }
+
+  if (row.status === 'ACTIVE') {
+    const x = Number.isFinite(pose?.x) ? Math.max(-6.5, Math.min(6.5, Number(pose?.x))) : Number(row.visitor_x);
+    const z = Number.isFinite(pose?.z) ? Math.max(-5.5, Math.min(5.5, Number(pose?.z))) : Number(row.visitor_z);
+    const yaw = Number.isFinite(pose?.yaw) ? Number(pose?.yaw) : Number(row.visitor_yaw);
+    const anim = pose?.animationClip ? String(pose.animationClip).slice(0, 32) : String(row.visitor_anim);
+    await db.query(
+      `UPDATE active_home_visits
+       SET visitor_x = $1, visitor_z = $2, visitor_yaw = $3, visitor_anim = $4, updated_at = NOW()
+       WHERE id = $5`,
+      [x, z, yaw, anim, visitId],
+    );
+  }
+
+  return {
+    status: String(row.status),
+    hostName: String(row.host_pet_name),
+    hostUsername: row.host_username ? String(row.host_username) : '',
+  };
 }
