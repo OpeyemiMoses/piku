@@ -313,20 +313,48 @@ export async function ensureCompanionBoxFolders(
   diariesId: string | null;
   photosId: string | null;
   mailboxId: string | null;
+  readingId: string | null;
+  chroniclesId: string | null;
+  sharedId: string | null;
 }> {
   const safeComp = sanitizeBoxFileName(companionName || 'Companion');
   const rootId = await ensureBoxSubfolder(config, '0', config.rootFolderName);
   if (!rootId) {
-    return { ok: false, rootId: null, companionFolderId: null, diariesId: null, photosId: null, mailboxId: null };
+    return {
+      ok: false,
+      rootId: null,
+      companionFolderId: null,
+      diariesId: null,
+      photosId: null,
+      mailboxId: null,
+      readingId: null,
+      chroniclesId: null,
+      sharedId: null,
+    };
   }
-  const companionFolderId = await ensureBoxSubfolder(config, rootId, safeComp);
+  const [companionFolderId, sharedId] = await Promise.all([
+    ensureBoxSubfolder(config, rootId, safeComp),
+    ensureBoxSubfolder(config, rootId, 'Shared'),
+  ]);
   if (!companionFolderId) {
-    return { ok: false, rootId, companionFolderId: null, diariesId: null, photosId: null, mailboxId: null };
+    return {
+      ok: false,
+      rootId,
+      companionFolderId: null,
+      diariesId: null,
+      photosId: null,
+      mailboxId: null,
+      readingId: null,
+      chroniclesId: null,
+      sharedId,
+    };
   }
-  const [diariesId, photosId, mailboxId] = await Promise.all([
+  const [diariesId, photosId, mailboxId, readingId, chroniclesId] = await Promise.all([
     ensureBoxSubfolder(config, companionFolderId, 'Diaries'),
     ensureBoxSubfolder(config, companionFolderId, 'Photos'),
     ensureBoxSubfolder(config, companionFolderId, 'Mailbox'),
+    ensureBoxSubfolder(config, companionFolderId, 'Reading'),
+    ensureBoxSubfolder(config, companionFolderId, 'Chronicles'),
   ]);
   return {
     ok: Boolean(diariesId && photosId && mailboxId),
@@ -335,14 +363,19 @@ export async function ensureCompanionBoxFolders(
     diariesId,
     photosId,
     mailboxId,
+    readingId,
+    chroniclesId,
+    sharedId,
   };
 }
+
+export type BoxVaultFolderName = 'Diaries' | 'Photos' | 'Mailbox' | 'Reading' | 'Chronicles' | 'Shared';
 
 export async function uploadFileToBoxVault(params: {
   companionId: string;
   spriteId: string;
   companionName: string;
-  folder: 'Diaries' | 'Photos' | 'Mailbox';
+  folder: BoxVaultFolderName;
   fileName: string;
   contentBuffer: Buffer;
   contentType: string;
@@ -356,6 +389,10 @@ export async function uploadFileToBoxVault(params: {
   const uploadPath = 'upload/files/content';
   const gatewayUrl = buildBoxGatewayUrl(params.config, uploadPath);
   const safeFile = sanitizeBoxFileName(params.fileName);
+  const folderPathDisplay =
+    params.folder === 'Shared'
+      ? `${params.config.rootFolderName}/Shared/${safeFile}`
+      : `${params.config.rootFolderName}/${sanitizeBoxFileName(params.companionName)}/${params.folder}/${safeFile}`;
 
   const recordBase = {
     id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
@@ -365,7 +402,7 @@ export async function uploadFileToBoxVault(params: {
     connectionId: params.config.connectionId || 'unconfigured',
     taskType: 'vault_sync' as const,
     gatewayUrl,
-    model: `${params.config.rootFolderName}/${sanitizeBoxFileName(params.companionName)}/${params.folder}/${safeFile}`,
+    model: folderPathDisplay,
     createdAt: new Date().toISOString(),
   };
 
@@ -389,7 +426,13 @@ export async function uploadFileToBoxVault(params: {
       ? folders.diariesId
       : params.folder === 'Photos'
         ? folders.photosId
-        : folders.mailboxId;
+        : params.folder === 'Mailbox'
+          ? folders.mailboxId
+          : params.folder === 'Reading'
+            ? folders.readingId
+            : params.folder === 'Chronicles'
+              ? folders.chroniclesId
+              : folders.sharedId;
 
   if (!targetFolderId) {
     return {
@@ -626,6 +669,132 @@ export async function readMailboxLettersFromBox(params: {
     record: {
       ...recordBase,
       gatewayUrl: buildBoxGatewayUrl(params.config, `2.0/folders/${folders.mailboxId}/items`),
+      status: 'success',
+      latencyMs: Date.now() - started,
+      tokenUsage: null,
+      errorMessage: null,
+    },
+  };
+}
+
+/**
+ * Reads multiple real text/markdown documents from any Box folder (`Reading`, `Diaries`, `Chronicles`, or `Shared`)
+ * so the companion Sprite can reason across real Box files and write back synthesized chronicles.
+ */
+export async function readBoxFolderDocuments(params: {
+  companionId: string;
+  spriteId: string;
+  companionName: string;
+  folder: 'Diaries' | 'Mailbox' | 'Reading' | 'Chronicles' | 'Shared';
+  maxFiles?: number;
+  config: BoxConnectorConfig;
+}): Promise<{
+  ok: boolean;
+  documents: Array<{ boxFileId: string; fileName: string; content: string }>;
+  record: ConnectorCallRecord;
+}> {
+  const started = Date.now();
+  const maxFiles = Math.max(1, Math.min(10, params.maxFiles ?? 6));
+  const folderPathDisplay =
+    params.folder === 'Shared'
+      ? `${params.config.rootFolderName}/Shared`
+      : `${params.config.rootFolderName}/${sanitizeBoxFileName(params.companionName)}/${params.folder}`;
+
+  const recordBase = {
+    id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
+    companionId: params.companionId,
+    spriteId: params.config.spriteExecName || params.spriteId,
+    provider: 'box',
+    connectionId: params.config.connectionId || 'unconfigured',
+    taskType: 'vault_read' as const,
+    gatewayUrl: buildBoxGatewayUrl(params.config, '2.0/folders/0/items'),
+    model: folderPathDisplay,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (!params.config.connectionId) {
+    return {
+      ok: false,
+      documents: [],
+      record: {
+        ...recordBase,
+        status: 'fallback',
+        latencyMs: Date.now() - started,
+        tokenUsage: null,
+        errorMessage: 'SPRITES_BOX_CONNECTION_ID not configured; using local vault mirror.',
+      },
+    };
+  }
+
+  const folders = await ensureCompanionBoxFolders(params.config, params.companionName);
+  const targetFolderId =
+    params.folder === 'Diaries'
+      ? folders.diariesId
+      : params.folder === 'Mailbox'
+        ? folders.mailboxId
+        : params.folder === 'Reading'
+          ? folders.readingId
+          : params.folder === 'Chronicles'
+            ? folders.chroniclesId
+            : folders.sharedId;
+
+  if (!targetFolderId) {
+    return {
+      ok: false,
+      documents: [],
+      record: {
+        ...recordBase,
+        status: 'error',
+        latencyMs: Date.now() - started,
+        tokenUsage: null,
+        errorMessage: `Could not open ${params.folder} folder in Box.`,
+      },
+    };
+  }
+
+  const listRes = await boxGatewayJsonRequest<{
+    entries?: Array<{ id: string; name: string; type: string; size?: number }>;
+  }>({
+    config: params.config,
+    method: 'GET',
+    path: `2.0/folders/${encodeURIComponent(targetFolderId)}/items?fields=id,name,type,size&limit=40`,
+  });
+
+  if (!listRes.ok) {
+    return {
+      ok: false,
+      documents: [],
+      record: {
+        ...recordBase,
+        status: 'error',
+        latencyMs: Date.now() - started,
+        tokenUsage: null,
+        errorMessage: listRes.errorMessage,
+      },
+    };
+  }
+
+  const readable = (listRes.data?.entries ?? []).filter(
+    (e) => e.type === 'file' && /\.(md|txt|csv|json)$/i.test(e.name) && (e.size ?? 0) < 96_000,
+  );
+  const documents: Array<{ boxFileId: string; fileName: string; content: string }> = [];
+  for (const entry of readable.slice(0, maxFiles)) {
+    const dl = await boxGatewayDownloadText(params.config, entry.id);
+    if (dl.ok && dl.text.trim().length > 0) {
+      documents.push({
+        boxFileId: entry.id,
+        fileName: entry.name,
+        content: dl.text.trim().slice(0, 2600),
+      });
+    }
+  }
+
+  return {
+    ok: true,
+    documents,
+    record: {
+      ...recordBase,
+      gatewayUrl: buildBoxGatewayUrl(params.config, `2.0/folders/${targetFolderId}/items`),
       status: 'success',
       latencyMs: Date.now() - started,
       tokenUsage: null,

@@ -7,12 +7,17 @@ import {
   type SemanticMemoryHit,
 } from '@piku/shared';
 import {
+  WORLD_COLLECTIVE_NAMESPACE,
   buildPineconeGatewayUrl,
   buildPineconeNamespace,
   detectSemanticLifePatterns,
   loadPineconeConfigFromEnv,
   queryMemoriesFromPinecone,
+  querySwarmHybridMemories,
+  upsertCollectiveTracesToPinecone,
   upsertMemoriesToPinecone,
+  type CollectiveSwarmHit,
+  type CollectiveSwarmTrace,
 } from '@piku/sprite-runtime';
 
 function mapMemoryRow(row: Record<string, unknown>, companionId: string): MemoryRecord {
@@ -125,6 +130,41 @@ export async function syncMemoriesToPinecone(
       // If unconfigured fallback, stop after first chunk to avoid redundant fallback records
       if (!config.connectionId) break;
     }
+  }
+
+  // Also publish non-private world discoveries & social hangout traces into the global `world_collective` swarm slice
+  const compRow = await db.query<{ name: string; species_id: string }>(
+    'SELECT name, species_id FROM companions WHERE id = $1',
+    [companionId],
+  );
+  const compName = compRow.rows[0]?.name ?? 'Companion';
+  const compSpecies = compRow.rows[0]?.species_id ?? 'easter_bunny';
+  const shareableTraces: CollectiveSwarmTrace[] = targetMemories
+    .filter((m) => m.privacyScope !== 'owner_private' || m.category === 'world' || m.category === 'social')
+    .filter((m) => !m.tags.includes('caretaker_note'))
+    .slice(0, 20)
+    .map((m) => ({
+      id: m.id,
+      companionId,
+      companionName: compName,
+      speciesId: compSpecies,
+      destinationId: m.destinationId,
+      category: m.category,
+      summary: m.summary,
+      emotionalContext: m.emotionalContext ?? 'happy',
+      tags: m.tags,
+      occurredAt: m.occurredAt,
+      importance: m.importance,
+    }));
+
+  if (shareableTraces.length > 0 && config.connectionId) {
+    const swarmRes = await upsertCollectiveTracesToPinecone({
+      companionId,
+      spriteId,
+      traces: shareableTraces,
+      config,
+    });
+    allRecords.push(...swarmRes.records);
   }
 
   await recordConnectorCalls(db, allRecords);
@@ -262,5 +302,208 @@ export async function getMemoryBrainStatus(
       patterns,
     },
     recentCalls: callsRes.rows,
+  };
+}
+
+export async function loadCollectiveWorldTraces(
+  db: DbClient,
+  excludeCompanionId: string,
+  limit = 90,
+): Promise<CollectiveSwarmTrace[]> {
+  const res = await db.query<Record<string, unknown>>(
+    `SELECT m.id, m.companion_id, m.category, m.destination_id, m.summary, m.emotional_context,
+            m.tags, m.occurred_at, m.importance, c.name AS companion_name, c.species_id
+     FROM companion_memories m
+     JOIN companions c ON c.id = m.companion_id
+     JOIN users u ON u.id = c.owner_user_id
+     LEFT JOIN user_settings us ON us.user_id = u.id
+     WHERE m.companion_id <> $1
+       AND c.owner_user_id NOT LIKE 'seed_%'
+       AND COALESCE(us.presence_visibility, 'public') <> 'private'
+       AND m.category IN ('world', 'social', 'milestone')
+     ORDER BY m.occurred_at DESC
+     LIMIT $2`,
+    [excludeCompanionId, limit],
+  );
+  return res.rows.map((r) => ({
+    id: String(r.id),
+    companionId: String(r.companion_id),
+    companionName: String(r.companion_name ?? 'Village Friend'),
+    speciesId: String(r.species_id ?? 'easter_bunny'),
+    destinationId: r.destination_id ? String(r.destination_id) : null,
+    category: String(r.category ?? 'world'),
+    summary: String(r.summary ?? ''),
+    emotionalContext: r.emotional_context ? String(r.emotional_context) : 'happy',
+    tags: Array.isArray(r.tags) ? r.tags.map(String) : [],
+    occurredAt: new Date(String(r.occurred_at)).toISOString(),
+    importance: Number(r.importance ?? 0.55),
+  }));
+}
+
+export async function recallSwarmHybridMemories(
+  db: DbClient,
+  companionId: string,
+  spriteId: string,
+  query: string,
+  options?: {
+    scope?: 'personal' | 'collective' | 'hybrid';
+    topK?: number;
+    category?: string;
+    destinationId?: string;
+    preloadedMemories?: MemoryRecord[];
+  },
+): Promise<{
+  personalHits: SemanticMemoryHit[];
+  collectiveHits: CollectiveSwarmHit[];
+  memories: MemoryRecord[];
+  searchMode: 'pinecone_documents_2026_10' | 'pinecone_hybrid_swarm' | 'local_hybrid';
+  namespace: string;
+  collectiveNamespace: string;
+  records: ConnectorCallRecord[];
+}> {
+  const config = loadPineconeConfigFromEnv();
+  const [fallbackMemories, fallbackCollectiveTraces] = await Promise.all([
+    options?.preloadedMemories ? Promise.resolve(options.preloadedMemories) : loadCompanionMemories(db, companionId, 160),
+    options?.scope === 'personal' ? Promise.resolve([]) : loadCollectiveWorldTraces(db, companionId, 90),
+  ]);
+
+  const res = await querySwarmHybridMemories({
+    companionId,
+    spriteId,
+    query,
+    scope: options?.scope ?? 'hybrid',
+    fallbackMemories,
+    fallbackCollectiveTraces,
+    topK: options?.topK ?? 6,
+    category: options?.category,
+    destinationId: options?.destinationId,
+    config,
+  });
+
+  await recordConnectorCalls(db, res.records);
+
+  const memById = new Map(fallbackMemories.map((m) => [m.id, m]));
+  const memories: MemoryRecord[] = res.personalHits.map((h) => {
+    const existing = memById.get(h.memoryId);
+    if (existing) return existing;
+    return {
+      id: h.memoryId,
+      companionId,
+      category: h.category as MemoryRecord['category'],
+      sourceEventIds: [],
+      occurredAt: h.occurredAt,
+      participants: [],
+      destinationId: (h.destinationId as DestinationId | null) ?? null,
+      summary: h.summary,
+      emotionalContext: (h.emotionalContext as MemoryRecord['emotionalContext']) ?? 'happy',
+      importance: h.importance,
+      confidence: 0.9,
+      tags: h.tags,
+      privacyScope: 'owner_private',
+      retentionClass: 'standard',
+      createdAt: h.occurredAt,
+    };
+  });
+
+  return {
+    personalHits: res.personalHits,
+    collectiveHits: res.collectiveHits,
+    memories,
+    searchMode: res.searchMode,
+    namespace: res.namespace,
+    collectiveNamespace: WORLD_COLLECTIVE_NAMESPACE,
+    records: res.records,
+  };
+}
+
+export interface KindredSpiritMatch {
+  companionId: string;
+  companionName: string;
+  speciesId: string;
+  ownerName: string;
+  ownerUsername: string;
+  compatibilityScore: number;
+  sharedHangouts: string[];
+  sharedVibes: string[];
+  highlightMemory: string;
+  isFriend: boolean;
+}
+
+export async function findKindredSpirits(
+  db: DbClient,
+  companionId: string,
+  limit = 5,
+): Promise<{
+  matches: KindredSpiritMatch[];
+  basedOnMemoriesCount: number;
+}> {
+  const myMemories = await loadCompanionMemories(db, companionId, 80);
+  const myDestSet = new Set(myMemories.map((m) => m.destinationId).filter(Boolean) as string[]);
+  const myTagSet = new Set(
+    myMemories.flatMap((m) => [...m.tags, m.emotionalContext ?? '']).filter((t) => t && t.length >= 2),
+  );
+
+  const [othersRes, relRes] = await Promise.all([
+    db.query<Record<string, unknown>>(
+      `SELECT c.id, c.name, c.species_id, u.display_name, u.username
+       FROM companions c
+       JOIN users u ON u.id = c.owner_user_id
+       LEFT JOIN user_settings us ON us.user_id = u.id
+       WHERE c.id <> $1
+         AND c.owner_user_id NOT LIKE 'seed_%'
+         AND COALESCE(us.presence_visibility, 'public') <> 'private'
+       ORDER BY u.last_seen_at DESC NULLS LAST, c.created_at DESC
+       LIMIT 30`,
+      [companionId],
+    ),
+    db.query<{ other_companion_id: string }>(
+      `SELECT CASE WHEN companion_a_id = $1 THEN companion_b_id ELSE companion_a_id END AS other_companion_id
+       FROM companion_relationships
+       WHERE (companion_a_id = $1 OR companion_b_id = $1)
+         AND stage IN ('friend', 'close_friend')`,
+      [companionId],
+    ),
+  ]);
+
+  const friendIds = new Set(relRes.rows.map((r) => String(r.other_companion_id)));
+  const matches: KindredSpiritMatch[] = [];
+
+  for (const row of othersRes.rows) {
+    const otherId = String(row.id);
+    const otherMemories = await loadCompanionMemories(db, otherId, 45);
+    const otherDestSet = new Set(otherMemories.map((m) => m.destinationId).filter(Boolean) as string[]);
+    const otherTagSet = new Set(
+      otherMemories.flatMap((m) => [...m.tags, m.emotionalContext ?? '']).filter((t) => t && t.length >= 2),
+    );
+
+    const sharedHangouts = [...myDestSet].filter((d) => otherDestSet.has(d) && d !== 'home');
+    const sharedVibes = [...myTagSet]
+      .filter((t) => otherTagSet.has(t) && !['chat', 'caretaker_note', 'home'].includes(t))
+      .slice(0, 4);
+
+    const destOverlap = sharedHangouts.length / Math.max(1, new Set([...myDestSet, ...otherDestSet]).size);
+    const vibeOverlap = sharedVibes.length / Math.max(1, Math.min(8, new Set([...myTagSet, ...otherTagSet]).size));
+    const scorePct = Math.round(Math.min(98, Math.max(58, 56 + destOverlap * 28 + vibeOverlap * 22)));
+    const topMem =
+      otherMemories.find((m) => m.category === 'world' || m.category === 'social') ?? otherMemories[0] ?? null;
+
+    matches.push({
+      companionId: otherId,
+      companionName: String(row.name ?? 'Friend'),
+      speciesId: String(row.species_id ?? 'easter_bunny'),
+      ownerName: String(row.display_name ?? 'Owner'),
+      ownerUsername: String(row.username ?? String(row.display_name ?? 'owner').toLowerCase().replace(/[^a-z0-9_]/g, '')),
+      compatibilityScore: scorePct,
+      sharedHangouts,
+      sharedVibes,
+      highlightMemory: topMem?.summary ?? 'Loves wandering through the cozy worlds around Sanctuary Village.',
+      isFriend: friendIds.has(otherId),
+    });
+  }
+
+  matches.sort((a, b) => b.compatibilityScore - a.compatibilityScore);
+  return {
+    matches: matches.slice(0, limit),
+    basedOnMemoriesCount: myMemories.length,
   };
 }

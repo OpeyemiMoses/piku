@@ -15,39 +15,46 @@ PIKU is designed as a pure consumer virtual companion experience. All partner in
 
 ---
 
-## 2. Pinecone (Semantic Long-Term Memory Brain)
+## 2. Pinecone (Dual-Layer Swarm Memory, Hybrid Search & Kindred Matchmaking)
 
-- **What it powers:** Every companion maintains an isolated Pinecone vector namespace (`comp_<companionId>`) using `llama-text-embed-v2` embeddings routed through the Fly.io Sprites Pinecone Connector (`https://api.sprites.dev/v1/gateway/pinecone/<connectionId>`).
-- **Consumer benefit:** When you chat with your companion, PIKU performs semantic recall over past adventures, friends, moods, and discoveries so your pet genuinely remembers shared history weeks later.
+- **What it powers:** Every companion maintains an isolated Pinecone vector namespace (`comp_<companionId>`) AND publishes shareable world discoveries/hangout traces into a global `world_collective` swarm slice via `llama-text-embed-v2` and the `X-Pinecone-Api-Version: 2026-10` connector (`https://api.sprites.dev/v1/gateway/pinecone/<connectionId>`).
+- **Consumer benefit:**
+  - **Hybrid Fan-Out Search:** Parallel queries across personal memories (dense semantic + lexical fusion, plus native 2026-10 Documents API support when `PINECONE_DOCUMENTS_INDEX` is configured) AND the live `world_collective` slice so pets share real village discoveries learned by other players' Sprites.
+  - **Kindred Spirits Matchmaking:** Matches real players' companions with overlapping favorite hangouts, hobbies, and memory vibes.
 - **Key code:**
-  - `apps/sprite-runtime/src/pineconeMemory.ts`
+  - `apps/sprite-runtime/src/pineconeConnector.ts`
   - `apps/api/src/services/memoryBrainService.ts`
-  - Endpoints: `GET /api/memories/brain/status`, `POST /api/memories/brain/sync`, `POST /api/memories/brain/search`
-- **In-world experience:** **Pinecone Memory Library** in Mosslight Forest (`PIKU_BLDG_PINECONE_LIBRARY_V01.glb`), collectible **Pinecone Crest** (`PIKU_LOGO_PINECONE_V01.glb`), and keepsake **Golden Pinecone Acorn** (`PIKU_KEEP_PINECONE_ACORN_V01.glb`).
+  - Endpoints: `GET /api/memories/brain/status`, `POST /api/memories/brain/sync`, `POST /api/memories/brain/search`, `GET /api/memories/brain/kindred`
+- **In-world experience:** **Pinecone Wishing Library** in Mosslight Forest (`PIKU_BLDG_PINECONE_LIBRARY_V01.glb`), collectible **Pinecone Crest** (`PIKU_LOGO_PINECONE_V01.glb`), and keepsake **Golden Pinecone Acorn** (`PIKU_KEEP_PINECONE_ACORN_V01.glb`).
 
 ---
 
-## 3. Deepgram (Cute Companion Voice Studio & Speech-to-Text)
+## 3. Deepgram (Hands-Free Voice Control, Live Captions, Multilingual STT & Cute Companion Voices)
 
 - **What it powers:**
-  - **Text-to-Speech (Aura-2):** Synthesizes companion speech through the Fly.io Sprites Deepgram Connector (`POST /v1/speak?model=aura-2-thalia-en` and species-matched Aura-2 voices) paired with natural chipmunk-inspired vocal shaping across all 12 species.
-  - **Speech-to-Text (Nova-3):** Lets users speak directly to their companion by voice (`POST /v1/listen?model=nova-3`), transcribing audio clips into chat messages.
+  - **Hands-Free Voice Commands (`POST /api/voice/command`):** Uses Deepgram Nova-3 multilingual STT (`language=multi` or user-selected language in Settings) to let players control their 3D pet and world hands-free ("Feed", "Take a nap", "Play", "Explore Mosslight Forest", "Read diary", "Take a photo", "Open friends"), responding immediately with 3D pet animations and Aura-2 voice acknowledgments.
+  - **Accessible Live Closed Captions:** Real-time readable subtitles appear automatically whenever a companion speaks, narrates a diary page, or reads a Catch-Up audio recap (configurable under Settings -> Voice Control & Accessibility).
+  - **Text-to-Speech (Aura-2):** Synthesizes companion speech through the Fly.io Sprites Deepgram Connector (`POST /v1/speak`) paired with natural chipmunk-inspired vocal shaping across all 12 species, including 1-tap spoken "While You Were Away" Catch-Up recaps.
 - **Key code:**
-  - `apps/sprite-runtime/src/deepgramVoice.ts`
+  - `apps/sprite-runtime/src/deepgramConnector.ts`
   - `apps/api/src/services/voiceService.ts`
+  - `apps/web/src/components/VoiceCommandOverlay.tsx`
   - `apps/web/src/lib/petVoice.ts`
-  - Endpoints: `GET /api/voice/status`, `POST /api/voice/speak`, `POST /api/voice/transcribe`
-- **In-world experience:** **Deepgram Listening Booth** in Whisker Cafe (`PIKU_BLDG_DEEPGRAM_RADIO_V01.glb`), collectible **Deepgram Soundwave Emblem** (`PIKU_LOGO_DEEPGRAM_V01.glb`), and keepsake **Vintage Studio Mic** (`PIKU_KEEP_DEEPGRAM_MIC_V01.glb`).
+  - Endpoints: `GET /api/voice/status`, `POST /api/voice/speak`, `POST /api/voice/transcribe`, `POST /api/voice/command`
+- **In-world experience:** **Deepgram Starlight Radio** in Starlight Arcade (`PIKU_BLDG_DEEPGRAM_RADIO_V01.glb`), collectible **Deepgram Soundwave Emblem** (`PIKU_LOGO_DEEPGRAM_V01.glb`), and keepsake **Vintage Studio Mic** (`PIKU_KEEP_DEEPGRAM_MIC_V01.glb`).
 
 ---
 
-## 4. Box (Living Keepsake Vault & Postcards)
+## 4. Box (Active Context Layer, Reading Satchel & Shared Friendship Almanacs)
 
-- **What it powers:** Automatically archives companion diary entries (Markdown) and captured Photo Booth / Field Camera snapshots into an organized Box vault (`/PIKU/<CompanionName>/Diaries/` and `/Photos/`) via the Fly.io Sprites Box OAuth Connector, plus pet-sent postcards.
+- **What it powers:** Uses Box as an active read-reason-write context layer through the Fly.io Sprites Box OAuth Connector:
+  - **Automatic Keepsake Archiving:** Archives diary entries (`/PIKU/<Pet>/Diaries/*.md`) and Photo Booth / Field Camera snapshots (`/Photos/*.png`).
+  - **Reading Satchel (`/PIKU/<Pet>/Reading/`):** Caretakers drop travel wishes or reading notes into Box; the companion's Sprite reads multiple real Box documents from `/Reading/` and `/Diaries/`, analyzes themes, and writes a synthesized **Field Report & Adventure Guide `.md`** back into `/PIKU/<Pet>/Chronicles/`.
+  - **Shared Friendship Almanacs (`/PIKU/Shared/`):** Companions read both friends' diaries and co-author a collaborative **Shared Friendship Almanac `.md`** back into Box's shared folder.
 - **Key code:**
-  - `apps/sprite-runtime/src/boxVault.ts`
+  - `apps/sprite-runtime/src/boxConnector.ts`
   - `apps/api/src/services/boxVaultService.ts`
-  - Endpoints: `GET /api/vault/box/status`, `POST /api/vault/box/sync`, `POST /api/world/partner-postcard`
+  - Endpoints: `GET /api/vault/box/status`, `POST /api/vault/box/sync`, `POST /api/vault/box/reading`, `POST /api/vault/box/chronicle`, `POST /api/world/partner-postcard`
 - **In-world experience:** **Box Keepsake Post Office** in Bramble Market (`PIKU_BLDG_BOX_POST_V01.glb`), collectible **Box Blue Emblem** (`PIKU_LOGO_BOX_V01.glb`), and keepsake **Box Ribbon Parcel** (`PIKU_KEEP_BOX_PARCEL_V01.glb`).
 
 ---

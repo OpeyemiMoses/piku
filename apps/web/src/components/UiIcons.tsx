@@ -371,3 +371,35 @@ export const CoinValue: React.FC<{ amount: number | string; size?: number }> = (
     <span>{amount}</span>
   </span>
 );
+
+export const MicIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <rect x="9" y="3.5" width="6" height="10.5" rx="3" />
+    <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" />
+    <path d="M12 18v3" />
+    <path d="M8.5 21h7" />
+  </svg>
+);
+
+export const CaptionsIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+    <path d="M10.2 10.2a2.2 2.2 0 1 0 0 3.6" />
+    <path d="M16.5 10.2a2.2 2.2 0 1 0 0 3.6" />
+  </svg>
+);
+
+export const StopCircleIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const GlobeLangIcon: React.FC<IconProps> = ({ size = 17, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3.5 12h17" />
+    <path d="M12 3a13.5 13.5 0 0 1 3.6 9 13.5 13.5 0 0 1-3.6 9 13.5 13.5 0 0 1-3.6-9A13.5 13.5 0 0 1 12 3Z" />
+  </svg>
+);

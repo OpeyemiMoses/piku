@@ -64,6 +64,7 @@ import { WorldMiniGameModal, isInteractiveActivity } from './components/WorldMin
 import { PartnerPlaceModal } from './components/PartnerPlaceModal.tsx';
 import type { PartnerPlaceSpec } from './lib/partnerWorlds.ts';
 import { CatchUpModal, type CatchUpPayload } from './components/CatchUpModal.tsx';
+import { VoiceCommandOverlay, type VoiceCommandAction } from './components/VoiceCommandOverlay.tsx';
 import type { AccountSettingsState } from './components/SettingsModal.tsx';
 import {
   AdventureKitDock,
@@ -210,6 +211,29 @@ export function App() {
   const [sfxVol, setSfxVol] = useState<number>(() => getSfxVolume());
   const [ambienceOn, setAmbienceOn] = useState<boolean>(() => isAmbienceEnabled());
   const [ambVol, setAmbVol] = useState<number>(() => getAmbienceVolume());
+  const [captionsEnabled, setCaptionsEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('piku_captions_enabled');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [voiceControlEnabled, setVoiceControlEnabled] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('piku_voice_control_enabled');
+      return saved === null ? true : saved === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [voiceLanguage, setVoiceLanguage] = useState<string>(() => {
+    try {
+      return window.localStorage.getItem('piku_voice_language') || 'multi';
+    } catch {
+      return 'multi';
+    }
+  });
   const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string; username: string }>({
     email: '',
     displayName: '',
@@ -1983,9 +2007,14 @@ export function App() {
           emotion: companion?.emotion?.primary ?? 'happy',
         },
       });
-      await playModeledCompanionSpeech(res, clean, () => {
-        setSpeakingKey((cur) => (cur === key ? null : cur));
-      });
+      await playModeledCompanionSpeech(
+        res,
+        clean,
+        () => {
+          setSpeakingKey((cur) => (cur === key ? null : cur));
+        },
+        companion?.profile?.name ?? 'Companion',
+      );
       void loadAll();
     } catch (err) {
       setSpeakingKey(null);
@@ -1997,10 +2026,97 @@ export function App() {
     const res: any = await apiFetch('/api/voice/transcribe', {
       method: 'POST',
       token,
-      body: { audioBase64, mimeType },
+      body: { audioBase64, mimeType, language: voiceLanguage },
     });
     void loadAll();
     return res?.transcript ? String(res.transcript) : null;
+  };
+
+  const handleExecuteVoiceCommand = async (action: VoiceCommandAction, transcript: string) => {
+    const petName = companion?.profile?.name ?? 'Companion';
+    if (action.type === 'care_feed') {
+      if (activeStageDest !== 'home') handleReturnHome(true);
+      await handleCareAction('feed', 'eat', 'Mmm, delicious! Thank you!', `${petName} walked over to grab a snack`);
+      return;
+    }
+    if (action.type === 'care_sleep') {
+      if (activeStageDest !== 'home') handleReturnHome(true);
+      await handleCareAction('rest', 'nap', 'Zzz... cozy nap time!', `${petName} curled up for a cozy nap`);
+      return;
+    }
+    if (action.type === 'care_play') {
+      if (activeStageDest !== 'home') handleReturnHome(true);
+      await handleCareAction('play', 'play', 'Woohoo! That was so fun!', `Played with ${petName}`);
+      return;
+    }
+    if (action.type === 'care_clean') {
+      if (activeStageDest !== 'home') handleReturnHome(true);
+      await handleCareAction('comfort', 'comfort', 'Sparkly fresh and happy!', `Freshened up ${petName}`);
+      return;
+    }
+    if (action.type === 'travel' && action.target) {
+      if (action.target === 'home') {
+        handleReturnHome(true);
+        showNotice(`${petName} returned home to the sanctuary.`);
+      } else {
+        setTab('explore');
+        enterExploreDestination(action.target);
+        showNotice(`${petName} headed over to explore ${action.label.replace(/^Travel to\s+/i, '')}!`);
+      }
+      return;
+    }
+    if (action.type === 'read_diary') {
+      setTab('diary');
+      const latest = diaries[0];
+      if (latest?.body) {
+        void handleSpeakCompanionText(`diary_voice_${latest.id}`, `${latest.title}. ${latest.body}`);
+      } else {
+        showNotice(`${petName} has not written a diary page yet.`);
+      }
+      return;
+    }
+    if (action.type === 'take_photo') {
+      handleUseKitTool({
+        id: 'kit_field_camera',
+        name: 'Retro Field Camera',
+        shortLabel: 'Camera',
+        modelUrl: '/models/PIKU_KIT_CAMERA_V01.glb',
+        iconUrl: '/icons/kit_camera.png',
+        actionType: 'field_camera',
+        description: 'Snap a photo of your companion',
+      });
+      return;
+    }
+    if (action.type === 'check_friends') {
+      setTab('friends');
+      return;
+    }
+    if (action.type === 'open_tab' && action.target) {
+      const nextTab = action.target as Tab;
+      if (nextTab === 'home') {
+        handleReturnHome(true);
+      } else {
+        setTab(nextTab);
+      }
+      return;
+    }
+    if (action.type === 'chat' && transcript.trim()) {
+      try {
+        const res: any = await apiFetch('/api/conversation', {
+          method: 'POST',
+          token,
+          body: { message: transcript.trim() },
+        });
+        const reply = String(res?.reply ?? '').trim();
+        if (reply) {
+          triggerChoreo('wave', reply);
+          void handleSpeakCompanionText(`voice_chat_${Date.now()}`, reply);
+          void loadAll();
+        }
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not chat right now', true);
+      }
+    }
   };
 
   const handleBuyShopItem = async (itemDefinitionId: string) => {
@@ -2098,6 +2214,9 @@ export function App() {
           accentBg={speciesInfo.accentBg}
           accentText={speciesInfo.accentText}
           data={catchUpData}
+          isListeningRecap={speakingKey === 'catchup_recap'}
+          onListenRecap={(summaryText) => void handleSpeakCompanionText('catchup_recap', summaryText)}
+          onStopRecap={handleStopCompanionVoice}
           onDismiss={dismissCatchUp}
           onOpenDiary={() => {
             dismissCatchUp();
@@ -4979,6 +5098,9 @@ export function App() {
               sfxVolume={sfxVol}
               ambienceEnabled={ambienceOn}
               ambienceVolume={ambVol}
+              captionsEnabled={captionsEnabled}
+              voiceControlEnabled={voiceControlEnabled}
+              voiceLanguage={voiceLanguage}
               busy={busy}
               onBack={() => setTab('home')}
               onUpdateUsername={async (nextUsername) => {
@@ -5032,6 +5154,25 @@ export function App() {
               onChangeAmbienceVolume={(v) => {
                 setAmbienceVolume(v);
                 setAmbVol(v);
+              }}
+              onToggleCaptions={(next) => {
+                setCaptionsEnabled(next);
+                try {
+                  window.localStorage.setItem('piku_captions_enabled', next ? '1' : '0');
+                } catch {}
+              }}
+              onToggleVoiceControl={(next) => {
+                setVoiceControlEnabled(next);
+                try {
+                  window.localStorage.setItem('piku_voice_control_enabled', next ? '1' : '0');
+                } catch {}
+              }}
+              onChangeVoiceLanguage={(lang) => {
+                setVoiceLanguage(lang);
+                try {
+                  window.localStorage.setItem('piku_voice_language', lang);
+                } catch {}
+                showNotice(`Voice recognition language updated.`);
               }}
               onPreviewPetVoice={() =>
                 void handleSpeakCompanionText(
@@ -5146,6 +5287,19 @@ export function App() {
           }}
           onPlaceOnPedestal={(itemDefId) => void handleSelectPedestalItem(itemDefId)}
           onClose={() => setActiveUnwrapGift(null)}
+        />
+      )}
+
+      {/* HANDS-FREE VOICE CONTROL & ACCESSIBLE LIVE CAPTIONS OVERLAY */}
+      {companion && (
+        <VoiceCommandOverlay
+          companionName={companion.profile.name}
+          captionsEnabled={captionsEnabled}
+          voiceControlEnabled={voiceControlEnabled}
+          voiceLanguage={voiceLanguage}
+          apiFetch={(path, opts) => apiFetch(path, { ...opts, token })}
+          onExecuteAction={handleExecuteVoiceCommand}
+          onStatusToast={(msg) => showNotice(msg)}
         />
       )}
 

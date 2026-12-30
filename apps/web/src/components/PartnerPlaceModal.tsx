@@ -69,11 +69,37 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
     `Wish you were here in Bramble Market! I stopped by the blue Box Post Office and thought of you.`,
   );
   const [mailboxReplies, setMailboxReplies] = useState<Array<{ fileName: string; reaction: string }>>([]);
+  const [readingTitle, setReadingTitle] = useState('Weekend Outing Wish');
+  const [readingNote, setReadingNote] = useState('');
+  const [chronicleResult, setChronicleResult] = useState<{
+    title: string;
+    boxPath: string;
+    syncedToBox: boolean;
+    filesReadCount: number;
+    suggestedDestination: { id: string; name: string };
+    highlights: string[];
+    markdown: string;
+  } | null>(null);
 
-  // Pinecone Wishing Library state
+  // Pinecone Wishing Library state (Dual-Layer Hybrid Swarm Search + Kindred Spirits)
   const [memoryQuery, setMemoryQuery] = useState('');
+  const [searchScope, setSearchScope] = useState<'hybrid' | 'personal' | 'collective'>('hybrid');
   const [recalledMemories, setRecalledMemories] = useState<
     Array<{ summary: string; category: string; emotionalContext: string; score: number }>
+  >([]);
+  const [collectiveTips, setCollectiveTips] = useState<
+    Array<{ companionName: string; summary: string; destinationId: string | null; score: number }>
+  >([]);
+  const [kindredMatches, setKindredMatches] = useState<
+    Array<{
+      companionId: string;
+      companionName: string;
+      ownerUsername: string;
+      compatibilityScore: number;
+      sharedHangouts: string[];
+      highlightMemory: string;
+      isFriend: boolean;
+    }>
   >([]);
   const [lifeChapters, setLifeChapters] = useState<Array<{ title: string; detail: string }>>([]);
   const [memoriesLoaded, setMemoriesLoaded] = useState(false);
@@ -119,18 +145,31 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
   useEffect(() => {
     let cancelled = false;
     if (place.id === 'pinecone_library') {
-      void apiFetch<any>('/api/memories/brain/status')
-        .then((res) => {
-          if (cancelled) return;
-          const patterns = Array.isArray(res?.status?.patterns) ? res.status.patterns : [];
-          setLifeChapters(
-            patterns.slice(0, 4).map((p: any) => ({
-              title: String(p.title ?? 'Cozy Chapter'),
-              detail: String(p.description ?? ''),
-            })),
-          );
-        })
-        .catch(() => {});
+      void Promise.all([
+        apiFetch<any>('/api/memories/brain/status').catch(() => null),
+        apiFetch<any>('/api/memories/brain/kindred').catch(() => null),
+      ]).then(([statusRes, kindredRes]) => {
+        if (cancelled) return;
+        const patterns = Array.isArray(statusRes?.status?.patterns) ? statusRes.status.patterns : [];
+        setLifeChapters(
+          patterns.slice(0, 4).map((p: any) => ({
+            title: String(p.label ?? p.title ?? 'Cozy Chapter'),
+            detail: String(p.detail ?? p.description ?? ''),
+          })),
+        );
+        const matches = Array.isArray(kindredRes?.matches) ? kindredRes.matches : [];
+        setKindredMatches(
+          matches.slice(0, 4).map((m: any) => ({
+            companionId: String(m.companionId),
+            companionName: String(m.companionName ?? 'Friend'),
+            ownerUsername: String(m.ownerUsername ?? 'owner'),
+            compatibilityScore: Number(m.compatibilityScore ?? 75),
+            sharedHangouts: Array.isArray(m.sharedHangouts) ? m.sharedHangouts.map(String) : [],
+            highlightMemory: String(m.highlightMemory ?? ''),
+            isFriend: Boolean(m.isFriend),
+          })),
+        );
+      });
     } else if (place.id === 'flyio_skyport') {
       void apiFetch<any>('/api/memories/brain/status')
         .then((res) => {
@@ -207,7 +246,7 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
     setStatusNote(null);
     try {
       const res = await apiFetch<any>('/api/vault/box/check-mailbox', { method: 'POST', body: {} });
-      const replies = Array.isArray(res?.replies) ? res.replies : [];
+      const replies = Array.isArray(res?.reactions) ? res.reactions : Array.isArray(res?.replies) ? res.replies : [];
       if (replies.length > 0) {
         setMailboxReplies(replies.map((r: any) => ({ fileName: String(r.fileName), reaction: String(r.reaction) })));
         setStatusNote(`${companionName} found ${replies.length} note(s) from you at the counter and wrote right back!`);
@@ -223,19 +262,73 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
     }
   };
 
+  const handleDropReadingNote = async () => {
+    if (!readingNote.trim()) return;
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      const res = await apiFetch<any>('/api/vault/box/reading', {
+        method: 'POST',
+        body: { title: readingTitle.trim() || 'Travel Wish Note', note: readingNote.trim() },
+      });
+      setReadingNote('');
+      setStatusNote(
+        res.syncedToBox
+          ? `Tucked your reading note into Box (${res.boxPath})! Now ask ${companionName} to compile a Field Report.`
+          : `Saved your reading note for ${companionName}! Compile a Field Report below to see ${companionName} react.`,
+      );
+    } catch (err: any) {
+      setStatusNote(err?.message ?? 'Could not tuck reading note right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCompileChronicle = async (withFriend: boolean) => {
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      const res = await apiFetch<any>('/api/vault/box/chronicle', {
+        method: 'POST',
+        body:
+          withFriend && postcardRecipientId
+            ? { friendCompanionId: postcardRecipientId, friendName: postcardRecipient }
+            : {},
+      });
+      setChronicleResult({
+        title: String(res.title ?? 'Field Report'),
+        boxPath: String(res.boxPath ?? ''),
+        syncedToBox: Boolean(res.syncedToBox),
+        filesReadCount: Number(res.filesReadCount ?? 1),
+        suggestedDestination: res.suggestedDestination ?? { id: 'forest', name: 'Mosslight Forest' },
+        highlights: Array.isArray(res.highlights) ? res.highlights.map(String) : [],
+        markdown: String(res.markdown ?? ''),
+      });
+      setStatusNote(
+        `${companionName} read ${res.filesReadCount} Box file(s) and wrote "${res.title}" back into Box!`,
+      );
+    } catch (err: any) {
+      setStatusNote(err?.message ?? 'Could not compile Box chronicle right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // ---- PINECONE WISHING LIBRARY ACTIONS ----
-  const handleReminisce = async (queryText: string) => {
+  const handleReminisce = async (queryText: string, scopeOverride?: 'hybrid' | 'personal' | 'collective') => {
     const q = queryText.trim();
     if (!q) return;
+    const activeScope = scopeOverride ?? searchScope;
     setMemoryQuery(q);
     setBusy(true);
     setStatusNote(null);
     try {
       const res = await apiFetch<any>('/api/memories/brain/search', {
         method: 'POST',
-        body: { query: q, topK: 5 },
+        body: { query: q, scope: activeScope, topK: 5 },
       });
       const hits = Array.isArray(res?.hits) ? res.hits : Array.isArray(res?.results) ? res.results : [];
+      const colHits = Array.isArray(res?.collectiveHits) ? res.collectiveHits : [];
       setRecalledMemories(
         hits.map((h: any) => ({
           summary: String(h.memory?.summary ?? h.summary ?? ''),
@@ -244,12 +337,39 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
           score: Number(h.score ?? 0),
         })),
       );
+      setCollectiveTips(
+        colHits.map((c: any) => ({
+          companionName: String(c.companionName ?? 'Village Friend'),
+          summary: String(c.summary ?? ''),
+          destinationId: c.destinationId ? String(c.destinationId) : null,
+          score: Number(c.score ?? 0),
+        })),
+      );
       setMemoriesLoaded(true);
-      if (hits.length === 0) {
-        setStatusNote(`${companionName} searched the glowing jars for "${q}", but we have not made that memory yet!`);
+      if (hits.length === 0 && colHits.length === 0) {
+        setStatusNote(`${companionName} searched the glowing shelves for "${q}", but no stories matched yet!`);
       }
     } catch (err: any) {
       setStatusNote(err?.message ?? 'Could not open the memory shelves right now.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddKindredFriend = async (targetCompanionId: string, ownerUsername: string, petName: string) => {
+    setBusy(true);
+    setStatusNote(null);
+    try {
+      await apiFetch('/api/friends/requests', {
+        method: 'POST',
+        body: { targetCompanionId },
+      });
+      setStatusNote(`Sent a friend request to @${ownerUsername} (${petName})!`);
+      setKindredMatches((prev) =>
+        prev.map((m) => (m.companionId === targetCompanionId ? { ...m, isFriend: true } : m)),
+      );
+    } catch (err: any) {
+      setStatusNote(err?.message ?? 'Could not send friend request right now.');
     } finally {
       setBusy(false);
     }
@@ -821,6 +941,143 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
                       ))}
                     </div>
                   )}
+
+                  {/* Active Box Reading Satchel + Co-Authored Field Report / Shared Friendship Almanac */}
+                  <div
+                    style={{
+                      padding: '16px',
+                      borderRadius: '18px',
+                      background: '#FFFFFF',
+                      border: '1.5px solid #D7E6FF',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ fontSize: '15px', fontWeight: 800, color: '#171A26' }}>
+                      Reading Satchel &amp; Living Field Chronicles
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#5A6275' }}>
+                      Leave a travel wish or reading note for {companionName} in Box, then have {companionName} read your notes &amp; diaries together to write a fresh Field Report or a Shared Friendship Almanac back into Box.
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <input
+                        type="text"
+                        value={readingTitle}
+                        onChange={(e) => setReadingTitle(e.target.value)}
+                        maxLength={60}
+                        placeholder="Note title (e.g., Weekend Forest Plan)"
+                        style={{
+                          flex: '1 1 180px',
+                          padding: '9px 12px',
+                          borderRadius: '12px',
+                          border: '1.5px solid #D8DCE6',
+                          fontSize: '13px',
+                        }}
+                      />
+                    </div>
+                    <textarea
+                      value={readingNote}
+                      onChange={(e) => setReadingNote(e.target.value)}
+                      rows={2}
+                      maxLength={800}
+                      placeholder={`Tell ${companionName} where you'd love to explore next or a fun wish to read...`}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '10px 12px',
+                        borderRadius: '12px',
+                        border: '1.5px solid #D8DCE6',
+                        fontSize: '13px',
+                        fontFamily: 'inherit',
+                      }}
+                    />
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        disabled={busy || !readingNote.trim()}
+                        onClick={handleDropReadingNote}
+                        style={{
+                          padding: '9px 14px',
+                          borderRadius: '12px',
+                          border: `1.5px solid ${place.accentColor}`,
+                          background: '#FFFFFF',
+                          color: place.accentColor,
+                          fontSize: '12.5px',
+                          fontWeight: 700,
+                          cursor: busy ? 'wait' : 'pointer',
+                        }}
+                      >
+                        Tuck Note Into Reading Satchel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleCompileChronicle(false)}
+                        style={{
+                          padding: '9px 15px',
+                          borderRadius: '12px',
+                          border: 'none',
+                          background: place.accentColor,
+                          color: '#FFFFFF',
+                          fontSize: '12.5px',
+                          fontWeight: 700,
+                          cursor: busy ? 'wait' : 'pointer',
+                        }}
+                      >
+                        Write Field Report From Box Files
+                      </button>
+                      {friends.length > 0 && postcardRecipientId && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleCompileChronicle(true)}
+                          style={{
+                            padding: '9px 15px',
+                            borderRadius: '12px',
+                            border: 'none',
+                            background: '#171A26',
+                            color: '#FFFFFF',
+                            fontSize: '12.5px',
+                            fontWeight: 700,
+                            cursor: busy ? 'wait' : 'pointer',
+                          }}
+                        >
+                          Co-Author Shared Almanac with {postcardRecipient}
+                        </button>
+                      )}
+                    </div>
+
+                    {chronicleResult && (
+                      <div
+                        style={{
+                          marginTop: '6px',
+                          padding: '13px 15px',
+                          borderRadius: '15px',
+                          background: '#F4F8FF',
+                          border: '1px solid #C9E0FF',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                          <strong style={{ fontSize: '13.5px', color: '#171A26' }}>{chronicleResult.title}</strong>
+                          <span style={{ fontSize: '11px', fontWeight: 800, color: place.accentColor }}>
+                            Read {chronicleResult.filesReadCount} file(s) · Saved to {chronicleResult.boxPath}
+                          </span>
+                        </div>
+                        <ul style={{ margin: '2px 0', paddingLeft: '18px', fontSize: '12.5px', color: '#334155', lineHeight: 1.5 }}>
+                          {chronicleResult.highlights.map((h, idx) => (
+                            <li key={idx}>{h}</li>
+                          ))}
+                        </ul>
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: '#0F5132' }}>
+                          Suggested Next Outing: {chronicleResult.suggestedDestination.name}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -838,11 +1095,43 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
                       gap: '10px',
                     }}
                   >
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: '#171A26' }}>
-                      Pull a Memory Jar Off the Shelf
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 800, color: '#171A26' }}>
+                        Memory Shelf &amp; Village Rumors
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        {(
+                          [
+                            ['hybrid', 'Both'],
+                            ['personal', 'My Memories'],
+                            ['collective', 'Village Pets'],
+                          ] as const
+                        ).map(([sc, label]) => (
+                          <button
+                            key={sc}
+                            type="button"
+                            onClick={() => {
+                              setSearchScope(sc);
+                              if (memoryQuery.trim()) void handleReminisce(memoryQuery, sc);
+                            }}
+                            style={{
+                              padding: '5px 11px',
+                              borderRadius: '999px',
+                              border: searchScope === sc ? `1.5px solid ${place.accentColor}` : '1px solid #D8DCE6',
+                              background: searchScope === sc ? place.accentColor : '#FFFFFF',
+                              color: searchScope === sc ? '#FFFFFF' : '#334155',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      {['Favorite friends', 'Best treasure I found', 'Cozy afternoon', 'Forest adventure'].map((prompt) => (
+                      {['Favorite friends', 'Rare treasure', 'Cozy cafe treat', 'Forest discovery'].map((prompt) => (
                         <button
                           key={prompt}
                           type="button"
@@ -871,7 +1160,7 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') void handleReminisce(memoryQuery);
                         }}
-                        placeholder={`Ask ${companionName} to remember something...`}
+                        placeholder={`Search ${companionName}'s memories or tips from other village pets...`}
                         style={{
                           flex: 1,
                           padding: '10px 12px',
@@ -895,12 +1184,15 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
                           cursor: busy ? 'wait' : 'pointer',
                         }}
                       >
-                        Reminisce
+                        Search
                       </button>
                     </div>
 
                     {memoriesLoaded && recalledMemories.length > 0 && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#0F766E', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                          {companionName}&apos;s Personal Memories
+                        </div>
                         {recalledMemories.map((m, idx) => (
                           <div
                             key={idx}
@@ -921,7 +1213,121 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
                         ))}
                       </div>
                     )}
+
+                    {memoriesLoaded && collectiveTips.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px' }}>
+                        <div style={{ fontSize: '11.5px', fontWeight: 800, color: '#1D4ED8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                          Shared Discoveries From Other Village Pets
+                        </div>
+                        {collectiveTips.map((tip, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '11px 14px',
+                              borderRadius: '14px',
+                              background: '#F2F6FF',
+                              border: '1px solid #CBD9FF',
+                              fontSize: '13px',
+                              color: '#1E293B',
+                            }}
+                          >
+                            <div>
+                              <strong style={{ color: '#1D4ED8' }}>{tip.companionName}:</strong> {tip.summary}
+                            </div>
+                            {tip.destinationId && (
+                              <div style={{ fontSize: '11px', color: '#475569', marginTop: '4px', fontWeight: 700 }}>
+                                Spotted around {tip.destinationId}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
+
+                  {/* Kindred Spirit Pet Matchmaking */}
+                  {kindredMatches.length > 0 && (
+                    <div
+                      style={{
+                        padding: '16px',
+                        borderRadius: '18px',
+                        background: '#FFFFFF',
+                        border: '1.5px solid #E5E7EB',
+                      }}
+                    >
+                      <div style={{ fontSize: '14.5px', fontWeight: 800, color: '#171A26', marginBottom: '4px' }}>
+                        Kindred Spirits in the Village
+                      </div>
+                      <div style={{ fontSize: '12px', color: '#5A6275', marginBottom: '10px' }}>
+                        Real companions whose favorite hangouts and memories vibe closely with {companionName}.
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                        {kindredMatches.map((km) => (
+                          <div
+                            key={km.companionId}
+                            style={{
+                              padding: '12px 13px',
+                              borderRadius: '14px',
+                              background: '#F8FAFC',
+                              border: '1px solid #E2E8F0',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'space-between',
+                              gap: '8px',
+                            }}
+                          >
+                            <div>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                                <strong style={{ fontSize: '13.5px', color: '#171A26' }}>{km.companionName}</strong>
+                                <span
+                                  style={{
+                                    fontSize: '11px',
+                                    fontWeight: 800,
+                                    padding: '2px 8px',
+                                    borderRadius: '999px',
+                                    background: '#E8FAEE',
+                                    color: '#166534',
+                                  }}
+                                >
+                                  {km.compatibilityScore}% vibe match
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 700, marginTop: '2px' }}>
+                                @{km.ownerUsername}
+                                {km.sharedHangouts.length > 0 ? ` · Both love ${km.sharedHangouts[0]}` : ''}
+                              </div>
+                              <div style={{ fontSize: '12px', color: '#334155', marginTop: '5px', lineHeight: 1.4 }}>
+                                {km.highlightMemory.slice(0, 110)}
+                              </div>
+                            </div>
+                            {!km.isFriend ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleAddKindredFriend(km.companionId, km.ownerUsername, km.companionName)}
+                                style={{
+                                  padding: '7px 10px',
+                                  borderRadius: '10px',
+                                  border: `1px solid ${place.accentColor}`,
+                                  background: place.accentSoft,
+                                  color: place.accentColor,
+                                  fontSize: '12px',
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Send Friend Request
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#166534' }}>
+                                Connected Friend
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {lifeChapters.length > 0 && (
                     <div

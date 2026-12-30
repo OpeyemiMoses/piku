@@ -1,17 +1,30 @@
 import React, { useEffect, useState } from 'react';
+import { ModalSelect } from '../../components/ModalSelect.tsx';
 import type { AccountSettingsState } from '../../components/SettingsModal.tsx';
 import {
   ArrowLeftIcon,
+  CaptionsIcon,
   ChatBubbleIcon,
   DownloadIcon,
   LockIcon,
   LogOutIcon,
+  MicIcon,
   ShieldPrivacyIcon,
   TrashIcon,
   UserProfileIcon,
   VolumeMutedIcon,
   VolumeOnIcon,
 } from '../../components/UiIcons.tsx';
+
+export const VOICE_LANGUAGE_OPTIONS = [
+  { value: 'multi', label: 'Auto-Detect (Multilingual)', subtitle: 'Speak naturally in English, Spanish, French, German, Portuguese, or Japanese' },
+  { value: 'en', label: 'English', subtitle: 'English voice recognition & commands' },
+  { value: 'es', label: 'Español (Spanish)', subtitle: 'Reconocimiento de voz en español' },
+  { value: 'fr', label: 'Français (French)', subtitle: 'Reconnaissance vocale en français' },
+  { value: 'de', label: 'Deutsch (German)', subtitle: 'Spracherkennung auf Deutsch' },
+  { value: 'pt', label: 'Português (Portuguese)', subtitle: 'Reconhecimento de voz em português' },
+  { value: 'ja', label: '日本語 (Japanese)', subtitle: '日本語の音声認識' },
+];
 
 export interface SettingsPageProps {
   userEmail: string;
@@ -25,6 +38,9 @@ export interface SettingsPageProps {
   sfxVolume: number;
   ambienceEnabled: boolean;
   ambienceVolume: number;
+  captionsEnabled: boolean;
+  voiceControlEnabled: boolean;
+  voiceLanguage: string;
   busy: boolean;
   onBack: () => void;
   onUpdateUsername: (nextUsername: string) => Promise<void>;
@@ -34,6 +50,9 @@ export interface SettingsPageProps {
   onChangeSfxVolume: (vol: number) => void;
   onToggleAmbience: (next: boolean) => void;
   onChangeAmbienceVolume: (vol: number) => void;
+  onToggleCaptions: (next: boolean) => void;
+  onToggleVoiceControl: (next: boolean) => void;
+  onChangeVoiceLanguage: (lang: string) => void;
   onPreviewPetVoice?: () => void;
   onSaveSettings: (next: AccountSettingsState) => Promise<void>;
   onExportData: () => void;
@@ -53,6 +72,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   sfxVolume,
   ambienceEnabled,
   ambienceVolume,
+  captionsEnabled,
+  voiceControlEnabled,
+  voiceLanguage,
   busy,
   onBack,
   onUpdateUsername,
@@ -62,6 +84,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   onChangeSfxVolume,
   onToggleAmbience,
   onChangeAmbienceVolume,
+  onToggleCaptions,
+  onToggleVoiceControl,
+  onChangeVoiceLanguage,
   onPreviewPetVoice,
   onSaveSettings,
   onExportData,
@@ -410,6 +435,84 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* 3B. VOICE CONTROL & ACCESSIBILITY */}
+      <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 12,
+              background: '#f3f4f6',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#111114',
+            }}
+          >
+            <CaptionsIcon size={18} />
+          </span>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 800 }}>Voice Control &amp; Accessibility</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+              Hands-free voice commands for your pet, live closed captions, and multilingual speech
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-block" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="settings-row">
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 800 }}>Live Subtitles &amp; Captions</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                Display real-time readable captions whenever {companionName} speaks or narrates
+              </div>
+            </div>
+            <button
+              type="button"
+              className={captionsEnabled ? 'btn-black' : 'btn-mist'}
+              style={{ padding: '7px 14px', fontSize: 12 }}
+              onClick={() => onToggleCaptions(!captionsEnabled)}
+            >
+              {captionsEnabled ? 'On' : 'Off'}
+            </button>
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }} className="settings-row">
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <MicIcon size={14} />
+                <span>Hands-Free Voice Button</span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                Show the mic button on screen to say &quot;Feed&quot;, &quot;Take a nap&quot;, &quot;Explore Forest&quot;, or &quot;Read diary&quot;
+              </div>
+            </div>
+            <button
+              type="button"
+              className={voiceControlEnabled ? 'btn-black' : 'btn-mist'}
+              style={{ padding: '7px 14px', fontSize: 12 }}
+              onClick={() => onToggleVoiceControl(!voiceControlEnabled)}
+            >
+              {voiceControlEnabled ? 'Shown' : 'Hidden'}
+            </button>
+          </div>
+
+          <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800, marginBottom: 4 }}>Spoken Language</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+              Speak to {companionName} hands-free or in chat in your preferred language.
+            </div>
+            <ModalSelect
+              title="Choose Spoken Language"
+              value={voiceLanguage}
+              options={VOICE_LANGUAGE_OPTIONS}
+              onChange={onChangeVoiceLanguage}
+            />
+          </div>
         </div>
       </div>
 

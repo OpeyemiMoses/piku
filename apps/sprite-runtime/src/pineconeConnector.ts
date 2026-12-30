@@ -16,11 +16,14 @@ export interface PineconeConnectorConfig {
   connectionId: string;
   gatewayBaseUrl: string;
   indexName: string;
+  documentsIndexName?: string;
   embedModel: string;
   apiVersion: string;
   spriteExecName?: string;
   timeoutMs?: number;
 }
+
+export const WORLD_COLLECTIVE_NAMESPACE = 'world_collective';
 
 export function loadPineconeConfigFromEnv(): PineconeConnectorConfig {
   return {
@@ -30,8 +33,9 @@ export function loadPineconeConfigFromEnv(): PineconeConnectorConfig {
       process.env.SPRITES_CONNECTOR_GATEWAY_BASE || 'https://api.sprites.dev/v1/gateway'
     ).replace(/\/+$/, ''),
     indexName: (process.env.PINECONE_INDEX_NAME || 'piku-memories').trim(),
+    documentsIndexName: (process.env.PINECONE_DOCUMENTS_INDEX || '').trim() || undefined,
     embedModel: (process.env.PINECONE_EMBED_MODEL || 'llama-text-embed-v2').trim(),
-    apiVersion: (process.env.PINECONE_API_VERSION || '2025-10').trim(),
+    apiVersion: (process.env.PINECONE_API_VERSION || '2026-10').trim(),
     spriteExecName: process.env.PIKU_LIVE_SPRITE_NAME || undefined,
     timeoutMs: 20_000,
   };
@@ -560,6 +564,473 @@ export async function queryMemoriesFromPinecone(params: {
     source: 'pinecone',
     namespace,
     records: [embedRes.record, queryRecord],
+  };
+}
+
+export interface CollectiveSwarmTrace {
+  id: string;
+  companionId: string;
+  companionName: string;
+  speciesId: string;
+  destinationId: string | null;
+  category: string;
+  summary: string;
+  emotionalContext: string | null;
+  tags: string[];
+  occurredAt: string;
+  importance: number;
+}
+
+export interface CollectiveSwarmHit {
+  traceId: string;
+  companionId: string;
+  companionName: string;
+  speciesId: string;
+  destinationId: string | null;
+  category: string;
+  summary: string;
+  emotionalContext: string | null;
+  occurredAt: string;
+  score: number;
+  source: 'pinecone_swarm' | 'pinecone_documents_2026_10' | 'local_hybrid';
+  tags: string[];
+}
+
+function lexicalKeywordScore(query: string, documentText: string): number {
+  const qTokens = query
+    .toLowerCase()
+    .replace(/[^a-z0-9\s@_-]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+  if (qTokens.length === 0) return 0;
+  const docLower = documentText.toLowerCase();
+  let matched = 0;
+  let exactPhraseBoost = docLower.includes(query.toLowerCase().trim()) && query.trim().length >= 4 ? 0.35 : 0;
+  for (const tok of qTokens) {
+    if (docLower.includes(tok)) matched += 1;
+  }
+  return Math.min(1, (matched / qTokens.length) * 0.8 + exactPhraseBoost);
+}
+
+/**
+ * Publishes shareable (non-private) world discoveries and social traces into Pinecone's
+ * global `world_collective` swarm slice so every companion's Sprite can learn from other pets.
+ */
+export async function upsertCollectiveTracesToPinecone(params: {
+  companionId: string;
+  spriteId: string;
+  traces: CollectiveSwarmTrace[];
+  config: PineconeConnectorConfig;
+}): Promise<{
+  ok: boolean;
+  upsertedCount: number;
+  namespace: string;
+  records: ConnectorCallRecord[];
+}> {
+  const namespace = WORLD_COLLECTIVE_NAMESPACE;
+  if (params.traces.length === 0) {
+    return { ok: true, upsertedCount: 0, namespace, records: [] };
+  }
+  const batch = params.traces.slice(0, 24);
+  const texts = batch.map((t) => {
+    const destName = t.destinationId
+      ? DESTINATIONS[t.destinationId as keyof typeof DESTINATIONS]?.name ?? t.destinationId
+      : 'Sanctuary Village';
+    return `[${t.category}] ${t.companionName} at ${destName}: ${t.summary} ${t.tags.join(' ')}`.trim();
+  });
+
+  const embedRes = await embedTextsWithPinecone({
+    companionId: params.companionId,
+    spriteId: params.spriteId,
+    texts,
+    inputType: 'passage',
+    config: params.config,
+  });
+
+  if (!embedRes.ok) {
+    return { ok: false, upsertedCount: 0, namespace, records: [embedRes.record] };
+  }
+
+  const upsertPath = `indexes/${params.config.indexName}/vectors/upsert`;
+  const gatewayUrl = buildPineconeGatewayUrl(params.config, upsertPath);
+  const vectors = batch.map((t, idx) => ({
+    id: `swarm_${t.id}`,
+    values: embedRes.embeddings[idx],
+    metadata: {
+      companionId: t.companionId,
+      companionName: t.companionName,
+      speciesId: t.speciesId,
+      destinationId: t.destinationId ?? 'park',
+      category: t.category,
+      emotionalContext: t.emotionalContext ?? 'happy',
+      occurredAt: t.occurredAt,
+      importance: t.importance,
+      tags: t.tags.slice(0, 10),
+      summary: t.summary.slice(0, 500),
+    },
+  }));
+
+  const upsertRes = await pineconeGatewayRequest<{ upsertedCount?: number }>({
+    config: params.config,
+    method: 'POST',
+    path: upsertPath,
+    body: { vectors, namespace },
+  });
+
+  const upsertRecord: ConnectorCallRecord = {
+    id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
+    companionId: params.companionId,
+    spriteId: params.config.spriteExecName || params.spriteId,
+    provider: 'pinecone',
+    connectionId: params.config.connectionId || 'unconfigured',
+    taskType: 'memory_upsert',
+    gatewayUrl,
+    model: `${params.config.indexName}/${namespace}`,
+    status: upsertRes.ok ? 'success' : 'error',
+    latencyMs: upsertRes.latencyMs,
+    tokenUsage: null,
+    errorMessage: upsertRes.errorMessage,
+    createdAt: new Date().toISOString(),
+  };
+
+  return {
+    ok: upsertRes.ok,
+    upsertedCount: upsertRes.ok ? (upsertRes.data?.upsertedCount ?? vectors.length) : 0,
+    namespace,
+    records: [embedRes.record, upsertRecord],
+  };
+}
+
+/**
+ * Fan-out Dual-Layer Hybrid Search:
+ * Runs parallel queries across (1) the companion's private slice (`comp_<id>`) with Hybrid RRF
+ * (Pinecone dense vector + lexical BM25 fusion) and (2) the shared global `world_collective`
+ * swarm namespace (plus Pinecone 2026-10 Documents API when a Documents index is configured).
+ */
+export async function querySwarmHybridMemories(params: {
+  companionId: string;
+  spriteId: string;
+  query: string;
+  scope?: 'personal' | 'collective' | 'hybrid';
+  fallbackMemories: MemoryRecord[];
+  fallbackCollectiveTraces: CollectiveSwarmTrace[];
+  topK?: number;
+  category?: string;
+  destinationId?: string;
+  config: PineconeConnectorConfig;
+}): Promise<{
+  personalHits: SemanticMemoryHit[];
+  collectiveHits: CollectiveSwarmHit[];
+  searchMode: 'pinecone_documents_2026_10' | 'pinecone_hybrid_swarm' | 'local_hybrid';
+  namespace: string;
+  collectiveNamespace: string;
+  records: ConnectorCallRecord[];
+}> {
+  const scope = params.scope ?? 'hybrid';
+  const topK = params.topK ?? 6;
+  const personalNs = buildPineconeNamespace(params.companionId);
+  const records: ConnectorCallRecord[] = [];
+
+  const localCollectiveSearch = (): CollectiveSwarmHit[] => {
+    const qVec = buildSparseSemanticVector(params.query);
+    return params.fallbackCollectiveTraces
+      .filter((t) => t.companionId !== params.companionId)
+      .filter((t) => !params.destinationId || t.destinationId === params.destinationId)
+      .map((t) => {
+        const passage = `${t.companionName} ${t.destinationId ?? ''} ${t.summary} ${t.tags.join(' ')}`;
+        const sem = cosineSparse(qVec, buildSparseSemanticVector(passage));
+        const lex = lexicalKeywordScore(params.query, passage);
+        const fused = Math.min(0.99, Math.max(0.08, sem * 0.58 + lex * 0.34 + t.importance * 0.08));
+        return {
+          traceId: t.id,
+          companionId: t.companionId,
+          companionName: t.companionName,
+          speciesId: t.speciesId,
+          destinationId: t.destinationId,
+          category: t.category,
+          summary: t.summary,
+          emotionalContext: t.emotionalContext,
+          occurredAt: t.occurredAt,
+          score: Math.round(fused * 1000) / 1000,
+          source: 'local_hybrid' as const,
+          tags: t.tags,
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, topK);
+  };
+
+  // Optional native Pinecone 2026-10 Documents API Hybrid Search when PINECONE_DOCUMENTS_INDEX is configured
+  if (params.config.connectionId && params.config.documentsIndexName) {
+    const docPath = `indexes/${params.config.documentsIndexName}/namespaces/${WORLD_COLLECTIVE_NAMESPACE}/documents/search`;
+    const docRes = await pineconeGatewayRequest<{
+      result?: { hits?: Array<{ _id?: string; _score?: number; fields?: Record<string, unknown> }> };
+    }>({
+      config: params.config,
+      method: 'POST',
+      path: docPath,
+      apiVersionOverride: '2026-10',
+      body: {
+        score_by: [{ fields: ['summary', 'tags'], query: params.query, type: 'text' }],
+        top_k: topK,
+      },
+    });
+    records.push({
+      id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
+      companionId: params.companionId,
+      spriteId: params.config.spriteExecName || params.spriteId,
+      provider: 'pinecone',
+      connectionId: params.config.connectionId,
+      taskType: 'memory_search',
+      gatewayUrl: buildPineconeGatewayUrl(params.config, docPath),
+      model: `${params.config.documentsIndexName}/documents_2026_10`,
+      status: docRes.ok ? 'success' : 'error',
+      latencyMs: docRes.latencyMs,
+      tokenUsage: null,
+      errorMessage: docRes.errorMessage,
+      createdAt: new Date().toISOString(),
+    });
+    if (docRes.ok && (docRes.data?.result?.hits?.length ?? 0) > 0) {
+      const docHits: CollectiveSwarmHit[] = (docRes.data?.result?.hits ?? []).map((h) => {
+        const f = h.fields ?? {};
+        return {
+          traceId: String(h._id ?? crypto.randomUUID()),
+          companionId: String(f.companionId ?? 'swarm'),
+          companionName: String(f.companionName ?? 'Village Friend'),
+          speciesId: String(f.speciesId ?? 'easter_bunny'),
+          destinationId: f.destinationId ? String(f.destinationId) : null,
+          category: String(f.category ?? 'world'),
+          summary: String(f.summary ?? ''),
+          emotionalContext: f.emotionalContext ? String(f.emotionalContext) : 'happy',
+          occurredAt: String(f.occurredAt ?? new Date().toISOString()),
+          score: Math.round(Math.min(0.99, Math.max(0.1, Number(h._score ?? 0.6))) * 1000) / 1000,
+          source: 'pinecone_documents_2026_10',
+          tags: Array.isArray(f.tags) ? f.tags.map(String) : [],
+        };
+      });
+      const personal =
+        scope === 'collective'
+          ? { hits: [], records: [] as ConnectorCallRecord[] }
+          : await queryMemoriesFromPinecone({
+              companionId: params.companionId,
+              spriteId: params.spriteId,
+              query: params.query,
+              fallbackMemories: params.fallbackMemories,
+              topK,
+              category: params.category,
+              destinationId: params.destinationId,
+              config: params.config,
+            });
+      records.push(...personal.records);
+      return {
+        personalHits: personal.hits,
+        collectiveHits: docHits,
+        searchMode: 'pinecone_documents_2026_10',
+        namespace: personalNs,
+        collectiveNamespace: WORLD_COLLECTIVE_NAMESPACE,
+        records,
+      };
+    }
+  }
+
+  // Parallel fan-out: embed once, then query BOTH private slice + global world_collective slice concurrently!
+  const embedRes = await embedTextsWithPinecone({
+    companionId: params.companionId,
+    spriteId: params.spriteId,
+    texts: [params.query],
+    inputType: 'query',
+    config: params.config,
+  });
+  records.push(embedRes.record);
+
+  if (!embedRes.ok || embedRes.embeddings.length === 0) {
+    const personalLocal =
+      scope === 'collective'
+        ? []
+        : localSemanticSearchMemories({
+            memories: params.fallbackMemories,
+            query: params.query,
+            topK,
+            category: params.category,
+            destinationId: params.destinationId,
+          }).map((h) => {
+            const lex = lexicalKeywordScore(params.query, `${h.summary} ${h.tags.join(' ')}`);
+            return { ...h, score: Math.round(Math.min(0.99, h.score * 0.72 + lex * 0.28) * 1000) / 1000 };
+          });
+    return {
+      personalHits: personalLocal,
+      collectiveHits: scope === 'personal' ? [] : localCollectiveSearch(),
+      searchMode: 'local_hybrid',
+      namespace: personalNs,
+      collectiveNamespace: WORLD_COLLECTIVE_NAMESPACE,
+      records,
+    };
+  }
+
+  const queryVec = embedRes.embeddings[0];
+  const queryPath = `indexes/${params.config.indexName}/query`;
+  const personalFilter: Record<string, unknown> = {};
+  if (params.category) personalFilter.category = { $eq: params.category };
+  if (params.destinationId) personalFilter.destinationId = { $eq: params.destinationId };
+
+  const collectiveFilter: Record<string, unknown> = {
+    companionId: { $ne: params.companionId },
+  };
+  if (params.destinationId) collectiveFilter.destinationId = { $eq: params.destinationId };
+
+  const [personalRes, collectiveRes] = await Promise.all([
+    scope === 'collective'
+      ? Promise.resolve(null)
+      : pineconeGatewayRequest<{
+          matches?: Array<{ id: string; score?: number; metadata?: Record<string, unknown> }>;
+        }>({
+          config: params.config,
+          method: 'POST',
+          path: queryPath,
+          body: {
+            vector: queryVec,
+            topK: topK + 2,
+            includeMetadata: true,
+            namespace: personalNs,
+            ...(Object.keys(personalFilter).length > 0 ? { filter: personalFilter } : {}),
+          },
+        }),
+    scope === 'personal'
+      ? Promise.resolve(null)
+      : pineconeGatewayRequest<{
+          matches?: Array<{ id: string; score?: number; metadata?: Record<string, unknown> }>;
+        }>({
+          config: params.config,
+          method: 'POST',
+          path: queryPath,
+          body: {
+            vector: queryVec,
+            topK: topK + 2,
+            includeMetadata: true,
+            namespace: WORLD_COLLECTIVE_NAMESPACE,
+            filter: collectiveFilter,
+          },
+        }),
+  ]);
+
+  if (personalRes) {
+    records.push({
+      id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
+      companionId: params.companionId,
+      spriteId: params.config.spriteExecName || params.spriteId,
+      provider: 'pinecone',
+      connectionId: params.config.connectionId || 'unconfigured',
+      taskType: 'memory_search',
+      gatewayUrl: buildPineconeGatewayUrl(params.config, queryPath),
+      model: `${params.config.indexName}/${personalNs} (hybrid)`,
+      status: personalRes.ok ? 'success' : 'error',
+      latencyMs: personalRes.latencyMs,
+      tokenUsage: null,
+      errorMessage: personalRes.errorMessage,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  if (collectiveRes) {
+    records.push({
+      id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
+      companionId: params.companionId,
+      spriteId: params.config.spriteExecName || params.spriteId,
+      provider: 'pinecone',
+      connectionId: params.config.connectionId || 'unconfigured',
+      taskType: 'memory_search',
+      gatewayUrl: buildPineconeGatewayUrl(params.config, queryPath),
+      model: `${params.config.indexName}/${WORLD_COLLECTIVE_NAMESPACE} (swarm)`,
+      status: collectiveRes.ok ? 'success' : 'error',
+      latencyMs: collectiveRes.latencyMs,
+      tokenUsage: null,
+      errorMessage: collectiveRes.errorMessage,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  const memById = new Map(params.fallbackMemories.map((m) => [m.id, m]));
+  let personalHits: SemanticMemoryHit[] = [];
+  if (scope !== 'collective') {
+    const matches = personalRes?.ok ? (personalRes.data?.matches ?? []) : [];
+    if (matches.length > 0) {
+      personalHits = matches
+        .map((m) => {
+          const local = memById.get(m.id);
+          const meta = m.metadata ?? {};
+          const summary = local?.summary ?? String(meta.summary ?? '');
+          const tags = local?.tags ?? (Array.isArray(meta.tags) ? meta.tags.map(String) : []);
+          const denseScore = Number(m.score ?? 0);
+          const lexScore = lexicalKeywordScore(params.query, `${summary} ${tags.join(' ')}`);
+          const imp = local?.importance ?? Number(meta.importance ?? 0.5);
+          // Hybrid fusion: 62% Pinecone dense semantic + 26% exact full-text lexical + 12% importance
+          const fused = Math.min(0.99, Math.max(0.08, denseScore * 0.62 + lexScore * 0.26 + imp * 0.12));
+          return {
+            memoryId: m.id,
+            summary,
+            category: local?.category ?? String(meta.category ?? 'event'),
+            destinationId: local?.destinationId ?? (meta.destinationId ? String(meta.destinationId) : null),
+            emotionalContext: local?.emotionalContext ?? (meta.emotionalContext ? String(meta.emotionalContext) : null),
+            occurredAt: local?.occurredAt ?? String(meta.occurredAt ?? new Date().toISOString()),
+            importance: imp,
+            score: Math.round(fused * 1000) / 1000,
+            source: 'pinecone' as const,
+            tags,
+          };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, topK);
+    } else if (params.fallbackMemories.length > 0) {
+      personalHits = localSemanticSearchMemories({
+        memories: params.fallbackMemories,
+        query: params.query,
+        topK,
+        category: params.category,
+        destinationId: params.destinationId,
+      });
+    }
+  }
+
+  let collectiveHits: CollectiveSwarmHit[] = [];
+  if (scope !== 'personal') {
+    const cMatches = collectiveRes?.ok ? (collectiveRes.data?.matches ?? []) : [];
+    if (cMatches.length > 0) {
+      collectiveHits = cMatches
+        .map((m) => {
+          const meta = m.metadata ?? {};
+          const summary = String(meta.summary ?? '');
+          const tags = Array.isArray(meta.tags) ? meta.tags.map(String) : [];
+          const denseScore = Number(m.score ?? 0);
+          const lexScore = lexicalKeywordScore(params.query, `${summary} ${tags.join(' ')}`);
+          const fused = Math.min(0.99, Math.max(0.08, denseScore * 0.66 + lexScore * 0.34));
+          return {
+            traceId: m.id,
+            companionId: String(meta.companionId ?? 'swarm'),
+            companionName: String(meta.companionName ?? 'Village Friend'),
+            speciesId: String(meta.speciesId ?? 'easter_bunny'),
+            destinationId: meta.destinationId ? String(meta.destinationId) : null,
+            category: String(meta.category ?? 'world'),
+            summary,
+            emotionalContext: meta.emotionalContext ? String(meta.emotionalContext) : 'happy',
+            occurredAt: String(meta.occurredAt ?? new Date().toISOString()),
+            score: Math.round(fused * 1000) / 1000,
+            source: 'pinecone_swarm' as const,
+            tags,
+          };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, topK);
+    } else {
+      collectiveHits = localCollectiveSearch();
+    }
+  }
+
+  return {
+    personalHits,
+    collectiveHits,
+    searchMode: 'pinecone_hybrid_swarm',
+    namespace: personalNs,
+    collectiveNamespace: WORLD_COLLECTIVE_NAMESPACE,
+    records,
   };
 }
 

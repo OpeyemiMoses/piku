@@ -4,6 +4,7 @@ import {
   buildBoxGatewayUrl,
   formatDiaryMarkdownForBox,
   loadBoxConfigFromEnv,
+  readBoxFolderDocuments,
   readMailboxLettersFromBox,
   sanitizeBoxFileName,
   uploadFileToBoxVault,
@@ -465,4 +466,360 @@ export function autoArchiveDiaryInBackground(
   const config = loadBoxConfigFromEnv();
   if (!config.connectionId) return;
   void archiveScrapbookToBox(db, params).catch(() => {});
+}
+
+const DEST_KEYWORD_HINTS: Array<{ id: string; name: string; regex: RegExp }> = [
+  { id: 'forest', name: 'Mosslight Forest', regex: /\b(forest|moss|pinecone|mushroom|woods|trail|trees)\b/i },
+  { id: 'beach', name: 'Tideglass Beach', regex: /\b(beach|ocean|sea|shell|wave|tide|sand|surf)\b/i },
+  { id: 'cafe', name: 'Whisker Cafe', regex: /\b(cafe|coffee|tea|latte|cake|pastry|cozy)\b/i },
+  { id: 'marketplace', name: 'Bramble Market', regex: /\b(market|shop|bazaar|parcel|postcard|ribbon)\b/i },
+  { id: 'arcade', name: 'Starlight Arcade', regex: /\b(arcade|game|radio|music|song|neon)\b/i },
+  { id: 'city', name: 'Lantern Plaza', regex: /\b(lantern|plaza|city|festival|lights)\b/i },
+  { id: 'garden', name: 'Starlight Garden', regex: /\b(garden|flower|pond|bloom|petal)\b/i },
+  { id: 'observatory', name: 'Stargazer Observatory', regex: /\b(star|sky|moon|telescope|cloud|balloon)\b/i },
+  { id: 'park', name: 'Sunbeam Park', regex: /\b(park|sunbeam|picnic|sunshine|meadow)\b/i },
+];
+
+export async function dropReadingSatchelNoteInBox(
+  db: DbClient,
+  params: {
+    companionId: string;
+    spriteId: string;
+    companionName: string;
+    title: string;
+    note: string;
+  },
+): Promise<{
+  ok: boolean;
+  fileName: string;
+  boxPath: string;
+  syncedToBox: boolean;
+  suggestedDestination: { id: string; name: string } | null;
+}> {
+  const config = loadBoxConfigFromEnv();
+  const now = new Date().toISOString();
+  const cleanTitle = (params.title || 'Travel Wish Note').trim().slice(0, 64);
+  const cleanBody = params.note.trim().slice(0, 2000);
+  const dateTag = now.slice(0, 10);
+  const fileName = sanitizeBoxFileName(`${dateTag}_${cleanTitle}.md`);
+  const markdown = [
+    `# ${cleanTitle}`,
+    '',
+    `- **Left for:** ${params.companionName}`,
+    `- **Date:** ${dateTag}`,
+    '',
+    cleanBody,
+    '',
+  ].join('\n');
+
+  const up = await uploadFileToBoxVault({
+    companionId: params.companionId,
+    spriteId: params.spriteId,
+    companionName: params.companionName,
+    folder: 'Reading',
+    fileName,
+    contentBuffer: Buffer.from(markdown, 'utf8'),
+    contentType: 'text/markdown; charset=utf-8',
+    config,
+  });
+  await recordConnectorCalls(db, [up.record]);
+
+  await db.query(
+    `INSERT INTO box_vault_files
+      (id, companion_id, folder, file_name, box_file_id, source_type, source_ref_id, content_preview, synced_to_box, read_by_companion, created_at)
+     VALUES ($1, $2, 'Reading', $3, $4, 'reading_note', NULL, $5, $6, FALSE, $7)
+     ON CONFLICT (companion_id, folder, file_name)
+     DO UPDATE SET content_preview = EXCLUDED.content_preview, synced_to_box = box_vault_files.synced_to_box OR EXCLUDED.synced_to_box`,
+    [generateId('bxf'), params.companionId, fileName, up.boxFileId, cleanBody.slice(0, 600), up.ok, now],
+  );
+
+  const matchDest = DEST_KEYWORD_HINTS.find((d) => d.regex.test(`${cleanTitle} ${cleanBody}`));
+  const safeComp = sanitizeBoxFileName(params.companionName || 'Companion');
+  return {
+    ok: true,
+    fileName,
+    boxPath: `/${config.rootFolderName}/${safeComp}/Reading/${fileName}`,
+    syncedToBox: up.ok,
+    suggestedDestination: matchDest ? { id: matchDest.id, name: matchDest.name } : null,
+  };
+}
+
+/**
+ * Active Box Read -> Reason -> Write Loop:
+ * 1. Reads multiple real documents from Box (`/Reading/` + `/Diaries/`, and if a friend is chosen, reads both companions' recent diaries).
+ * 2. Synthesizes themes, favorite places, caretaker reading notes, and a recommended next outing.
+ * 3. Writes the new Markdown Field Report (`/Chronicles/`) or Shared Friendship Almanac (`/Shared/`) back into Box!
+ */
+export async function synthesizeBoxChronicle(
+  db: DbClient,
+  params: {
+    companionId: string;
+    spriteId: string;
+    companionName: string;
+    friendCompanionId?: string;
+    friendName?: string;
+  },
+): Promise<{
+  ok: boolean;
+  mode: 'solo_chronicle' | 'shared_friendship_almanac';
+  title: string;
+  fileName: string;
+  boxPath: string;
+  syncedToBox: boolean;
+  filesReadCount: number;
+  suggestedDestination: { id: string; name: string };
+  highlights: string[];
+  markdown: string;
+}> {
+  const config = loadBoxConfigFromEnv();
+  const now = new Date().toISOString();
+  const dateTag = now.slice(0, 10);
+
+  // 1. Read real files directly from Box via the Sprites Connector (Reading Satchel + Diaries)
+  const [boxReadingRes, boxDiariesRes, localDiariesRes, localReadingRes, friendDiariesRes] = await Promise.all([
+    readBoxFolderDocuments({
+      companionId: params.companionId,
+      spriteId: params.spriteId,
+      companionName: params.companionName,
+      folder: 'Reading',
+      maxFiles: 5,
+      config,
+    }),
+    readBoxFolderDocuments({
+      companionId: params.companionId,
+      spriteId: params.spriteId,
+      companionName: params.companionName,
+      folder: 'Diaries',
+      maxFiles: 5,
+      config,
+    }),
+    db.query<Record<string, unknown>>(
+      'SELECT title, body, created_at FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 6',
+      [params.companionId],
+    ),
+    db.query<Record<string, unknown>>(
+      `SELECT file_name, content_preview FROM box_vault_files
+       WHERE companion_id = $1 AND folder = 'Reading'
+       ORDER BY created_at DESC LIMIT 5`,
+      [params.companionId],
+    ),
+    params.friendCompanionId
+      ? db.query<Record<string, unknown>>(
+          'SELECT title, body, created_at FROM diary_entries WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 4',
+          [params.friendCompanionId],
+        )
+      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
+  ]);
+
+  await recordConnectorCalls(db, [boxReadingRes.record, boxDiariesRes.record]);
+
+  const readingDocs: Array<{ name: string; text: string }> = [
+    ...boxReadingRes.documents.map((d) => ({ name: d.fileName, text: d.content })),
+  ];
+  for (const lr of localReadingRes.rows) {
+    const fn = String(lr.file_name);
+    if (!readingDocs.some((d) => d.name === fn)) {
+      readingDocs.push({ name: fn, text: String(lr.content_preview ?? '') });
+    }
+  }
+
+  const diaryDocs: Array<{ name: string; text: string }> = [
+    ...boxDiariesRes.documents.map((d) => ({ name: d.fileName, text: d.content })),
+  ];
+  for (const ld of localDiariesRes.rows) {
+    const t = String(ld.title ?? 'Journal Page');
+    if (diaryDocs.length < 6) {
+      diaryDocs.push({ name: t, text: String(ld.body ?? '') });
+    }
+  }
+
+  const friendDocs = friendDiariesRes.rows.map((r) => ({
+    name: String(r.title ?? 'Friend Journal'),
+    text: String(r.body ?? ''),
+  }));
+
+  const isShared = Boolean(params.friendCompanionId && params.friendName);
+  const combinedCorpus = [...readingDocs, ...diaryDocs, ...friendDocs].map((d) => `${d.name} ${d.text}`).join('\n');
+
+  // Determine top destination theme + recommended next outing from the combined Box files
+  const destScores = DEST_KEYWORD_HINTS.map((d) => ({
+    id: d.id,
+    name: d.name,
+    hits: (combinedCorpus.match(new RegExp(d.regex.source, 'gi')) || []).length,
+  })).sort((a, b) => b.hits - a.hits);
+
+  const topMentioned = destScores[0]?.hits ? destScores[0] : { id: 'forest', name: 'Mosslight Forest', hits: 1 };
+  const suggestedDest =
+    readingDocs.length > 0
+      ? DEST_KEYWORD_HINTS.find((d) => d.regex.test(readingDocs.map((r) => `${r.name} ${r.text}`).join(' '))) ??
+        topMentioned
+      : destScores.find((d) => d.id !== topMentioned.id) ?? { id: 'cafe', name: 'Whisker Cafe' };
+
+  const filesReadCount = Math.max(1, readingDocs.length + diaryDocs.length + friendDocs.length);
+  const highlights: string[] = [];
+  if (readingDocs.length > 0) {
+    highlights.push(
+      `Read ${readingDocs.length} note${readingDocs.length === 1 ? '' : 's'} from your Box Reading Satchel (${readingDocs[0].name}).`,
+    );
+  }
+  if (diaryDocs.length > 0) {
+    highlights.push(`Reviewed ${diaryDocs.length} of ${params.companionName}'s archived journal stories.`);
+  }
+  if (isShared) {
+    highlights.push(
+      `Blended shared memories with ${params.friendName} into a co-authored village keepsake in Box /Shared/.`,
+    );
+  }
+  highlights.push(`Next recommended adventure together: ${suggestedDest.name}!`);
+
+  const title = isShared
+    ? `Shared Friendship Almanac: ${params.companionName} & ${params.friendName}`
+    : `${params.companionName}'s Field Report & Adventure Guide`;
+
+  const markdown = [
+    `# ${title}`,
+    '',
+    `- **Compiled on:** ${dateTag}`,
+    `- **Author:** ${params.companionName}${isShared ? ` & ${params.friendName}` : ''}`,
+    `- **Box Sources Synthesized:** ${filesReadCount} document(s) (${readingDocs.length} reading notes, ${diaryDocs.length} personal journals${isShared ? `, ${friendDocs.length} friend journals` : ''})`,
+    `- **Recommended Next Outing:** ${suggestedDest.name}`,
+    '',
+    '## Highlights & Takeaways',
+    ...highlights.map((h) => `- ${h}`),
+    '',
+    ...(readingDocs.length > 0
+      ? [
+          '## Notes Read From Caretaker Reading Satchel',
+          ...readingDocs.slice(0, 3).map(
+            (doc) => `- **${doc.name}:** ${doc.text.replace(/^#.*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 180)}`,
+          ),
+          '',
+        ]
+      : []),
+    '## Recent Story Moments',
+    ...(diaryDocs.length > 0
+      ? diaryDocs
+          .slice(0, 3)
+          .map((d) => `- **${d.name}:** ${d.text.replace(/^#.*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, 180)}`)
+      : [`- ${params.companionName} is ready to fill new pages with cozy outings and discoveries.`]),
+    ...(isShared && friendDocs.length > 0
+      ? [
+          '',
+          `## Notes From ${params.friendName}`,
+          ...friendDocs
+            .slice(0, 2)
+            .map((d) => `- **${d.name}:** ${d.text.replace(/\s+/g, ' ').trim().slice(0, 180)}`),
+        ]
+      : []),
+    '',
+    `## ${params.companionName}'s Plan`,
+    `After reading through our files together, I think we should head to **${suggestedDest.name}** next! Bring a warm snack and our camera so we can add a brand-new chapter to our Box folder.`,
+    '',
+  ].join('\n');
+
+  const targetFolder = isShared ? 'Shared' : 'Chronicles';
+  const fileName = sanitizeBoxFileName(
+    isShared
+      ? `${dateTag}_Almanac_${params.companionName}_and_${params.friendName}.md`
+      : `${dateTag}_Field_Report_${params.companionName}.md`,
+  );
+
+  const up = await uploadFileToBoxVault({
+    companionId: params.companionId,
+    spriteId: params.spriteId,
+    companionName: params.companionName,
+    folder: targetFolder,
+    fileName,
+    contentBuffer: Buffer.from(markdown, 'utf8'),
+    contentType: 'text/markdown; charset=utf-8',
+    config,
+  });
+  await recordConnectorCalls(db, [up.record]);
+
+  // Mark Reading Satchel notes as read by the companion and record the new chronicle artifact
+  await db.transaction(async (tx) => {
+    await tx.query(
+      `UPDATE box_vault_files SET read_by_companion = TRUE
+       WHERE companion_id = $1 AND folder = 'Reading' AND read_by_companion = FALSE`,
+      [params.companionId],
+    );
+    await tx.query(
+      `INSERT INTO box_vault_files
+        (id, companion_id, folder, file_name, box_file_id, source_type, source_ref_id, content_preview, synced_to_box, read_by_companion, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, TRUE, $9)
+       ON CONFLICT (companion_id, folder, file_name)
+       DO UPDATE SET content_preview = EXCLUDED.content_preview, synced_to_box = box_vault_files.synced_to_box OR EXCLUDED.synced_to_box`,
+      [
+        generateId('bxf'),
+        params.companionId,
+        targetFolder,
+        fileName,
+        up.boxFileId,
+        isShared ? 'shared_almanac' : 'field_report',
+        markdown.slice(0, 600),
+        up.ok,
+        now,
+      ],
+    );
+  });
+
+  const mem: MemoryRecord = {
+    id: generateId('mem'),
+    companionId: params.companionId,
+    category: isShared ? 'social' : 'world',
+    sourceEventIds: [],
+    occurredAt: now,
+    participants: isShared && params.friendName ? [params.friendName] : ['caretaker'],
+    destinationId: suggestedDest.id as MemoryRecord['destinationId'],
+    summary: isShared
+      ? `Co-authored a Shared Friendship Almanac with ${params.friendName} in Box, recommending ${suggestedDest.name} next!`
+      : `Read ${filesReadCount} Box notes & diaries and wrote a Field Report recommending ${suggestedDest.name}!`,
+    emotionalContext: 'proud',
+    importance: 0.85,
+    confidence: 0.96,
+    tags: ['box_chronicle', targetFolder.toLowerCase(), suggestedDest.id],
+    privacyScope: isShared ? 'shared_encounter' : 'owner_private',
+    retentionClass: 'milestone',
+    createdAt: now,
+  };
+  await db.query(
+    `INSERT INTO companion_memories
+      (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+     VALUES ($1, $2, $3, '[]'::jsonb, $4, $5::jsonb, $6, $7, $8, $9, $10, $11::jsonb, $12, $13, $14)`,
+    [
+      mem.id,
+      params.companionId,
+      mem.category,
+      mem.occurredAt,
+      JSON.stringify(mem.participants),
+      mem.destinationId,
+      mem.summary,
+      mem.emotionalContext,
+      mem.importance,
+      mem.confidence,
+      JSON.stringify(mem.tags),
+      mem.privacyScope,
+      mem.retentionClass,
+      mem.createdAt,
+    ],
+  );
+  indexMemoriesInBackground(db, params.companionId, params.spriteId, [mem]);
+
+  const safeComp = sanitizeBoxFileName(params.companionName || 'Companion');
+  const boxPath = isShared
+    ? `/${config.rootFolderName}/Shared/${fileName}`
+    : `/${config.rootFolderName}/${safeComp}/Chronicles/${fileName}`;
+
+  return {
+    ok: true,
+    mode: isShared ? 'shared_friendship_almanac' : 'solo_chronicle',
+    title,
+    fileName,
+    boxPath,
+    syncedToBox: up.ok,
+    filesReadCount,
+    suggestedDestination: { id: suggestedDest.id, name: suggestedDest.name },
+    highlights,
+    markdown,
+  };
 }

@@ -680,10 +680,17 @@ export interface DeepgramVoiceStatus {
 export interface BoxVaultFileRecord {
   id: string;
   companionId: string;
-  folder: 'Diaries' | 'Photos' | 'Mailbox';
+  folder: 'Diaries' | 'Photos' | 'Mailbox' | 'Reading' | 'Chronicles' | 'Shared';
   fileName: string;
   boxFileId: string | null;
-  sourceType: 'diary' | 'photo' | 'caretaker_letter' | 'companion_reply';
+  sourceType:
+    | 'diary'
+    | 'photo'
+    | 'caretaker_letter'
+    | 'companion_reply'
+    | 'reading_note'
+    | 'field_report'
+    | 'shared_almanac';
   sourceRefId: string | null;
   contentPreview: string;
   syncedToBox: boolean;

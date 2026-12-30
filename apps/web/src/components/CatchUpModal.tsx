@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { StopCircleIcon, VolumeOnIcon } from './UiIcons.tsx';
 
 export interface CatchUpPayload {
   awayMinutes: number;
@@ -40,6 +41,9 @@ interface CatchUpModalProps {
   accentBg: string;
   accentText: string;
   data: CatchUpPayload;
+  isListeningRecap?: boolean;
+  onListenRecap?: (summaryText: string) => void;
+  onStopRecap?: () => void;
   onDismiss: () => void;
   onOpenDiary: () => void;
   onComfortPet?: () => void;
@@ -59,10 +63,34 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
   accentBg,
   accentText,
   data,
+  isListeningRecap = false,
+  onListenRecap,
+  onStopRecap,
   onDismiss,
   onOpenDiary,
   onComfortPet,
 }) => {
+  const buildSpokenSummary = (): string => {
+    const parts: string[] = [
+      `Welcome back! I am ${companionName}, and I am feeling ${emotionLabel} right now.`,
+    ];
+    if (data.selfCareActions && data.selfCareActions.length > 0) {
+      parts.push(`While you were away, ${data.selfCareActions.slice(0, 2).join('. ')}.`);
+    }
+    if (data.recentFinds.length > 0) {
+      const names = data.recentFinds.slice(0, 3).map((f) => f.itemName).join(', ');
+      parts.push(`I discovered ${names}.`);
+    }
+    if (data.friendsMet.length > 0) {
+      const first = data.friendsMet[0];
+      parts.push(`I also hung out with ${first.friendName} at ${first.destinationName}.`);
+    }
+    if (data.latestDiary?.body) {
+      parts.push(data.latestDiary.body.slice(0, 260));
+    }
+    return parts.join(' ');
+  };
+
   return createPortal(
     <div className="modal-backdrop" style={{ zIndex: 10020 }} onClick={onDismiss}>
       <div className="modal-sheet catchup-sheet" onClick={(e) => e.stopPropagation()}>
@@ -186,6 +214,23 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
         )}
 
         <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
+          {onListenRecap && (
+            <button
+              type="button"
+              className={isListeningRecap ? 'btn-black' : 'btn-mist'}
+              style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+              onClick={() => {
+                if (isListeningRecap) {
+                  onStopRecap?.();
+                } else {
+                  onListenRecap(buildSpokenSummary());
+                }
+              }}
+            >
+              {isListeningRecap ? <StopCircleIcon size={15} /> : <VolumeOnIcon size={15} />}
+              <span>{isListeningRecap ? 'Stop Audio Recap' : 'Listen to Recap'}</span>
+            </button>
+          )}
           {data.needsComfort && onComfortPet && (
             <button
               className="btn-mist"

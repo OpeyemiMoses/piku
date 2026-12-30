@@ -26,6 +26,35 @@ export interface SpeakResponsePayload {
 let voiceCtx: AudioContext | null = null;
 let activeSource: AudioBufferSourceNode | null = null;
 
+export interface VoiceCaptionState {
+  speaker: string;
+  text: string;
+  active: boolean;
+}
+
+type CaptionListener = (caption: VoiceCaptionState | null) => void;
+const captionListeners = new Set<CaptionListener>();
+let currentCaption: VoiceCaptionState | null = null;
+
+export function subscribeVoiceCaptions(listener: CaptionListener): () => void {
+  captionListeners.add(listener);
+  listener(currentCaption);
+  return () => {
+    captionListeners.delete(listener);
+  };
+}
+
+export function emitVoiceCaption(speaker: string, text: string): void {
+  const clean = text.replace(/[*_~`#]/g, '').replace(/\s+/g, ' ').trim();
+  currentCaption = clean ? { speaker, text: clean, active: true } : null;
+  captionListeners.forEach((fn) => fn(currentCaption));
+}
+
+export function clearVoiceCaption(): void {
+  currentCaption = null;
+  captionListeners.forEach((fn) => fn(null));
+}
+
 function getVoiceAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const Ctx =
@@ -39,6 +68,7 @@ function getVoiceAudioContext(): AudioContext | null {
 }
 
 export function stopCompanionSpeech(): void {
+  clearVoiceCaption();
   if (activeSource) {
     try {
       activeSource.stop();
@@ -146,9 +176,16 @@ export async function playModeledCompanionSpeech(
   payload: SpeakResponsePayload,
   fallbackText: string,
   onEnded?: () => void,
+  speakerLabel = 'Companion',
 ): Promise<void> {
   stopCompanionSpeech();
   const profile = payload.voiceProfile;
+  emitVoiceCaption(speakerLabel, fallbackText);
+
+  const finishPlayback = () => {
+    clearVoiceCaption();
+    onEnded?.();
+  };
 
   // Authentic Alvin & the Chipmunks / Chipettes Varispeed Engine!
   // Shifts BOTH fundamental pitch AND vocal tract formants up +5.0 to +8.2 semitones (1.34x..1.62x)
@@ -213,7 +250,7 @@ export async function playModeledCompanionSpeech(
         activeSource = src;
         src.onended = () => {
           if (activeSource === src) activeSource = null;
-          onEnded?.();
+          finishPlayback();
         };
         src.start(ctx.currentTime + 0.02);
         return;
@@ -229,13 +266,13 @@ export async function playModeledCompanionSpeech(
     utter.pitch = 1.85;
     utter.rate = 1.06;
     utter.volume = 0.94;
-    utter.onend = () => onEnded?.();
-    utter.onerror = () => onEnded?.();
+    utter.onend = () => finishPlayback();
+    utter.onerror = () => finishPlayback();
     window.speechSynthesis.speak(utter);
     return;
   }
 
-  onEnded?.();
+  finishPlayback();
 }
 
 export interface ActiveVoiceRecorder {
@@ -300,7 +337,7 @@ export async function startMicRecorder(): Promise<ActiveVoiceRecorder> {
   };
 }
 
-export function runBrowserSpeechRecognitionOnce(): Promise<string> {
+export function runBrowserSpeechRecognitionOnce(language = 'en-US'): Promise<string> {
   return new Promise((resolve, reject) => {
     if (typeof window === 'undefined') {
       reject(new Error('Speech recognition unavailable'));
@@ -314,7 +351,16 @@ export function runBrowserSpeechRecognitionOnce(): Promise<string> {
       return;
     }
     const rec = new SpeechRec();
-    rec.lang = 'en-US';
+    const langMap: Record<string, string> = {
+      multi: 'en-US',
+      en: 'en-US',
+      es: 'es-ES',
+      fr: 'fr-FR',
+      de: 'de-DE',
+      pt: 'pt-BR',
+      ja: 'ja-JP',
+    };
+    rec.lang = langMap[language] || (language.includes('-') ? language : 'en-US');
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     let settled = false;

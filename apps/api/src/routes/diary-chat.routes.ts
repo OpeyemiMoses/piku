@@ -15,17 +15,26 @@ import { getCompanionSnapshot } from '../services/companionService.js';
 import { recordCoinLedgerEntry } from '../services/economyService.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
 import {
+  findKindredSpirits,
   getMemoryBrainStatus,
   indexMemoriesInBackground,
   recallSemanticMemories,
+  recallSwarmHybridMemories,
   syncMemoriesToPinecone,
 } from '../services/memoryBrainService.js';
-import { getDeepgramVoiceStatus, speakAsCompanion, transcribeVoiceNote } from '../services/voiceService.js';
+import {
+  getDeepgramVoiceStatus,
+  parseVoiceCommandIntent,
+  speakAsCompanion,
+  transcribeVoiceNote,
+} from '../services/voiceService.js';
 import {
   archiveScrapbookToBox,
   companionCheckBoxMailbox,
   dropCaretakerLetterInBox,
+  dropReadingSatchelNoteInBox,
   getBoxVaultStatus,
+  synthesizeBoxChronicle,
 } from '../services/boxVaultService.js';
 import { recordWorkosAuditEvent } from '../services/workosService.js';
 import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
@@ -212,17 +221,43 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     }));
 
     const spriteId = snap.runtime?.spriteId ?? 'local';
-    const semantic = await recallSemanticMemories(db, compId, spriteId, parsed.data.message, {
-      topK: 5,
+    const semantic = await recallSwarmHybridMemories(db, compId, spriteId, parsed.data.message, {
+      scope: 'hybrid',
+      topK: 4,
       preloadedMemories: allMemories,
     });
-    const relevantMemories =
+    const basePersonalMemories =
       semantic.memories.length > 0
         ? semantic.memories
         : retrieveRelevantMemories(allMemories, parsed.data.message, {
-            limit: 5,
+            limit: 4,
             includePrivate: true,
           });
+    // Blend 1 relevant Village Collective discovery from another pet's Sprite so pets share real swarm tips!
+    const topCollective = semantic.collectiveHits[0];
+    const collectiveBonus: MemoryRecord[] =
+      topCollective && topCollective.score >= 0.32
+        ? [
+            {
+              id: `swarm_tip_${topCollective.traceId}`,
+              companionId: compId,
+              category: 'world',
+              sourceEventIds: [],
+              occurredAt: topCollective.occurredAt,
+              participants: [topCollective.companionName],
+              destinationId: (topCollective.destinationId as DestinationId | null) ?? null,
+              summary: `Village word from ${topCollective.companionName}: ${topCollective.summary}`,
+              emotionalContext: 'curious',
+              importance: 0.7,
+              confidence: 0.85,
+              tags: ['village_swarm', ...topCollective.tags.slice(0, 3)],
+              privacyScope: 'shared_encounter',
+              retentionClass: 'standard',
+              createdAt: topCollective.occurredAt,
+            },
+          ]
+        : [];
+    const relevantMemories = [...basePersonalMemories, ...collectiveBonus];
 
     const recentMessages: ConversationMessage[] = histRes.rows.reverse().map((r) => ({
       id: String(r.id),
@@ -352,8 +387,10 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({
       reply: turn.reply,
       referencedMemories: relevantMemories,
-      semanticHits: semantic.hits,
-      memoryRecallSource: semantic.source,
+      semanticHits: semantic.personalHits,
+      collectiveHits: semantic.collectiveHits,
+      memoryRecallSource: semantic.searchMode.startsWith('pinecone') ? 'pinecone' : 'local_semantic',
+      searchMode: semantic.searchMode,
       memoryNamespace: semantic.namespace,
       connectorUsed: turn.connectorUsed,
       connectorRecord: turn.connectorRecord,
@@ -375,6 +412,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     const body = (await c.req.json().catch(() => ({}))) as {
       query?: string;
+      scope?: 'personal' | 'collective' | 'hybrid';
       category?: string;
       destinationId?: string;
       topK?: number;
@@ -386,18 +424,32 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     const snap = await getCompanionSnapshot(db, compId);
     const spriteId = snap?.runtime?.spriteId ?? 'local';
     const topK = Math.max(1, Math.min(12, Number(body.topK) || 6));
-    const res = await recallSemanticMemories(db, compId, spriteId, query, {
+    const scope =
+      body.scope === 'personal' || body.scope === 'collective' || body.scope === 'hybrid' ? body.scope : 'hybrid';
+    const res = await recallSwarmHybridMemories(db, compId, spriteId, query, {
+      scope,
       topK,
       category: body.category ? String(body.category) : undefined,
       destinationId: body.destinationId ? String(body.destinationId) : undefined,
     });
     return c.json({
       query,
-      hits: res.hits,
-      source: res.source,
+      scope,
+      hits: res.personalHits,
+      collectiveHits: res.collectiveHits,
+      source: res.searchMode.startsWith('pinecone') ? 'pinecone' : 'local_semantic',
+      searchMode: res.searchMode,
       namespace: res.namespace,
+      collectiveNamespace: res.collectiveNamespace,
       connectorRecords: res.records,
     });
+  });
+
+  app.get('/api/memories/brain/kindred', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const res = await findKindredSpirits(db, compId, 5);
+    return c.json(res);
   });
 
   app.post('/api/memories/brain/sync', requireAuth, async (c) => {
@@ -463,9 +515,11 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     const body = (await c.req.json().catch(() => ({}))) as {
       audioBase64?: string;
       mimeType?: string;
+      language?: string;
     };
     const audioBase64 = String(body.audioBase64 ?? '').trim();
     const mimeType = String(body.mimeType ?? 'audio/webm').trim();
+    const language = body.language ? String(body.language).trim() : 'multi';
     if (!audioBase64) {
       return c.json({ error: 'VALIDATION_ERROR', message: 'audioBase64 is required.' }, 400);
     }
@@ -477,12 +531,14 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         spriteId,
         audioBase64,
         mimeType,
+        language,
       });
       return c.json({
         ok: res.ok,
         source: res.source,
         transcript: res.transcript,
         confidence: res.confidence,
+        detectedLanguage: res.detectedLanguage,
         connectorRecord: res.record,
       });
     } catch (err) {
@@ -491,6 +547,90 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       }
       throw err;
     }
+  });
+
+  // Hands-free voice command endpoint (Deepgram Nova-3 multilingual STT -> 3D world action + Aura-2 spoken confirmation)
+  app.post('/api/voice/command', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      audioBase64?: string;
+      mimeType?: string;
+      transcript?: string;
+      language?: string;
+    };
+    const snap = await getCompanionSnapshot(db, compId);
+    if (!snap) return c.json({ error: 'NO_COMPANION' }, 404);
+    const spriteId = snap.runtime?.spriteId ?? 'local';
+    const language = body.language ? String(body.language).trim() : 'multi';
+
+    let transcript = String(body.transcript ?? '').trim();
+    let detectedLanguage = language === 'multi' ? 'en' : language;
+    let sttSource: 'deepgram' | 'fallback' | 'text' = 'text';
+
+    if (!transcript && body.audioBase64) {
+      try {
+        const stt = await transcribeVoiceNote(db, {
+          companionId: compId,
+          spriteId,
+          audioBase64: String(body.audioBase64),
+          mimeType: String(body.mimeType ?? 'audio/webm'),
+          language,
+        });
+        transcript = stt.transcript;
+        detectedLanguage = stt.detectedLanguage;
+        sttSource = stt.source;
+      } catch (err) {
+        if (err instanceof Error && err.message === 'AUDIO_SIZE_INVALID') {
+          return c.json({ error: 'AUDIO_SIZE_INVALID', message: 'Audio clip must be between 1 byte and 12 MB.' }, 400);
+        }
+        throw err;
+      }
+    }
+
+    if (!transcript) {
+      return c.json({
+        ok: false,
+        transcript: '',
+        detectedLanguage,
+        sttSource,
+        action: null,
+        spokenReply: '',
+        speechPayload: null,
+      });
+    }
+
+    const action = parseVoiceCommandIntent(transcript, snap.profile.name, detectedLanguage);
+    let speechPayload: Record<string, unknown> | null = null;
+    if (action.spokenAck) {
+      const tts = await speakAsCompanion(db, {
+        companionId: compId,
+        spriteId,
+        speciesSlug: snap.profile.speciesId,
+        text: action.spokenAck,
+        emotion: snap.emotion.primary,
+      });
+      speechPayload = {
+        ok: tts.ok,
+        source: tts.source,
+        audioBase64: tts.audioBase64,
+        mimeType: tts.mimeType,
+        preSlowedForChipmunk: tts.preSlowedForChipmunk,
+        voiceProfile: tts.voiceProfile,
+        emotionPitchDelta: tts.emotionPitchDelta,
+        emotionRateScale: tts.emotionRateScale,
+      };
+    }
+
+    return c.json({
+      ok: true,
+      transcript,
+      detectedLanguage,
+      sttSource,
+      action,
+      spokenReply: action.spokenAck,
+      speechPayload,
+    });
   });
 
   // =========================================================================
@@ -566,6 +706,57 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       companionName: snap?.profile.name ?? 'Companion',
     });
     return c.json(res);
+  });
+
+  app.post('/api/vault/box/reading', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { title?: string; note?: string };
+    const note = String(body.note ?? '').trim();
+    if (!note || note.length > 2000) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Reading note must be between 1 and 2000 characters.' }, 400);
+    }
+    const snap = await getCompanionSnapshot(db, compId);
+    const res = await dropReadingSatchelNoteInBox(db, {
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      companionName: snap?.profile.name ?? 'Companion',
+      title: String(body.title ?? 'Travel Wish Note'),
+      note,
+    });
+    return c.json(res, 201);
+  });
+
+  app.post('/api/vault/box/chronicle', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      friendCompanionId?: string;
+      friendName?: string;
+    };
+    const snap = await getCompanionSnapshot(db, compId);
+    const res = await synthesizeBoxChronicle(db, {
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      companionName: snap?.profile.name ?? 'Companion',
+      friendCompanionId: body.friendCompanionId ? String(body.friendCompanionId) : undefined,
+      friendName: body.friendName ? String(body.friendName) : undefined,
+    });
+    await recordWorkosAuditEvent(db, {
+      userId: c.get('userId'),
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      action: res.mode === 'shared_friendship_almanac' ? 'box.shared_almanac_authored' : 'box.field_report_authored',
+      actorType: 'sprite_agent',
+      targetType: 'box_vault',
+      targetId: res.boxPath,
+      metadata: {
+        filesReadCount: res.filesReadCount,
+        suggestedDestination: res.suggestedDestination.id,
+        syncedToBox: res.syncedToBox,
+      },
+    });
+    return c.json(res, 201);
   });
 
   app.get('/api/photos', requireAuth, async (c) => {

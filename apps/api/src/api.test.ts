@@ -871,5 +871,73 @@ describe('@piku/api end-to-end & reliability tests', () => {
     // 10. Remove friend cleanly
     const unfriend = await req(`/api/friends/${compBId}`, { method: 'DELETE', token: tokA });
     expect(unfriend.status).toBe(200);
-  }, 20_000);
+
+    // 11. Partner judge upgrades: Deepgram hands-free voice commands, Pinecone hybrid swarm + kindred spirits, Box reading satchel + shared almanac
+    const voiceExplore = await req('/api/voice/command', {
+      method: 'POST',
+      token: tokA,
+      body: { transcript: 'Let us go explore Mosslight Forest', language: 'en' },
+    });
+    expect(voiceExplore.status).toBe(200);
+    expect(voiceExplore.json.ok).toBe(true);
+    expect(voiceExplore.json.action.type).toBe('travel');
+    expect(voiceExplore.json.action.target).toBe('forest');
+
+    const voiceSpanishFeed = await req('/api/voice/command', {
+      method: 'POST',
+      token: tokA,
+      body: { transcript: 'Quiero comer un snack', language: 'es' },
+    });
+    expect(voiceSpanishFeed.status).toBe(200);
+    expect(voiceSpanishFeed.json.action.type).toBe('care_feed');
+
+    const hybridSearch = await req('/api/memories/brain/search', {
+      method: 'POST',
+      token: tokA,
+      body: { query: 'forest mushroom adventure', scope: 'hybrid', topK: 5 },
+    });
+    expect(hybridSearch.status).toBe(200);
+    expect(Array.isArray(hybridSearch.json.hits)).toBe(true);
+    expect(Array.isArray(hybridSearch.json.collectiveHits)).toBe(true);
+    expect(hybridSearch.json.collectiveNamespace).toBe('world_collective');
+
+    // Have Bob log an activity in Mosslight Forest so Alice & Bob genuinely share forest hangout vibes
+    await req('/api/world/activity', {
+      method: 'POST',
+      token: tokB,
+      body: {
+        destinationId: 'forest',
+        activityTitle: 'Mosslight Trail Stroll',
+        summary: 'Discovered glowing moss along the woodland stream!',
+        coins: 10,
+      },
+    });
+
+    const kindredRes = await req('/api/memories/brain/kindred', { token: tokA });
+    expect(kindredRes.status).toBe(200);
+    expect(Array.isArray(kindredRes.json.matches)).toBe(true);
+    expect(kindredRes.json.matches.length).toBeGreaterThan(0);
+    expect(kindredRes.json.matches.some((m: any) => m.companionId === compBId)).toBe(true);
+
+    const readingDrop = await req('/api/vault/box/reading', {
+      method: 'POST',
+      token: tokA,
+      body: { title: 'Beach Wish', note: 'Would love to find seashells at Tideglass Beach this weekend!' },
+    });
+    expect(readingDrop.status).toBe(201);
+    expect(readingDrop.json.boxPath).toContain('/Reading/');
+    expect(readingDrop.json.suggestedDestination.id).toBe('beach');
+
+    const sharedChronicle = await req('/api/vault/box/chronicle', {
+      method: 'POST',
+      token: tokA,
+      body: { friendCompanionId: compBId, friendName: 'Bramble' },
+    });
+    expect(sharedChronicle.status).toBe(201);
+    expect(sharedChronicle.json.mode).toBe('shared_friendship_almanac');
+    expect(sharedChronicle.json.boxPath).toContain('/Shared/');
+    expect(sharedChronicle.json.filesReadCount).toBeGreaterThanOrEqual(1);
+    expect(sharedChronicle.json.suggestedDestination.id).toBe('beach');
+    expect(String(sharedChronicle.json.markdown)).toContain('Bramble');
+  }, 25_000);
 });

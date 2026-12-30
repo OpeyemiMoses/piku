@@ -408,16 +408,19 @@ export async function transcribePlayerVoiceNote(params: {
   spriteId: string;
   audioBuffer: Buffer;
   mimeType: string;
+  language?: string;
   config: DeepgramConnectorConfig;
 }): Promise<{
   ok: boolean;
   source: 'deepgram' | 'fallback';
   transcript: string;
   confidence: number;
+  detectedLanguage: string;
   record: ConnectorCallRecord;
 }> {
   const started = Date.now();
-  const listenPath = `v1/listen?model=${encodeURIComponent(params.config.sttModel)}&smart_format=true&punctuate=true&language=en`;
+  const langParam = (params.language || 'multi').trim().toLowerCase() || 'multi';
+  const listenPath = `v1/listen?model=${encodeURIComponent(params.config.sttModel)}&smart_format=true&punctuate=true&language=${encodeURIComponent(langParam)}`;
   const gatewayUrl = buildDeepgramGatewayUrl(params.config, listenPath);
   const safeMime = (params.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
 
@@ -439,6 +442,7 @@ export async function transcribePlayerVoiceNote(params: {
       source: 'fallback',
       transcript: '',
       confidence: 0,
+      detectedLanguage: langParam === 'multi' ? 'en' : langParam,
       record: {
         ...recordBase,
         status: 'fallback',
@@ -467,16 +471,26 @@ export async function transcribePlayerVoiceNote(params: {
       );
       const jsonStart = stdout.indexOf('{');
       const data = JSON.parse(jsonStart >= 0 ? stdout.slice(jsonStart) : stdout) as {
-        results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string; confidence?: number }> }> };
+        results?: {
+          channels?: Array<{
+            detected_language?: string;
+            alternatives?: Array<{ transcript?: string; confidence?: number; languages?: string[] }>;
+          }>;
+        };
       };
-      const alt = data.results?.channels?.[0]?.alternatives?.[0];
+      const ch0 = data.results?.channels?.[0];
+      const alt = ch0?.alternatives?.[0];
       const transcript = String(alt?.transcript ?? '').trim();
       const confidence = Number(alt?.confidence ?? 0);
+      const detectedLanguage = String(
+        ch0?.detected_language || alt?.languages?.[0] || (langParam === 'multi' ? 'en' : langParam),
+      );
       return {
         ok: transcript.length > 0,
         source: 'deepgram',
         transcript,
         confidence,
+        detectedLanguage,
         record: {
           ...recordBase,
           status: transcript.length > 0 ? 'success' : 'error',
@@ -491,6 +505,7 @@ export async function transcribePlayerVoiceNote(params: {
         source: 'fallback',
         transcript: '',
         confidence: 0,
+        detectedLanguage: langParam === 'multi' ? 'en' : langParam,
         record: {
           ...recordBase,
           status: 'error',
@@ -519,6 +534,7 @@ export async function transcribePlayerVoiceNote(params: {
         source: 'fallback',
         transcript: '',
         confidence: 0,
+        detectedLanguage: langParam === 'multi' ? 'en' : langParam,
         record: {
           ...recordBase,
           status: 'error',
@@ -529,16 +545,26 @@ export async function transcribePlayerVoiceNote(params: {
       };
     }
     const data = (await res.json()) as {
-      results?: { channels?: Array<{ alternatives?: Array<{ transcript?: string; confidence?: number }> }> };
+      results?: {
+        channels?: Array<{
+          detected_language?: string;
+          alternatives?: Array<{ transcript?: string; confidence?: number; languages?: string[] }>;
+        }>;
+      };
     };
-    const alt = data.results?.channels?.[0]?.alternatives?.[0];
+    const ch0 = data.results?.channels?.[0];
+    const alt = ch0?.alternatives?.[0];
     const transcript = String(alt?.transcript ?? '').trim();
     const confidence = Number(alt?.confidence ?? 0);
+    const detectedLanguage = String(
+      ch0?.detected_language || alt?.languages?.[0] || (langParam === 'multi' ? 'en' : langParam),
+    );
     return {
       ok: transcript.length > 0,
       source: 'deepgram',
       transcript,
       confidence,
+      detectedLanguage,
       record: {
         ...recordBase,
         status: transcript.length > 0 ? 'success' : 'error',
@@ -553,6 +579,7 @@ export async function transcribePlayerVoiceNote(params: {
       source: 'fallback',
       transcript: '',
       confidence: 0,
+      detectedLanguage: langParam === 'multi' ? 'en' : langParam,
       record: {
         ...recordBase,
         status: 'error',
