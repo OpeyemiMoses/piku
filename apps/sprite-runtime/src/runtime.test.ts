@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { createInitialEmotion, createInitialNeeds, generateInitialPersonality } from '@piku/engine';
 import {
   buildConnectorGatewayUrl,
+  buildPineconeGatewayUrl,
+  buildPineconeNamespace,
   converseWithConnector,
+  detectSemanticLifePatterns,
   executeSimulationCycle,
+  localSemanticSearchMemories,
   validateConversationReply,
 } from './index.js';
 
@@ -131,5 +135,99 @@ describe('@piku/sprite-runtime tests', () => {
     expect(res.reply.length).toBeGreaterThan(10);
     expect(res.reply).not.toContain('—');
     expect(validateConversationReply(res.reply).ok).toBe(true);
+  });
+
+  it('builds Pinecone Sprites Connector URLs, isolated namespaces, semantic rankings, and life patterns', () => {
+    const ns = buildPineconeNamespace('piku_abc-123');
+    expect(ns).toBe('comp_piku_abc-123');
+
+    const url = buildPineconeGatewayUrl(
+      {
+        provider: 'pinecone',
+        connectionId: 'conn_pine_01',
+        gatewayBaseUrl: 'http://sprite.internal/v1/gateway',
+        indexName: 'piku-memories',
+        embedModel: 'llama-text-embed-v2',
+        apiVersion: '2025-10',
+      },
+      'indexes/piku-memories/query',
+    );
+    expect(url).toBe('http://sprite.internal/v1/gateway/pinecone/conn_pine_01/indexes/piku-memories/query');
+
+    const now = '2026-12-30T10:00:00.000Z';
+    const sampleMemories = [
+      {
+        id: 'm_forest',
+        companionId: 'piku_1',
+        category: 'world' as const,
+        sourceEventIds: ['e1'],
+        occurredAt: now,
+        participants: [],
+        destinationId: 'forest' as const,
+        summary: 'Discovered a shimmering Mosslight Glow Pebble beside the cedar bridge.',
+        emotionalContext: 'curious' as const,
+        importance: 0.85,
+        confidence: 0.95,
+        tags: ['forest', 'pebble', 'bridge'],
+        privacyScope: 'owner_private' as const,
+        retentionClass: 'standard' as const,
+        createdAt: now,
+      },
+      {
+        id: 'm_forest2',
+        companionId: 'piku_1',
+        category: 'world' as const,
+        sourceEventIds: ['e2'],
+        occurredAt: now,
+        participants: [],
+        destinationId: 'forest' as const,
+        summary: 'Found a fragrant pinecone charm in Mosslight Forest.',
+        emotionalContext: 'curious' as const,
+        importance: 0.75,
+        confidence: 0.92,
+        tags: ['forest', 'pinecone'],
+        privacyScope: 'owner_private' as const,
+        retentionClass: 'standard' as const,
+        createdAt: now,
+      },
+      {
+        id: 'm_cafe',
+        companionId: 'piku_1',
+        category: 'social' as const,
+        sourceEventIds: ['e3'],
+        occurredAt: now,
+        participants: ['Pip'],
+        destinationId: 'cafe' as const,
+        summary: 'Shared warm honey lattes with Pip at Whisker Cafe.',
+        emotionalContext: 'happy' as const,
+        importance: 0.8,
+        confidence: 0.95,
+        tags: ['cafe', 'latte', 'friend'],
+        privacyScope: 'owner_private' as const,
+        retentionClass: 'standard' as const,
+        createdAt: now,
+      },
+    ];
+
+    const hits = localSemanticSearchMemories({
+      memories: sampleMemories,
+      query: 'shimmering pebble cedar bridge forest',
+      topK: 3,
+    });
+    expect(hits.length).toBe(3);
+    expect(hits[0].memoryId).toBe('m_forest');
+    expect(hits[0].score).toBeGreaterThan(hits[2].score);
+
+    const cafeOnly = localSemanticSearchMemories({
+      memories: sampleMemories,
+      query: 'warm drink',
+      category: 'social',
+    });
+    expect(cafeOnly.length).toBe(1);
+    expect(cafeOnly[0].memoryId).toBe('m_cafe');
+
+    const patterns = detectSemanticLifePatterns(sampleMemories);
+    expect(patterns.some((p) => p.category === 'destination' && p.label.includes('Mosslight Forest'))).toBe(true);
+    expect(patterns.some((p) => p.category === 'world')).toBe(true);
   });
 });

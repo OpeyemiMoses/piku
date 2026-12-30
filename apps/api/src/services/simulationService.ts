@@ -15,6 +15,7 @@ import {
 } from '@piku/sprite-runtime';
 import { generateId, signSpriteToken, type DbClient } from '@piku/db';
 import { getCompanionSnapshot } from './companionService.js';
+import { indexMemoriesInBackground, recallSemanticMemories } from './memoryBrainService.js';
 import { createSharedEncounter, getVisibleCompanions } from './socialService.js';
 import { provisionCompanionSprite, wakeFlySpriteForJob } from '../spritesClient.js';
 
@@ -342,6 +343,28 @@ export async function claimSimulationJob(
     createdAt: new Date(String(m.created_at)).toISOString(),
   }));
 
+  // Semantic continuity recall via Pinecone Sprites Connector so offline diaries weave past life threads naturally
+  const destLabel = DESTINATIONS[snap.currentDestination]?.name ?? snap.currentDestination;
+  const semanticQuery = `${destLabel} ${snap.emotion.primary} ${recentEvents[0]?.summary ?? ''}`.trim();
+  let enrichedMemories = recentMemories;
+  if (recentMemories.length > 0 && semanticQuery.length > 3) {
+    try {
+      const recalled = await recallSemanticMemories(db, companionId, spriteId, semanticQuery, {
+        topK: 6,
+        preloadedMemories: recentMemories,
+      });
+      if (recalled.memories.length > 0) {
+        const seen = new Set(recalled.memories.map((m) => m.id));
+        enrichedMemories = [
+          ...recalled.memories,
+          ...recentMemories.filter((m) => !seen.has(m.id)),
+        ].slice(0, 12);
+      }
+    } catch {
+      // Keep recent SQL memories on transient semantic recall error
+    }
+  }
+
   return {
     jobId,
     spriteId,
@@ -355,7 +378,7 @@ export async function claimSimulationJob(
     currentDestination: snap.currentDestination,
     activeAdventure: snap.activeAdventure,
     recentEvents,
-    recentMemories,
+    recentMemories: enrichedMemories,
     lastSimulatedAt: new Date(String(job.window_start)).toISOString(),
     targetSimulationTime: new Date(String(job.window_end)).toISOString(),
     nearbyCompanionCount: nearby.length,
@@ -753,6 +776,16 @@ export async function commitSimulationJob(
       [companionId],
     );
   });
+
+  // Auto-index newly formed offline Sprite memories into Pinecone long-term memory namespace
+  if (output.newMemories.length > 0) {
+    const runtimeRow = await db.query<{ sprite_id: string }>(
+      'SELECT sprite_id FROM companion_runtime_assignments WHERE companion_id = $1',
+      [companionId],
+    );
+    const activeSpriteId = runtimeRow.rows[0]?.sprite_id ?? 'local';
+    indexMemoriesInBackground(db, companionId, activeSpriteId, output.newMemories);
+  }
 
   // Coordinate an eligible shared-world encounter with strict cooldown & presence moderation
   if (output.shouldAttemptSocialEncounter && output.socialEncounterDestination && ownerUserId) {

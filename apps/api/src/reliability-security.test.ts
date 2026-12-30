@@ -624,4 +624,48 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
       ),
     ).toBe(true);
   });
+
+  it('powers Pinecone Semantic Memory Brain endpoints, chat recall, chat memory saving, and connector audit logs', async () => {
+    const u = await registerAndHatch('pinecone@piku.test', 'PineUser', 'Kiko');
+
+    // Tell Kiko something memorable in chat (length >= 18 triggers long-term memory save + Pinecone indexing)
+    const chat1 = await req('/api/conversation', {
+      method: 'POST',
+      token: u.token,
+      body: { message: 'My favorite rainy day snack is warm cinnamon apple pie by the fireplace!' },
+    });
+    expect(chat1.status).toBe(200);
+    expect(Array.isArray(chat1.json.semanticHits)).toBe(true);
+    expect(['pinecone', 'local_semantic']).toContain(chat1.json.memoryRecallSource);
+    expect(String(chat1.json.memoryNamespace)).toContain('comp_');
+
+    // Semantic Memory Search should recall that exact caretaker memory right at the top
+    const searchRes = await req('/api/memories/brain/search', {
+      method: 'POST',
+      token: u.token,
+      body: { query: 'cinnamon apple pie rainy fireplace', topK: 5 },
+    });
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.json.hits.length).toBeGreaterThanOrEqual(1);
+    expect(String(searchRes.json.hits[0].summary).toLowerCase()).toContain('cinnamon apple pie');
+
+    // Status & Sync endpoints return clean metadata and log Pinecone connector audit calls
+    const syncRes = await req('/api/memories/brain/sync', {
+      method: 'POST',
+      token: u.token,
+    });
+    expect(syncRes.status).toBe(200);
+    expect(syncRes.json.totalAttempted).toBeGreaterThanOrEqual(1);
+
+    const statusRes = await req('/api/memories/brain/status', { token: u.token });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.json.status.provider).toBe('pinecone');
+    expect(statusRes.json.status.totalMemories).toBeGreaterThanOrEqual(1);
+
+    const connRes = await req('/api/ops/connectors', { token: u.token });
+    expect(connRes.status).toBe(200);
+    expect(
+      (connRes.json.calls as Array<{ provider: string }>).some((c) => c.provider === 'pinecone'),
+    ).toBe(true);
+  });
 });

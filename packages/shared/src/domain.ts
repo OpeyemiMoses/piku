@@ -573,13 +573,24 @@ export interface RuntimeAssignment {
   createdAt: string;
 }
 
+export type ConnectorTaskType =
+  | 'diary'
+  | 'conversation'
+  | 'memory_embed'
+  | 'memory_upsert'
+  | 'memory_search'
+  | 'voice_stt'
+  | 'voice_tts'
+  | 'vault_sync'
+  | 'vault_read';
+
 export interface ConnectorCallRecord {
   id: string;
   companionId: string;
   spriteId: string;
   provider: string;
   connectionId: string;
-  taskType: 'diary' | 'conversation';
+  taskType: ConnectorTaskType;
   gatewayUrl: string;
   model: string;
   status: 'success' | 'error' | 'fallback';
@@ -587,6 +598,41 @@ export interface ConnectorCallRecord {
   tokenUsage: { prompt: number; completion: number; total: number } | null;
   errorMessage: string | null;
   createdAt: string;
+}
+
+export interface SemanticMemoryHit {
+  memoryId: string;
+  summary: string;
+  category: string;
+  destinationId: string | null;
+  emotionalContext: string | null;
+  occurredAt: string;
+  importance: number;
+  score: number;
+  source: 'pinecone' | 'local_semantic';
+  tags: string[];
+}
+
+export interface MemoryPatternInsight {
+  id: string;
+  label: string;
+  detail: string;
+  count: number;
+  category: string;
+}
+
+export interface PineconeMemoryStatus {
+  configured: boolean;
+  provider: 'pinecone';
+  connectionId: string;
+  indexName: string;
+  embedModel: string;
+  namespace: string;
+  gatewayUrlPreview: string;
+  totalMemories: number;
+  syncedMemories: number;
+  lastSyncedAt: string | null;
+  patterns: MemoryPatternInsight[];
 }
 
 export interface CompanionProfile {

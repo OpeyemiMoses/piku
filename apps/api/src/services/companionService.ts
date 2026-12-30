@@ -32,6 +32,7 @@ import crypto from 'node:crypto';
 import { generateId, type DbClient } from '@piku/db';
 import { provisionCompanionSprite } from '../spritesClient.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from './expansionService.js';
+import { indexMemoriesInBackground } from './memoryBrainService.js';
 
 export const PLAYABLE_SPECIES_SLUGS = [
   'easter_bunny',
@@ -699,6 +700,7 @@ export async function handlePlayerInteraction(
   const traitEval = evaluateAcquiredTraits(snap.traits, pTrace.next, recentEvents, now);
   const bondDelta = params.type === 'feed' && selectedFeedDef ? 3.5 : 2.5;
   const nextBond = Math.min(100, Math.round((snap.ownerBond + bondDelta) * 10) / 10);
+  const mem = buildMemoryRecord(generateId('mem'), event, nextEmotion.primary, recentEvRes.rows.length < 3);
 
   await db.transaction(async (tx) => {
     await tx.query(
@@ -831,7 +833,6 @@ export async function handlePlayerInteraction(
     }
 
     // Create memory for meaningful player care/play
-    const mem = buildMemoryRecord(generateId('mem'), event, nextEmotion.primary, recentEvRes.rows.length < 3);
     await tx.query(
       `INSERT INTO companion_memories
         (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
@@ -856,9 +857,10 @@ export async function handlePlayerInteraction(
     );
   });
 
-  // Reward anti-spam-guarded Growth XP, update care streak, and advance daily care wish
+  // Reward anti-spam-guarded Growth XP, update care streak, advance daily care wish, and index memory to Pinecone
   await awardGrowthXpAndStreak(db, companionId, 15, true, 'care');
   await advanceWishProgress(db, companionId, 'care', 1);
+  indexMemoriesInBackground(db, companionId, snap.runtime?.spriteId ?? 'local', [mem]);
 
   const updatedSnapshot = await getCompanionSnapshot(db, companionId);
   if (!updatedSnapshot) throw new Error('Snapshot missing after update');

@@ -12,6 +12,12 @@ import { converseWithConnector, loadConnectorConfigFromEnv } from '@piku/sprite-
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
+import {
+  getMemoryBrainStatus,
+  indexMemoriesInBackground,
+  recallSemanticMemories,
+  syncMemoriesToPinecone,
+} from '../services/memoryBrainService.js';
 import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
@@ -195,10 +201,18 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       createdAt: new Date(String(m.created_at)).toISOString(),
     }));
 
-    const relevantMemories = retrieveRelevantMemories(allMemories, parsed.data.message, {
-      limit: 5,
-      includePrivate: true,
+    const spriteId = snap.runtime?.spriteId ?? 'local';
+    const semantic = await recallSemanticMemories(db, compId, spriteId, parsed.data.message, {
+      topK: 5,
+      preloadedMemories: allMemories,
     });
+    const relevantMemories =
+      semantic.memories.length > 0
+        ? semantic.memories
+        : retrieveRelevantMemories(allMemories, parsed.data.message, {
+            limit: 5,
+            includePrivate: true,
+          });
 
     const recentMessages: ConversationMessage[] = histRes.rows.reverse().map((r) => ({
       id: String(r.id),
@@ -213,7 +227,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
 
     const turn = await converseWithConnector({
       companion: snap.profile,
-      spriteId: snap.runtime?.spriteId ?? 'local',
+      spriteId,
       personality: snap.personality,
       traits: snap.traits,
       emotion: snap.emotion,
@@ -230,6 +244,27 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     const compMsgId = generateId('msg');
     const now = new Date().toISOString();
     const refIds = relevantMemories.map((m) => m.id);
+    const trimmedPlayerMsg = parsed.data.message.trim();
+    const shouldSaveChatMemory = trimmedPlayerMsg.length >= 18;
+    const chatMemory: MemoryRecord | null = shouldSaveChatMemory
+      ? {
+          id: generateId('mem'),
+          companionId: compId,
+          category: 'social',
+          sourceEventIds: [],
+          occurredAt: now,
+          participants: ['caretaker'],
+          destinationId: snap.currentDestination,
+          summary: `My caretaker told me: "${trimmedPlayerMsg.slice(0, 180)}"`,
+          emotionalContext: snap.emotion.primary,
+          importance: 0.68,
+          confidence: 0.92,
+          tags: ['chat', 'caretaker_note', snap.currentDestination],
+          privacyScope: 'owner_private',
+          retentionClass: 'standard',
+          createdAt: now,
+        }
+      : null;
 
     await db.transaction(async (tx) => {
       await tx.query(
@@ -250,6 +285,30 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
           new Date(Date.now() + 10).toISOString(),
         ],
       );
+      if (chatMemory) {
+        await tx.query(
+          `INSERT INTO companion_memories
+            (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+           VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb, $7, $8, $9, $10, $11, $12::jsonb, $13, $14, $15)`,
+          [
+            chatMemory.id,
+            compId,
+            chatMemory.category,
+            JSON.stringify(chatMemory.sourceEventIds),
+            chatMemory.occurredAt,
+            JSON.stringify(chatMemory.participants),
+            chatMemory.destinationId,
+            chatMemory.summary,
+            chatMemory.emotionalContext,
+            chatMemory.importance,
+            chatMemory.confidence,
+            JSON.stringify(chatMemory.tags),
+            chatMemory.privacyScope,
+            chatMemory.retentionClass,
+            chatMemory.createdAt,
+          ],
+        );
+      }
       const rec = turn.connectorRecord;
       await tx.query(
         `INSERT INTO connector_call_records
@@ -273,15 +332,71 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       );
     });
 
+    if (chatMemory) {
+      indexMemoriesInBackground(db, compId, spriteId, [chatMemory]);
+    }
+
     await advanceWishProgress(db, compId, 'social', 1);
     await awardGrowthXpAndStreak(db, compId, 12, true, 'chat');
 
     return c.json({
       reply: turn.reply,
       referencedMemories: relevantMemories,
+      semanticHits: semantic.hits,
+      memoryRecallSource: semantic.source,
+      memoryNamespace: semantic.namespace,
       connectorUsed: turn.connectorUsed,
       connectorRecord: turn.connectorRecord,
     });
+  });
+
+  // =========================================================================
+  // PINECONE SEMANTIC MEMORY BRAIN (Fly.io Sprites Pinecone Connector)
+  // =========================================================================
+  app.get('/api/memories/brain/status', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const data = await getMemoryBrainStatus(db, compId);
+    return c.json(data);
+  });
+
+  app.post('/api/memories/brain/search', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      query?: string;
+      category?: string;
+      destinationId?: string;
+      topK?: number;
+    };
+    const query = String(body.query ?? '').trim();
+    if (!query || query.length > 300) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Provide a search query between 1 and 300 characters.' }, 400);
+    }
+    const snap = await getCompanionSnapshot(db, compId);
+    const spriteId = snap?.runtime?.spriteId ?? 'local';
+    const topK = Math.max(1, Math.min(12, Number(body.topK) || 6));
+    const res = await recallSemanticMemories(db, compId, spriteId, query, {
+      topK,
+      category: body.category ? String(body.category) : undefined,
+      destinationId: body.destinationId ? String(body.destinationId) : undefined,
+    });
+    return c.json({
+      query,
+      hits: res.hits,
+      source: res.source,
+      namespace: res.namespace,
+      connectorRecords: res.records,
+    });
+  });
+
+  app.post('/api/memories/brain/sync', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const snap = await getCompanionSnapshot(db, compId);
+    const spriteId = snap?.runtime?.spriteId ?? 'local';
+    const res = await syncMemoriesToPinecone(db, compId, spriteId);
+    return c.json(res);
   });
 
   app.get('/api/photos', requireAuth, async (c) => {

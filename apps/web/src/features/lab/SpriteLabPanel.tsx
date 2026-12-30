@@ -1,4 +1,27 @@
-import React from 'react';
+import React, { useState } from 'react';
+import type { ChatSemanticHit } from '../chat/ChatPanel.tsx';
+
+export interface MemoryBrainPattern {
+  id: string;
+  label: string;
+  detail: string;
+  count: number;
+  category: string;
+}
+
+export interface MemoryBrainStatusView {
+  configured: boolean;
+  provider: 'pinecone';
+  connectionId: string;
+  indexName: string;
+  embedModel: string;
+  namespace: string;
+  gatewayUrlPreview: string;
+  totalMemories: number;
+  syncedMemories: number;
+  lastSyncedAt: string | null;
+  patterns: MemoryBrainPattern[];
+}
 
 export interface SpriteLabPanelProps {
   simMinutes: number;
@@ -6,7 +29,22 @@ export interface SpriteLabPanelProps {
   jobs: any[];
   connectorCalls: any[];
   assetContract: Record<string, unknown>;
+  memoryBrainStatus: MemoryBrainStatusView | null;
+  onSearchMemoryBrain: (query: string, category?: string) => Promise<{
+    hits: ChatSemanticHit[];
+    source: 'pinecone' | 'local_semantic';
+  }>;
+  onSyncMemoryBrain: () => Promise<void>;
+  busy?: boolean;
 }
+
+const PROVIDER_COLORS: Record<string, { bg: string; fg: string }> = {
+  openrouter: { bg: '#EEF4FF', fg: '#2452B8' },
+  pinecone: { bg: '#E6FAF0', fg: '#0E7A4B' },
+  deepgram: { bg: '#F4ECFF', fg: '#6B2DC4' },
+  box: { bg: '#E8F3FF', fg: '#0061D5' },
+  workos: { bg: '#FFF1E6', fg: '#B85012' },
+};
 
 export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
   simMinutes,
@@ -14,13 +52,195 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
   jobs,
   connectorCalls,
   assetContract,
+  memoryBrainStatus,
+  onSearchMemoryBrain,
+  onSyncMemoryBrain,
+  busy = false,
 }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchCategory, setSearchCategory] = useState<string>('all');
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<ChatSemanticHit[] | null>(null);
+  const [searchSource, setSearchSource] = useState<'pinecone' | 'local_semantic' | null>(null);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    if (!q) return;
+    setSearching(true);
+    try {
+      const res = await onSearchMemoryBrain(q, searchCategory === 'all' ? undefined : searchCategory);
+      setSearchResults(res.hits);
+      setSearchSource(res.source);
+    } finally {
+      setSearching(false);
+    }
+  };
+
   return (
     <>
       <div className="clean-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+          <div>
+            <div className="section-kicker">Partner Integration · Pinecone Sprites Connector</div>
+            <h2 className="section-heading">Semantic Long-Term Memory Brain</h2>
+          </div>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              padding: '4px 10px',
+              borderRadius: 99,
+              background: memoryBrainStatus?.configured ? '#E6FAF0' : '#FFF4DC',
+              color: memoryBrainStatus?.configured ? '#0E7A4B' : '#9A6300',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {memoryBrainStatus?.configured ? 'Pinecone Live' : 'Local Semantic Fallback'}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Namespace</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2, wordBreak: 'break-all' }}>
+              {memoryBrainStatus?.namespace ?? 'comp_local'}
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Embed Model</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {memoryBrainStatus?.embedModel ?? 'llama-text-embed-v2'}
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Memories Stored</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {memoryBrainStatus?.totalMemories ?? 0} total
+              {memoryBrainStatus?.configured ? ` · ${memoryBrainStatus.syncedMemories} in Pinecone` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn-black"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            disabled={busy}
+            onClick={() => void onSyncMemoryBrain()}
+          >
+            Sync All Memories to Pinecone
+          </button>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+            Index: <code>{memoryBrainStatus?.indexName ?? 'piku-memories'}</code> (zero keys on Sprite)
+          </span>
+        </div>
+
+        <form onSubmit={handleSearch} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <input
+            className="piku-input"
+            style={{ flex: '1 1 180px', padding: '8px 12px', fontSize: 13 }}
+            placeholder="Search pet memories semantically (e.g. 'beach sunset', 'friends', 'food')..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <select
+            className="piku-input"
+            style={{ width: 118, padding: '8px 10px', fontSize: 12.5 }}
+            value={searchCategory}
+            onChange={(e) => setSearchCategory(e.target.value)}
+          >
+            <option value="all">All types</option>
+            <option value="world">World</option>
+            <option value="social">Social</option>
+            <option value="personal">Personal</option>
+            <option value="preference">Preference</option>
+          </select>
+          <button
+            type="submit"
+            className="btn-black"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            disabled={searching || !searchQuery.trim()}
+          >
+            {searching ? 'Searching...' : 'Search'}
+          </button>
+        </form>
+
+        {searchResults && (
+          <div style={{ marginTop: 8, marginBottom: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#0E7A4B', marginBottom: 6 }}>
+              {searchResults.length} semantic matches ({searchSource === 'pinecone' ? 'Pinecone Vector Index' : 'Local Semantic Engine'})
+            </div>
+            {searchResults.length === 0 ? (
+              <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>No memories matched that query yet.</div>
+            ) : (
+              searchResults.map((hit) => (
+                <div key={hit.memoryId} className="list-row" style={{ display: 'block', padding: '8px 0' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700 }}>{hit.summary}</span>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: '#0E7A4B',
+                        background: '#E6FAF0',
+                        padding: '2px 8px',
+                        borderRadius: 99,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {Math.round(hit.score * 100)}%
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>
+                    {hit.category}
+                    {hit.destinationId ? ` · ${hit.destinationId}` : ''}
+                    {hit.emotionalContext ? ` · mood: ${hit.emotionalContext}` : ''}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {memoryBrainStatus && memoryBrainStatus.patterns.length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div className="section-kicker" style={{ marginBottom: 6 }}>
+              Emerging Companion Life Patterns
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {memoryBrainStatus.patterns.map((pat) => (
+                <div
+                  key={pat.id}
+                  style={{
+                    background: '#F4F8F5',
+                    border: '1px solid rgba(14, 122, 75, 0.16)',
+                    borderRadius: 12,
+                    padding: '6px 10px',
+                    fontSize: 11.5,
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#144D31' }}>{pat.label}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{pat.detail}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="clean-card">
         <div className="section-kicker">Fly.io Hack-mas Telemetry</div>
         <h2 className="section-heading" style={{ marginBottom: 10 }}>
-          Live Sprite & OpenRouter Connector
+          Live Sprite & Partner Connectors
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>Simulation window (min):</span>
@@ -48,21 +268,37 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
         ))}
 
         <div className="section-kicker" style={{ marginTop: 14, marginBottom: 6 }}>
-          Connector Audit Calls ({connectorCalls.length})
+          Partner Connector Audit Calls ({connectorCalls.length})
         </div>
-        {connectorCalls.slice(0, 4).map((c) => (
-          <div key={c.id} className="list-row" style={{ display: 'block' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5 }}>
-              <strong>
-                {c.provider} ({c.task_type})
-              </strong>
-              <b style={{ color: c.status === 'success' ? '#157347' : '#B57A1A' }}>{c.status}</b>
+        {connectorCalls.slice(0, 8).map((c) => {
+          const palette = PROVIDER_COLORS[String(c.provider).toLowerCase()] ?? { bg: '#F2F4F7', fg: '#344054' };
+          return (
+            <div key={c.id} className="list-row" style={{ display: 'block' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      textTransform: 'uppercase',
+                      padding: '2px 7px',
+                      borderRadius: 99,
+                      background: palette.bg,
+                      color: palette.fg,
+                    }}
+                  >
+                    {c.provider}
+                  </span>
+                  <strong>{c.task_type}</strong>
+                </div>
+                <b style={{ color: c.status === 'success' ? '#157347' : '#B57A1A' }}>{c.status}</b>
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                Conn: {c.connection_id} · {c.latency_ms}ms · {c.model}
+              </div>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
-              Conn: {c.connection_id} · {c.latency_ms}ms · {c.model}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="clean-card">

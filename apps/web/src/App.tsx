@@ -3,7 +3,7 @@ import { apiFetch, getStoredToken, setStoredToken } from './api.ts';
 import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
-import { ChatPanel } from './features/chat/ChatPanel.tsx';
+import { ChatPanel, type ChatSemanticHit } from './features/chat/ChatPanel.tsx';
 import { ClosetPanel, type ClosetSubTab } from './features/closet/ClosetPanel.tsx';
 import { ExplorePanel } from './features/explore/ExplorePanel.tsx';
 import { FriendsPanel, type FriendHomeVisitState, type VisitChatState } from './features/friends/FriendsPanel.tsx';
@@ -15,7 +15,7 @@ import {
   type DailyWishItem,
   type GrowthInfo,
 } from './features/workshop/WorkshopPanel.tsx';
-import { SpriteLabPanel } from './features/lab/SpriteLabPanel.tsx';
+import { SpriteLabPanel, type MemoryBrainStatusView } from './features/lab/SpriteLabPanel.tsx';
 import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
 import {
   ThreeStage,
@@ -253,6 +253,9 @@ export function App() {
   const [encounters, setEncounters] = useState<any[]>([]);
   const [jobs, setJobs] = useState<any[]>([]);
   const [connectorCalls, setConnectorCalls] = useState<any[]>([]);
+  const [memoryBrainStatus, setMemoryBrainStatus] = useState<MemoryBrainStatusView | null>(null);
+  const [lastSemanticHits, setLastSemanticHits] = useState<ChatSemanticHit[]>([]);
+  const [lastRecallSource, setLastRecallSource] = useState<'pinecone' | 'local_semantic' | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
@@ -694,6 +697,7 @@ export function App() {
           wishesRes,
           recipesRes,
           tradesRes,
+          memoryBrainRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -716,6 +720,7 @@ export function App() {
           apiFetch('/api/companion/wishes', { token }).catch(() => ({ wishes: [], growth: null })),
           apiFetch('/api/craft/recipes', { token }).catch(() => ({ recipes: [] })),
           apiFetch('/api/social/trades', { token }).catch(() => ({ trades: [] })),
+          apiFetch('/api/memories/brain/status', { token }).catch(() => ({ status: null })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -740,6 +745,9 @@ export function App() {
         }
         setCraftRecipes(recipesRes?.recipes ?? []);
         setTrades(tradesRes?.trades ?? []);
+        if (memoryBrainRes?.status) {
+          setMemoryBrainStatus(memoryBrainRes.status as MemoryBrainStatusView);
+        }
         if (acctRes?.user) {
           setAccountInfo({
             email: String(acctRes.user.email ?? ''),
@@ -3795,11 +3803,23 @@ export function App() {
               messages={messages}
               chatInput={chatInput}
               busy={busy}
+              pineconeConfigured={Boolean(memoryBrainStatus?.configured)}
+              lastSemanticHits={lastSemanticHits}
+              lastRecallSource={lastRecallSource}
               onChangeInput={setChatInput}
               onSendMessage={(msg) => {
                 triggerChoreo('wave');
                 runAction(
-                  () => apiFetch('/api/conversation', { method: 'POST', body: { message: msg } }),
+                  async () => {
+                    const res: any = await apiFetch('/api/conversation', {
+                      method: 'POST',
+                      body: { message: msg },
+                    });
+                    if (Array.isArray(res?.semanticHits)) {
+                      setLastSemanticHits(res.semanticHits);
+                      setLastRecallSource(res.memoryRecallSource ?? 'local_semantic');
+                    }
+                  },
                   undefined,
                   `${companion.profile.name} is thinking...`,
                 );
@@ -3866,6 +3886,37 @@ export function App() {
               onChangeSimMinutes={setSimMinutes}
               jobs={jobs}
               connectorCalls={connectorCalls}
+              memoryBrainStatus={memoryBrainStatus}
+              busy={busy}
+              onSearchMemoryBrain={async (query, category) => {
+                const res: any = await apiFetch('/api/memories/brain/search', {
+                  method: 'POST',
+                  token,
+                  body: { query, ...(category ? { category } : {}) },
+                });
+                void loadAll();
+                return {
+                  hits: (res?.hits ?? []) as ChatSemanticHit[],
+                  source: (res?.source ?? 'local_semantic') as 'pinecone' | 'local_semantic',
+                };
+              }}
+              onSyncMemoryBrain={async () => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/memories/brain/sync', {
+                      method: 'POST',
+                      token,
+                    });
+                    showNotice(
+                      res?.configured
+                        ? `Synced ${res.syncedCount ?? 0} memories into Pinecone namespace ${res.namespace}!`
+                        : `Pinecone Connector ID not configured yet (${res?.totalAttempted ?? 0} local memories ready to sync once SPRITES_PINECONE_CONNECTION_ID is set).`,
+                    );
+                  },
+                  undefined,
+                  'Syncing memories to Pinecone...',
+                );
+              }}
               assetContract={{
                 species: speciesInfo.slug,
                 outfitState,
@@ -3874,6 +3925,7 @@ export function App() {
                 choreography: choreo,
                 latestDecision: traces[0]?.selected_activity_id ?? null,
                 equippedSlots: equipped.map((i) => i.item_definition_id),
+                pineconeNamespace: memoryBrainStatus?.namespace ?? null,
               }}
             />
           )}
