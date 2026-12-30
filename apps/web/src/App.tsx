@@ -687,6 +687,7 @@ export function App() {
 
       // Lock the companion's hatched species cleanly per companion ID & hydrate persisted outfit state,
       // or sync the server-assigned random mystery egg species before hatching!
+      let effectiveSpecies = selectedSpecies;
       if (compRes.companion?.profile?.id) {
         const compKey = `piku_companion_species_${compRes.companion.profile.id}`;
         const serverSpecies = compRes.companion.profile.speciesId as string | undefined;
@@ -694,6 +695,7 @@ export function App() {
         const locked = localStorage.getItem(compKey);
         const serverOutfit = compRes.companion.profile.activeOutfitState as OutfitStateId | undefined;
         const resolvedSpecies = validServerSpecies || locked || loadSavedSpecies();
+        effectiveSpecies = resolvedSpecies;
         localStorage.setItem(compKey, resolvedSpecies);
         setSelectedSpecies(resolvedSpecies);
         if (serverOutfit) {
@@ -764,7 +766,7 @@ export function App() {
           apiFetch('/api/craft/recipes', { token }).catch(() => ({ recipes: [] })),
           apiFetch('/api/social/trades', { token }).catch(() => ({ trades: [] })),
           apiFetch('/api/memories/brain/status', { token }).catch(() => ({ status: null })),
-          apiFetch(`/api/voice/status?speciesSlug=${encodeURIComponent(selectedSpecies)}`, { token }).catch(() => ({ status: null })),
+          apiFetch(`/api/voice/status?speciesSlug=${encodeURIComponent(effectiveSpecies)}`, { token }).catch(() => ({ status: null })),
           apiFetch('/api/vault/box/status', { token }).catch(() => ({ status: null })),
           apiFetch('/api/security/workos/status', { token }).catch(() => ({ status: null })),
         ]);

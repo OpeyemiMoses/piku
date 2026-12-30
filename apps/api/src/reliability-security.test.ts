@@ -13,6 +13,12 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
   beforeAll(async () => {
     process.env.SPRITES_TOKEN = '';
     process.env.SPRITES_CONNECTOR_CONNECTION_ID = '';
+    process.env.SPRITES_PINECONE_CONNECTION_ID = '';
+    process.env.SPRITES_DEEPGRAM_CONNECTION_ID = '';
+    process.env.SPRITES_BOX_CONNECTION_ID = '';
+    process.env.WORKOS_CLIENT_ID = '';
+    process.env.WORKOS_API_KEY = '';
+    process.env.WORKOS_ORGANIZATION_ID = '';
     process.env.PIKU_LIVE_SPRITE_NAME = '';
     process.env.PIKU_DISABLE_RATE_LIMIT = '1';
     db = await createDbClient({ inMemory: true });
@@ -23,7 +29,7 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
       webOrigin: 'http://localhost:5173',
       adminApiKey: TEST_ADMIN_KEY,
     });
-  });
+  }, 30_000);
 
   afterAll(async () => {
     delete process.env.PIKU_DISABLE_RATE_LIMIT;

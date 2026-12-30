@@ -132,6 +132,16 @@ export async function recordWorkosAuditEvent(
   if (config.apiKey && config.organizationId) {
     try {
       const idempKey = `piku_${id}`;
+      // WorkOS Audit Logs metadata requires primitive string | number | boolean values only
+      const flatMetadata: Record<string, string | number | boolean> = {};
+      for (const [k, v] of Object.entries(params.metadata ?? {})) {
+        const cleanKey = k.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+        if (!cleanKey) continue;
+        if (typeof v === 'string') flatMetadata[cleanKey] = v.slice(0, 480);
+        else if (typeof v === 'number' || typeof v === 'boolean') flatMetadata[cleanKey] = v;
+        else if (Array.isArray(v)) flatMetadata[cleanKey] = v.map(String).join(', ').slice(0, 480);
+        else if (v !== null && v !== undefined) flatMetadata[cleanKey] = String(v).slice(0, 480);
+      }
       const res = await fetch('https://api.workos.com/audit_logs/events', {
         method: 'POST',
         headers: {
@@ -148,17 +158,19 @@ export async function recordWorkosAuditEvent(
               id: params.actorType === 'sprite_agent' ? (params.spriteId || 'sprite_agent') : params.userId,
               type: params.actorType,
               name: params.userEmail || params.userId,
+              metadata: {},
             },
             targets: [
               {
                 id: params.targetId,
                 type: params.targetType,
+                metadata: {},
               },
             ],
             context: {
-              location: 'piku-fly-sprite',
+              location: '127.0.0.1',
             },
-            metadata: params.metadata ?? {},
+            metadata: flatMetadata,
           },
         }),
       });
@@ -167,7 +179,8 @@ export async function recordWorkosAuditEvent(
         workosEventId = data.id || idempKey;
         status = 'synced_workos';
       } else {
-        errorMessage = `WorkOS Audit HTTP ${res.status}`;
+        const errBody = (await res.text().catch(() => '')).slice(0, 220);
+        errorMessage = `WorkOS Audit HTTP ${res.status}: ${errBody}`;
       }
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : 'WorkOS Audit network error';

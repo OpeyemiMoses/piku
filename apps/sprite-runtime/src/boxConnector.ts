@@ -1,9 +1,49 @@
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { ConnectorCallRecord } from '@piku/shared';
 
 const execFileAsync = promisify(execFile);
+
+function spriteExecWithStdin(
+  spriteName: string,
+  args: string[],
+  stdinData: Buffer,
+  timeoutMs = 30_000,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('sprite', ['exec', '-s', spriteName, '--', ...args], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const outChunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    const timer = setTimeout(() => {
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // ignore
+      }
+      reject(new Error(`Sprite exec timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    child.stdout.on('data', (c: Buffer) => outChunks.push(c));
+    child.stderr.on('data', (c: Buffer) => errChunks.push(c));
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const stdout = Buffer.concat(outChunks).toString('utf8');
+      const stderr = Buffer.concat(errChunks).toString('utf8');
+      if (code === 0) resolve(stdout);
+      else reject(new Error(stderr.trim() || `sprite exec exited with code ${code}`));
+    });
+
+    child.stdin.write(stdinData);
+    child.stdin.end();
+  });
+}
 
 export interface BoxConnectorConfig {
   provider: 'box';
@@ -390,19 +430,12 @@ export async function uploadFileToBoxVault(params: {
 
   if (params.config.spriteExecName) {
     try {
-      const b64 = mp.body.toString('base64');
-      const { stdout } = await execFileAsync(
-        'sprite',
-        [
-          'exec',
-          '-s',
-          params.config.spriteExecName,
-          '--',
-          'bash',
-          '-c',
-          `echo ${b64} | base64 -d | curl -fsS -X POST '${effectiveUrl}' -H 'Content-Type: ${mp.contentTypeHeader}' --data-binary @-`,
-        ],
-        { timeout: params.config.timeoutMs ?? 25_000, maxBuffer: 4 * 1024 * 1024 },
+      // Pipe multipart binary directly via stdin so large PNG Polaroids never hit shell ARG_MAX limits!
+      const stdout = await spriteExecWithStdin(
+        params.config.spriteExecName,
+        ['curl', '-fsS', '-X', 'POST', effectiveUrl, '-H', `Content-Type: ${mp.contentTypeHeader}`, '--data-binary', '@-'],
+        mp.body,
+        params.config.timeoutMs ?? 30_000,
       );
       const idx = stdout.indexOf('{');
       const parsed = idx >= 0 ? (JSON.parse(stdout.slice(idx)) as { entries?: Array<{ id: string }> }) : {};

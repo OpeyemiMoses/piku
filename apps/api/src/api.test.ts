@@ -7,9 +7,15 @@ describe('@piku/api end-to-end & reliability tests', () => {
   let app: ReturnType<typeof createApp>;
 
   beforeAll(async () => {
-    // Ensure connector ID is empty during offline unit tests so we test deterministic verified fallback
+    // Ensure all external partner connector IDs are empty during offline unit tests
     process.env.SPRITES_TOKEN = '';
     process.env.SPRITES_CONNECTOR_CONNECTION_ID = '';
+    process.env.SPRITES_PINECONE_CONNECTION_ID = '';
+    process.env.SPRITES_DEEPGRAM_CONNECTION_ID = '';
+    process.env.SPRITES_BOX_CONNECTION_ID = '';
+    process.env.WORKOS_CLIENT_ID = '';
+    process.env.WORKOS_API_KEY = '';
+    process.env.WORKOS_ORGANIZATION_ID = '';
     process.env.PIKU_LIVE_SPRITE_NAME = '';
     db = await createDbClient({ inMemory: true });
     await runMigrations(db);
@@ -19,7 +25,7 @@ describe('@piku/api end-to-end & reliability tests', () => {
       webOrigin: 'http://localhost:5173',
       adminApiKey: 'test-admin-key',
     });
-  });
+  }, 30_000);
 
   afterAll(async () => {
     await db.close();
