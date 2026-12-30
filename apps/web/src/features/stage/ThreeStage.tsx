@@ -664,6 +664,13 @@ const FURNITURE_MODEL_MAP: Record<
     scale: 1.65,
     interact: 'clock',
   },
+  item_dining_table: {
+    url: '/models/PIKU_FURN_DINING_TABLE_V01.glb',
+    pos: [3.85, 0.0, 1.45],
+    rotY: 0.0,
+    scale: 1.0,
+    interact: 'dining_table',
+  },
 };
 
 const ARMCHAIR_SEAT_POS = new THREE.Vector3(1.95, 0.0, -3.15);
@@ -1499,8 +1506,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     .sort()
     .join('|');
   const activeHomeTagsRef = useRef<Set<string>>(new Set(['bed', 'bowl']));
+  const hasPlacedBallRef = useRef<boolean>(false);
   {
     const placedSet = new Set(roomPlacements.map((p) => p.item_definition_id));
+    hasPlacedBallRef.current = placedSet.has('toy_bouncy_ball');
     const ownedSet = new Set(ownedItemIds);
     const tags = new Set<string>(['bed', 'bowl']);
     if (placedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId)) tags.add('pedestal');
@@ -3803,6 +3812,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
         if (hasHomeManual) {
           phaseRef.current = 'idle_center';
+          if (ballStateRef.current.carried) {
+            ballStateRef.current.carried = false;
+            const faceNow = yawRef.current;
+            const dropY = getHomeFloorY(posRef.current.x, posRef.current.z) + ballRadiusRef.current;
+            ballStateRef.current.pos.set(
+              posRef.current.x + Math.sin(faceNow) * 0.85,
+              dropY + 0.08,
+              posRef.current.z + Math.cos(faceNow) * 0.85,
+            );
+            ballStateRef.current.vel.set(Math.sin(faceNow) * 1.05, 0.85, Math.cos(faceNow) * 1.05);
+            ballStateRef.current.settleTimer = 3.5;
+          }
           const orb = camOrbitYawRef.current;
           const fwdX = -Math.sin(orb);
           const fwdZ = -Math.cos(orb);
@@ -4136,9 +4157,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           leanRollRef.current *= 0.85;
           const face = yawRef.current;
           const pawTarget = new THREE.Vector3(
-            posRef.current.x + Math.sin(face) * 0.42,
-            desiredY + 0.24 + hop * 0.06,
-            posRef.current.z + Math.cos(face) * 0.42,
+            posRef.current.x + Math.sin(face) * 0.82,
+            Math.max(desiredY + 0.34, getHomeFloorY(posRef.current.x, posRef.current.z) + ballRadiusRef.current) + hop * 0.06,
+            posRef.current.z + Math.cos(face) * 0.82,
           );
           bs.pos.lerp(pawTarget, Math.min(1, dt * 14));
           bs.vel.set(0, 0, 0);
@@ -4163,8 +4184,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             homeMoveSpeedRef.current = 0;
             bs.carried = false;
             const face = yawRef.current;
-            bs.pos.set(posRef.current.x + Math.sin(face) * 0.56, 0.22, posRef.current.z + Math.cos(face) * 0.56);
-            bs.vel.set(Math.sin(face) * 0.85, 1.15, Math.cos(face) * 0.85);
+            const dropX = posRef.current.x + Math.sin(face) * 0.88;
+            const dropZ = posRef.current.z + Math.cos(face) * 0.88;
+            bs.pos.set(dropX, getHomeFloorY(dropX, dropZ) + ballRadiusRef.current + 0.08, dropZ);
+            bs.vel.set(Math.sin(face) * 0.95, 1.15, Math.cos(face) * 0.95);
             bs.squash = 0.16;
             bs.settleTimer = 4.2;
             pikuSfx.ballBounce(0.7);
@@ -4236,37 +4259,49 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
 
-        // Update 3D Bouncy Ball physics, spring squash-and-stretch & IRONCLAD auto-detach if pet changes action!
+        // Update 3D Bouncy Ball physics, spring squash-and-stretch & IRONCLAD ownership + floor grounding + zero body-clip!
         const bs = ballStateRef.current;
         const currentPhaseNow = phaseRef.current;
-        if (bs.carried && currentPhaseNow !== 'catch_ball' && currentPhaseNow !== 'return_ball') {
+        const canShowBallNow = hasPlacedBallRef.current && !isYardNow;
+        if (!canShowBallNow) {
+          bs.carried = false;
+          bs.active = false;
+        } else if (bs.carried && currentPhaseNow !== 'catch_ball' && currentPhaseNow !== 'return_ball') {
           // Never allow the ball to stay attached to the pet's body when walking manually or switching actions!
           bs.carried = false;
           const face = yawRef.current;
-          bs.pos.set(posRef.current.x + Math.sin(face) * 0.52, 0.24, posRef.current.z + Math.cos(face) * 0.52);
-          bs.vel.set(Math.sin(face) * 0.9, 1.0, Math.cos(face) * 0.9);
+          const dropX = posRef.current.x + Math.sin(face) * 0.86;
+          const dropZ = posRef.current.z + Math.cos(face) * 0.86;
+          bs.pos.set(dropX, getHomeFloorY(dropX, dropZ) + ballRadiusRef.current + 0.06, dropZ);
+          bs.vel.set(Math.sin(face) * 0.95, 0.95, Math.cos(face) * 0.95);
           bs.settleTimer = 3.5;
         }
         if (ballGroupRef.current) {
-          ballGroupRef.current.visible = true;
-          if (bs.active) {
+          ballGroupRef.current.visible = canShowBallNow;
+          if (!canShowBallNow) {
+            // Keep ball strictly hidden when not owned/placed in room!
+          } else if (bs.active) {
             bs.squash *= Math.max(0, 1 - dt * 11);
             if (bs.carried) {
               const face = yawRef.current;
+              const carryX = posRef.current.x + Math.sin(face) * 0.82;
+              const carryZ = posRef.current.z + Math.cos(face) * 0.82;
+              const carryMinY = getHomeFloorY(carryX, carryZ) + ballRadiusRef.current;
               const targetCarry = new THREE.Vector3(
-                posRef.current.x + Math.sin(face) * 0.42,
-                desiredY + 0.25 + Math.abs(Math.sin(t * 10.0)) * 0.025,
-                posRef.current.z + Math.cos(face) * 0.42,
+                carryX,
+                Math.max(carryMinY + 0.06, desiredY + 0.34 + Math.abs(Math.sin(t * 10.0)) * 0.025),
+                carryZ,
               );
               bs.pos.lerp(targetCarry, Math.min(1, dt * 16));
               ballGroupRef.current.position.copy(bs.pos);
               ballGroupRef.current.rotation.y += dt * 1.6;
-              ballGroupRef.current.scale.setScalar(1.15);
+              ballGroupRef.current.scale.setScalar(1.22);
             } else {
               if (currentPhaseNow !== 'catch_ball') {
                 bs.vel.y -= 9.2 * dt;
                 bs.pos.addScaledVector(bs.vel, dt);
-                const ballMinY = getHomeFloorY(bs.pos.x, bs.pos.z) + ballRadiusRef.current;
+                const ballFloorY = getHomeFloorY(bs.pos.x, bs.pos.z);
+                const ballMinY = ballFloorY + ballRadiusRef.current;
                 if (bs.pos.y < ballMinY) {
                   bs.pos.y = ballMinY;
                   if (Math.abs(bs.vel.y) > 0.42) {
@@ -4287,33 +4322,65 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 // Bounce ball cleanly outside solid Home furniture colliders!
                 const bx0 = bs.pos.x;
                 const bz0 = bs.pos.z;
-                if (resolveHomeCollisions(bs.pos, 0.24)) {
+                if (resolveHomeCollisions(bs.pos, 0.26, undefined, false, activeHomeTagsRef.current)) {
                   const nx = bs.pos.x - bx0;
                   const nz = bs.pos.z - bz0;
                   if (Math.abs(nx) > Math.abs(nz)) bs.vel.x = Math.sign(nx || 1) * Math.max(0.4, Math.abs(bs.vel.x) * 0.65);
                   else bs.vel.z = Math.sign(nz || 1) * Math.max(0.4, Math.abs(bs.vel.z) * 0.65);
                 }
+                // Softly nudge ball out if the pet walks right into it so it NEVER embeds inside the pet's torso!
+                const pdx = bs.pos.x - posRef.current.x;
+                const pdz = bs.pos.z - posRef.current.z;
+                const pDist = Math.hypot(pdx, pdz);
+                if (pDist < 0.72 && currentPhaseNow !== 'chase_ball') {
+                  const pushX = pDist > 0.01 ? pdx / pDist : Math.sin(yawRef.current);
+                  const pushZ = pDist > 0.01 ? pdz / pDist : Math.cos(yawRef.current);
+                  bs.pos.x = posRef.current.x + pushX * 0.74;
+                  bs.pos.z = posRef.current.z + pushZ * 0.74;
+                  bs.vel.x += pushX * 0.9;
+                  bs.vel.z += pushZ * 0.9;
+                }
               }
-              ballGroupRef.current.position.copy(bs.pos);
+              const squashYScale = Math.max(0.76, 1 - bs.squash * 0.95);
+              const renderY = Math.max(
+                bs.pos.y,
+                getHomeFloorY(bs.pos.x, bs.pos.z) + ballRadiusRef.current * squashYScale,
+              );
+              ballGroupRef.current.position.set(bs.pos.x, renderY, bs.pos.z);
               ballGroupRef.current.rotation.x += bs.vel.z * dt * 5.2;
               ballGroupRef.current.rotation.z -= bs.vel.x * dt * 5.2;
               ballGroupRef.current.scale.set(
-                1.55 * (1 + bs.squash),
-                1.55 * Math.max(0.72, 1 - bs.squash * 1.15),
-                1.55 * (1 + bs.squash),
+                1.55 * (1 + bs.squash * 0.8),
+                1.55 * squashYScale,
+                1.55 * (1 + bs.squash * 0.8),
               );
 
               if (bs.settleTimer > 0) {
                 bs.settleTimer -= dt;
                 if (bs.settleTimer <= 0) {
                   bs.active = false;
+                  BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
                   bs.pos.copy(BALL_HOME_REST_POS);
                 }
               }
             }
           } else {
-            // Resting visibly on the Play Mat ready to click or toss!
+            // Resting visibly flush on the floor (ZERO floor sinking!) ready to click or toss!
+            BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
             bs.pos.lerp(BALL_HOME_REST_POS, Math.min(1, dt * 6));
+            bs.pos.y = Math.max(bs.pos.y, BALL_HOME_REST_POS.y);
+            // If player walks onto the resting ball, gently kick it forward instead of clipping into body!
+            const pdx = bs.pos.x - posRef.current.x;
+            const pdz = bs.pos.z - posRef.current.z;
+            const pDist = Math.hypot(pdx, pdz);
+            if (pDist < 0.72) {
+              const pushX = pDist > 0.01 ? pdx / pDist : Math.sin(yawRef.current);
+              const pushZ = pDist > 0.01 ? pdz / pDist : Math.cos(yawRef.current);
+              bs.active = true;
+              bs.vel.set(pushX * 1.4, 0.85, pushZ * 1.4);
+              bs.settleTimer = 3.2;
+              pikuSfx.ballBounce(0.5);
+            }
             ballGroupRef.current.position.copy(bs.pos);
             ballGroupRef.current.scale.setScalar(1.55);
           }
@@ -6521,7 +6588,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             });
             // Center the ball mesh around local (0,0,0) so rolling rotation NEVER plunges it into the floor!
             const unitR = centerRollingMesh(obj);
-            ballRadiusRef.current = unitR * 1.55 + 0.008;
+            ballRadiusRef.current = Math.max(0.24, unitR * 1.55 + 0.018);
             BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
             ballStateRef.current.pos.y = BALL_HOME_REST_POS.y;
             ballGroupRef.current.position.y = BALL_HOME_REST_POS.y;
@@ -6638,8 +6705,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       for (const p of roomPlacements) {
         if (p.room_id) placementBySlot.set(p.room_id, p.item_definition_id);
       }
-      const bedOverride = placementBySlot.get('slot_bed');
-      const rugOverride = placementBySlot.get('slot_rug');
+      const bedOverride =
+        placementBySlot.get('slot_bed') ||
+        (placedSetNow.has('item_royal_bed') ? 'item_royal_bed' : undefined);
+      const rugOverride =
+        placementBySlot.get('slot_rug') ||
+        (placedSetNow.has('item_starlight_rug')
+          ? 'item_starlight_rug'
+          : placedSetNow.has('item_woven_rug')
+            ? 'item_woven_rug'
+            : undefined);
       const bedUrl = bedOverride && FURNITURE_MODEL_MAP[bedOverride] ? FURNITURE_MODEL_MAP[bedOverride].url : roomCfg.bedModelUrl;
       const rugUrl = rugOverride && FURNITURE_MODEL_MAP[rugOverride] ? FURNITURE_MODEL_MAP[rugOverride].url : roomCfg.rugModelUrl;
       loadPiece(roomGroup, bedUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55, (o) => groundObjectToY(o, 0.012, false));
@@ -7461,7 +7536,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [mode, destinationId, visitingHost?.id, visitingHost?.modelUrl, homeVisitorsKey]);
+  }, [mode, destinationId, homeZone, roomSpeciesSlug, placementKey, visitingHost?.id, visitingHost?.modelUrl, homeVisitorsKey]);
 
   // Keep collectible visibility synced with collectedPickupIds prop
   useEffect(() => {
@@ -7547,76 +7622,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       }
     }
 
-    const slotMap = new Map<string, string>();
-    for (const p of roomPlacements) {
-      if (p.room_id) slotMap.set(p.room_id, p.item_definition_id);
-    }
-    const placedArmchair = slotMap.get('slot_armchair');
-    const placedLamp = slotMap.get('slot_lamp');
-
-    // 3A. Fresh-start persistent rule: Only show species furnishing pieces actively placed in home_placements!
-    const hasCozyArmchair = placedArmchair === 'item_cozy_armchair';
-    const hasWarmLamp = placedLamp === 'item_warm_lamp';
-    const hasWardrobe = placedSet.has('item_wardrobe');
-    const hasBookshelf = placedSet.has('item_bookshelf');
-    const hasDiningTable = placedSet.has('item_dining_table');
-    const hasLampAny = placedLamp === 'item_warm_lamp' || placedLamp === 'item_moonstone_lamp';
-    const anySpeciesFurnPlaced = hasCozyArmchair || hasWarmLamp || hasWardrobe || hasBookshelf || hasDiningTable;
-
-    if (anySpeciesFurnPlaced) {
-      loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
-        if (cancelled) return;
-        const setRoot = gltf.scene;
-        setRoot.traverse((n) => {
-          const nm = n.name || '';
-          if (nm.startsWith('FurnSeat')) {
-            n.userData.homeInteract = 'armchair';
-            n.visible = hasCozyArmchair;
-          } else if (nm.startsWith('FurnTable')) {
-            n.userData.homeInteract = 'dining_table';
-            n.visible = hasDiningTable;
-          } else if (nm.startsWith('FurnWardrobe')) {
-            n.userData.homeInteract = 'wardrobe';
-            n.visible = hasWardrobe;
-          } else if (nm.startsWith('FurnBookshelf')) {
-            n.userData.homeInteract = 'bookshelf';
-            n.visible = hasBookshelf;
-          } else if (nm.startsWith('FurnLamp')) {
-            n.userData.homeInteract = 'lamp';
-            n.visible = hasWarmLamp;
-          } else if (nm.startsWith('FurnHero')) {
-            n.userData.homeInteract = 'hero_prop';
-            n.visible = false;
-          }
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
-        });
-        furnGroup.add(setRoot);
-        if (hasLampAny) {
-          const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
-          pt.position.set(-5.85, 1.55, -4.35);
-          homeLampLightRef.current = pt;
-          furnGroup.add(pt);
-        }
-      });
-    } else if (hasLampAny) {
+    const hasLampAny = placedSet.has('item_warm_lamp') || placedSet.has('item_moonstone_lamp');
+    if (hasLampAny) {
       const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
       pt.position.set(-5.85, 1.55, -4.35);
       homeLampLightRef.current = pt;
       furnGroup.add(pt);
     }
 
-    // 3B. Load Default Wall Clock + ALL actively placed Furniture & Toys from persistent home_placements!
-    const skipReplacedBySpeciesSet = new Set([
+    // 3B. Load Default Wall Clock + ALL actively placed Furniture & Toys directly from their standalone 3D GLBs!
+    // Bed & Rug are already rendered in roomGroup (slot_bed / slot_rug), so skip only those 3 here.
+    const skipHandledInRoomGroup = new Set([
       'item_woven_rug',
       'item_royal_bed',
       'item_starlight_rug',
-      'item_bookshelf',
-      'item_wardrobe',
-      'item_warm_lamp',
-      'item_cozy_armchair',
     ]);
 
     const placedIds = new Set([
@@ -7625,7 +7644,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     ]);
 
     for (const itemId of placedIds) {
-      if (skipReplacedBySpeciesSet.has(itemId)) continue;
+      if (skipHandledInRoomGroup.has(itemId)) continue;
       const spec = FURNITURE_MODEL_MAP[itemId];
       if (!spec) continue;
       loader.load(spec.url, (gltf) => {
@@ -7633,6 +7652,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         const obj = gltf.scene;
         obj.userData.homeInteract = spec.interact;
         obj.traverse((n) => {
+          n.userData.homeInteract = spec.interact;
           if ((n as THREE.Mesh).isMesh) {
             n.castShadow = true;
             n.receiveShadow = true;
@@ -8318,6 +8338,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             n.receiveShadow = true;
           }
         });
+        const unitR = centerRollingMesh(obj);
+        ballRadiusRef.current = Math.max(0.24, unitR * 1.55 + 0.018);
+        BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
         ballGroupRef.current.add(obj);
       });
     }

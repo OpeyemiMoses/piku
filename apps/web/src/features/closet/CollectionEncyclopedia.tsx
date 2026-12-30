@@ -165,7 +165,7 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
     ['item_bookshelf', 'Storybook Oak Bookcase', '📚', '/models/PIKU_FURN_BOOKSHELF_V01.glb', '/item-icons/fantasy_diary.png', 'Carved oak bookcase packed with colorful volumes and your Fantasy Diary!', 'slot_bookshelf', 'rare'],
     ['item_wardrobe', 'Cottage Oak Wardrobe', '🚪', '/models/PIKU_FURN_WARDROBE_V01.glb', '/item-icons/backpack.png', 'Painted cottage wardrobe storing all your companion outfits and room themes.', 'slot_wardrobe', 'rare'],
     ['item_trophy_shelf', 'Treasure Trophy Shelf', '🏆', '/models/PIKU_FURN_TROPHY_SHELF_V01.glb', '/item-icons/mini_crown.png', '2-tier velvet-lined oak trophy display shelf holding up to 10 real 3D treasures!', 'slot_trophy_shelf', 'rare'],
-    ['item_dining_table', 'Cozy Dining Table', '🍽️', '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb', '/item-icons/croissant.png', 'Bespoke dining table where your bought hearty meals sit plated in 3D inside your room!', 'slot_dining_table', 'uncommon'],
+    ['item_dining_table', 'Cozy Dining Table', '🍽️', '/models/PIKU_FURN_DINING_TABLE_V01.glb', '/item-icons/croissant.png', 'Bespoke dining table where your bought hearty meals sit plated in 3D inside your room!', 'slot_dining_table', 'uncommon'],
     ['item_display_pedestal', 'Velvet Display Pedestal', '🏛️', '/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', '/item-icons/mini_crown.png', 'Carved oak and crimson velvet pedestal that rotates your favorite crafted creation or treasure in 3D!', 'slot_pedestal', 'uncommon'],
   ];
   for (const [id, name, emoji, modelUrl, iconUrl, desc, slotId, rarity] of furn) {
