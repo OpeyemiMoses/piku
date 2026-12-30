@@ -10,6 +10,7 @@ import {
 import { deriveWorldConditions } from '@piku/engine';
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
@@ -126,6 +127,9 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
       );
     });
 
+    await advanceWishProgress(db, compId, 'explore', 1);
+    await awardGrowthXpAndStreak(db, compId, 15, true);
+
     const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
       compId,
     ]);
@@ -215,6 +219,9 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
         [destId, compId],
       );
     });
+
+    await advanceWishProgress(db, compId, 'explore', 1);
+    await awardGrowthXpAndStreak(db, compId, 18, true);
 
     const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
       compId,

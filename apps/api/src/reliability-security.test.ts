@@ -460,4 +460,161 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(latestEntry.photos.some((p: { image_data_url?: string }) => p.image_data_url === tinyPng)).toBe(true);
     expect(latestEntry.photos.some((p: { source?: string; image_data_url?: string }) => p.source === 'discovery' && p.image_data_url?.startsWith('/item-icons/'))).toBe(true);
   });
+
+  it('supports Section 4 expansions: daily wishes, growth XP, crafting, 5 new worlds, seasonal overlay, yard & pedestal, and consented friend trading', async () => {
+    const crafter = await registerAndHatch('sec4-crafter@piku.test', 'Clara', 'Bramble');
+    const trader = await registerAndHatch('sec4-trader@piku.test', 'Devon', 'Pebble');
+
+    // 4A: Daily wishes auto-generate on first fetch
+    const wishesBefore = await req('/api/companion/wishes', { token: crafter.token });
+    expect(wishesBefore.status).toBe(200);
+    expect(wishesBefore.json.wishes.length).toBe(3);
+    expect(wishesBefore.json.growth.stage).toBe('baby');
+
+    // Perform care actions + collect world items to advance care & discovery wishes and unlock crafting ingredients
+    await req('/api/companion/interact', { method: 'POST', token: crafter.token, body: { type: 'feed' } });
+    await req('/api/companion/interact', { method: 'POST', token: crafter.token, body: { type: 'play' } });
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: crafter.token,
+      body: { itemId: 'apple', itemName: 'Crisp Red Apple', destinationId: 'hotsprings' },
+    });
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: crafter.token,
+      body: { itemId: 'croissant', itemName: 'Golden Croissant', destinationId: 'bakery_interior' },
+    });
+
+    // Claim completed care wish
+    const wishesMid = await req('/api/companion/wishes', { token: crafter.token });
+    const completedWish = wishesMid.json.wishes.find(
+      (w: { progress: number; targetCount: number; claimedAt: string | null }) =>
+        w.progress >= w.targetCount && !w.claimedAt,
+    );
+    expect(completedWish).toBeTruthy();
+    const claimRes = await req(`/api/companion/wishes/${completedWish.id}/claim`, {
+      method: 'POST',
+      token: crafter.token,
+    });
+    expect(claimRes.status).toBe(200);
+    expect(claimRes.json.growth.growthXp).toBeGreaterThan(0);
+
+    // 4A: Cozy Kitchen crafting consumes ingredients and produces crafted item + Growth XP
+    const recipesRes = await req('/api/craft/recipes', { token: crafter.token });
+    expect(recipesRes.status).toBe(200);
+    expect(recipesRes.json.recipes.length).toBeGreaterThanOrEqual(4);
+
+    const craftRes = await req('/api/craft', {
+      method: 'POST',
+      token: crafter.token,
+      body: { recipeId: 'recipe_apple_tart' },
+    });
+    expect(craftRes.status).toBe(201);
+    expect(craftRes.json.recipe.outputItemDefinitionId).toBe('food_crafted_apple_tart');
+    expect(craftRes.json.outputItemName).toBe('Spiced Apple Tart');
+    expect(
+      craftRes.json.items.some(
+        (i: { item_definition_id: string; quantity: number }) =>
+          i.item_definition_id === 'food_crafted_apple_tart' && Number(i.quantity) >= 1,
+      ),
+    ).toBe(true);
+
+    // 4B: All 12 destinations are exposed and new worlds accept adventures
+    const destRes = await req('/api/world/destinations', { token: crafter.token });
+    expect(destRes.status).toBe(200);
+    const destIds = destRes.json.destinations.map((d: { id: string }) => d.id);
+    expect(destIds).toContain('hotsprings');
+    expect(destIds).toContain('crystal_cave');
+    expect(destIds).toContain('floating_ruins');
+    expect(destIds).toContain('bakery_interior');
+    expect(destIds).toContain('observatory');
+
+    const advRes = await req('/api/adventures', {
+      method: 'POST',
+      token: crafter.token,
+      body: { destinationId: 'observatory', kitId: 'kit_sketch_studio' },
+    });
+    expect(advRes.status).toBe(201);
+
+    // 4C: Seasonal festival overlay persists in user_settings
+    const seasonPatch = await req('/api/account/settings', {
+      method: 'PATCH',
+      token: crafter.token,
+      body: { activeSeason: 'autumn' },
+    });
+    expect(seasonPatch.status).toBe(200);
+    const acctAfter = await req('/api/account', { token: crafter.token });
+    expect(acctAfter.json.settings.active_season).toBe('autumn');
+
+    // 4D: Garden Yard toggle & Display Pedestal persistence
+    const zoneRes = await req('/api/home/zone', {
+      method: 'PATCH',
+      token: crafter.token,
+      body: { homeZone: 'yard' },
+    });
+    expect(zoneRes.status).toBe(200);
+    expect(zoneRes.json.homeZone).toBe('yard');
+
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: crafter.token,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'crystal_cave' },
+    });
+    const pedRes = await req('/api/home/pedestal', {
+      method: 'PATCH',
+      token: crafter.token,
+      body: { itemDefinitionId: 'world_diamond' },
+    });
+    expect(pedRes.status).toBe(200);
+    expect(pedRes.json.displayPedestalItemId).toBe('world_diamond');
+
+    const compSnap = await req('/api/companion', { token: crafter.token });
+    expect(compSnap.json.companion.profile.homeZone).toBe('yard');
+    expect(compSnap.json.companion.profile.displayPedestalItemId).toBe('world_diamond');
+
+    // 4A: Consented Friend-to-Friend Item Trading
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: trader.token,
+      body: { itemId: 'seashell', itemName: 'Pearl Seashell', destinationId: 'beach' },
+    });
+    const createTrade = await req('/api/social/trades', {
+      method: 'POST',
+      token: crafter.token,
+      body: {
+        targetCompanionId: trader.companionId,
+        offerItemDefId: 'world_diamond',
+        offerCoins: 5,
+        requestItemDefId: 'world_seashell',
+        note: 'Swap diamond + 5 coins for your seashell?',
+      },
+    });
+    expect(createTrade.status).toBe(201);
+    const tradeId = createTrade.json.trade.id as string;
+
+    const acceptTrade = await req(`/api/social/trades/${tradeId}/respond`, {
+      method: 'POST',
+      token: trader.token,
+      body: { action: 'accept' },
+    });
+    expect(acceptTrade.status).toBe(200);
+    expect(acceptTrade.json.trade.status).toBe('ACCEPTED');
+
+    const [crafterInv, traderInv] = await Promise.all([
+      req('/api/inventory', { token: crafter.token }),
+      req('/api/inventory', { token: trader.token }),
+    ]);
+    expect(
+      crafterInv.json.items.some(
+        (i: { item_definition_id: string; quantity: number }) =>
+          i.item_definition_id === 'world_seashell' && Number(i.quantity) >= 1,
+      ),
+    ).toBe(true);
+    expect(
+      traderInv.json.items.some(
+        (i: { item_definition_id: string; quantity: number }) =>
+          i.item_definition_id === 'world_diamond' && Number(i.quantity) >= 1,
+      ),
+    ).toBe(true);
+  });
 });

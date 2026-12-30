@@ -10,6 +10,7 @@ import { registerWorldRoutes } from './routes/world.routes.js';
 import { registerDiaryChatRoutes } from './routes/diary-chat.routes.js';
 import { registerInventoryShopRoutes } from './routes/inventory-shop.routes.js';
 import { registerSocialAndOpsRoutes } from './routes/social-ops.routes.js';
+import { registerExpansionRoutes } from './routes/expansion.routes.js';
 
 export type { AppConfig };
 
@@ -73,6 +74,7 @@ export function createApp(db: DbClient, config: AppConfig) {
   registerDiaryChatRoutes(app, deps);
   registerInventoryShopRoutes(app, deps);
   registerSocialAndOpsRoutes(app, deps);
+  registerExpansionRoutes(app, deps);
 
   return app;
 }

@@ -9,7 +9,47 @@ export const DestinationIdSchema = z.enum([
   'city',
   'arcade',
   'marketplace',
+  'hotsprings',
+  'crystal_cave',
+  'floating_ruins',
+  'bakery_interior',
+  'observatory',
 ]);
+
+export const FestivalSeasonSchema = z.enum([
+  'auto',
+  'spring_easter',
+  'summer',
+  'autumn',
+  'winter',
+  'valentine',
+]);
+
+export const HomeZoneSchema = z.enum(['room', 'yard']);
+
+export const CraftItemSchema = z.object({
+  recipeId: z.string().min(1).max(64),
+});
+
+export const UpdatePedestalSchema = z.object({
+  itemDefinitionId: z.string().max(80).nullable(),
+});
+
+export const UpdateHomeZoneSchema = z.object({
+  homeZone: HomeZoneSchema,
+});
+
+export const CreateTradeSchema = z.object({
+  targetCompanionId: z.string().min(1),
+  offerItemDefId: z.string().min(1).max(80).nullable().optional(),
+  offerCoins: z.number().int().min(0).max(200).default(0),
+  requestItemDefId: z.string().min(1).max(80),
+  note: z.string().max(140).optional(),
+});
+
+export const RespondTradeSchema = z.object({
+  action: z.enum(['accept', 'decline', 'cancel']),
+});
 
 export const PresenceVisibilitySchema = z.enum(['public', 'friends', 'private']);
 
@@ -111,6 +151,7 @@ export const SettingsUpdateSchema = z.object({
   diaryNotifications: z.boolean().optional(),
   socialNotifications: z.boolean().optional(),
   homeDecorTheme: z.string().min(1).max(64).optional(),
+  activeSeason: FestivalSeasonSchema.optional(),
 });
 
 export const EnqueueSimulationSchema = z.object({

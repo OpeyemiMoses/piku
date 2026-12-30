@@ -153,7 +153,63 @@ export type DestinationId =
   | 'beach'
   | 'city'
   | 'arcade'
-  | 'marketplace';
+  | 'marketplace'
+  | 'hotsprings'
+  | 'crystal_cave'
+  | 'floating_ruins'
+  | 'bakery_interior'
+  | 'observatory';
+
+export type GrowthStage = 'baby' | 'sprout' | 'grown' | 'radiant';
+export type HomeZoneId = 'room' | 'yard';
+export type FestivalSeasonId =
+  | 'auto'
+  | 'spring_easter'
+  | 'summer'
+  | 'autumn'
+  | 'winter'
+  | 'valentine';
+
+export interface CraftRecipe {
+  id: string;
+  name: string;
+  emoji: string;
+  category: 'kitchen' | 'workshop';
+  description: string;
+  ingredients: Array<{ itemDefinitionId: string; quantity: number }>;
+  outputItemDefinitionId: string;
+  rewardXp: number;
+}
+
+export interface CompanionWish {
+  id: string;
+  companionId: string;
+  wishDate: string;
+  wishKey: string;
+  title: string;
+  description: string;
+  category: 'care' | 'explore' | 'craft' | 'social';
+  targetCount: number;
+  progress: number;
+  rewardCoins: number;
+  rewardXp: number;
+  claimedAt: string | null;
+}
+
+export interface TradeOfferRecord {
+  id: string;
+  fromCompanionId: string;
+  fromCompanionName?: string;
+  toCompanionId: string;
+  toCompanionName?: string;
+  offerItemDefId: string | null;
+  offerCoins: number;
+  requestItemDefId: string;
+  note: string | null;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+  createdAt: string;
+  respondedAt: string | null;
+}
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'night';
 export type WeatherType = 'sunny' | 'breezy' | 'rainy' | 'cloudy' | 'starry';
@@ -540,6 +596,11 @@ export interface CompanionProfile {
   name: string;
   speciesId: string;
   activeOutfitState?: OutfitStateValue;
+  growthXp?: number;
+  growthStage?: GrowthStage;
+  careStreakDays?: number;
+  homeZone?: HomeZoneId;
+  displayPedestalItemId?: string | null;
   rigId: string;
   assetId: string;
   personalitySeed: string;

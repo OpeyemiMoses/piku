@@ -10,6 +10,11 @@ const ROAMABLE_DESTINATIONS: DestinationId[] = [
   'city',
   'park',
   'marketplace',
+  'hotsprings',
+  'crystal_cave',
+  'floating_ruins',
+  'bakery_interior',
+  'observatory',
 ];
 
 const DEFAULT_IDLE_MINUTES = Number(process.env.PIKU_AUTONOMOUS_IDLE_MINUTES || 3);

@@ -31,6 +31,7 @@ import {
 import crypto from 'node:crypto';
 import { generateId, type DbClient } from '@piku/db';
 import { provisionCompanionSprite } from '../spritesClient.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from './expansionService.js';
 
 export const PLAYABLE_SPECIES_SLUGS = [
   'easter_bunny',
@@ -347,6 +348,11 @@ export async function getCompanionSnapshot(db: DbClient, companionId: string): P
     name: String(r.name),
     speciesId: String(r.species_id),
     activeOutfitState: (r.active_outfit_state as CompanionProfile['activeOutfitState']) ?? 'bare',
+    growthXp: Number(r.growth_xp ?? 0),
+    growthStage: (r.growth_stage as CompanionProfile['growthStage']) ?? 'baby',
+    careStreakDays: Number(r.care_streak_days ?? 1),
+    homeZone: (r.home_zone as CompanionProfile['homeZone']) ?? 'room',
+    displayPedestalItemId: r.display_pedestal_item_id ? String(r.display_pedestal_item_id) : null,
     rigId: String(r.rig_id),
     assetId: String(r.asset_id),
     personalitySeed: String(r.personality_seed),
@@ -824,6 +830,10 @@ export async function handlePlayerInteraction(
       ],
     );
   });
+
+  // Reward gentle non-punitive Growth XP, update care streak, and advance daily care wish
+  await awardGrowthXpAndStreak(db, companionId, 12, true);
+  await advanceWishProgress(db, companionId, 'care', 1);
 
   const updatedSnapshot = await getCompanionSnapshot(db, companionId);
   if (!updatedSnapshot) throw new Error('Snapshot missing after update');

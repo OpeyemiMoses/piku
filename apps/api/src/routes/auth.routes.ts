@@ -95,14 +95,16 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
            diary_notifications = COALESCE($3, diary_notifications),
            social_notifications = COALESCE($4, social_notifications),
            home_decor_theme = COALESCE($5, home_decor_theme),
+           active_season = COALESCE($6, active_season),
            updated_at = NOW()
-       WHERE user_id = $6`,
+       WHERE user_id = $7`,
       [
         d.presenceVisibility ?? null,
         d.notificationsEnabled ?? null,
         d.diaryNotifications ?? null,
         d.socialNotifications ?? null,
         d.homeDecorTheme ?? null,
+        d.activeSeason ?? null,
         userId,
       ],
     );
