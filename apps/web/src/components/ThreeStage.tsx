@@ -6819,13 +6819,14 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         outer.userData = { pickupId: pSpec.id };
         outer.position.set(pSpec.pos[0], 0, pSpec.pos[1]);
 
+        const isRarePickup = pSpec.rarity === 'rare';
         const halo = new THREE.Mesh(
-          new THREE.RingGeometry(0.24, 0.34, 28),
+          new THREE.RingGeometry(isRarePickup ? 0.16 : 0.24, isRarePickup ? 0.22 : 0.34, 28),
           new THREE.MeshBasicMaterial({
             color: pSpec.color,
             side: THREE.DoubleSide,
             transparent: true,
-            opacity: 0.68,
+            opacity: isRarePickup ? 0.24 : 0.68,
           }),
         );
         halo.rotation.x = -Math.PI / 2;
@@ -6833,7 +6834,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         outer.add(halo);
 
         const modelWrap = new THREE.Group();
-        modelWrap.position.y = 0.14;
+        modelWrap.position.y = isRarePickup ? 0.10 : 0.14;
         outer.add(modelWrap);
 
         const already = collectedSetRef.current.has(pSpec.id);
@@ -6854,7 +6855,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                 n.receiveShadow = true;
               }
             });
-            obj.scale.setScalar(1.65);
+            obj.scale.setScalar(isRarePickup ? 1.28 : 1.65);
             groundObjectToY(obj, 0.04, false);
             modelWrap.add(obj);
           },

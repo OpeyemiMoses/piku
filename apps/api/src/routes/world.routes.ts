@@ -41,13 +41,18 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     if (!rawItemId) return c.json({ error: 'VALIDATION_ERROR', message: 'itemId is required.' }, 400);
 
     const defId = ITEM_CATALOGUE[`world_${rawItemId}`] ? `world_${rawItemId}` : rawItemId;
-    const itemName = String(body.itemName ?? ITEM_CATALOGUE[defId]?.name ?? rawItemId);
+    const itemDef = ITEM_CATALOGUE[defId];
+    const itemName = String(body.itemName ?? itemDef?.name ?? rawItemId);
     const destId = (DESTINATIONS[body.destinationId as DestinationId]?.id ?? 'park') as DestinationId;
     const destName = DESTINATIONS[destId]?.name ?? destId;
     const now = new Date().toISOString();
     const evtId = generateId('evt');
     const memId = generateId('mem');
-    const bonusCoins = 10;
+    const isRareFind =
+      itemDef?.rarity === 'rare' ||
+      rawItemId.startsWith('partner_logo_') ||
+      ['diamond', 'mini_crown', 'ruby_ring', 'gold_key', 'pocket_watch', 'camera'].includes(rawItemId);
+    const bonusCoins = isRareFind ? 25 : 10;
 
     let totalCoins = bonusCoins;
     let itemQty = 1;
@@ -130,7 +135,7 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     });
 
     await advanceWishProgress(db, compId, 'explore', 1);
-    await awardGrowthXpAndStreak(db, compId, 15, true, 'explore');
+    await awardGrowthXpAndStreak(db, compId, isRareFind ? 25 : 15, true, 'explore');
 
     const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
       compId,

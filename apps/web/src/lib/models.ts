@@ -996,7 +996,17 @@ export interface WorldPickupSpec {
   color: string;
   modelUrl: string;
   pos: [number, number]; // [x, z] in Three.js world space
+  rarity?: 'common' | 'uncommon' | 'rare';
 }
+
+export const RARE_TREASURE_IDS = new Set([
+  'diamond',
+  'mini_crown',
+  'ruby_ring',
+  'gold_key',
+  'pocket_watch',
+  'camera',
+]);
 
 export interface RealWorldItemDef {
   itemId: string;
@@ -1176,6 +1186,35 @@ export interface WorldDigSpotSpec {
   pos: [number, number];
 }
 
+function pickDeepRareSpot(destinationId: string, existingSpots: [number, number][], minRadius = 56.0, maxRadius = 88.0): [number, number] {
+  if (destinationId === 'bakery_interior') {
+    return shuffleArray(BAKERY_INDOOR_SPOTS)[0];
+  }
+  const isCompact = COMPACT_WORLDS.has(destinationId);
+  const rLo = isCompact ? 13.5 : minRadius;
+  const rHi = isCompact ? 19.5 : maxRadius;
+  const sectors = shuffleArray(
+    destinationId === 'beach'
+      ? BEACH_DRY_SECTORS
+      : isCompact
+        ? COMPACT_WORLD_RINGS
+        : SECTOR_ITEM_RINGS,
+  );
+  for (let attempt = 0; attempt < 36; attempt++) {
+    const sec = sectors[attempt % sectors.length];
+    const ang = sec.angleMin + Math.random() * (sec.angleMax - sec.angleMin);
+    const rad = rLo + Math.random() * (rHi - rLo);
+    const x = Math.round(Math.cos(ang) * rad * 10) / 10;
+    const z = Math.round(Math.sin(ang) * rad * 10) / 10;
+    if (!existingSpots.some(([px, pz]) => Math.hypot(x - px, z - pz) < (isCompact ? 5.0 : 18.0))) {
+      return [x, z];
+    }
+  }
+  const fallback = sectors[0];
+  const ang = (fallback.angleMin + fallback.angleMax) * 0.5;
+  return [Math.round(Math.cos(ang) * rLo * 10) / 10, Math.round(Math.sin(ang) * rLo * 10) / 10];
+}
+
 export function generateRandomWorldSession(
   destinationId: string,
   _excludeSpeciesSlug: string,
@@ -1214,11 +1253,19 @@ export function generateRandomWorldSession(
     };
   });
 
-  // 2. Pure random selection of items scaled to room/world size, guaranteed reachable inside bounds!
-  const pickupCount = destinationId === 'bakery_interior' ? 6 : COMPACT_WORLDS.has(destinationId) ? 9 : 12;
-  const chosenItems = shuffleArray(REAL_WORLD_ITEMS).slice(0, pickupCount);
-  const spots = pickFarScatteredSpots(chosenItems.length, 22.0, destinationId);
-  const pickups: WorldPickupSpec[] = chosenItems.map((it, i) => ({
+  // 2. Weighted rarity treasure spawning:
+  //    - Common & uncommon finds fill standard spots
+  //    - Rare treasures (diamond, crown, ruby ring, gold key, pocket watch, camera) ONLY have a 28% chance (40% in secret biomes)
+  //      to spawn AT MOST 1 per outing, hidden deep out in the outer perimeter (56m-88m)!
+  const pickupCount = destinationId === 'bakery_interior' ? 5 : COMPACT_WORLDS.has(destinationId) ? 7 : 10;
+  const standardPool = shuffleArray(REAL_WORLD_ITEMS.filter((it) => !RARE_TREASURE_IDS.has(it.itemId)));
+  const rarePool = shuffleArray(REAL_WORLD_ITEMS.filter((it) => RARE_TREASURE_IDS.has(it.itemId)));
+  const rareBiomeBoost = new Set(['crystal_cave', 'floating_ruins', 'observatory']).has(destinationId);
+  const spawnRareSurface = rarePool.length > 0 && Math.random() < (rareBiomeBoost ? 0.40 : 0.28);
+
+  const chosenStandard = standardPool.slice(0, spawnRareSurface ? pickupCount - 1 : pickupCount);
+  const spots = pickFarScatteredSpots(chosenStandard.length, 22.0, destinationId);
+  const pickups: WorldPickupSpec[] = chosenStandard.map((it, i) => ({
     id: `${destinationId}_${it.itemId}_${i}_${Math.floor(Math.random() * 10000)}`,
     itemId: it.itemId,
     name: it.name,
@@ -1226,47 +1273,74 @@ export function generateRandomWorldSession(
     color: it.color,
     modelUrl: it.modelUrl,
     pos: spots[i],
+    rarity: 'uncommon',
   }));
 
-  // 2B. Dedicated Sculpted 3D Partner Logo Medallion placed visibly in each Partner World (collectible into Inventory!)
+  if (spawnRareSurface) {
+    const rareItem = rarePool[0];
+    const rareSpot = pickDeepRareSpot(destinationId, spots, 58.0, 88.0);
+    spots.push(rareSpot);
+    pickups.push({
+      id: `${destinationId}_${rareItem.itemId}_rare_${Math.floor(Math.random() * 10000)}`,
+      itemId: rareItem.itemId,
+      name: rareItem.name,
+      emoji: rareItem.emoji,
+      color: rareItem.color,
+      modelUrl: rareItem.modelUrl,
+      pos: rareSpot,
+      rarity: 'rare',
+    });
+  }
+
+  // 2B. Hidden Sculpted 3D Partner Logo Medallion (rare collectible tucked deeper out in the world, 65% encounter chance!)
   const partnerPlace = getPartnerPlaceForDestination(destinationId);
-  if (partnerPlace) {
-    pickups.unshift({
+  if (partnerPlace && Math.random() < 0.65) {
+    const logoDeepSpot = pickDeepRareSpot(destinationId, spots, 38.0, 72.0);
+    spots.push(logoDeepSpot);
+    pickups.push({
       id: `${destinationId}_${partnerPlace.logoItemId}_${Math.floor(Math.random() * 10000)}`,
       itemId: partnerPlace.logoItemId,
       name: partnerPlace.logoName,
       emoji: '🏅',
       color: partnerPlace.accentColor,
       modelUrl: partnerPlace.logoModelUrl,
-      pos: [partnerPlace.logoPos[0], partnerPlace.logoPos[1]],
+      pos: logoDeepSpot,
+      rarity: 'rare',
     });
   }
 
   // 3. Dedicated buried treasure mounds (strictly limited to 5 real buried spots on dry sand/soil!)
+  //    - Nearby mound (9-14m) ONLY hides common/uncommon finds
+  //    - Deep outer mounds (52-86m out) have a 22% chance each to hold a rare treasure!
   const digEligibleDests = new Set(['beach', 'forest', 'park']);
-  const buriedPool = shuffleArray([
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'seashell')!,
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'gold_coin')!,
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'diamond')!,
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'gold_key')!,
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'ruby_ring')!,
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'scroll')!,
-    REAL_WORLD_ITEMS.find((x) => x.itemId === 'mini_crown')!,
-  ].filter(Boolean));
+  const commonBuriedPool = shuffleArray(
+    ['seashell', 'gold_coin', 'scroll', 'bell', 'apple', 'compass']
+      .map((id) => REAL_WORLD_ITEMS.find((x) => x.itemId === id))
+      .filter((x): x is RealWorldItemDef => Boolean(x)),
+  );
+  const rareBuriedPool = shuffleArray(
+    ['diamond', 'gold_key', 'ruby_ring', 'mini_crown', 'camera']
+      .map((id) => REAL_WORLD_ITEMS.find((x) => x.itemId === id))
+      .filter((x): x is RealWorldItemDef => Boolean(x)),
+  );
 
   const digSpots: WorldDigSpotSpec[] = [];
   if (digEligibleDests.has(destinationId)) {
-    // 1 nearby spot (9-14m on dry ground) so players can find their first buried X-mound naturally, + 4 scattered across the 220m map!
     const firstAng = destinationId === 'beach' ? 0.55 + Math.random() * 1.9 : Math.random() * Math.PI * 2;
     const firstRad = 9.5 + Math.random() * 4.5;
     const firstSpot: [number, number] = [
       Math.round(Math.cos(firstAng) * firstRad * 10) / 10,
       Math.round(Math.sin(firstAng) * firstRad * 10) / 10,
     ];
-    const farDigs = pickFarScatteredSpots(4, 24.0, destinationId);
+    const farDigs = [0, 1, 2, 3].map(() => pickDeepRareSpot(destinationId, [firstSpot], 48.0, 86.0));
     const allDigCoords = [firstSpot, ...farDigs];
+    let rareDigCount = 0;
     allDigCoords.forEach((pos, idx) => {
-      const it = buriedPool[idx % buriedPool.length];
+      const useRare = idx > 0 && rareDigCount < 1 && rareBuriedPool.length > 0 && Math.random() < 0.22;
+      if (useRare) rareDigCount += 1;
+      const it = useRare
+        ? rareBuriedPool[idx % rareBuriedPool.length]
+        : commonBuriedPool[idx % commonBuriedPool.length];
       digSpots.push({
         id: `digspot_${destinationId}_${idx}_${Math.floor(Math.random() * 10000)}`,
         itemId: it.itemId,
