@@ -371,6 +371,15 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({ ok: true });
   });
 
+  app.delete('/api/notifications/read', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const res = await db.query(
+      'DELETE FROM notification_jobs WHERE user_id = $1 AND read_at IS NOT NULL',
+      [userId],
+    );
+    return c.json({ ok: true, deleted: res.rowCount ?? 0 });
+  });
+
   app.get('/api/account/export', requireAuth, async (c) => {
     const userId = c.get('userId');
     const compId = await getCompanionIdForUser(db, userId);

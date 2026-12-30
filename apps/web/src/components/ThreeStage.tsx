@@ -1722,6 +1722,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const collectedKey = collectedPickupIds.slice().sort().join(',');
 
   const worldSessionKey = `${destinationId}|${worldNpcs.map((n) => n.id).join(',')}|${worldPickups.map((p) => p.id).join(',')}|${worldDigSpots.map((d) => d.id).join(',')}`;
+  const lastSpawnedDestKeyRef = useRef<string>('');
 
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
@@ -5443,16 +5444,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             const facePlayer = Math.atan2(posRef.current.x - npc.pos.x, posRef.current.z - npc.pos.z);
             npc.yaw += shortestAngleDelta(npc.yaw, facePlayer) * Math.min(1, dt * 8);
           } else if (livePeer) {
-            // Smoothly interpolate toward the real online player's live world coordinates!
-            npc.targetPos.set(
-              THREE.MathUtils.clamp(livePeer.x, -88.0, 88.0),
-              0,
-              THREE.MathUtils.clamp(livePeer.z, -88.0, 88.0),
-            );
+            // If the remote player hasn't moved away from the default entrance yet, keep them at their spread-out scenic spot
+            // so newly arrived players never stack on top of each other or on top of you!
+            const peerAtOrigin = Math.hypot(livePeer.x, livePeer.z) < 2.2;
+            const targetX = peerAtOrigin ? npc.homePos.x : THREE.MathUtils.clamp(livePeer.x, -88.0, 88.0);
+            const targetZ = peerAtOrigin ? npc.homePos.z : THREE.MathUtils.clamp(livePeer.z, -88.0, 88.0);
+            npc.targetPos.set(targetX, 0, targetZ);
             const dx = npc.targetPos.x - npc.pos.x;
             const dz = npc.targetPos.z - npc.pos.z;
             const d = Math.hypot(dx, dz);
-            if (d > 0.12) {
+            if (d > 0.14) {
               npcClip = d > 3.2 ? 'run' : 'walk';
               const step = Math.min(d, (d > 3.2 ? 4.4 : 2.6) * dt);
               npc.pos.x += (dx / d) * step;
@@ -5499,6 +5500,30 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               const moveYaw = Math.atan2(dx, dz);
               npc.yaw += shortestAngleDelta(npc.yaw, moveYaw) * Math.min(1, dt * 6);
             }
+          }
+
+          // Prevent peers from overlapping or bleeding into other peers or the local player
+          const MIN_PEER_GAP = 1.9;
+          for (const other of npcsRuntimeRef.current) {
+            if (other === npc) continue;
+            const sx = npc.pos.x - other.pos.x;
+            const sz = npc.pos.z - other.pos.z;
+            const sd = Math.hypot(sx, sz);
+            if (sd < MIN_PEER_GAP) {
+              const ang = sd > 0.01 ? Math.atan2(sz, sx) : (npc.spec.id.charCodeAt(0) % 7) * 0.9;
+              const push = (MIN_PEER_GAP - sd) * 0.52;
+              npc.pos.x += Math.cos(ang) * push;
+              npc.pos.z += Math.sin(ang) * push;
+            }
+          }
+          const MIN_PLAYER_GAP = 1.35;
+          const px = npc.pos.x - posRef.current.x;
+          const pz = npc.pos.z - posRef.current.z;
+          const pd = Math.hypot(px, pz);
+          if (pd < MIN_PLAYER_GAP && pd > 0.001) {
+            const push = (MIN_PLAYER_GAP - pd) * 0.45;
+            npc.pos.x += (px / pd) * push;
+            npc.pos.z += (pz / pd) * push;
           }
 
           if (npc.currentClip !== npcClip) {
@@ -6408,95 +6433,107 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (socialPropsGroupRef.current) socialPropsGroupRef.current.visible = inDest;
     if (partnerPlaceGroupRef.current) partnerPlaceGroupRef.current.visible = inDest;
     if (weatherPointsRef.current && !inDest) weatherPointsRef.current.visible = false;
+    const spawnDestKey = `${mode}|${destinationId}|${homeZone}`;
+    const didChangeDestination = lastSpawnedDestKeyRef.current !== spawnDestKey;
+    lastSpawnedDestKeyRef.current = spawnDestKey;
+
     if (!inDest) {
       loadedVehiclesDestRef.current = '';
       loadedSocialDestRef.current = '';
       loadedPartnerDestRef.current = '';
       walkableSurfacesRef.current = [];
     }
-    ridingVehicleRef.current = null;
-    pendingVehicleRef.current = null;
-    pendingSocialPropRef.current = null;
-    pendingPartnerPlaceRef.current = null;
-    balloonLandingRef.current = false;
-    if (lastVehicleUiKeyRef.current !== '') {
-      lastVehicleUiKeyRef.current = '';
-      onVehicleStateRef.current?.(null);
-    }
-    if (deployedKitGroupRef.current) {
-      while (deployedKitGroupRef.current.children.length > 0) {
-        deployedKitGroupRef.current.remove(deployedKitGroupRef.current.children[0]);
-      }
-      deployedPopAnimsRef.current = [];
-      deployedPropsRuntimeRef.current = [];
-      pendingDeployedPropRef.current = null;
-      deployedKitGroupRef.current.visible = inDest;
-    }
-    kitLanternTimerRef.current = 0;
-    kitRadarTimerRef.current = 0;
-    kitDigTimerRef.current = 0;
-    if (kitLanternLightRef.current) kitLanternLightRef.current.intensity = 0;
-    if (kitRadarGroupRef.current) kitRadarGroupRef.current.visible = false;
-    if (heldMugRef.current) heldMugRef.current.visible = false;
-    if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
-    if (waypointRingRef.current && !inDest) waypointRingRef.current.visible = false;
 
-    exploreTargetRef.current = null;
-    activeInteractionRef.current = null;
-    pendingLandmarkRef.current = null;
-    if (inDest) {
-      posRef.current.set(0, 0, 1.2);
-      yawRef.current = 0.0;
-      camOrbitYawRef.current = 0.06;
-      targetCamOrbitYawRef.current = 0.06;
-      camPitchRef.current = 0.36;
-      targetCamPitchRef.current = 0.36;
-      camDistRef.current = 5.4;
-      targetCamDistRef.current = 5.4;
-      camCurrentLookRef.current.set(0, 0.72, 1.2);
-      camLookAheadRef.current.set(0, 0);
-      if (phaseRef.current === 'walk_to_bed' || phaseRef.current === 'sleeping_in_bed' || phaseRef.current === 'walk_to_bowl') {
-        phaseRef.current = 'idle_center';
-        switchClip('idle', 0.2);
+    // ONLY reset player position, camera, active vehicle, and deployed kit props when actually changing
+    // destinations or room zones. Picking up items, visiting partner houses, or peers arriving MUST NOT
+    // teleport the player back to the starting location!
+    if (didChangeDestination) {
+      ridingVehicleRef.current = null;
+      pendingVehicleRef.current = null;
+      pendingSocialPropRef.current = null;
+      pendingPartnerPlaceRef.current = null;
+      balloonLandingRef.current = false;
+      if (lastVehicleUiKeyRef.current !== '') {
+        lastVehicleUiKeyRef.current = '';
+        onVehicleStateRef.current?.(null);
       }
-    } else if (inRoom) {
-      posRef.current.copy(CENTER_POS);
-      yawRef.current = 0.12;
-      camOrbitYawRef.current = 0.0;
-      targetCamOrbitYawRef.current = 0.0;
-      camPitchRef.current = 0.44;
-      targetCamPitchRef.current = 0.44;
-      camDistRef.current = 12.2;
-      targetCamDistRef.current = 12.2;
-      camCurrentLookRef.current.set(0.0, 1.05, -0.45);
-      if (keyLightRef.current) {
-        keyLightRef.current.position.set(4.5, 9.8, 7.5);
-        keyLightRef.current.target.position.set(0, 0.5, 0);
+      if (deployedKitGroupRef.current) {
+        while (deployedKitGroupRef.current.children.length > 0) {
+          deployedKitGroupRef.current.remove(deployedKitGroupRef.current.children[0]);
+        }
+        deployedPopAnimsRef.current = [];
+        deployedPropsRuntimeRef.current = [];
+        pendingDeployedPropRef.current = null;
+        deployedKitGroupRef.current.visible = inDest;
       }
-      // Preload the visible 3D Bouncy Ball on the Play Mat right when entering Home!
-      if (!ballLoadedRef.current && ballGroupRef.current) {
-        ballLoadedRef.current = true;
-        new GLTFLoader().load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
-          if (!ballGroupRef.current) return;
-          const obj = gltf.scene;
-          obj.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
+      kitLanternTimerRef.current = 0;
+      kitRadarTimerRef.current = 0;
+      kitDigTimerRef.current = 0;
+      if (kitLanternLightRef.current) kitLanternLightRef.current.intensity = 0;
+      if (kitRadarGroupRef.current) kitRadarGroupRef.current.visible = false;
+      if (heldMugRef.current) heldMugRef.current.visible = false;
+      if (heldPopsicleRef.current) heldPopsicleRef.current.visible = false;
+      if (waypointRingRef.current && !inDest) waypointRingRef.current.visible = false;
+
+      exploreTargetRef.current = null;
+      activeInteractionRef.current = null;
+      pendingLandmarkRef.current = null;
+      if (inDest) {
+        posRef.current.set(0, 0, 1.2);
+        yawRef.current = 0.0;
+        camOrbitYawRef.current = 0.06;
+        targetCamOrbitYawRef.current = 0.06;
+        camPitchRef.current = 0.36;
+        targetCamPitchRef.current = 0.36;
+        camDistRef.current = 5.4;
+        targetCamDistRef.current = 5.4;
+        camCurrentLookRef.current.set(0, 0.72, 1.2);
+        camLookAheadRef.current.set(0, 0);
+        if (phaseRef.current === 'walk_to_bed' || phaseRef.current === 'sleeping_in_bed' || phaseRef.current === 'walk_to_bowl') {
+          phaseRef.current = 'idle_center';
+          switchClip('idle', 0.2);
+        }
+      } else if (inRoom) {
+        posRef.current.copy(CENTER_POS);
+        yawRef.current = 0.12;
+        camOrbitYawRef.current = 0.0;
+        targetCamOrbitYawRef.current = 0.0;
+        camPitchRef.current = 0.44;
+        targetCamPitchRef.current = 0.44;
+        camDistRef.current = 12.2;
+        targetCamDistRef.current = 12.2;
+        camCurrentLookRef.current.set(0.0, 1.05, -0.45);
+        if (keyLightRef.current) {
+          keyLightRef.current.position.set(4.5, 9.8, 7.5);
+          keyLightRef.current.target.position.set(0, 0.5, 0);
+        }
+        // Preload the visible 3D Bouncy Ball on the Play Mat right when entering Home!
+        if (!ballLoadedRef.current && ballGroupRef.current) {
+          ballLoadedRef.current = true;
+          new GLTFLoader().load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
+            if (!ballGroupRef.current) return;
+            const obj = gltf.scene;
+            obj.traverse((n) => {
+              if ((n as THREE.Mesh).isMesh) {
+                n.castShadow = true;
+                n.receiveShadow = true;
+              }
+            });
+            // Center the ball mesh around local (0,0,0) so rolling rotation NEVER plunges it into the floor!
+            const unitR = centerRollingMesh(obj);
+            ballRadiusRef.current = unitR * 1.55 + 0.008;
+            BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
+            ballStateRef.current.pos.y = BALL_HOME_REST_POS.y;
+            ballGroupRef.current.position.y = BALL_HOME_REST_POS.y;
+            ballGroupRef.current.add(obj);
           });
-          // Center the ball mesh around local (0,0,0) so rolling rotation NEVER plunges it into the floor!
-          const unitR = centerRollingMesh(obj);
-          ballRadiusRef.current = unitR * 1.55 + 0.008;
-          BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
-          ballStateRef.current.pos.y = BALL_HOME_REST_POS.y;
-          ballGroupRef.current.position.y = BALL_HOME_REST_POS.y;
-          ballGroupRef.current.add(obj);
-        });
+        }
       }
+    } else {
+      if (deployedKitGroupRef.current) deployedKitGroupRef.current.visible = inDest;
     }
 
-    if (cameraRef.current) {
+    if (didChangeDestination && cameraRef.current) {
       const cam = cameraRef.current;
       if (mode === 'egg') {
         cam.fov = 35;

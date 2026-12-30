@@ -301,17 +301,27 @@ export async function createSharedEncounter(
         prefRes.rows.length === 0 ||
         (Boolean(prefRes.rows[0].notifications_enabled) && Boolean(prefRes.rows[0].social_notifications));
       if (allowNotif) {
-        await tx.query(
-          `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
-           VALUES ($1, $2, $3, 'social_encounter', $4, $5, NOW())`,
-          [
-            generateId('notif'),
-            ownerUid,
-            myCompId,
-            `Met ${otherName} at ${destName}`,
-            resolved.summary,
-          ],
+        const title = `Met ${otherName} at ${destName}`;
+        const dupRes = await tx.query<{ id: string }>(
+          `SELECT id FROM notification_jobs
+           WHERE user_id = $1 AND type = 'social_encounter' AND title = $2
+             AND created_at > NOW() - INTERVAL '30 minutes'
+           LIMIT 1`,
+          [ownerUid, title],
         );
+        if (dupRes.rows.length === 0) {
+          await tx.query(
+            `INSERT INTO notification_jobs (id, user_id, companion_id, type, title, body, created_at)
+             VALUES ($1, $2, $3, 'social_encounter', $4, $5, NOW())`,
+            [
+              generateId('notif'),
+              ownerUid,
+              myCompId,
+              title,
+              resolved.summary,
+            ],
+          );
+        }
       }
     }
   });

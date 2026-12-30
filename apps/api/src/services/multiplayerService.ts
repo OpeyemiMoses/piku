@@ -99,12 +99,11 @@ export async function getLiveWorldPeers(
   const res = await db.query<Record<string, unknown>>(
     `SELECT c.id AS companion_id, c.name AS companion_name, c.species_id, c.owner_user_id, c.pet_tag,
             c.active_outfit_state, u.display_name AS owner_name, u.username AS owner_username, u.last_seen_at AS user_last_seen_at,
-            COALESCE(lp.x, 0) AS x, COALESCE(lp.z, 0) AS z, COALESCE(lp.yaw, 0) AS yaw,
+            lp.x AS x, lp.z AS z, lp.yaw AS yaw,
             COALESCE(lp.animation_clip, 'idle') AS animation_clip,
             COALESCE(lp.outfit_state, c.active_outfit_state, 'bare') AS outfit_state,
             lp.is_online AS lp_is_online,
             lp.updated_at AS lp_updated_at,
-            p.updated_at AS pres_updated_at,
             EXISTS (
               SELECT 1 FROM companion_relationships r2
               WHERE ((r2.companion_a_id = $1 AND r2.companion_b_id = c.id)
@@ -112,19 +111,21 @@ export async function getLiveWorldPeers(
                 AND r2.muted = FALSE
                 AND r2.stage IN ('friend', 'close_friend')
             ) AS is_friend
-     FROM companion_presence p
-     JOIN companions c ON c.id = p.companion_id
+     FROM world_live_presence lp
+     JOIN companions c ON c.id = lp.companion_id
      JOIN users u ON u.id = c.owner_user_id
      LEFT JOIN user_settings us ON us.user_id = c.owner_user_id
-     LEFT JOIN world_live_presence lp ON lp.companion_id = c.id AND lp.destination_id = $3
+     LEFT JOIN companion_presence p ON p.companion_id = c.id
      WHERE c.id != $1
        AND c.owner_user_id NOT LIKE 'seed_%'
-       AND p.destination_id = $3
-       AND COALESCE(us.presence_visibility, p.visibility) != 'private'
+       AND lp.destination_id = $3
+       AND lp.is_online = TRUE
+       AND lp.updated_at > NOW() - INTERVAL '90 seconds'
+       AND COALESCE(us.presence_visibility, p.visibility, 'public') != 'private'
        AND (
-         COALESCE(us.presence_visibility, p.visibility) = 'public'
+         COALESCE(us.presence_visibility, p.visibility, 'public') = 'public'
          OR (
-           COALESCE(us.presence_visibility, p.visibility) = 'friends'
+           COALESCE(us.presence_visibility, p.visibility, 'public') = 'friends'
            AND EXISTS (
              SELECT 1 FROM companion_relationships r
              WHERE ((r.companion_a_id = $1 AND r.companion_b_id = c.id)
@@ -139,7 +140,7 @@ export async function getLiveWorldPeers(
          WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = c.owner_user_id)
             OR (b.blocker_user_id = c.owner_user_id AND b.blocked_user_id = $2)
        )
-     ORDER BY COALESCE(lp.updated_at, u.last_seen_at, p.updated_at) DESC
+     ORDER BY lp.updated_at DESC
      LIMIT 30`,
     [viewerCompanionId, viewerUserId, destinationId],
   );

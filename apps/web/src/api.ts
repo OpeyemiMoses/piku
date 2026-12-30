@@ -9,10 +9,34 @@ export function setStoredToken(token: string | null): void {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+const ONLINE_ONLY_PREFIXES = [
+  '/api/bazaar',
+  '/api/friends',
+  '/api/social/',
+  '/api/owners/',
+  '/api/meetups',
+  '/api/world/noticeboard',
+  '/api/world/chat',
+  '/api/world/live-presence',
+  '/api/world/partner-',
+  '/api/voice/',
+  '/api/vault/box',
+  '/api/memories/brain',
+  '/api/conversation',
+];
+
 export async function apiFetch<T = any>(
   path: string,
   options: { method?: string; body?: unknown; token?: string | null } = {},
 ): Promise<T> {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false &&
+    ONLINE_ONLY_PREFIXES.some((prefix) => path.startsWith(prefix))
+  ) {
+    throw new Error('You are currently offline. Reconnect to use multiplayer, Bazaar, chat, or cloud features.');
+  }
+
   const token = options.token !== undefined ? options.token : getStoredToken();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;

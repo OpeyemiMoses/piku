@@ -20,6 +20,7 @@ export interface NotificationDrawerModalProps {
   onClose: () => void;
   onMarkRead: (id: string) => void;
   onMarkAllRead: () => void;
+  onClearRead?: () => void;
   onNavigateTab: (tab: 'diary' | 'friends') => void;
 }
 
@@ -30,8 +31,10 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
   onClose,
   onMarkRead,
   onMarkAllRead,
+  onClearRead,
   onNavigateTab,
 }) => {
+  const hasReadItems = notifications.some((n) => n.status === 'read' || Boolean(n.read_at));
   return createPortal(
     <div className="modal-backdrop" style={{ zIndex: 9999 }} onClick={onClose}>
       <div
@@ -58,6 +61,19 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
                 Mark all read
               </button>
             )}
+            {onClearRead && hasReadItems && (
+              <button
+                type="button"
+                className="btn-mist"
+                style={{ fontSize: 12, padding: '6px 11px' }}
+                onClick={() => {
+                  pikuSfx.tap();
+                  onClearRead();
+                }}
+              >
+                Clear read
+              </button>
+            )}
             <button
               type="button"
               className="icon-circle"
@@ -78,12 +94,13 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
             notifications.map((n) => {
               const isUnread = n.status !== 'read' && !n.read_at;
               const kind = n.type ?? n.category ?? '';
+              const isDiaryNotif = kind === 'diary_entry' || kind === 'new_diary';
               const icon =
-                kind === 'diary_entry'
+                isDiaryNotif
                   ? '📖'
                   : kind === 'bazaar_sale'
                     ? '🪙'
-                    : kind === 'social_encounter'
+                    : kind === 'social_encounter' || kind === 'friend_request' || kind === 'friend_visit'
                       ? '🐾'
                       : '✨';
               return (
@@ -94,8 +111,8 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
                     pikuSfx.tap();
                     if (isUnread) onMarkRead(n.id);
                     onClose();
-                    if (kind === 'diary_entry') onNavigateTab('diary');
-                    else if (kind === 'social_encounter') onNavigateTab('friends');
+                    if (isDiaryNotif) onNavigateTab('diary');
+                    else if (kind === 'social_encounter' || kind === 'friend_request' || kind === 'friend_visit') onNavigateTab('friends');
                   }}
                   style={{
                     textAlign: 'left',

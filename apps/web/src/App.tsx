@@ -358,6 +358,10 @@ export function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const notifReadEpochRef = useRef(0);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
   const [visitingHome, setVisitingHome] = useState<FriendHomeVisitState | null>(null);
   const [visitChat, setVisitChat] = useState<VisitChatState | null>(null);
   const visitChatRoundRef = useRef<number>(0);
@@ -601,27 +605,77 @@ export function App() {
     [showNotice],
   );
 
-  const markNotificationRead = useCallback(async (notifId: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === notifId ? { ...n, status: 'read', read_at: new Date().toISOString() } : n)),
-    );
-    setUnreadNotifs((c) => Math.max(0, c - 1));
-    try {
-      await apiFetch(`/api/notifications/${encodeURIComponent(notifId)}/read`, { method: 'POST' });
-    } catch {
-      // ignore
-    }
-  }, []);
+  // Track real browser connectivity so online-only multiplayer, Bazaar, chat & cloud features pause cleanly offline
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOnline(true);
+      showNotice('Back online! Live worlds, friends, and cloud sync reconnected.');
+    };
+    const onOffline = () => {
+      setIsOnline(false);
+      setLivePeers([]);
+      setActiveHomeVisitors([]);
+      setOwnerChatOpen(false);
+      showNotice('Offline mode: multiplayer, Bazaar, friend visits, and cloud features are paused until you reconnect.', true);
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [showNotice]);
+
+  const requireOnline = useCallback(
+    (featureLabel: string): boolean => {
+      if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+        setIsOnline(false);
+        showNotice(`${featureLabel} requires an internet connection.`, true);
+        return false;
+      }
+      return true;
+    },
+    [isOnline, showNotice],
+  );
+
+  const markNotificationRead = useCallback(
+    async (notifId: string) => {
+      notifReadEpochRef.current += 1;
+      const nowIso = new Date().toISOString();
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notifId ? { ...n, status: 'read', read_at: nowIso } : n)),
+      );
+      setUnreadNotifs((c) => Math.max(0, c - 1));
+      try {
+        await apiFetch(`/api/notifications/${encodeURIComponent(notifId)}/read`, { method: 'POST', token });
+      } catch {
+        // ignore
+      }
+    },
+    [token],
+  );
 
   const markAllNotificationsRead = useCallback(async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, status: 'read', read_at: new Date().toISOString() })));
+    notifReadEpochRef.current += 1;
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) => prev.map((n) => ({ ...n, status: 'read', read_at: n.read_at || nowIso })));
     setUnreadNotifs(0);
     try {
-      await apiFetch('/api/notifications/read-all', { method: 'POST' });
+      await apiFetch('/api/notifications/read-all', { method: 'POST', token });
     } catch {
       // ignore
     }
-  }, []);
+  }, [token]);
+
+  const clearReadNotifications = useCallback(async () => {
+    notifReadEpochRef.current += 1;
+    setNotifications((prev) => prev.filter((n) => n.status !== 'read' && !n.read_at));
+    try {
+      await apiFetch('/api/notifications/read', { method: 'DELETE', token });
+    } catch {
+      // ignore
+    }
+  }, [token]);
 
   const markDiaryRead = useCallback(async (entryId: string) => {
     const now = new Date().toISOString();
@@ -756,6 +810,7 @@ export function App() {
 
   const handleVisitFriendHome = useCallback(
     async (targetCompanionId: string) => {
+      if (!requireOnline('Visiting a friend home')) return;
       setBusy(true);
       clearVisitChatTimers();
       setVisitChat(null);
@@ -797,6 +852,7 @@ export function App() {
       itemDefinitionId?: string;
       note?: string;
     }) => {
+      if (!requireOnline('Sending gifts')) return;
       setBusy(true);
       try {
         const res = await apiFetch('/api/social/gift', {
@@ -863,6 +919,7 @@ export function App() {
       }
 
       if (compRes.companion) {
+        const reqNotifEpoch = notifReadEpochRef.current;
         const [
           kitsRes,
           advRes,
@@ -943,8 +1000,10 @@ export function App() {
         setConnectorCalls(connRes.calls ?? []);
         setShopItems(shopRes.items ?? []);
         setWallPhotos(photosRes?.photos ?? []);
-        setNotifications(notifRes?.notifications ?? []);
-        setUnreadNotifs(Number(notifRes?.unreadCount ?? 0));
+        if (reqNotifEpoch === notifReadEpochRef.current) {
+          setNotifications(notifRes?.notifications ?? []);
+          setUnreadNotifs(Number(notifRes?.unreadCount ?? 0));
+        }
         setWishes(wishesRes?.wishes ?? []);
         if (wishesRes?.growth) {
           setGrowth(wishesRes.growth as GrowthInfo);
@@ -1319,7 +1378,7 @@ export function App() {
     }
 
     const pollHostVisitors = async () => {
-      if (document.hidden) return;
+      if (document.hidden || !isOnline) return;
       try {
         const res: any = await apiFetch('/api/social/home/visitors', { token });
         if (cancelled) return;
@@ -1347,16 +1406,27 @@ export function App() {
     };
   }, [token, companion?.profile?.id, visitingHome?.visitId, clearVisitChatTimers, showNotice]);
 
-  // Live multiplayer position & animation sync when exploring shared worlds (real players only, zero filler bots)
+  // Live multiplayer position & animation sync when exploring shared worlds (real online players only, zero filler bots)
   useEffect(() => {
     const dest = stageDestOverride ?? companion?.currentDestination;
-    if (!token || !companion?.profile?.id || !dest || dest === 'home') {
+    if (!token || !companion?.profile?.id || !isOnline) {
       setLivePeers([]);
+      return;
+    }
+    if (!dest || dest === 'home') {
+      setLivePeers([]);
+      // Notify server we returned home so other players do not see our ghost in the previous world
+      void apiFetch('/api/world/live-presence', {
+        method: 'POST',
+        token,
+        body: { destinationId: 'home', x: 0, z: 0, yaw: 0, animationClip: 'idle', outfitState, isOnline: true },
+      }).catch(() => {});
       return;
     }
 
     let cancelled = false;
     const syncLive = async () => {
+      if (document.hidden) return;
       try {
         const pose = playerPoseRef.current;
         await apiFetch('/api/world/live-presence', {
@@ -1374,29 +1444,8 @@ export function App() {
         });
         const res: any = await apiFetch(`/api/world/live-presence?destination=${encodeURIComponent(dest)}`, { token });
         if (cancelled) return;
-        const peers = Array.isArray(res?.peers) ? res.peers : [];
+        const peers = Array.isArray(res?.peers) ? res.peers.filter((p: any) => p.isOnline && p.destinationId === dest) : [];
         setLivePeers(peers);
-        // Merge live peers into world presence so newly arrived online players spawn smoothly in 3D
-        setPresence((prev) => {
-          const others = prev.filter((p) => p.destinationId !== dest);
-          const mapped = peers.map((peer: any) => ({
-            companionId: peer.companionId,
-            companionName: peer.companionName,
-            speciesId: peer.speciesId,
-            activeOutfitState: peer.outfitState ?? 'bare',
-            destinationId: peer.destinationId,
-            ownerUserId: peer.ownerUserId,
-            ownerName: peer.ownerName,
-            petHandle: peer.petHandle,
-            isOnline: peer.isOnline,
-            isFriend: peer.isFriend,
-            liveX: peer.x,
-            liveZ: peer.z,
-            liveYaw: peer.yaw,
-            animationClip: peer.animationClip,
-          }));
-          return [...mapped, ...others];
-        });
       } catch {
         // non-blocking multiplayer sync
       }
@@ -1408,11 +1457,11 @@ export function App() {
       cancelled = true;
       window.clearInterval(iv);
     };
-  }, [token, companion?.profile?.id, stageDestOverride, companion?.currentDestination, outfitState]);
+  }, [token, companion?.profile?.id, stageDestOverride, companion?.currentDestination, outfitState, isOnline]);
 
   // Load real DB-backed community noticeboard notes when noticeboard modal opens
   useEffect(() => {
-    if (!noticeboardOpen || !token) return;
+    if (!noticeboardOpen || !token || !isOnline) return;
     const dest = stageDestOverride ?? companion?.currentDestination ?? 'park';
     setBoardLoading(true);
     apiFetch(`/api/world/noticeboard?destination=${encodeURIComponent(dest)}`, { token })
@@ -1421,13 +1470,32 @@ export function App() {
       })
       .catch(() => {})
       .finally(() => setBoardLoading(false));
-  }, [noticeboardOpen, token, stageDestOverride, companion?.currentDestination]);
+  }, [noticeboardOpen, token, stageDestOverride, companion?.currentDestination, isOnline]);
 
-  // Populate world session with ONLY live companions actually present at that destination + 8 random far-scattered items
+  // Populate world session strictly with CURRENTLY ONLINE real players at this exact destination + scattered items
   useEffect(() => {
     const dest = stageDestOverride ?? companion?.currentDestination;
     if (dest && dest !== 'home') {
-      const presentHere = presence.filter((p) => p.destinationId === dest);
+      const presentHere = isOnline
+        ? livePeers
+            .filter((p) => p.destinationId === dest && p.isOnline)
+            .map((p) => ({
+              companionId: p.companionId,
+              companionName: p.companionName,
+              speciesId: p.speciesId,
+              activeOutfitState: (p.outfitState as OutfitStateId | undefined) ?? 'bare',
+              destinationId: p.destinationId,
+              ownerUserId: p.ownerUserId,
+              ownerName: p.ownerName,
+              petHandle: p.petHandle,
+              isOnline: p.isOnline,
+              isFriend: p.isFriend,
+              liveX: p.x,
+              liveZ: p.z,
+              liveYaw: p.yaw,
+              animationClip: p.animationClip,
+            }))
+        : [];
       setWorldSessions((prev) => {
         const existing = prev[dest];
         const existingIds = (existing?.npcs ?? []).map((n) => n.companionId ?? n.id).sort().join(',');
@@ -1440,7 +1508,7 @@ export function App() {
         };
       });
     }
-  }, [stageDestOverride, companion?.currentDestination, selectedSpecies, presence]);
+  }, [stageDestOverride, companion?.currentDestination, selectedSpecies, livePeers, isOnline]);
 
   // Organic random weather: rolls fresh on stepping outdoors and shifts naturally while exploring
   useEffect(() => {
@@ -2525,14 +2593,43 @@ export function App() {
         </div>
       )}
 
+      {!isOnline && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            top: 10,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 10500,
+            background: '#1E293B',
+            color: '#F8FAFC',
+            padding: '7px 14px',
+            borderRadius: 999,
+            fontSize: 12,
+            fontWeight: 800,
+            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.25)',
+            border: '1px solid rgba(255,255,255,0.16)',
+          }}
+        >
+          Offline Mode · Multiplayer, Bazaar, Visits &amp; Cloud Features Paused
+        </div>
+      )}
+
       {notifOpen && (
         <NotificationDrawerModal
           companionName={companion.profile.name}
           notifications={notifications}
           unreadCount={unreadNotifs}
-          onClose={() => setNotifOpen(false)}
+          onClose={() => {
+            setNotifOpen(false);
+            if (unreadNotifs > 0) {
+              void markAllNotificationsRead();
+            }
+          }}
           onMarkRead={(id) => void markNotificationRead(id)}
           onMarkAllRead={() => void markAllNotificationsRead()}
+          onClearRead={() => void clearReadNotifications()}
           onNavigateTab={(nextTab) => setTab(nextTab)}
         />
       )}
@@ -4761,6 +4858,7 @@ export function App() {
               onSelectPedestalItem={(itemDefId) => void handleSelectPedestalItem(itemDefId)}
               bazaar={bazaarData}
               onCreateBazaarListing={async (payload) => {
+                if (!requireOnline('Player Bazaar')) return;
                 await runAction(
                   async () => {
                     const res: any = await apiFetch('/api/bazaar/listings', {
@@ -4779,6 +4877,7 @@ export function App() {
                 );
               }}
               onBuyBazaarListing={async (listingId) => {
+                if (!requireOnline('Player Bazaar')) return;
                 await runAction(
                   async () => {
                     const res: any = await apiFetch(`/api/bazaar/listings/${encodeURIComponent(listingId)}/buy`, {
@@ -5188,6 +5287,7 @@ export function App() {
                 );
               }}
               onOpenOwnerChat={() => {
+                if (!requireOnline('Owner Chat')) return;
                 pikuSfx.tap();
                 setOwnerChatTarget(null);
                 setOwnerChatInitialMode(activeStageDest !== 'home' ? 'world' : 'dm');
@@ -5350,7 +5450,7 @@ export function App() {
         <VoiceCommandOverlay
           companionName={companion.profile.name}
           captionsEnabled={captionsEnabled}
-          voiceControlEnabled={voiceControlEnabled}
+          voiceControlEnabled={voiceControlEnabled && isOnline}
           voiceLanguage={voiceLanguage}
           apiFetch={(path, opts) => apiFetch(path, { ...opts, token })}
           onExecuteAction={handleExecuteVoiceCommand}

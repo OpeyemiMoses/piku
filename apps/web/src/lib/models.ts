@@ -1253,20 +1253,49 @@ export function generateRandomWorldSession(
             [8.0, -5.5],
           ]
         : FAR_NPC_SPOTS;
-  const npcSpots = shuffleArray(npcPool);
+  const placedSpots: [number, number][] = [];
+  const hashCompanionIdx = (id: string) => {
+    let h = 0;
+    for (let k = 0; k < id.length; k++) h = (h * 31 + id.charCodeAt(k)) >>> 0;
+    return h;
+  };
   const greetings = shuffleArray(LIVE_GREETINGS);
   const npcs: WorldNpcSpec[] = livePresenceAtDest.map((p, i) => {
     const sp = resolveSpeciesForPresence(p);
     const chosenOutfit = getOutfitOption(sp.slug, p.activeOutfitState ?? 'bare');
-    const fallbackSpot = npcSpots[i % npcSpots.length];
-    const hasLivePos = typeof p.liveX === 'number' && typeof p.liveZ === 'number' && Number.isFinite(p.liveX) && Number.isFinite(p.liveZ);
+    const startIdx = hashCompanionIdx(p.companionId) % npcPool.length;
+    const pickSpreadSpot = (): [number, number] => {
+      for (let offset = 0; offset < npcPool.length; offset++) {
+        const cand = npcPool[(startIdx + offset) % npcPool.length];
+        const tooClose = placedSpots.some(([px, pz]) => Math.hypot(px - cand[0], pz - cand[1]) < 4.0);
+        if (!tooClose) return [cand[0], cand[1]];
+      }
+      // Ring fallback far away from spawn & other peers if map is bustling
+      const ang = ((startIdx + i) * 2.39996) % (Math.PI * 2);
+      const rad = 11 + (i % 4) * 5.5;
+      return [Math.round(Math.cos(ang) * rad * 10) / 10, Math.round(Math.sin(ang) * rad * 10) / 10];
+    };
+
+    const hasLivePos =
+      typeof p.liveX === 'number' &&
+      typeof p.liveZ === 'number' &&
+      Number.isFinite(p.liveX) &&
+      Number.isFinite(p.liveZ) &&
+      Math.hypot(p.liveX, p.liveZ) >= 2.2;
+    const liveCollides =
+      hasLivePos &&
+      placedSpots.some(([px, pz]) => Math.hypot(px - (p.liveX as number), pz - (p.liveZ as number)) < 3.2);
+    const finalPos: [number, number] =
+      hasLivePos && !liveCollides ? [p.liveX as number, p.liveZ as number] : pickSpreadSpot();
+    placedSpots.push(finalPos);
+
     return {
       id: `live_${p.companionId}`,
       companionId: p.companionId,
       speciesSlug: sp.slug,
       name: p.companionName,
       modelUrl: chosenOutfit.modelUrl,
-      pos: hasLivePos ? [p.liveX as number, p.liveZ as number] : fallbackSpot,
+      pos: finalPos,
       greeting: greetings[i % greetings.length],
       ownerUserId: p.ownerUserId,
       ownerName: p.ownerName,
