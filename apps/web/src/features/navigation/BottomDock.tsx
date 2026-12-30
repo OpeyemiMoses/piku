@@ -57,7 +57,7 @@ function DockSvgIcon({ kind, active }: { kind: DockTabKey; active: boolean }) {
 }
 
 export interface BottomDockProps {
-  activeTab: DockTabKey | 'lab';
+  activeTab: DockTabKey | 'settings';
   unreadDiaries: number;
   dockRef: React.RefObject<HTMLDivElement | null>;
   dockBtnRefs: React.MutableRefObject<Partial<Record<DockTabKey, HTMLButtonElement | null>>>;

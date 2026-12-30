@@ -29,12 +29,19 @@ import {
 } from './features/workshop/WorkshopPanel.tsx';
 import { PetMechanicsCard, type MechanicsSheetView } from './features/home/PetMechanicsCard.tsx';
 import {
-  SpriteLabPanel,
   type BoxVaultStatusView,
   type DeepgramVoiceStatusView,
   type MemoryBrainStatusView,
   type WorkosIdentityStatusView,
 } from './features/lab/SpriteLabPanel.tsx';
+import { SettingsPage } from './features/settings/SettingsPage.tsx';
+import {
+  BellIcon,
+  CoinIcon,
+  HomeReturnIcon,
+  MailInboxIcon,
+  SettingsGearIcon,
+} from './components/UiIcons.tsx';
 import {
   playModeledCompanionSpeech,
   stopCompanionSpeech,
@@ -55,7 +62,7 @@ import { WorldMiniGameModal, isInteractiveActivity } from './components/WorldMin
 import { PartnerPlaceModal } from './components/PartnerPlaceModal.tsx';
 import type { PartnerPlaceSpec } from './lib/partnerWorlds.ts';
 import { CatchUpModal, type CatchUpPayload } from './components/CatchUpModal.tsx';
-import { SettingsModal, type AccountSettingsState } from './components/SettingsModal.tsx';
+import type { AccountSettingsState } from './components/SettingsModal.tsx';
 import {
   AdventureKitDock,
   AdventureUnpackModal,
@@ -97,7 +104,7 @@ import {
   type WorldPickupSpec,
 } from './lib/models.ts';
 
-type Tab = 'home' | 'closet' | 'explore' | 'diary' | 'chat' | 'friends' | 'lab';
+type Tab = 'home' | 'closet' | 'explore' | 'diary' | 'chat' | 'friends' | 'settings';
 
 const SPECIES_KEY = 'piku_selected_species_v1';
 const OUTFIT_KEY_PREFIX = 'piku_outfit_state_v1_';
@@ -201,7 +208,6 @@ export function App() {
   const [sfxVol, setSfxVol] = useState<number>(() => getSfxVolume());
   const [ambienceOn, setAmbienceOn] = useState<boolean>(() => isAmbienceEnabled());
   const [ambVol, setAmbVol] = useState<number>(() => getAmbienceVolume());
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountInfo, setAccountInfo] = useState<{ email: string; displayName: string; username: string }>({
     email: '',
     displayName: '',
@@ -242,7 +248,7 @@ export function App() {
 
   const syncDockPill = useCallback(() => {
     const dockEl = dockRef.current;
-    const activeKey: DockTabKey = tab === 'lab' ? 'home' : tab;
+    const activeKey: DockTabKey = tab === 'settings' ? 'home' : tab;
     const btnEl = dockBtnRefs.current[activeKey];
     if (!dockEl || !btnEl) return;
     setDockPill({
@@ -2285,126 +2291,6 @@ export function App() {
           document.body,
         )}
 
-      {settingsOpen && (
-        <SettingsModal
-          userEmail={accountInfo.email}
-          displayName={accountInfo.displayName || 'Caretaker'}
-          username={accountInfo.username}
-          companionName={companion.profile.name}
-          settings={accountSettings}
-          onUpdateUsername={async (nextUsername) => {
-            await runAction(
-              async () => {
-                const res: any = await apiFetch('/api/account/username', {
-                  method: 'PATCH',
-                  token,
-                  body: { username: nextUsername },
-                });
-                setAccountInfo((prev) => ({ ...prev, username: String(res?.username ?? nextUsername) }));
-                showNotice(`✨ Updated your handle to @${res?.username ?? nextUsername}!`);
-              },
-              undefined,
-              'Updating your @username...',
-            );
-          }}
-          onRenameCompanion={async (nextName) => {
-            await runAction(
-              async () => {
-                await apiFetch('/api/companion/name', {
-                  method: 'PATCH',
-                  token,
-                  body: { name: nextName },
-                });
-                showNotice(`🐾 Renamed companion to ${nextName}!`);
-              },
-              undefined,
-              'Updating companion name...',
-            );
-          }}
-          workosSummary={
-            workosStatus
-              ? {
-                  configured: workosStatus.configured,
-                  authProvider: workosStatus.authProvider,
-                  blueprintId: workosStatus.agentBlueprint.blueprintId,
-                  spriteId: workosStatus.agentBlueprint.spriteId,
-                  auditCount: workosStatus.recentAuditEvents.length,
-                }
-              : null
-          }
-          sfxEnabled={sfxOn}
-          sfxVolume={sfxVol}
-          ambienceEnabled={ambienceOn}
-          ambienceVolume={ambVol}
-          busy={busy}
-          onToggleSfx={(next) => {
-            setSfxEnabled(next);
-            setSfxOn(next);
-            if (next) pikuSfx.tap();
-          }}
-          onChangeSfxVolume={(v) => {
-            setSfxVolume(v);
-            setSfxVol(v);
-          }}
-          onToggleAmbience={(next) => {
-            setAmbienceEnabled(next);
-            setAmbienceOn(next);
-          }}
-          onChangeAmbienceVolume={(v) => {
-            setAmbienceVolume(v);
-            setAmbVol(v);
-          }}
-          onSaveSettings={async (next) => {
-            setBusy(true);
-            try {
-              await apiFetch('/api/account/settings', {
-                method: 'PATCH',
-                token,
-                body: next,
-              });
-              setAccountSettings(next);
-              pikuSfx.sparkle();
-              showNotice('Saved your privacy & notification preferences!');
-              setSettingsOpen(false);
-              await loadAll();
-            } catch (err) {
-              showNotice(err instanceof Error ? err.message : 'Failed to save settings', true);
-            } finally {
-              setBusy(false);
-            }
-          }}
-          onExportData={async () => {
-            try {
-              const payload = await apiFetch('/api/account/export', { token });
-              const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `piku-${companion.profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-export.json`;
-              a.click();
-              URL.revokeObjectURL(url);
-              pikuSfx.tap();
-              showNotice('📦 Exported your complete PIKU companion data!');
-            } catch (err) {
-              showNotice(err instanceof Error ? err.message : 'Could not export data', true);
-            }
-          }}
-          onDeleteAccount={async () => {
-            setBusy(true);
-            try {
-              await apiFetch('/api/account', { method: 'DELETE', token });
-              setSettingsOpen(false);
-              handleLogout();
-            } catch (err) {
-              showNotice(err instanceof Error ? err.message : 'Could not delete account', true);
-            } finally {
-              setBusy(false);
-            }
-          }}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-
       {reportTarget && (
         <div className="modal-backdrop" onClick={() => setReportTarget(null)}>
           <div className="modal-sheet catchup-sheet" onClick={(e) => e.stopPropagation()}>
@@ -2501,11 +2387,11 @@ export function App() {
           <button
             type="button"
             className="star-coins-pill"
-            style={{ cursor: 'pointer', border: 'none' }}
+            style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
             onClick={() => setTab('closet')}
             title="Open Star Coin Shop & Closet"
           >
-            <span>🪙</span>
+            <CoinIcon size={16} />
             <span>{starCoins}</span>
           </button>
           {catchUpData && (catchUpData.latestDiary || catchUpData.highlights.length > 0) && (
@@ -2515,70 +2401,20 @@ export function App() {
               title="While You Were Away Catch-Up"
               aria-label="Open While You Were Away Catch-Up"
             >
-              📬
+              <MailInboxIcon size={18} />
             </button>
           )}
           {isExploring && (
             <button
               className="btn-mist"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
               disabled={busy}
               onClick={() => handleReturnHome(true)}
             >
-              🏡 Return Home
+              <HomeReturnIcon size={16} />
+              <span>Return Home</span>
             </button>
           )}
-          <button
-            className="icon-circle"
-            onClick={() => {
-              const next = !(sfxOn || ambienceOn);
-              setSfxEnabled(next);
-              setSfxOn(next);
-              setAmbienceEnabled(next);
-              setAmbienceOn(next);
-              if (next) pikuSfx.tap();
-            }}
-            title={sfxOn || ambienceOn ? 'Mute Audio (Foley & Ambience)' : 'Unmute Audio (Foley & Ambience)'}
-            aria-label={sfxOn || ambienceOn ? 'Mute audio' : 'Unmute audio'}
-          >
-            {sfxOn || ambienceOn ? '🔊' : '🔇'}
-          </button>
-          <button
-            className="icon-circle"
-            style={{ position: 'relative' }}
-            onClick={() => {
-              pikuSfx.tap();
-              setOwnerChatTarget(null);
-              setOwnerChatInitialMode(activeStageDest !== 'home' ? 'world' : 'dm');
-              setOwnerChatOpen(true);
-            }}
-            title={ownerUnreadCount > 0 ? `Owner Chat (${ownerUnreadCount} unread)` : 'Owner Chat & World Chat'}
-            aria-label={ownerUnreadCount > 0 ? `Open Owner Chat (${ownerUnreadCount} unread)` : 'Open Owner Chat'}
-          >
-            💬
-            {ownerUnreadCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: -3,
-                  right: -3,
-                  minWidth: 17,
-                  height: 17,
-                  padding: '0 4px',
-                  borderRadius: 999,
-                  background: '#16a34a',
-                  color: '#ffffff',
-                  fontSize: 10,
-                  fontWeight: 900,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(22,163,74,0.4)',
-                }}
-              >
-                {ownerUnreadCount > 9 ? '9+' : ownerUnreadCount}
-              </span>
-            )}
-          </button>
           <button
             className="icon-circle"
             style={{ position: 'relative' }}
@@ -2589,7 +2425,7 @@ export function App() {
             title={unreadNotifs > 0 ? `Notifications (${unreadNotifs} unread)` : 'Notifications'}
             aria-label={unreadNotifs > 0 ? `Open notifications (${unreadNotifs} unread)` : 'Open notifications'}
           >
-            🔔
+            <BellIcon size={18} />
             {unreadNotifs > 0 && (
               <span
                 style={{
@@ -2615,30 +2451,38 @@ export function App() {
             )}
           </button>
           <button
-            className="icon-circle"
-            onClick={() => setSettingsOpen(true)}
-            title="Settings & Privacy"
-            aria-label="Open Settings and Privacy"
+            className={`icon-circle ${tab === 'settings' ? 'active' : ''}`}
+            style={{ position: 'relative' }}
+            onClick={() => {
+              pikuSfx.tap();
+              setTab(tab === 'settings' ? 'home' : 'settings');
+            }}
+            title="Settings"
+            aria-label="Open Settings"
           >
-            🛡️
-          </button>
-          <button
-            className={`icon-circle ${tab === 'lab' ? 'active' : ''}`}
-            onClick={() => setTab(tab === 'lab' ? 'home' : 'lab')}
-            title="Sprite Lab"
-          >
-            ⚙️
-          </button>
-          <button className="btn-mist" onClick={handleLogout}>
-            Sign Out
+            <SettingsGearIcon size={18} />
+            {ownerUnreadCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: -2,
+                  right: -2,
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: '#16a34a',
+                  border: '2px solid #ffffff',
+                }}
+              />
+            )}
           </button>
         </div>
       </div>
 
-      {/* Main Responsive Two-Column Sanctuary (3D Hero + Active Screen; Diary tab uses full page without the pet home stage) */}
-      <div className={`sanctuary-grid ${tab === 'diary' && !stageFullscreen ? 'diary-only-page' : ''}`}>
-        {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (Sticky on both desktop & mobile; hidden on Diary page!) */}
-        {!(tab === 'diary' && !stageFullscreen) && (
+      {/* Main Responsive Two-Column Sanctuary (Diary & Settings use full page without the sticky pet stage) */}
+      <div className={`sanctuary-grid ${(tab === 'diary' || tab === 'settings') && !stageFullscreen ? 'diary-only-page' : ''}`}>
+        {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (Hidden on full-page Diary & Settings screens) */}
+        {!((tab === 'diary' || tab === 'settings') && !stageFullscreen) && (
         <div
           className={`stage-sticky-col ${stageFullscreen ? 'is-fullscreen' : ''} ${
             !stageFullscreen &&
@@ -5057,132 +4901,125 @@ export function App() {
             />
           )}
 
-          {/* ---------------- SPRITE LAB (HACKATHON TELEMETRY) ---------------- */}
-          {tab === 'lab' && (
-            <SpriteLabPanel
-              simMinutes={simMinutes}
-              onChangeSimMinutes={setSimMinutes}
-              jobs={jobs}
-              connectorCalls={connectorCalls}
-              memoryBrainStatus={memoryBrainStatus}
-              voiceStatus={voiceStatus}
-              boxVaultStatus={boxVaultStatus}
-              workosStatus={workosStatus}
-              speakingKey={speakingKey}
-              onSyncBoxVault={async () => {
+          {/* ---------------- DEDICATED FULL-PAGE CONSUMER SETTINGS ---------------- */}
+          {tab === 'settings' && (
+            <SettingsPage
+              userEmail={accountInfo.email}
+              displayName={accountInfo.displayName || 'Caretaker'}
+              username={accountInfo.username}
+              companionName={companion.profile.name}
+              growthStage={growth.stage}
+              settings={accountSettings}
+              ownerUnreadCount={ownerUnreadCount}
+              sfxEnabled={sfxOn}
+              sfxVolume={sfxVol}
+              ambienceEnabled={ambienceOn}
+              ambienceVolume={ambVol}
+              busy={busy}
+              onBack={() => setTab('home')}
+              onUpdateUsername={async (nextUsername) => {
                 await runAction(
                   async () => {
-                    const res: any = await apiFetch('/api/vault/box/sync', { method: 'POST', token });
-                    showNotice(
-                      res?.configured
-                        ? `Synced ${res.archivedDiaries} diaries & ${res.archivedPhotos} photos to Box (${res.vaultPath})!`
-                        : `Archived ${res.archivedDiaries} diaries & ${res.archivedPhotos} photos into Box Vault mirror (${res.vaultPath}). Set SPRITES_BOX_CONNECTION_ID for live Box cloud sync.`,
-                    );
-                  },
-                  undefined,
-                  'Archiving keepsakes to Box...',
-                );
-              }}
-              onDropBoxLetter={async (title, message) => {
-                await runAction(
-                  async () => {
-                    const res: any = await apiFetch('/api/vault/box/letter', {
-                      method: 'POST',
+                    const res: any = await apiFetch('/api/account/username', {
+                      method: 'PATCH',
                       token,
-                      body: { title, message },
+                      body: { username: nextUsername },
                     });
-                    showNotice(
-                      res?.syncedToBox
-                        ? `Dropped "${title}" into your Box /Mailbox/! Tap "Have Pet Check Mailbox" to let ${companion.profile.name} read it.`
-                        : `Saved "${title}" in ${companion.profile.name}'s Mailbox! Tap "Have Pet Check Mailbox" so they can read & reply.`,
-                    );
+                    setAccountInfo((prev) => ({ ...prev, username: String(res?.username ?? nextUsername) }));
+                    showNotice(`Updated your handle to @${res?.username ?? nextUsername}!`);
                   },
                   undefined,
-                  'Dropping letter in Box Mailbox...',
+                  'Updating your @username...',
                 );
               }}
-              onCheckBoxMailbox={async () => {
+              onRenameCompanion={async (nextName) => {
                 await runAction(
                   async () => {
-                    const res: any = await apiFetch('/api/vault/box/check-mailbox', { method: 'POST', token });
-                    if (res?.processedCount > 0) {
-                      const first = res.reactions?.[0];
-                      triggerChoreo('celebrate', first?.reaction || 'I found a letter in my Box mailbox!!');
-                      showNotice(
-                        `📬 ${companion.profile.name} read ${res.processedCount} letter(s) from Box Mailbox and wrote back!`,
-                      );
-                    } else {
-                      showNotice(`📬 ${companion.profile.name} checked the Box Mailbox (no unread letters right now).`);
-                    }
-                  },
-                  undefined,
-                  `${companion.profile.name} is checking Box Mailbox...`,
-                );
-              }}
-              onVerifyWorkosDelegation={async () => {
-                await runAction(
-                  async () => {
-                    const res: any = await apiFetch('/api/security/workos/verify-delegation', {
-                      method: 'POST',
+                    await apiFetch('/api/companion/name', {
+                      method: 'PATCH',
                       token,
+                      body: { name: nextName },
                     });
-                    showNotice(
-                      res?.auditEvent?.status === 'synced_workos'
-                        ? '🛡️ Verified Sprite Delegation & synced audit event to WorkOS!'
-                        : '🛡️ Verified Zero-Key Sprite Delegation Blueprint & logged WorkOS audit event!',
-                    );
+                    showNotice(`Renamed companion to ${nextName}!`);
                   },
                   undefined,
-                  'Verifying WorkOS Sprite Delegation...',
+                  'Updating companion name...',
                 );
               }}
-              onPreviewCuteVoice={(overrideSlug) =>
+              onOpenOwnerChat={() => {
+                pikuSfx.tap();
+                setOwnerChatTarget(null);
+                setOwnerChatInitialMode(activeStageDest !== 'home' ? 'world' : 'dm');
+                setOwnerChatOpen(true);
+              }}
+              onToggleSfx={(next) => {
+                setSfxEnabled(next);
+                setSfxOn(next);
+                if (next) pikuSfx.tap();
+              }}
+              onChangeSfxVolume={(v) => {
+                setSfxVolume(v);
+                setSfxVol(v);
+              }}
+              onToggleAmbience={(next) => {
+                setAmbienceEnabled(next);
+                setAmbienceOn(next);
+              }}
+              onChangeAmbienceVolume={(v) => {
+                setAmbienceVolume(v);
+                setAmbVol(v);
+              }}
+              onPreviewPetVoice={() =>
                 void handleSpeakCompanionText(
-                  overrideSlug ? `lab_voice_${overrideSlug}` : 'lab_preview',
-                  `Hi friend!! Look at the sunshine today! Want to explore together?`,
-                  overrideSlug,
+                  'settings_voice_preview',
+                  `Hi there! So happy to hang out with you today!`,
                 )
               }
-              onStopCuteVoice={handleStopCompanionVoice}
-              busy={busy}
-              onSearchMemoryBrain={async (query, category) => {
-                const res: any = await apiFetch('/api/memories/brain/search', {
-                  method: 'POST',
-                  token,
-                  body: { query, ...(category ? { category } : {}) },
-                });
-                void loadAll();
-                return {
-                  hits: (res?.hits ?? []) as ChatSemanticHit[],
-                  source: (res?.source ?? 'local_semantic') as 'pinecone' | 'local_semantic',
-                };
+              onSaveSettings={async (next) => {
+                setBusy(true);
+                try {
+                  await apiFetch('/api/account/settings', {
+                    method: 'PATCH',
+                    token,
+                    body: next,
+                  });
+                  setAccountSettings(next);
+                  pikuSfx.sparkle();
+                  showNotice('Saved your privacy & notification preferences!');
+                  await loadAll();
+                } catch (err) {
+                  showNotice(err instanceof Error ? err.message : 'Failed to save settings', true);
+                } finally {
+                  setBusy(false);
+                }
               }}
-              onSyncMemoryBrain={async () => {
-                await runAction(
-                  async () => {
-                    const res: any = await apiFetch('/api/memories/brain/sync', {
-                      method: 'POST',
-                      token,
-                    });
-                    showNotice(
-                      res?.configured
-                        ? `Synced ${res.syncedCount ?? 0} memories into Pinecone namespace ${res.namespace}!`
-                        : `Pinecone Connector ID not configured yet (${res?.totalAttempted ?? 0} local memories ready to sync once SPRITES_PINECONE_CONNECTION_ID is set).`,
-                    );
-                  },
-                  undefined,
-                  'Syncing memories to Pinecone...',
-                );
+              onExportData={async () => {
+                try {
+                  const payload = await apiFetch('/api/account/export', { token });
+                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `piku-${companion.profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-export.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  pikuSfx.tap();
+                  showNotice('Exported your complete PIKU sanctuary data!');
+                } catch (err) {
+                  showNotice(err instanceof Error ? err.message : 'Could not export data', true);
+                }
               }}
-              assetContract={{
-                species: speciesInfo.slug,
-                outfitState,
-                activeGlb: currentOutfitOption.modelUrl,
-                activeRoom: homeRoomCfg.roomName,
-                choreography: choreo,
-                latestDecision: traces[0]?.selected_activity_id ?? null,
-                equippedSlots: equipped.map((i) => i.item_definition_id),
-                pineconeNamespace: memoryBrainStatus?.namespace ?? null,
+              onSignOut={handleLogout}
+              onDeleteAccount={async () => {
+                setBusy(true);
+                try {
+                  await apiFetch('/api/account', { method: 'DELETE', token });
+                  handleLogout();
+                } catch (err) {
+                  showNotice(err instanceof Error ? err.message : 'Could not delete account', true);
+                } finally {
+                  setBusy(false);
+                }
               }}
             />
           )}

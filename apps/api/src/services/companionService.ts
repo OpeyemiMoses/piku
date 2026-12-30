@@ -946,12 +946,24 @@ export async function renameCompanionForOwner(
   if (!check.ok) {
     throw new Error(`INVALID_NAME: ${check.error}`);
   }
-  const cur = await db.query<{ name: string; pet_tag: string | null; last_renamed_at: string | null }>(
-    'SELECT name, pet_tag, last_renamed_at FROM companions WHERE id = $1',
+  const cur = await db.query<{
+    name: string;
+    pet_tag: string | null;
+    last_renamed_at: string | null;
+    growth_stage: string;
+  }>(
+    `SELECT name, pet_tag, last_renamed_at, COALESCE(growth_stage, 'baby') AS growth_stage
+     FROM companions
+     WHERE id = $1`,
     [companionId],
   );
   if (cur.rows.length === 0) throw new Error('NO_COMPANION');
   const row = cur.rows[0];
+  if (String(row.growth_stage) !== 'baby') {
+    throw new Error(
+      'RENAME_LOCKED: Companion names can only be changed at birth or while they are still a Baby.',
+    );
+  }
   if (row.last_renamed_at) {
     const elapsedMs = Date.now() - new Date(String(row.last_renamed_at)).getTime();
     if (elapsedMs < 60_000 * 60 * 6) {

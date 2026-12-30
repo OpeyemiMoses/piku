@@ -800,7 +800,17 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(brokeSnap.status).toBe(400);
     expect(brokeSnap.json.error).toBe('INSUFFICIENT_COINS');
 
-    // 9. Remove friend cleanly
+    // 9. Pet name can only be changed while Baby; once grown to Sprout, rename MUST return 403 RENAME_LOCKED
+    await db.query(`UPDATE companions SET growth_stage = 'sprout' WHERE id = $1`, [compAId]);
+    const lockedRename = await req('/api/companion/name', {
+      method: 'PATCH',
+      token: tokA,
+      body: { name: 'TooLateName' },
+    });
+    expect(lockedRename.status).toBe(403);
+    expect(lockedRename.json.error).toBe('RENAME_LOCKED');
+
+    // 10. Remove friend cleanly
     const unfriend = await req(`/api/friends/${compBId}`, { method: 'DELETE', token: tokA });
     expect(unfriend.status).toBe(200);
   }, 20_000);

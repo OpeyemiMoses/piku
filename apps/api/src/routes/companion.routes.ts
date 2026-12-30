@@ -87,7 +87,7 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
       return c.json({ ok: true, ...renamed });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Rename failed';
-      const code = msg.startsWith('RENAME_COOLDOWN') ? 429 : 400;
+      const code = msg.startsWith('RENAME_LOCKED') ? 403 : msg.startsWith('RENAME_COOLDOWN') ? 429 : 400;
       return c.json({ error: msg.split(':')[0], message: msg.replace(/^[A-Z_]+:\s*/, '') }, code);
     }
   });
