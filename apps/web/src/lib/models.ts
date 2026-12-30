@@ -1571,8 +1571,8 @@ export const ADVENTURE_KIT_LOADOUTS: AdventureKitLoadout[] = [
       {
         id: 'field_camera',
         name: 'Retro Mint Field Camera',
-        shortLabel: 'Snap Photo',
-        description: 'Take a real live postcard snapshot of your companion & world!',
+        shortLabel: 'Snap (5 🪙)',
+        description: 'Take a real live postcard snapshot for 5 Star Coins & hang it on your home wall!',
         iconUrl: '/kit-icons/field_camera.png',
         modelUrl: '/models/PIKU_KIT_FIELD_CAMERA_V01.glb',
         actionType: 'field_camera',

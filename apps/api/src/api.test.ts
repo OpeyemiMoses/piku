@@ -763,7 +763,44 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(bobPoll.status).toBe(200);
     expect(bobPoll.json.status).toBe('KICKED');
 
-    // 8. Remove friend cleanly
+    // 8. Coin-based photo capture: Photo Booth costs 10 Star Coins, Field Camera costs 5, and low balance is rejected
+    const tinyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=';
+    const invBeforePhoto = await req('/api/inventory', { token: tokA });
+    const coinsBeforePhoto = Number(
+      invBeforePhoto.json.items.find((i: any) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
+    );
+    const boothSnap = await req('/api/photos', {
+      method: 'POST',
+      token: tokA,
+      body: { source: 'player_photobooth', destinationId: 'beach', caption: 'Pier Postcard', imageDataUrl: tinyPng },
+    });
+    expect(boothSnap.status).toBe(201);
+    expect(boothSnap.json.costCoins).toBe(10);
+    expect(boothSnap.json.remainingCoins).toBe(coinsBeforePhoto - 10);
+
+    const camSnap = await req('/api/photos', {
+      method: 'POST',
+      token: tokA,
+      body: { source: 'player_camera', destinationId: 'beach', caption: 'Field Snap', imageDataUrl: tinyPng },
+    });
+    expect(camSnap.status).toBe(201);
+    expect(camSnap.json.costCoins).toBe(5);
+    expect(camSnap.json.remainingCoins).toBe(coinsBeforePhoto - 15);
+
+    // Zero out Alice's Star Coins -> taking another photo MUST be rejected with 400 INSUFFICIENT_COINS
+    await db.query(
+      `UPDATE inventory_items SET quantity = 2 WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+      [compAId],
+    );
+    const brokeSnap = await req('/api/photos', {
+      method: 'POST',
+      token: tokA,
+      body: { source: 'player_camera', destinationId: 'beach', caption: 'Should fail', imageDataUrl: tinyPng },
+    });
+    expect(brokeSnap.status).toBe(400);
+    expect(brokeSnap.json.error).toBe('INSUFFICIENT_COINS');
+
+    // 9. Remove friend cleanly
     const unfriend = await req(`/api/friends/${compBId}`, { method: 'DELETE', token: tokA });
     expect(unfriend.status).toBe(200);
   }, 20_000);

@@ -1725,6 +1725,16 @@ export function App() {
 
   const handleUseKitTool = (tool: AdventureKitToolSpec) => {
     if (tool.actionType === 'field_camera') {
+      const currentCoins = Number(
+        inventory.items.find((i: any) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
+      );
+      if (currentCoins < 5) {
+        setSpeechOverride('Aww, we need 5 Star Coins for camera film! Let us explore or play a mini-game first!');
+        window.clearTimeout((window as any).__pikuSpeech);
+        (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
+        showNotice(`🪙 Need 5 Star Coins to take a Field Camera photo (you have ${currentCoins}).`, true);
+        return;
+      }
       setCameraFlashKey((k) => k + 1);
     }
     setKitToolTrigger({
@@ -1862,30 +1872,35 @@ export function App() {
       .catch(() => {});
   };
 
-  const savePhotoToHomeWall = (payload: {
+  const savePhotoToHomeWall = async (payload: {
     source: 'player_camera' | 'player_photobooth';
     destinationId: string;
     caption: string;
     imageDataUrl?: string;
-  }) => {
-    if (!token) return;
-    apiFetch('/api/photos', {
-      method: 'POST',
-      token,
-      body: {
-        source: payload.source,
-        destinationId: payload.destinationId,
-        caption: payload.caption,
-        imageDataUrl: payload.imageDataUrl ?? null,
-        hungOnWall: true,
-      },
-    })
-      .then((res: any) => {
-        if (Array.isArray(res?.photos)) setWallPhotos(res.photos);
-      })
-      .catch(() => {
-        // non-blocking wall sync
+  }): Promise<{ ok: boolean; costCoins: number; errorMessage?: string }> => {
+    if (!token) return { ok: false, costCoins: 0, errorMessage: 'Sign in required' };
+    try {
+      const res: any = await apiFetch('/api/photos', {
+        method: 'POST',
+        token,
+        body: {
+          source: payload.source,
+          destinationId: payload.destinationId,
+          caption: payload.caption,
+          imageDataUrl: payload.imageDataUrl ?? null,
+          hungOnWall: true,
+        },
       });
+      if (Array.isArray(res?.photos)) setWallPhotos(res.photos);
+      if (Array.isArray(res?.items)) setInventory((prev) => ({ ...prev, items: res.items }));
+      return { ok: true, costCoins: Number(res?.costCoins ?? 0) };
+    } catch (err) {
+      return {
+        ok: false,
+        costCoins: 0,
+        errorMessage: err instanceof Error ? err.message : 'Not enough Star Coins to take this photo',
+      };
+    }
   };
 
   const handleEatInventoryFood = async (itemDefinitionId: string, itemName: string) => {
@@ -2965,13 +2980,26 @@ export function App() {
                 setKitDeployedCount((c) => c + 1);
               }
               if (res.snapshotDataUrl) {
-                setPostcardDataUrl(res.snapshotDataUrl);
-                savePhotoToHomeWall({
+                const snapUrl = res.snapshotDataUrl;
+                void savePhotoToHomeWall({
                   source: 'player_camera',
                   destinationId: activeStageDest,
                   caption: `${companion.profile.name}'s Field Snap at ${destInfo.label}`,
-                  imageDataUrl: res.snapshotDataUrl,
+                  imageDataUrl: snapUrl,
+                }).then((saved) => {
+                  if (saved.ok) {
+                    setPostcardDataUrl(snapUrl);
+                    setSpeechOverride(res.message);
+                    window.clearTimeout((window as any).__pikuSpeech);
+                    (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
+                    showNotice(
+                      `📸 ${res.message}${saved.costCoins > 0 ? ` (-${saved.costCoins} 🪙)` : ''}`,
+                    );
+                  } else {
+                    showNotice(`🪙 ${saved.errorMessage ?? 'Need 5 Star Coins to take a photo!'}`, true);
+                  }
                 });
+                return;
               }
               setSpeechOverride(res.message);
               window.clearTimeout((window as any).__pikuSpeech);
@@ -3354,20 +3382,34 @@ export function App() {
             }}
             onSocialPropInteract={({ spec, snapshotDataUrl }) => {
               if (spec.kind === 'photobooth') {
-                setCameraFlashKey((k) => k + 1);
+                if (starCoins < 10) {
+                  setSpeechOverride('Aww, the Photo Booth costs 10 Star Coins! Let us collect treasures or play a game first!');
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4800);
+                  showNotice(`🪙 Photo Booth costs 10 Star Coins (you have ${starCoins}).`, true);
+                  return;
+                }
                 if (snapshotDataUrl) {
-                  setPostcardDataUrl(snapshotDataUrl);
-                  savePhotoToHomeWall({
+                  void savePhotoToHomeWall({
                     source: 'player_photobooth',
                     destinationId: activeStageDest,
                     caption: `${companion.profile.name} at ${destInfo.label} Photo Booth`,
                     imageDataUrl: snapshotDataUrl,
+                  }).then((saved) => {
+                    if (saved.ok) {
+                      setCameraFlashKey((k) => k + 1);
+                      setPostcardDataUrl(snapshotDataUrl);
+                      setSpeechOverride('Cheese!! I hung our Photo Booth keepsake right on our home wall!!');
+                      window.clearTimeout((window as any).__pikuSpeech);
+                      (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
+                      showNotice(
+                        `📸 Snapped & hung Photo Booth keepsake on ${companion.profile.name}'s home wall (-${saved.costCoins || 10} 🪙)!`,
+                      );
+                    } else {
+                      showNotice(`🪙 ${saved.errorMessage ?? 'Need 10 Star Coins for the Photo Booth!'}`, true);
+                    }
                   });
                 }
-                setSpeechOverride('Cheese!! I hung our Photo Booth keepsake right on our home wall!!');
-                window.clearTimeout((window as any).__pikuSpeech);
-                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5000);
-                showNotice(`📸 Snapped & hung Photo Booth keepsake on ${companion.profile.name}'s home wall!`);
               } else if (spec.kind === 'campfire') {
                 setSpeechOverride('Mmm~ Toasting a golden marshmallow by the crackling campfire!');
                 window.clearTimeout((window as any).__pikuSpeech);

@@ -1,6 +1,7 @@
 import {
   ConversationRequestSchema,
   DESTINATIONS,
+  getPhotoCaptureCost,
   ITEM_CATALOGUE,
   type ConversationMessage,
   type DestinationId,
@@ -11,6 +12,7 @@ import { retrieveRelevantMemories } from '@piku/engine';
 import { converseWithConnector, loadConnectorConfigFromEnv } from '@piku/sprite-runtime';
 import { generateId } from '@piku/db';
 import { getCompanionSnapshot } from '../services/companionService.js';
+import { recordCoinLedgerEntry } from '../services/economyService.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
 import {
   getMemoryBrainStatus,
@@ -596,48 +598,93 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       typeof body.imageDataUrl === 'string' && body.imageDataUrl.startsWith('data:image/')
         ? body.imageDataUrl.slice(0, 2_500_000)
         : null;
+    const costCoins = getPhotoCaptureCost(source);
 
-    // If this is a real taken picture and there is a recent diary entry from the last 12h without a real camera photo,
-    // pin it right into that diary entry automatically (otherwise leave NULL so the next diary entry pins it!).
-    let targetDiaryId: string | null = null;
-    if (imgUrl) {
-      const recentDiaryRes = await db.query<{ id: string }>(
-        `SELECT d.id
-         FROM diary_entries d
-         WHERE d.companion_id = $1
-           AND d.created_at > NOW() - INTERVAL '12 hours'
-           AND NOT EXISTS (
-             SELECT 1 FROM companion_photos p
-             WHERE p.diary_entry_id = d.id AND p.image_data_url LIKE 'data:image/%'
-           )
-         ORDER BY d.created_at DESC
-         LIMIT 1`,
-        [compId],
-      );
-      targetDiaryId = recentDiaryRes.rows[0]?.id ?? null;
+    let remainingCoins: number | null = null;
+    try {
+      await db.transaction(async (tx) => {
+        if (costCoins > 0) {
+          const coinRes = await tx.query<{ instance_id: string; quantity: number }>(
+            `SELECT instance_id, quantity FROM inventory_items
+             WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+            [compId],
+          );
+          const currentCoins = Number(coinRes.rows[0]?.quantity ?? 0);
+          if (currentCoins < costCoins) {
+            throw new Error(
+              `INSUFFICIENT_COINS: You need ${costCoins} Star Coins to take this picture (you have ${currentCoins}).`,
+            );
+          }
+          remainingCoins = currentCoins - costCoins;
+          await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = NOW() WHERE instance_id = $2', [
+            remainingCoins,
+            coinRes.rows[0].instance_id,
+          ]);
+          await recordCoinLedgerEntry(
+            tx,
+            compId,
+            -costCoins,
+            remainingCoins,
+            'photo_capture',
+            source === 'player_photobooth'
+              ? `Photo Booth postcard at ${destId}`
+              : `Field Camera snapshot at ${destId}`,
+          );
+        }
+
+        // If this is a real taken picture and there is a recent diary entry from the last 12h without a real camera photo,
+        // pin it right into that diary entry automatically (otherwise leave NULL so the next diary entry pins it!).
+        let targetDiaryId: string | null = null;
+        if (imgUrl) {
+          const recentDiaryRes = await tx.query<{ id: string }>(
+            `SELECT d.id
+             FROM diary_entries d
+             WHERE d.companion_id = $1
+               AND d.created_at > NOW() - INTERVAL '12 hours'
+               AND NOT EXISTS (
+                 SELECT 1 FROM companion_photos p
+                 WHERE p.diary_entry_id = d.id AND p.image_data_url LIKE 'data:image/%'
+               )
+             ORDER BY d.created_at DESC
+             LIMIT 1`,
+            [compId],
+          );
+          targetDiaryId = recentDiaryRes.rows[0]?.id ?? null;
+        }
+
+        await tx.query(
+          `INSERT INTO companion_photos
+            (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
+          [
+            id,
+            compId,
+            source,
+            destId,
+            caption,
+            body.friendName ?? null,
+            body.friendSpecies ?? null,
+            imgUrl,
+            targetDiaryId,
+            body.hungOnWall !== false,
+          ],
+        );
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to take photo';
+      if (msg.startsWith('INSUFFICIENT_COINS')) {
+        return c.json({ error: 'INSUFFICIENT_COINS', message: msg.replace(/^INSUFFICIENT_COINS:\s*/, '') }, 400);
+      }
+      return c.json({ error: 'PHOTO_ERROR', message: msg }, 400);
     }
 
-    await db.query(
-      `INSERT INTO companion_photos
-        (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
-      [
-        id,
-        compId,
-        source,
-        destId,
-        caption,
-        body.friendName ?? null,
-        body.friendSpecies ?? null,
-        imgUrl,
-        targetDiaryId,
-        body.hungOnWall !== false,
-      ],
+    const [photosRes, invRes] = await Promise.all([
+      db.query('SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC', [compId]),
+      db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [compId]),
+    ]);
+    return c.json(
+      { ok: true, id, costCoins, remainingCoins, photos: photosRes.rows, items: invRes.rows },
+      201,
     );
-    const res = await db.query(
-      'SELECT * FROM companion_photos WHERE companion_id = $1 ORDER BY created_at DESC',
-      [compId],
-    );
-    return c.json({ ok: true, id, photos: res.rows }, 201);
   });
 }

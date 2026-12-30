@@ -1,6 +1,15 @@
 import type { DestinationId, GrowthStage } from './domain.js';
 import { ITEM_CATALOGUE, SHOP_CATALOGUE } from './content.js';
 
+export const PHOTO_CAPTURE_COSTS: Record<string, number> = {
+  player_photobooth: 10,
+  player_camera: 5,
+};
+
+export function getPhotoCaptureCost(source: string): number {
+  return PHOTO_CAPTURE_COSTS[source] ?? 0;
+}
+
 export interface SpeciesPerkSpec {
   speciesSlug: string;
   speciesName: string;
