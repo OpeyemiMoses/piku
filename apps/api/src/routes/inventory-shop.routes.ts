@@ -25,6 +25,7 @@ const SLOT_BY_FURNITURE_ID: Record<string, string> = {
   item_wall_clock: 'slot_clock',
   item_trophy_shelf: 'slot_trophy_shelf',
   item_display_pedestal: 'slot_pedestal',
+  item_dining_table: 'slot_dining_table',
   toy_bouncy_ball: 'slot_ball',
   toy_plush_teddy: 'slot_teddy',
   toy_bubble_wand: 'slot_bubble_wand',

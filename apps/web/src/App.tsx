@@ -2408,11 +2408,7 @@ export function App() {
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
                 showNotice(`🌙 ${companion.profile.name} headed to bed for a cozy nap!`);
               } else if (kind === 'bowl') {
-                setActiveFoodAssetUrl(null);
-                setSpeechOverride(speciesInfo.defaultLines.feed);
-                window.clearTimeout((window as any).__pikuSpeech);
-                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
-                showNotice(`🍓 ${companion.profile.name} walked over to the berry bowl!`);
+                void handleFeedSnack();
               } else if (kind === 'pedestal') {
                 const pedDef = displayPedestalItemId ? inventory.catalogue?.[displayPedestalItemId] : null;
                 const pedName = pedDef?.name ?? (displayPedestalItemId ? displayPedestalItemId.replace(/^(world_|item_|food_)/, '').replace(/_/g, ' ') : null);
@@ -2496,24 +2492,29 @@ export function App() {
                 window.clearTimeout((window as any).__pikuSpeech);
                 (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
                 showNotice(`✨ ${companion.profile.name} admired the ${homeRoomCfg.heroPropName}!`);
-              } else if (kind === 'meal_pancake') {
-                setActiveFoodAssetUrl('/models/PIKU_FOOD_PANCAKE_STACK_V01.glb');
-                setSpeechOverride('Mmm!! Warm Honey Pancake Stack!!');
-                window.clearTimeout((window as any).__pikuSpeech);
-                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
-                showNotice(`🥞 Serving Honey Pancake Stack for ${companion.profile.name}!`);
-              } else if (kind === 'meal_ramen') {
-                setActiveFoodAssetUrl('/models/PIKU_FOOD_RAMEN_BOWL_V01.glb');
-                setSpeechOverride('Slurp~ Steaming Golden Broth Ramen!!');
-                window.clearTimeout((window as any).__pikuSpeech);
-                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
-                showNotice(`🍜 Serving Golden Broth Ramen for ${companion.profile.name}!`);
-              } else if (kind === 'meal_pie' || kind === 'dining_table') {
-                setActiveFoodAssetUrl('/models/PIKU_FOOD_BERRY_PIE_V01.glb');
-                setSpeechOverride('Ooh!! Sweet Meadow Lattice Berry Pie!');
-                window.clearTimeout((window as any).__pikuSpeech);
-                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
-                showNotice(`🥧 Serving Meadow Lattice Berry Pie for ${companion.profile.name}!`);
+              } else if (kind === 'meal_pancake' || kind === 'meal_ramen' || kind === 'meal_pie' || kind === 'dining_table') {
+                const targetFoodId =
+                  kind === 'meal_pancake'
+                    ? 'food_pancake_stack'
+                    : kind === 'meal_ramen'
+                      ? 'food_ramen_bowl'
+                      : kind === 'meal_pie'
+                        ? 'food_berry_pie'
+                        : null;
+                const matchedFood = targetFoodId
+                  ? ownedSnacks.find((s: any) => s.item_definition_id === targetFoodId)
+                  : ownedSnacks.find((s: any) =>
+                      ['food_pancake_stack', 'food_ramen_bowl', 'food_berry_pie'].includes(String(s.item_definition_id)),
+                    );
+                if (matchedFood) {
+                  const def = inventory.catalogue?.[matchedFood.item_definition_id];
+                  void handleFeedSnack(matchedFood.instance_id, def?.name, def?.assetId);
+                } else {
+                  setSpeechOverride('My dining table is all set and ready for delicious meals from the Shop!');
+                  window.clearTimeout((window as any).__pikuSpeech);
+                  (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4400);
+                  showNotice('🍽️ Buy Pancakes, Ramen, or Berry Pie in the Shop to plate them right on your Dining Table!');
+                }
               }
             }}
             onManualMove={() => setAutoExplore(false)}
@@ -3397,9 +3398,9 @@ export function App() {
                     disabled={busy}
                     onClick={() => void handleFeedSnack()}
                   >
-                    <div className="care-tile-title">Feed</div>
+                    <div className="care-tile-title">Berries</div>
                     <div className="care-tile-sub">
-                      {suggestedCare === 'feed' ? '✨ Wants this!' : 'Berry bowl'}
+                      {suggestedCare === 'feed' ? '✨ Wants food!' : 'Free light nibble'}
                     </div>
                     <div className="care-tile-icon">🍓</div>
                   </button>

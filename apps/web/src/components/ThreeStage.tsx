@@ -1393,11 +1393,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (placedSet.has('toy_plush_teddy')) tags.add('teddy');
     if (placedSet.has('toy_bubble_wand')) tags.add('bubble_wand');
     if (placedSet.has('toy_wooden_drum')) tags.add('drum');
-    if (
-      ownedSet.has('food_pancake_stack') ||
-      ownedSet.has('food_ramen_bowl') ||
-      ownedSet.has('food_berry_pie')
-    ) {
+    if (placedSet.has('item_dining_table')) {
       tags.add('dining_table');
     }
     activeHomeTagsRef.current = tags;
@@ -3629,7 +3625,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             homeSpotArrivePhaseRef.current = 'idle_center';
           }
         } else if (phase === 'walk_to_bowl') {
-          const eatTarget = activeFoodAssetUrlRef.current ? DINING_EAT_POS : BOWL_STAND_POS;
+          const eatTarget =
+            activeFoodAssetUrlRef.current && activeHomeTagsRef.current.has('dining_table')
+              ? DINING_EAT_POS
+              : BOWL_STAND_POS;
           walkToward(eatTarget, 'eating_bowl', 'eat');
         } else if (phase === 'eating_bowl') {
           switchClip('eat', 0.2);
@@ -7034,10 +7033,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const hasWarmLamp = placedLamp === 'item_warm_lamp';
     const hasWardrobe = placedSet.has('item_wardrobe');
     const hasBookshelf = placedSet.has('item_bookshelf');
+    const hasDiningTable = placedSet.has('item_dining_table');
     const hasLampAny = placedLamp === 'item_warm_lamp' || placedLamp === 'item_moonstone_lamp';
-    const ownsMealForTable =
-      ownedSet.has('food_pancake_stack') || ownedSet.has('food_ramen_bowl') || ownedSet.has('food_berry_pie');
-    const anySpeciesFurnPlaced = hasCozyArmchair || hasWarmLamp || hasWardrobe || hasBookshelf || ownsMealForTable;
+    const anySpeciesFurnPlaced = hasCozyArmchair || hasWarmLamp || hasWardrobe || hasBookshelf || hasDiningTable;
 
     if (anySpeciesFurnPlaced) {
       loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
@@ -7050,7 +7048,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             n.visible = hasCozyArmchair;
           } else if (nm.startsWith('FurnTable')) {
             n.userData.homeInteract = 'dining_table';
-            n.visible = ownsMealForTable;
+            n.visible = hasDiningTable;
           } else if (nm.startsWith('FurnWardrobe')) {
             n.userData.homeInteract = 'wardrobe';
             n.visible = hasWardrobe;
@@ -7124,29 +7122,31 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       });
     }
 
-    // 3C. Load ONLY owned 3D Meals on the Dining Table!
-    const mealDefMap: Record<string, string> = {
-      meal_pancake: 'food_pancake_stack',
-      meal_ramen: 'food_ramen_bowl',
-      meal_pie: 'food_berry_pie',
-    };
-    for (const dm of HOME_DINING_MEALS) {
-      if (!ownedSet.has(mealDefMap[dm.id])) continue;
-      loader.load(dm.url, (gltf) => {
-        if (cancelled) return;
-        const obj = gltf.scene;
-        obj.userData.homeInteract = dm.interact;
-        obj.traverse((n) => {
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
+    // 3C. Load ONLY owned 3D Meals plated on top of the bought Dining Table!
+    if (hasDiningTable) {
+      const mealDefMap: Record<string, string> = {
+        meal_pancake: 'food_pancake_stack',
+        meal_ramen: 'food_ramen_bowl',
+        meal_pie: 'food_berry_pie',
+      };
+      for (const dm of HOME_DINING_MEALS) {
+        if (!ownedSet.has(mealDefMap[dm.id])) continue;
+        loader.load(dm.url, (gltf) => {
+          if (cancelled) return;
+          const obj = gltf.scene;
+          obj.userData.homeInteract = dm.interact;
+          obj.traverse((n) => {
+            if ((n as THREE.Mesh).isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+            }
+          });
+          obj.position.set(...dm.pos);
+          obj.rotation.y = dm.rotY;
+          obj.scale.setScalar(dm.scale);
+          furnGroup.add(obj);
         });
-        obj.position.set(...dm.pos);
-        obj.rotation.y = dm.rotY;
-        obj.scale.setScalar(dm.scale);
-        furnGroup.add(obj);
-      });
+      }
     }
 
     return () => {

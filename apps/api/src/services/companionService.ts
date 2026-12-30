@@ -545,11 +545,13 @@ export async function handlePlayerInteraction(
   let prefTarget = 'eat_snack';
 
   if (params.type === 'feed') {
-    needEffects = { hunger: 32, comfort: 10, energy: 6 };
-    affinities = { affection: 0.25, curiosity: 0.1 };
+    // Free-forever Berry Bowl gives only a gentle light nibble so pets never starve,
+    // while bought meals and crafted treats deliver rich hunger, comfort, and energy boosts!
+    needEffects = { hunger: 10, comfort: 2, energy: 2 };
+    affinities = { affection: 0.15, curiosity: 0.05 };
     activityId = 'eat_snack';
     emotionHint = 'happy';
-    summary = `${snap.profile.name} enjoyed a nourishing meal prepared by its caretaker.`;
+    summary = `${snap.profile.name} nibbled a few light starter berries from its bowl.`;
     prefDomain = 'food';
     prefTarget = 'berry_sweet';
 
@@ -561,8 +563,10 @@ export async function handlePlayerInteraction(
       if (invRes.rows.length > 0 && invRes.rows[0].quantity > 0) {
         const def = ITEM_CATALOGUE[invRes.rows[0].item_definition_id];
         if (def?.needBoost) needEffects = def.needBoost;
+        else needEffects = { hunger: 32, comfort: 14, energy: 10 };
+        affinities = { affection: 0.3, curiosity: 0.12 };
         if (def?.foodPreferenceTag) prefTarget = def.foodPreferenceTag;
-        if (def) summary = `${snap.profile.name} happily ate a ${def.name}!`;
+        if (def) summary = `${snap.profile.name} happily feasted on a ${def.name}!`;
         if (def?.consumable) {
           await db.query(
             'UPDATE inventory_items SET quantity = GREATEST(0, quantity - 1) WHERE instance_id = $1',

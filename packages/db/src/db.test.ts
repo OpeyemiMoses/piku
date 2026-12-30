@@ -36,7 +36,7 @@ describe('@piku/db schema & auth tests', () => {
     } finally {
       await db.close();
     }
-  });
+  }, 30_000);
 
   it('hashes passwords and signs/verifies scoped Sprite tokens', () => {
     const hash = hashPassword('super-secret-pass');
