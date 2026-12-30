@@ -77,9 +77,9 @@ describe('@piku/sprite-runtime tests', () => {
   });
 
   it('validates conversation replies against guilt phrases, self-harm, and prompt/token leaks', () => {
-    const okReply = validateConversationReply('I walked by the mossy bridge — it smelled like pine!');
+    const okReply = validateConversationReply('I walked by the mossy bridge - it smelled like pine!');
     expect(okReply.ok).toBe(true);
-    expect(okReply.sanitized).not.toContain('—');
+    expect(okReply.sanitized).not.toContain(' - ');
 
     const guiltReply = validateConversationReply('You abandoned me and I was starving all day!');
     expect(guiltReply.ok).toBe(false);
@@ -140,7 +140,7 @@ describe('@piku/sprite-runtime tests', () => {
     });
 
     expect(res.reply.length).toBeGreaterThan(10);
-    expect(res.reply).not.toContain('—');
+    expect(res.reply).not.toContain(' - ');
     expect(validateConversationReply(res.reply).ok).toBe(true);
   });
 

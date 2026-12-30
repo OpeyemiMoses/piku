@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { CoinIcon, CoinValue, SofaIcon, SparkleIcon } from '../../components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
 
 export interface MechanicsSheetView {
   companionId: string;
@@ -140,19 +142,31 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {(
           [
-            ['life', `${lifeStage.badgeEmoji} Life & Perks`],
-            ['buffs', `🛋️ Room Buffs (${roomBuffs.activeBuffs.length})`],
-            ['coins', `🪙 Coin Manager (${economy.starCoins})`],
+            ['life', 'Life & Perks'],
+            ['buffs', `Room Buffs (${roomBuffs.activeBuffs.length})`],
+            ['coins', `Coin Manager (${economy.starCoins})`],
           ] as const
         ).map(([k, label]) => (
           <button
             key={k}
             type="button"
             className={subView === k ? 'btn-black' : 'btn-mist'}
-            style={{ flex: 1, minWidth: 110, padding: '7px 10px', fontSize: 11.5 }}
+            style={{
+              flex: 1,
+              minWidth: 110,
+              padding: '7px 10px',
+              fontSize: 11.5,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 5,
+            }}
             onClick={() => setSubView(k)}
           >
-            {label}
+            {k === 'life' && <SparkleIcon size={13} />}
+            {k === 'buffs' && <SofaIcon size={13} />}
+            {k === 'coins' && <CoinIcon size={13} />}
+            <span>{label}</span>
           </button>
         ))}
       </div>
@@ -262,20 +276,31 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
             >
               <div>
                 <div style={{ fontSize: 13, fontWeight: 900, color: '#5A3B04' }}>
-                  🏆 Trophy Shelf Daily Dividend
+                  Trophy Shelf Daily Dividend
                 </div>
-                <div style={{ fontSize: 11.5, color: '#78500A' }}>
-                  {mechanics.uniqueRareTreasureCount} rare treasure{mechanics.uniqueRareTreasureCount === 1 ? '' : 's'} displayed (+{trophyDividend.amount} base 🪙/day)
+                <div style={{ fontSize: 11.5, color: '#78500A', display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                  <span>
+                    {mechanics.uniqueRareTreasureCount} rare treasure{mechanics.uniqueRareTreasureCount === 1 ? '' : 's'} displayed (+{trophyDividend.amount}
+                  </span>
+                  <CoinIcon size={12} />
+                  <span>/day)</span>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={busy || trophyDividend.claimedToday}
                 className={trophyDividend.claimedToday ? 'btn-mist' : 'btn-black'}
-                style={{ padding: '7px 13px', fontSize: 12 }}
+                style={{ padding: '7px 13px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}
                 onClick={onClaimDividend}
               >
-                {trophyDividend.claimedToday ? 'Claimed Today ✓' : `Claim +${trophyDividend.amount} 🪙`}
+                {trophyDividend.claimedToday ? (
+                  'Claimed Today ✓'
+                ) : (
+                  <>
+                    <span>Claim +</span>
+                    <CoinValue amount={trophyDividend.amount} size={13} />
+                  </>
+                )}
               </button>
             </div>
           )}
@@ -315,29 +340,35 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
             <div style={{ padding: '9px 10px', borderRadius: 14, background: '#EFFAF3', textAlign: 'center' }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#166534' }}>Earned Today</div>
-              <div style={{ fontSize: 15, fontWeight: 900, color: '#15803D' }}>+{economy.earnedToday} 🪙</div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#15803D', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <CoinValue amount={`+${economy.earnedToday}`} size={14} />
+              </div>
             </div>
             <div style={{ padding: '9px 10px', borderRadius: 14, background: '#FEF2F2', textAlign: 'center' }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#991B1B' }}>Spent Today</div>
-              <div style={{ fontSize: 15, fontWeight: 900, color: '#B91C1C' }}>-{economy.spentToday} 🪙</div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#B91C1C', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <CoinValue amount={`-${economy.spentToday}`} size={14} />
+              </div>
             </div>
             <div style={{ padding: '9px 10px', borderRadius: 14, background: 'var(--mist)', textAlign: 'center' }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Arcade Cap Left</div>
-              <div style={{ fontSize: 15, fontWeight: 900 }}>{economy.arcadeRemainingToday} 🪙</div>
+              <div style={{ fontSize: 15, fontWeight: 900, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <CoinValue amount={economy.arcadeRemainingToday} size={14} />
+              </div>
             </div>
           </div>
 
-          {/* Quick-Sell Duplicate / Excess Inventory */}
+          {/* Quick-Sell Spare Duplicates (only items with > 1 copy) */}
           <div style={{ padding: '10px 12px', borderRadius: 14, background: 'var(--mist)' }}>
             <div style={{ fontSize: 12, fontWeight: 900, marginBottom: 6 }}>
-              🧺 Quick-Sell Excess Treasures &amp; Spare Items (Bramble Market)
+              Quick-Sell Spare Duplicates (Bramble Market)
             </div>
             {economy.sellableItems.length === 0 ? (
               <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                No excess items to sell right now. Explore worlds to find treasures or store unused furniture first!
+                No spare duplicates to sell yet. Items only appear here once you own more than 1 copy.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 160, overflowY: 'auto' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 165, overflowY: 'auto' }}>
                 {economy.sellableItems.slice(0, 10).map((it) => (
                   <div
                     key={it.itemDefinitionId}
@@ -351,20 +382,43 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
                       background: '#FFFFFF',
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 800 }}>
-                      {it.name}{' '}
-                      <span style={{ color: 'var(--muted)', fontWeight: 700 }}>
-                        (×{it.maxSellQty} spare · {it.rarity})
-                      </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <img
+                        src={getItemThumbnailUrl(it.itemDefinitionId)}
+                        alt=""
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 7,
+                          objectFit: 'contain',
+                          background: '#f5f6f8',
+                          padding: 2,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div style={{ fontSize: 12, fontWeight: 800 }}>
+                        {it.name}{' '}
+                        <span style={{ color: 'var(--muted)', fontWeight: 700 }}>
+                          (×{it.maxSellQty} spare · {it.rarity})
+                        </span>
+                      </div>
                     </div>
                     <button
                       type="button"
                       disabled={busy}
                       className="btn-black"
-                      style={{ padding: '5px 10px', fontSize: 11, whiteSpace: 'nowrap' }}
+                      style={{
+                        padding: '5px 10px',
+                        fontSize: 11,
+                        whiteSpace: 'nowrap',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                      }}
                       onClick={() => onQuickSellItem(it.itemDefinitionId, it.name, it.unitPrice)}
                     >
-                      Sell 1 · +{it.unitPrice} 🪙
+                      <span>Sell 1 ·</span>
+                      <CoinValue amount={`+${it.unitPrice}`} size={12} />
                     </button>
                   </div>
                 ))}
@@ -397,7 +451,7 @@ export const PetMechanicsCard: React.FC<PetMechanicsCardProps> = ({
                   >
                     <span style={{ color: 'var(--ink)' }}>{entry.summary}</span>
                     <strong style={{ color: entry.delta >= 0 ? '#15803D' : '#B91C1C', whiteSpace: 'nowrap' }}>
-                      {entry.delta >= 0 ? `+${entry.delta}` : entry.delta} 🪙
+                      <CoinValue amount={entry.delta >= 0 ? `+${entry.delta}` : entry.delta} size={12} />
                     </strong>
                   </div>
                 ))}

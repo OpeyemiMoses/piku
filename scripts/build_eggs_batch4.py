@@ -18,7 +18,7 @@ from build_eggs_batch1 import make_simple_pbr, add_surface_tube
 
 
 # =========================================================================
-# 9. HONEYCOMB EGG (#10 — PIKU_EGG_HONEY_V01)
+# 9. HONEYCOMB EGG (#10 - PIKU_EGG_HONEY_V01)
 # =========================================================================
 def build_honeycomb_egg():
     ensure_dirs()
@@ -185,7 +185,7 @@ def build_honeycomb_egg():
 
 
 # =========================================================================
-# 10. ANCIENT RUNE EGG (#11 — PIKU_EGG_ANCIENT_V01)
+# 10. ANCIENT RUNE EGG (#11 - PIKU_EGG_ANCIENT_V01)
 # =========================================================================
 def build_ancient_egg():
     ensure_dirs()

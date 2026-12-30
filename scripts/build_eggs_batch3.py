@@ -150,7 +150,7 @@ def build_ocean_egg():
 
 
 # =========================================================================
-# 8. MYTHICAL ROYAL EGG — HERO COLLECTOR PIECE (PIKU_EGG_MYTHICAL_V01)
+# 8. MYTHICAL ROYAL EGG - HERO COLLECTOR PIECE (PIKU_EGG_MYTHICAL_V01)
 # =========================================================================
 def build_mythical_egg():
     ensure_dirs()

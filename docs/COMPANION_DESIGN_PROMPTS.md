@@ -1,7 +1,7 @@
-# PIKU — Companion Character Design Sheet Prompts (Phase 2)
+# PIKU - Companion Character Design Sheet Prompts (Phase 2)
 
 **Official Aesthetic:** 2.5D Stylised 3D Illustrated Character Design (`LANI` / `PICO` / `SOL` / `JUNO` reference standard)  
-**Pipeline:** Option 1 — Free Hybrid 3D Pipeline (Design Sheet → Free Image-to-3D `.glb` → Live Blender Rigging, Outfit Sockets & Animations)  
+**Pipeline:** Option 1 - Free Hybrid 3D Pipeline (Design Sheet → Free Image-to-3D `.glb` → Live Blender Rigging, Outfit Sockets & Animations)  
 **Target Standard:** Every companion is designed upright (bipedal, 2.5–3 heads tall) in a **clothing-free, prop-free neutral A-pose** so every 3D outfit, hat, scarf, backpack, and footwear item equips cleanly on screen.
 
 ---
@@ -11,7 +11,7 @@
 2. **Same Universal Sheet Layout (`LANI` Standard):**
    - Clean warm cream `#FAF4EA` studio background, 16:9 widescreen.
    - Bold dark-charcoal title top-left.
-   - Top row: 4 consistent full-body orthographic/turnaround views — **Front (A-Pose)**, **Three-Quarter Front**, **Side Profile**, **Back View**.
+   - Top row: 4 consistent full-body orthographic/turnaround views - **Front (A-Pose)**, **Three-Quarter Front**, **Side Profile**, **Back View**.
    - Bottom-left framed box: **3 Facial Expression Portraits** (Neutral, Happy/Smiling, Excited/Playful).
    - Right column: **2–3 Circular Material & Detail Callouts** with thin dark pointer lines.
    - Bottom-center: **6 Circular Colour Swatches** with exact hex codes matching the companion's parent Egg.
@@ -25,13 +25,13 @@
    - **Tencent Hunyuan3D-2.1 (Best free quality & textures):** `https://huggingface.co/spaces/tencent/Hunyuan3D-2.1` (upload Front A-Pose → Generate Shape + Paint Texture → Download `.glb`).
    - **Tripo3D Free Tier (Fast, super clean topology):** `https://studio.tripo3d.ai` (supports Multi-View: Front + Side + Back → Export `.glb`).
    - **Meshy Free Tier:** `https://app.meshy.ai` (Image to 3D → Export `.glb`).
-3. **Drop the sheet + `.glb` back here** — we import it into live Blender, normalize scale & ground contact (`Z = 0`), clean geometry, rig it with the unified **PIKU Armature + Outfit Attachment Sockets**, and add looping animations.
+3. **Drop the sheet + `.glb` back here** - we import it into live Blender, normalize scale & ground contact (`Z = 0`), clean geometry, rig it with the unified **PIKU Armature + Outfit Attachment Sockets**, and add looping animations.
 
 ---
 
-## Batch 1 — Companions #1 to #4
+## Batch 1 - Companions #1 to #4
 
-### 1. SPRING BUNNY (`PIKU_COMP_EASTER_BUNNY_V01` — from Easter Egg)
+### 1. SPRING BUNNY (`PIKU_COMP_EASTER_BUNNY_V01` - from Easter Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "SPRING BUNNY" in the top-left corner.
 
@@ -40,15 +40,15 @@ Subject: An adorable upright bipedal baby fantasy bunny companion (2.5 heads tal
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no ribbons, no accessories, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Spring Bunny — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, markings across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral, Happy joyful smile, Excited wide-eyed laugh.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) soft painted plush fur & cheek blush close-up, (2) velvety ear & spring-petal marking close-up, (3) fluffy cotton tail & padded paw close-up.
+- Top row: 4 consistent full-body views of the exact same Spring Bunny - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, markings across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral, Happy joyful smile, Excited wide-eyed laugh.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) soft painted plush fur & cheek blush close-up, (2) velvety ear & spring-petal marking close-up, (3) fluffy cotton tail & padded paw close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #F7EFE4, #9FD6F2, #FCE494, #A8E0C2, #F27D6D.
 
 Soft directional studio lighting, subtle warm ambient shadows, matte plush fur texture with gentle specular highlight in the eyes, no photorealism, no busy background.
 ```
 
-### 2. CRYSTAL FOX (`PIKU_COMP_DIAMOND_FOX_V01` — from Diamond Egg)
+### 2. CRYSTAL FOX (`PIKU_COMP_DIAMOND_FOX_V01` - from Diamond Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "CRYSTAL FOX" in the top-left corner.
 
@@ -57,15 +57,15 @@ Subject: An adorable upright bipedal baby fantasy crystal-fox companion (2.5 hea
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no scarves, no accessories, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Crystal Fox — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, crystal placements across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral curious gaze, Happy bright smile, Excited playful grin.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) faceted diamond-blue crystal ear tip close-up, (2) soft frost-white plush fur texture close-up, (3) crystal-tipped fluffy tail close-up.
+- Top row: 4 consistent full-body views of the exact same Crystal Fox - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, crystal placements across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral curious gaze, Happy bright smile, Excited playful grin.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) faceted diamond-blue crystal ear tip close-up, (2) soft frost-white plush fur texture close-up, (3) crystal-tipped fluffy tail close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #F4FAFF, #CFE9FB, #82C5F2, #3B82C4, #204A7A.
 
 Soft directional studio lighting, matte velvety fur contrasting cleanly with stylised cel-shaded crystal highlights (not photorealistic glass), clean silhouettes, no busy background.
 ```
 
-### 3. FLUFFY LAVA DRAGON (`PIKU_COMP_DRAGON_LAVA_V01` — from Dragon Egg)
+### 3. FLUFFY LAVA DRAGON (`PIKU_COMP_DRAGON_LAVA_V01` - from Dragon Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "FLUFFY LAVA DRAGON" in the top-left corner.
 
@@ -74,15 +74,15 @@ Subject: An adorable upright bipedal baby fluffy lava-dragon companion (2.5 head
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little hands, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no collars, no accessories, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Fluffy Lava Dragon — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, wing & scale placement across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral friendly look, Happy warm smile, Excited cheeky grin with tiny fang.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) obsidian scales with glowing lava crevices close-up, (2) fluffy warm charcoal-amber chest fur close-up, (3) stubby amber horn & wing membrane close-up.
+- Top row: 4 consistent full-body views of the exact same Fluffy Lava Dragon - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, wing & scale placement across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral friendly look, Happy warm smile, Excited cheeky grin with tiny fang.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) obsidian scales with glowing lava crevices close-up, (2) fluffy warm charcoal-amber chest fur close-up, (3) stubby amber horn & wing membrane close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #2E282C, #473C42, #E85325, #FFD56B, #E6A33E.
 
 Soft directional studio lighting, subtle warm ember rim glow on scale crevices, matte tactile sculpted fur & scales, no harsh photorealism, no busy background.
 ```
 
-### 4. WOODLAND ELF FAWN (`PIKU_COMP_ELF_FAWN_V01` — from Elf Egg)
+### 4. WOODLAND ELF FAWN (`PIKU_COMP_ELF_FAWN_V01` - from Elf Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "WOODLAND ELF FAWN" in the top-left corner.
 
@@ -91,9 +91,9 @@ Subject: An adorable upright bipedal magical woodland elf-fawn companion (2.5 he
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws/hands, legs slightly apart, hooves flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no capes, no ribbons, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Woodland Elf Fawn — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, antlers & markings across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral gentle wonder, Happy joyful smile, Excited delighted sparkle.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) budding golden antler with holly & crimson berries close-up, (2) pointed fairy-elf ear & stardust cheek freckles close-up, (3) sage-moss fur & cream fawn spots close-up.
+- Top row: 4 consistent full-body views of the exact same Woodland Elf Fawn - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, antlers & markings across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral gentle wonder, Happy joyful smile, Excited delighted sparkle.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) budding golden antler with holly & crimson berries close-up, (2) pointed fairy-elf ear & stardust cheek freckles close-up, (3) sage-moss fur & cream fawn spots close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #2D6A4F, #579B74, #A8D5BA, #E8BF63, #C43D42.
 
 Soft directional studio lighting, soft matte plush textures, handcrafted painted charm, no photorealism, no busy background.
@@ -101,9 +101,9 @@ Soft directional studio lighting, soft matte plush textures, handcrafted painted
 
 ---
 
-## Batch 2 — Companions #5 to #8
+## Batch 2 - Companions #5 to #8
 
-### 5. BABY SNOW YETI (`PIKU_COMP_YETI_SNOW_V01` — from Yeti Egg)
+### 5. BABY SNOW YETI (`PIKU_COMP_YETI_SNOW_V01` - from Yeti Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "BABY SNOW YETI" in the top-left corner.
 
@@ -112,15 +112,15 @@ Subject: An adorable, plump, super-huggable upright bipedal baby snow yeti compa
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open cozy hands, legs slightly apart, big padded snow feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no scarves, no hats, no clothes, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Baby Snow Yeti — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, fur tufts & horns across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral sweet smile, Happy cheerful laugh, Excited wide-eyed joy.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) sculpted fluffy snow-white fur tuft close-up, (2) tiny frosty-teal horn & swirl tuft close-up, (3) glacier-blue padded paw close-up.
+- Top row: 4 consistent full-body views of the exact same Baby Snow Yeti - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, fur tufts & horns across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral sweet smile, Happy cheerful laugh, Excited wide-eyed joy.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) sculpted fluffy snow-white fur tuft close-up, (2) tiny frosty-teal horn & swirl tuft close-up, (3) glacier-blue padded paw close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #F4F9FD, #D9EBF7, #94C8EB, #5CA4C4, #4D9BB3.
 
 Soft directional studio lighting, soft matte snow-plush fur texture, no photorealism, no busy background.
 ```
 
-### 6. STARLIGHT CAT (`PIKU_COMP_GALAXY_CAT_V01` — from Galaxy Egg)
+### 6. STARLIGHT CAT (`PIKU_COMP_GALAXY_CAT_V01` - from Galaxy Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "STARLIGHT CAT" in the top-left corner.
 
@@ -129,15 +129,15 @@ Subject: An adorable upright bipedal cosmic baby cat companion (2.5 heads tall, 
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no collars, no clothes, no floating detached stars, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Starlight Cat — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, nebula markings across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral curious blink, Happy sweet purr-smile, Excited playful grin.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) forehead golden crescent & starry eyes close-up, (2) midnight-indigo & violet nebula fur texture close-up, (3) cosmic star-dusted fluffy tail close-up.
+- Top row: 4 consistent full-body views of the exact same Starlight Cat - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, nebula markings across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral curious blink, Happy sweet purr-smile, Excited playful grin.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) forehead golden crescent & starry eyes close-up, (2) midnight-indigo & violet nebula fur texture close-up, (3) cosmic star-dusted fluffy tail close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #1B1D3B, #4A3A7A, #3694A8, #F4D078, #D9B45A.
 
 Soft directional studio lighting, soft matte painted plush fur with subtle golden sparkle accents, no photorealism, no busy background.
 ```
 
-### 7. CLOUD PUPPY (`PIKU_COMP_CLOUD_PUP_V01` — from Cloud Egg)
+### 7. CLOUD PUPPY (`PIKU_COMP_CLOUD_PUP_V01` - from Cloud Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "CLOUD PUPPY" in the top-left corner.
 
@@ -146,15 +146,15 @@ Subject: An adorable upright bipedal sky-cloud baby puppy companion (2.5 heads t
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no collars, no clothes, no floating clouds, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Cloud Puppy — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, fluffy curls & ears across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral affectionate gaze, Happy tongue-out puppy smile, Excited joyful bounce expression.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) billowing pastel sunrise cloud-curl texture close-up, (2) floppy lavender-tipped ear close-up, (3) fluffy cloud pom-pom tail & paw close-up.
+- Top row: 4 consistent full-body views of the exact same Cloud Puppy - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, fluffy curls & ears across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral affectionate gaze, Happy tongue-out puppy smile, Excited joyful bounce expression.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) billowing pastel sunrise cloud-curl texture close-up, (2) floppy lavender-tipped ear close-up, (3) fluffy cloud pom-pom tail & paw close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #F7F4FB, #CBE5F8, #FAD3C8, #F6E6A8, #B79CD6.
 
 Soft directional studio lighting, plush pillowy matte shading, dreamy handcrafted illustration finish, no photorealism, no busy background.
 ```
 
-### 8. MOSS BEAR CUB (`PIKU_COMP_MOSS_BEAR_V01` — from Woodland Moss Egg)
+### 8. MOSS BEAR CUB (`PIKU_COMP_MOSS_BEAR_V01` - from Woodland Moss Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "MOSS BEAR CUB" in the top-left corner.
 
@@ -163,9 +163,9 @@ Subject: An adorable upright bipedal woodland moss bear cub companion (2.5 heads
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open cozy bear paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no bags, no accessories, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Moss Bear Cub — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, moss patches & ear mushroom across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral cozy calm, Happy warm smile, Excited bright-eyed grin.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) velvety green moss & tiny red toadstool on ear close-up, (2) warm chestnut plush bear fur texture close-up, (3) terracotta bear paw pads close-up.
+- Top row: 4 consistent full-body views of the exact same Moss Bear Cub - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, moss patches & ear mushroom across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral cozy calm, Happy warm smile, Excited bright-eyed grin.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) velvety green moss & tiny red toadstool on ear close-up, (2) warm chestnut plush bear fur texture close-up, (3) terracotta bear paw pads close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #6D4C3D, #4B7F52, #84B56C, #D9534F, #C96A42.
 
 Soft directional studio lighting, rich matte velvety textures, cozy storybook 2.5D finish, no photorealism, no busy background.
@@ -173,9 +173,9 @@ Soft directional studio lighting, rich matte velvety textures, cozy storybook 2.
 
 ---
 
-## Batch 3 — Companions #9 to #12
+## Batch 3 - Companions #9 to #12
 
-### 9. PEARL SEA OTTER (`PIKU_COMP_OCEAN_OTTER_V01` — from Ocean Pearl Egg)
+### 9. PEARL SEA OTTER (`PIKU_COMP_OCEAN_OTTER_V01` - from Ocean Pearl Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "PEARL SEA OTTER" in the top-left corner.
 
@@ -184,15 +184,15 @@ Subject: An adorable upright bipedal magical sea-otter companion (2.5 heads tall
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no shells held in paws, no clothes, no necklaces, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Pearl Sea Otter — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, wave tail markings across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral curious head tilt, Happy cheerful grin, Excited playful splashy laugh.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) pearlescent cream cheek & tiny coral nose close-up, (2) seafoam-teal velvety otter fur close-up, (3) sculpted wave-patterned otter tail close-up.
+- Top row: 4 consistent full-body views of the exact same Pearl Sea Otter - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, wave tail markings across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral curious head tilt, Happy cheerful grin, Excited playful splashy laugh.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) pearlescent cream cheek & tiny coral nose close-up, (2) seafoam-teal velvety otter fur close-up, (3) sculpted wave-patterned otter tail close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #EAF7F5, #8ED1C6, #49A6A8, #F7B6A2, #EC7A52.
 
 Soft directional studio lighting, subtle pearlescent satin sheen on cream tummy, matte plush seafoam fur, no photorealism, no busy background.
 ```
 
-### 10. HONEY RED-PANDA (`PIKU_COMP_HONEY_PANDA_V01` — from Honeycomb Egg)
+### 10. HONEY RED-PANDA (`PIKU_COMP_HONEY_PANDA_V01` - from Honeycomb Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "HONEY RED-PANDA" in the top-left corner.
 
@@ -201,15 +201,15 @@ Subject: An adorable upright bipedal honey-themed baby red panda companion (2.5 
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no bows, no honey pots, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Honey Red-Panda — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, ringed tail & facial mask across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral friendly look, Happy sweet grin, Excited bright-eyed smile.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) creamy cheek mask & fluffy ear close-up, (2) golden-amber plush fur texture close-up, (3) ringed fluffy tail with subtle golden honey-sheen tip close-up.
+- Top row: 4 consistent full-body views of the exact same Honey Red-Panda - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, ringed tail & facial mask across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral friendly look, Happy sweet grin, Excited bright-eyed smile.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) creamy cheek mask & fluffy ear close-up, (2) golden-amber plush fur texture close-up, (3) ringed fluffy tail with subtle golden honey-sheen tip close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #FFE599, #F5B841, #D9821E, #FFF5D1, #5C3649.
 
 Soft directional studio lighting, warm cosy painted textures, matte plush fur with warm sunny bounce light, no photorealism, no busy background.
 ```
 
-### 11. RUNE GRIFFIN-OWL (`PIKU_COMP_ANCIENT_GRIFFIN_V01` — from Ancient Rune Egg)
+### 11. RUNE GRIFFIN-OWL (`PIKU_COMP_ANCIENT_GRIFFIN_V01` - from Ancient Rune Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "RUNE GRIFFIN-OWL" in the top-left corner.
 
@@ -218,15 +218,15 @@ Subject: An adorable upright bipedal baby ancient griffin-owlet companion (2.5 h
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little paws, legs slightly apart, feet flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no clothes, no armour, no ribbons, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Rune Griffin-Owl — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, folded wings & glowing rune marks across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral wise curiosity, Happy cheerful blink-smile, Excited bright-eyed wonder.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) glowing turquoise forehead rune & owl feathers close-up, (2) layered sandstone-tan feather texture close-up, (3) tufted cub tail & padded paw close-up.
+- Top row: 4 consistent full-body views of the exact same Rune Griffin-Owl - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, folded wings & glowing rune marks across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral wise curiosity, Happy cheerful blink-smile, Excited bright-eyed wonder.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) glowing turquoise forehead rune & owl feathers close-up, (2) layered sandstone-tan feather texture close-up, (3) tufted cub tail & padded paw close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #D9C7A7, #9E8A6E, #7A634A, #45D4C8, #2B8C88.
 
 Soft directional studio lighting, subtle turquoise glow on painted rune markings, matte sculpted feathers & soft fur, no photorealism, no busy background.
 ```
 
-### 12. ROYAL BABY ALICORN (`PIKU_COMP_MYTHICAL_UNICORN_V01` — from Mythical Royal Egg)
+### 12. ROYAL BABY ALICORN (`PIKU_COMP_MYTHICAL_UNICORN_V01` - from Mythical Royal Egg)
 ```text
 Professional 2.5D stylised 3D character design turnaround sheet for a fantasy pet companion game, matching the tactile illustrated-3D art style and clean warm-cream (#FAF4EA) studio presentation of the LANI character sheet. Bold dark charcoal sans-serif title "ROYAL BABY ALICORN" in the top-left corner.
 
@@ -235,9 +235,9 @@ Subject: An adorable upright bipedal mythical baby alicorn companion (2.5 heads 
 CRITICAL POSE & WEARABLE COMPATIBILITY: Standing upright in a clean, neutral A-pose with both arms angled 35 degrees outward away from the torso, relaxed open little hands/hoof-paws, legs slightly apart, hooves flat on the ground. COMPLETELY CLOTHING-FREE AND PROP-FREE base body (no crowns, no capes, no ribbons, no held items) with clean shoulders, neck, waist, and hips ready for 3D rigging and wearable outfits.
 
 Layout (16:9 widescreen, solid #FAF4EA background, soft grounded contact shadows):
-- Top row: 4 consistent full-body views of the exact same Royal Baby Alicorn — Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, wings, horn & mane across all 4 views).
-- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies — Neutral gentle grace, Happy joyful smile, Excited starry-eyed delight.
-- Right column: 3 circular detail callouts with thin dark pointer lines — (1) spiraled rose-gold horn & amethyst mane close-up, (2) pearlescent ivory plush coat & tiny folded wing feathers close-up, (3) ruby-pink hoof & stardust tail close-up.
+- Top row: 4 consistent full-body views of the exact same Royal Baby Alicorn - Front A-pose, Three-Quarter Front, Side Profile, Back View (consistent height, proportions, wings, horn & mane across all 4 views).
+- Bottom-left framed panel with thin rounded border: 3 close-up head/face expression studies - Neutral gentle grace, Happy joyful smile, Excited starry-eyed delight.
+- Right column: 3 circular detail callouts with thin dark pointer lines - (1) spiraled rose-gold horn & amethyst mane close-up, (2) pearlescent ivory plush coat & tiny folded wing feathers close-up, (3) ruby-pink hoof & stardust tail close-up.
 - Bottom center: 6 circular colour swatches with hex labels: #FAF4EA, #FBF5EC, #5D3A7A, #E6AE8C, #E04F6D, #8C2D62.
 
 Soft directional studio lighting, delicate satin sheen on rose-gold horn, matte plush ivory coat and richly shaded violet mane, no photorealism, no busy background.

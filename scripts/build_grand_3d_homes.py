@@ -1,7 +1,7 @@
 """
-PIKU — 12 Truly Distinct Architectural Grand 14m × 11m Walkable Hand-Painted 2.5D 3D Home Sanctuaries
+PIKU - 12 Truly Distinct Architectural Grand 14m × 11m Walkable Hand-Painted 2.5D 3D Home Sanctuaries
 Every single species gets its own unique architectural style, pillars/walls, window shapes,
-overhead canopy/mobile/beams, and signature interior setpieces — 100% built with our approved
+overhead canopy/mobile/beams, and signature interior setpieces - 100% built with our approved
 hand-painted 2.5D brushstroke texture pipeline (`piku_stylized_world_lib.py`).
 """
 import math

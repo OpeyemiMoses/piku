@@ -110,7 +110,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         arm.animation_data.action = None
         created_actions[name] = act
 
-    # 1. ROLL — playful tucked barrel/somersault tumble!
+    # 1. ROLL - playful tucked barrel/somersault tumble!
     def pose_roll(f, end_f):
         u = (f - 1) / (end_f - 1)
         tuck = math.sin(u * math.pi)
@@ -131,7 +131,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=(0.25 <= u <= 0.72))
 
-    # 2. SHAKE — energetic full-body fur/feather wiggle!
+    # 2. SHAKE - energetic full-body fur/feather wiggle!
     def pose_shake(f, end_f):
         u = (f - 1) / (end_f - 1)
         env = math.sin(u * math.pi)
@@ -150,7 +150,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=(0.2 <= u <= 0.75))
 
-    # 3. DIG — eager forward-leaning alternating paw-scoop digging!
+    # 3. DIG - eager forward-leaning alternating paw-scoop digging!
     def pose_dig(f, end_f):
         t = (f - 1) / (end_f - 1) * 2.0 * math.pi
         s = math.sin(t)
@@ -172,7 +172,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=False)
 
-    # 4. SWIM — joyful breaststroke paddle & gentle flutter kick!
+    # 4. SWIM - joyful breaststroke paddle & gentle flutter kick!
     def pose_swim(f, end_f):
         t = (f - 1) / (end_f - 1) * 2.0 * math.pi
         s = math.sin(t)
@@ -193,7 +193,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=False)
 
-    # 5. GLIDE — soaring wide-arm/wing hover!
+    # 5. GLIDE - soaring wide-arm/wing hover!
     def pose_glide(f, end_f):
         t = (f - 1) / (end_f - 1) * 2.0 * math.pi
         s = math.sin(t)
@@ -218,7 +218,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=False)
 
-    # 6. SAD — genuinely droopy downward head, slumped shoulders, gentle slow sigh!
+    # 6. SAD - genuinely droopy downward head, slumped shoulders, gentle slow sigh!
     def pose_sad(f, end_f):
         t = (f - 1) / (end_f - 1) * 2.0 * math.pi
         sigh = (1.0 - math.cos(t)) * 0.5
@@ -240,7 +240,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=(12 <= f <= 22))
 
-    # 7. SHY — sweet bashful downward peek & inward paw-tuck!
+    # 7. SHY - sweet bashful downward peek & inward paw-tuck!
     def pose_shy(f, end_f):
         u = (f - 1) / (end_f - 1)
         env = math.sin(u * math.pi)
@@ -259,7 +259,7 @@ def add_specialized_anims_in_blend(blend_path, render_qc=False, skip_export=Fals
         })
         set_eyelids(f, closed=(f in (14, 15, 16)))
 
-    # 8. ANGRY — cute forward-leaning foot stomp & hands-on-hips pout!
+    # 8. ANGRY - cute forward-leaning foot stomp & hands-on-hips pout!
     def pose_angry(f, end_f):
         u = (f - 1) / (end_f - 1)
         stomp = math.sin(min(1.0, u / 0.35) * math.pi) if u < 0.35 else 0.0

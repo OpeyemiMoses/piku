@@ -523,7 +523,7 @@ const CONVERSATION_SAFETY_FORBIDDEN: Array<{ pattern: RegExp; reason: string }> 
 
 export function validateConversationReply(rawReply: string): { ok: boolean; sanitized: string; reason?: string } {
   const cleaned = rawReply
-    .replace(/—/g, ', ')
+    .replace(/ - /g, ', ')
     .replace(/```[\s\S]*?```/g, '')
     .replace(/\s{2,}/g, ' ')
     .trim();

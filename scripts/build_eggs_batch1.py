@@ -58,7 +58,7 @@ def add_surface_tube(bm, pts_phi_ang, radius_fn, offset=0.0018, segs=8):
 
 
 # =========================================================================
-# 1. LAVA-STYLE DRAGON EGG — Tightly Tiled Overlapping Volcanic Scales!
+# 1. LAVA-STYLE DRAGON EGG - Tightly Tiled Overlapping Volcanic Scales!
 # =========================================================================
 def build_dragon_egg():
     ensure_dirs()
@@ -66,7 +66,7 @@ def build_dragon_egg():
     slug = "dragon"
     scene, asset_col, studio_col = clear_scene_safely(asset_id)
 
-    # Rich fiery volcanic magma inner shell (deep fiery orange-red to golden amber — never bleached!)
+    # Rich fiery volcanic magma inner shell (deep fiery orange-red to golden amber - never bleached!)
     W, H = 1024, 512
     u = np.linspace(0, 1, W, endpoint=False, dtype=np.float32)[None, :]
     v = np.linspace(0, 1, H, dtype=np.float32)[:, None]
@@ -196,7 +196,7 @@ def build_dragon_egg():
 
 
 # =========================================================================
-# 2. ELF EGG — Tighter Ribbon + Lush Fairy Filigree & Holly
+# 2. ELF EGG - Tighter Ribbon + Lush Fairy Filigree & Holly
 # =========================================================================
 def build_elf_egg():
     ensure_dirs()
@@ -311,7 +311,7 @@ def build_elf_egg():
 
 
 # =========================================================================
-# 3. YETI EGG — Lush Packed Snow, Dripping Frost Crown & Branched Snowflakes!
+# 3. YETI EGG - Lush Packed Snow, Dripping Frost Crown & Branched Snowflakes!
 # =========================================================================
 def build_yeti_egg():
     ensure_dirs()

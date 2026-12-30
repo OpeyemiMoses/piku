@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../../components/CollectionEncyclopedia.tsx';
 import { ModalSelect } from '../../components/ModalSelect.tsx';
+import { CoinIcon, CoinValue, SearchIcon, StoreIcon, TagIcon } from '../../components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
 
 export interface BazaarListingItem {
   id: string;
@@ -87,9 +89,14 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <div>
             <div className="section-kicker">Player-to-Player Marketplace</div>
-            <h2 className="section-heading">🏪 Village Player Bazaar</h2>
+            <h2 className="section-heading" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <StoreIcon size={18} />
+              <span>Village Player Bazaar</span>
+            </h2>
           </div>
-          <span className="star-coins-pill">🪙 {bazaar.starCoins}</span>
+          <span className="star-coins-pill">
+            <CoinValue amount={bazaar.starCoins} size={15} />
+          </span>
         </div>
         <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 10px' }}>
           Buy second-hand furniture, extra treasures, and crafted goods from real pet owners at bargain prices, or list your own spare items for Star Coins!
@@ -155,17 +162,35 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                       </span>
                     ) : null}
                   </div>
-                  <div style={{ fontSize: 13.5, fontWeight: 900 }}>
-                    {l.itemName} {l.quantity > 1 ? `×${l.quantity}` : ''}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                    Seller: <b>{l.sellerPetHandle}</b> ({l.sellerOwnerName})
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <img
+                      src={getItemThumbnailUrl(l.itemDefinitionId)}
+                      alt=""
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 11,
+                        objectFit: 'contain',
+                        background: '#ffffff',
+                        border: '1px solid rgba(17,17,20,0.08)',
+                        padding: 3,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 900 }}>
+                        {l.itemName} {l.quantity > 1 ? `×${l.quantity}` : ''}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                        Seller: <b>{l.sellerPetHandle}</b> ({l.sellerOwnerName})
+                      </div>
+                    </div>
                   </div>
                   {l.note && (
                     <div style={{ fontSize: 11.5, fontStyle: 'italic', color: '#334155' }}>"{l.note}"</div>
                   )}
-                  <div style={{ fontSize: 12.5, fontWeight: 900, marginTop: 2 }}>
-                    🪙 {l.priceCoins}{' '}
+                  <div style={{ fontSize: 12.5, fontWeight: 900, marginTop: 2, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <CoinValue amount={l.priceCoins} size={14} />
                     {l.retailPriceCoins ? (
                       <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textDecoration: 'line-through' }}>
                         Shop {l.retailPriceCoins}
@@ -176,10 +201,11 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                     <button
                       type="button"
                       className="btn-mist"
-                      style={{ padding: '6px 9px', fontSize: 11.5, background: '#fff' }}
+                      style={{ padding: '6px 9px', fontSize: 11.5, background: '#fff', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                       onClick={() => setPreviewListing(l)}
                     >
-                      🔍 3D
+                      <SearchIcon size={13} />
+                      <span>3D</span>
                     </button>
                     {l.isOwnListing ? (
                       <button
@@ -196,10 +222,11 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                         type="button"
                         disabled={busy || !canAfford}
                         className={canAfford ? 'btn-black' : 'btn-mist'}
-                        style={{ flex: 1, padding: '6px 10px', fontSize: 11.5 }}
+                        style={{ flex: 1, padding: '6px 10px', fontSize: 11.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
                         onClick={() => void onBuyListing(l.id)}
                       >
-                        {canAfford ? `Buy · ${l.priceCoins} 🪙` : `Need ${l.priceCoins} 🪙`}
+                        <span>{canAfford ? 'Buy ·' : 'Need'}</span>
+                        <CoinValue amount={l.priceCoins} size={13} />
                       </button>
                     )}
                   </div>
@@ -210,29 +237,31 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
         )}
       </div>
 
-      {/* Sell Your Excess Inventory / Stored Furniture at Custom Bargain Price */}
+      {/* Sell Your Excess Inventory / Spare Duplicates at Custom Bargain Price */}
       <div className="clean-card">
-        <div className="section-kicker">List Excess Items For Other Owners</div>
-        <h3 className="section-heading" style={{ marginBottom: 8 }}>
-          🏷️ Sell Spare Inventory or Furniture
+        <div className="section-kicker">List Spare Duplicates For Other Owners</div>
+        <h3 className="section-heading" style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 7 }}>
+          <TagIcon size={16} />
+          <span>Sell Spare Inventory</span>
         </h3>
         {bazaar.listableItems.length === 0 ? (
           <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
-            No spare items available to list right now. To sell furniture you outgrew, click <b>Store Away</b> in Room Furniture first!
+            No spare items available yet. Items only appear here once you own <b>more than 1 copy</b> so you always keep one for your own sanctuary.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)' }}>Choose item to list</label>
+              <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)' }}>Choose spare item to list</label>
               <ModalSelect
                 kicker="Player Bazaar"
-                title="Choose Item to List"
+                title="Choose Spare Item to List"
                 value={selectedSellItem?.itemDefinitionId ?? ''}
                 onChange={handleSelectSell}
                 options={bazaar.listableItems.map((it) => ({
                   value: it.itemDefinitionId,
                   label: it.name,
-                  subtitle: `${it.category}${it.retailPrice ? ` · Shop ${it.retailPrice} 🪙` : ''}`,
+                  imageUrl: getItemThumbnailUrl(it.itemDefinitionId),
+                  subtitle: `${it.category}${it.retailPrice ? ` · Shop ${it.retailPrice} coins` : ''}`,
                   badge: `×${it.availableQty} spare`,
                 }))}
               />
@@ -242,9 +271,10 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
               <>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1, minWidth: 160 }}>
-                    <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
-                      Your Bargain Price ({selectedSellItem.minPrice} - {selectedSellItem.maxPrice} 🪙
-                      {selectedSellItem.retailPrice ? `, below Shop ${selectedSellItem.retailPrice} 🪙` : ''})
+                    <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}>
+                      <span>Your Bargain Price ({selectedSellItem.minPrice} - {selectedSellItem.maxPrice}</span>
+                      <CoinIcon size={12} />
+                      <span>{selectedSellItem.retailPrice ? `, below Shop ${selectedSellItem.retailPrice})` : ')'}</span>
                     </label>
                     <input
                       type="number"
@@ -282,7 +312,7 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                       priceDraft > selectedSellItem.maxPrice
                     }
                     className="btn-black"
-                    style={{ padding: '9px 16px', fontSize: 13 }}
+                    style={{ padding: '9px 16px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     onClick={async () => {
                       await onCreateListing({
                         itemDefinitionId: selectedSellItem.itemDefinitionId,
@@ -292,7 +322,9 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                       setNoteDraft('');
                     }}
                   >
-                    🏷️ List {selectedSellItem.name} for {priceDraft} 🪙
+                    <StoreIcon size={15} />
+                    <span>List {selectedSellItem.name} for</span>
+                    <CoinValue amount={priceDraft} size={14} />
                   </button>
                 </div>
               </>
@@ -316,9 +348,13 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                 </button>
               </div>
               <ThreeItemInspectorCanvas modelUrl={resolveModelUrlForItem(previewListing.itemDefinitionId)} />
-              <div style={{ fontSize: 13, color: 'var(--ink)', margin: '12px 0' }}>
-                Listed for <b>🪙 {previewListing.priceCoins}</b> by <b>{previewListing.sellerPetHandle}</b>
-                {previewListing.retailPriceCoins ? ` (Shop price: ${previewListing.retailPriceCoins} 🪙)` : ''}.
+              <div style={{ fontSize: 13, color: 'var(--ink)', margin: '12px 0', display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                <span>Listed for</span>
+                <b>
+                  <CoinValue amount={previewListing.priceCoins} size={14} />
+                </b>
+                <span>by <b>{previewListing.sellerPetHandle}</b></span>
+                {previewListing.retailPriceCoins ? <span>(Shop price: {previewListing.retailPriceCoins})</span> : null}
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 {!previewListing.isOwnListing && (
@@ -326,16 +362,15 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                     type="button"
                     className={bazaar.starCoins >= previewListing.priceCoins ? 'btn-black' : 'btn-mist'}
                     disabled={busy || bazaar.starCoins < previewListing.priceCoins}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
                     onClick={async () => {
                       const id = previewListing.id;
                       setPreviewListing(null);
                       await onBuyListing(id);
                     }}
                   >
-                    {bazaar.starCoins >= previewListing.priceCoins
-                      ? `Buy Now · ${previewListing.priceCoins} 🪙`
-                      : `Need ${previewListing.priceCoins} 🪙`}
+                    <span>{bazaar.starCoins >= previewListing.priceCoins ? 'Buy Now ·' : 'Need'}</span>
+                    <CoinValue amount={previewListing.priceCoins} size={14} />
                   </button>
                 )}
                 <button type="button" className="btn-mist" onClick={() => setPreviewListing(null)}>

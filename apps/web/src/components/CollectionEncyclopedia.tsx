@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../lib/models.ts';
 import { PARTNER_PLACES } from '../lib/partnerWorlds.ts';
+import { CoinValue } from './UiIcons.tsx';
 
 export type CollectionCategory = 'all' | 'treasure' | 'food' | 'furniture' | 'toy' | 'kit';
 
@@ -556,8 +557,8 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
                 }}
               >
                 {shopMatch
-                  ? `🛍️ Available in the Star Coin Shop for ${shopMatch.priceCoins} 🪙 (you have ${starCoins} 🪙).`
-                  : '🔒 You do not own this item yet. Discover it while exploring open worlds or visiting landmarks!'}
+                  ? `Available in the Star Coin Shop for ${shopMatch.priceCoins} Star Coins (you have ${starCoins}).`
+                  : 'You do not own this item yet. Discover it while exploring open worlds or visiting landmarks!'}
               </div>
             )}
 
@@ -567,13 +568,14 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
                   type="button"
                   className={canAffordShop ? 'btn-black' : 'btn-mist'}
                   disabled={busy || !canAffordShop}
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
                   onClick={() => {
                     onBuyShopItem(inspectItem.id);
                     setInspectItem(null);
                   }}
                 >
-                  {canAffordShop ? `🛍️ Buy & Place · ${shopMatch.priceCoins} 🪙` : `Need ${shopMatch.priceCoins} 🪙`}
+                  <span>{canAffordShop ? 'Buy & Place ·' : 'Need'}</span>
+                  <CoinValue amount={shopMatch.priceCoins} size={14} />
                 </button>
               )}
 

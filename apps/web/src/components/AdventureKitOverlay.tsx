@@ -5,6 +5,7 @@ import {
   type AdventureKitToolSpec,
 } from '../lib/models.ts';
 import { pikuSfx } from '../lib/sfx.ts';
+import { CoinValue } from './UiIcons.tsx';
 
 export interface OutingBagItem {
   id: string;
@@ -303,15 +304,17 @@ export const AdventureUnpackModal: React.FC<AdventureUnpackModalProps> = ({
             >
               <img src={`/item-icons/${it.itemId}.png`} alt={it.name} className="unpack-item-img" />
               <div className="unpack-item-name">{it.name}</div>
-              <div className="unpack-item-coins">+{it.coins ?? 10} 🪙</div>
+              <div className="unpack-item-coins">
+                <CoinValue amount={`+${it.coins ?? 10}`} size={12} />
+              </div>
             </div>
           ))}
         </div>
 
         <div className="unpack-footer">
           <div className="unpack-summary-bar">
-            <span>🎒 {revealedCount}/{items.length} Saved to Inventory</span>
-            <span>🪙 +{totalCoins} Star Coins</span>
+            <span>{revealedCount}/{items.length} Saved to Inventory</span>
+            <CoinValue amount={`+${totalCoins} Star Coins`} size={14} />
           </div>
           <button
             type="button"

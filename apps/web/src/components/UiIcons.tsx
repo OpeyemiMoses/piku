@@ -282,3 +282,92 @@ export const ArrowLeftIcon: React.FC<IconProps> = ({ size = 17, className }) => 
     <path d="m11 6-6 6 6 6" />
   </svg>
 );
+
+export const GiftIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <rect x="3.5" y="8.5" width="17" height="4" rx="1" />
+    <path d="M5.5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-6.5" />
+    <path d="M12 8.5v12" />
+    <path d="M12 8.5H8.5a2 2 0 1 1 0-4c2.4 0 3.5 4 3.5 4Z" />
+    <path d="M12 8.5h3.5a2 2 0 1 0 0-4c-2.4 0-3.5 4-3.5 4Z" />
+  </svg>
+);
+
+export const StoreIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M4 9.5V19a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19V9.5" />
+    <path d="M3 9.5 4.8 4.5h14.4L21 9.5a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-4 0 2.5 2.5 0 0 1-5 0Z" />
+  </svg>
+);
+
+export const TagIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M20.5 13.4 13.4 20.5a2 2 0 0 1-2.8 0L3.5 13.4V4.5a1 1 0 0 1 1-1h8.9l7.1 7.1a2 2 0 0 1 0 2.8Z" />
+    <circle cx="8.2" cy="8.2" r="1.2" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const SwapIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M7 7h12" />
+    <path d="m15 3 4 4-4 4" />
+    <path d="M17 17H5" />
+    <path d="m9 13-4 4 4 4" />
+  </svg>
+);
+
+export const SparkleIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="m12 3 2.1 5.9L20 11l-5.9 2.1L12 19l-2.1-5.9L4 11l5.9-2.1L12 3Z" />
+  </svg>
+);
+
+export const SearchIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="11" cy="11" r="6.8" />
+    <path d="m16.2 16.2 4 4" />
+  </svg>
+);
+
+export const ClockIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </svg>
+);
+
+export const BagIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M6 8.5h12l1 11a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5l1-11Z" />
+    <path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" />
+  </svg>
+);
+
+export const SofaIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M5.5 10.5V7.5A2.5 2.5 0 0 1 8 5h8a2.5 2.5 0 0 1 2.5 2.5v3" />
+    <path d="M3.5 11.5A1.5 1.5 0 0 1 5 10h1a1.5 1.5 0 0 1 1.5 1.5V14h9v-2.5A1.5 1.5 0 0 1 18 10h1a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17v-5.5Z" />
+    <path d="M6 18.5v2" />
+    <path d="M18 18.5v2" />
+  </svg>
+);
+
+export const WrenchCraftIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M14.7 6.3a4.5 4.5 0 0 0-5.8 5.8l-5 5a1.6 1.6 0 1 0 2.3 2.3l5-5a4.5 4.5 0 0 0 5.8-5.8l-2.2 2.2-2.3-2.3 2.2-2.2Z" />
+  </svg>
+);
+
+export const HangerIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.95" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    <path d="M12 6.5a2 2 0 1 0-2-2" />
+    <path d="M12 6.5v2.2L4.2 14.3A1.5 1.5 0 0 0 5.1 17h13.8a1.5 1.5 0 0 0 .9-2.7L12 8.7Z" />
+  </svg>
+);
+
+export const CoinValue: React.FC<{ amount: number | string; size?: number }> = ({ amount, size = 14 }) => (
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+    <CoinIcon size={size} />
+    <span>{amount}</span>
+  </span>
+);

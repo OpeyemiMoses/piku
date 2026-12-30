@@ -1099,7 +1099,7 @@ const SECTOR_ITEM_RINGS: Array<{ angleMin: number; angleMax: number; rMin: numbe
   { angleMin: 5.28, angleMax: 5.74, rMin: 24.0, rMax: 82.0 },  // North-East
 ];
 
-// Tideglass Beach dry-sand sectors ONLY (z >= +2m, spanning the sweeping 220m coastline — ZERO items in the ocean!)
+// Tideglass Beach dry-sand sectors ONLY (z >= +2m, spanning the sweeping 220m coastline - ZERO items in the ocean!)
 const BEACH_DRY_SECTORS: Array<{ angleMin: number; angleMax: number; rMin: number; rMax: number }> = [
   { angleMin: 0.14, angleMax: 0.52, rMin: 18.0, rMax: 78.0 },
   { angleMin: 0.58, angleMax: 0.96, rMin: 20.0, rMax: 82.0 },

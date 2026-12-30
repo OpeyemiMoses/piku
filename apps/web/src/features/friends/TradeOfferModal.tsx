@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ModalSelect } from '../../components/ModalSelect.tsx';
+import { CoinValue, SwapIcon } from '../../components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
 
 export interface TradeOfferModalProps {
   target: { companionId: string; companionName: string };
@@ -19,16 +21,16 @@ export interface TradeOfferModalProps {
 }
 
 const REQUESTABLE_ITEMS = [
-  { id: 'world_diamond', label: '💎 Brilliant Diamond' },
-  { id: 'world_compass', label: '🧭 Brass Explorer Compass' },
-  { id: 'world_seashell', label: '🐚 Pearl Seashell' },
-  { id: 'world_apple', label: '🍎 Crisp Red Apple' },
-  { id: 'world_croissant', label: '🥐 Golden Croissant' },
-  { id: 'world_potion', label: '🧪 Starlight Elixir Bottle' },
-  { id: 'item_amethyst_geode', label: '💎 Amethyst Cave Geode' },
-  { id: 'item_sky_rune_shard', label: '✨ Sky Rune Shard' },
-  { id: 'item_star_chart', label: '📜 Celestial Star Chart' },
-  { id: 'item_crafted_memory_charm', label: '🎀 Woven Friendship Charm' },
+  { id: 'world_diamond', label: 'Brilliant Diamond' },
+  { id: 'world_compass', label: 'Brass Explorer Compass' },
+  { id: 'world_seashell', label: 'Pearl Seashell' },
+  { id: 'world_apple', label: 'Crisp Red Apple' },
+  { id: 'world_croissant', label: 'Golden Croissant' },
+  { id: 'world_potion', label: 'Starlight Elixir Bottle' },
+  { id: 'item_amethyst_geode', label: 'Amethyst Cave Geode' },
+  { id: 'item_sky_rune_shard', label: 'Sky Rune Shard' },
+  { id: 'item_star_chart', label: 'Celestial Star Chart' },
+  { id: 'item_crafted_memory_charm', label: 'Woven Friendship Charm' },
 ];
 
 export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
@@ -74,7 +76,10 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div>
             <div className="section-kicker">Consented Friend Trade</div>
-            <h2 className="section-heading">🤝 Trade with {target.companionName}</h2>
+            <h2 className="section-heading" style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              <SwapIcon size={18} />
+              <span>Trade with {target.companionName}</span>
+            </h2>
           </div>
           <button type="button" className="icon-circle" onClick={onClose} aria-label="Close">
             ✕
@@ -90,10 +95,11 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
               value={offerItemDefId}
               onChange={setOfferItemDefId}
               options={[
-                { value: '', label: 'No item (Coins only)', subtitle: 'Trade Star Coins without an item' },
+                { value: '', label: 'No item (Coins only)', subtitle: 'Trade Star Coins without an item', imageUrl: '/item-icons/gold_coin.png' },
                 ...tradeableOwned.map((it) => ({
                   value: it.item_definition_id,
                   label: inventoryCatalogue[it.item_definition_id]?.name ?? it.item_definition_id,
+                  imageUrl: getItemThumbnailUrl(it.item_definition_id),
                   badge: `×${it.quantity}`,
                 })),
               ]}
@@ -101,8 +107,10 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
           </div>
 
           <div>
-            <div className="section-kicker" style={{ marginBottom: 4 }}>
-              Offer Star Coins (You have 🪙 {starCoins})
+            <div className="section-kicker" style={{ marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span>Offer Star Coins (You have</span>
+              <CoinValue amount={starCoins} size={13} />
+              <span>)</span>
             </div>
             <input
               type="number"
@@ -124,6 +132,7 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
               options={REQUESTABLE_ITEMS.map((req) => ({
                 value: req.id,
                 label: req.label,
+                imageUrl: getItemThumbnailUrl(req.id),
               }))}
             />
           </div>

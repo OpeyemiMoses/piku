@@ -7091,7 +7091,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             });
             groundCharacterModel(model, 0.016);
             wrap.add(model);
-            // Stand cleanly on the wooden barista step-deck right behind the open 0.72m coffee counter — 100% visible!
+            // Stand cleanly on the wooden barista step-deck right behind the open 0.72m coffee counter - 100% visible!
             wrap.position.set(bSpec.pos[0], bSpec.y ?? 0.25, bSpec.pos[1]);
             wrap.rotation.y = bSpec.yaw;
             baristaGroup.add(wrap);
@@ -8023,7 +8023,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     };
   }, [mode, hatchCompanionModelUrl, eggProgress, hatchSequence]);
 
-  // 9. Home Collectible Trophy Shelf — physically displays up to 10 real 3D open-world treasures!
+  // 9. Home Collectible Trophy Shelf - physically displays up to 10 real 3D open-world treasures!
   useEffect(() => {
     const inRoom = mode === 'companion' && destinationId === 'home';
     const shelfGroup = trophyShelfGroupRef.current;

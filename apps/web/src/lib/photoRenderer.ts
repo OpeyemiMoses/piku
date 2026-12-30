@@ -118,7 +118,7 @@ export function getStorybookPhotoUrl(
     ctx.fill();
   }
 
-  // Companion portrait medallion(s) — solo OR together with a friend met while away!
+  // Companion portrait medallion(s) - solo OR together with a friend met while away!
   const hasFriend = Boolean(photo.friend_name);
   const myEmoji = SPECIES_EMOJI[companionSpeciesSlug] ?? '🐾';
   const friendEmoji = photo.friend_species ? (SPECIES_EMOJI[photo.friend_species] ?? '🐾') : '🐱';

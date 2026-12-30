@@ -38,10 +38,12 @@ import { SettingsPage } from './features/settings/SettingsPage.tsx';
 import {
   BellIcon,
   CoinIcon,
+  CoinValue,
   HomeReturnIcon,
   MailInboxIcon,
   SettingsGearIcon,
 } from './components/UiIcons.tsx';
+import { getItemThumbnailUrl } from './lib/itemIcons.ts';
 import {
   playModeledCompanionSpeech,
   stopCompanionSpeech,
@@ -479,6 +481,7 @@ export function App() {
   });
   const [teleportSpot, setTeleportSpot] = useState<{ key: number; x: number; z: number } | null>(null);
   const [inspectedWorldPeer, setInspectedWorldPeer] = useState<WorldNpcSpec | null>(null);
+  const activityCooldownsRef = useRef<Record<string, number>>({});
   const [activeHomeVisitors, setActiveHomeVisitors] = useState<ActiveHomeVisitorItem[]>([]);
   const homeVisitorSpecs = useMemo<WorldNpcSpec[]>(() => {
     if (visitingHome || activeHomeVisitors.length === 0) return [];
@@ -1869,7 +1872,7 @@ export function App() {
   const handleTossBall = async () => {
     if (activeStageDest !== 'home') return;
     setBallTossKey((k) => k + 1);
-    setSpeechOverride('Ooh!! The bouncy ball—I got it!!');
+    setSpeechOverride('Ooh!! The bouncy ball - I got it!!');
     window.clearTimeout((window as any).__pikuSpeech);
     (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 4600);
     showNotice(`🏐 Tossed the Starlight Bouncy Ball for ${companion.profile.name}!`);
@@ -2513,8 +2516,9 @@ export function App() {
               <>
                 <span className="stage-glass-pill">{roomDisplayTitle}</span>
                 {activeStageDest !== 'home' && worldTotalPickups > 0 && (
-                  <span className="stage-glass-pill">
-                    ✦ {worldFoundPickups.length}/{worldTotalPickups} Found · 🪙 {starCoins}
+                  <span className="stage-glass-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span>✦ {worldFoundPickups.length}/{worldTotalPickups} Found ·</span>
+                    <CoinValue amount={starCoins} size={13} />
                   </span>
                 )}
                 {activeStageDest !== 'home' && (() => {
@@ -2656,8 +2660,9 @@ export function App() {
                   <span>Fullscreen</span>
                 </button>
                 {activeStageDest !== 'home' && worldTotalPickups > 0 && (
-                  <span className="stage-glass-pill">
-                    ✦ {worldFoundPickups.length}/{worldTotalPickups} Found · 🪙 {starCoins}
+                  <span className="stage-glass-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <span>✦ {worldFoundPickups.length}/{worldTotalPickups} Found ·</span>
+                    <CoinValue amount={starCoins} size={13} />
                   </span>
                 )}
                 {activeStageDest !== 'home' && (() => {
@@ -3310,7 +3315,7 @@ export function App() {
                 showNotice(`${spec.emoji} ${companion.profile.name} sat down to relax!`);
               } else if (spec.kind === 'locked_house') {
                 triggerChoreo('surprised');
-                showNotice(`🔒 ${spec.label} — Locked!`);
+                showNotice(`🔒 ${spec.label} - Locked!`);
               } else {
                 showNotice(`${spec.emoji} ${spec.label}`);
               }
@@ -3394,16 +3399,20 @@ export function App() {
             <WorldMiniGameModal
               spec={activeMiniGame}
               companionName={companion.profile.name}
+              cooldownRemainingSec={Math.max(
+                0,
+                Math.ceil(
+                  ((activityCooldownsRef.current[`${activeStageDest}:${activeMiniGame.label}`] ?? 0) - Date.now()) /
+                    1000,
+                ),
+              )}
               onClose={() => setActiveMiniGame(null)}
               onComplete={(reward) => {
                 const destNow = activeStageDest;
+                const key = `${destNow}:${reward.title}`;
                 setActiveMiniGame(null);
-                setSpeechOverride(`${reward.emoji} ${reward.summary}`);
-                window.clearTimeout((window as any).__pikuSpeech);
-                (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5800);
                 triggerChoreo('celebrate');
                 pikuSfx.sparkle();
-                showNotice(`${reward.emoji} ${reward.summary}`);
                 apiFetch('/api/world/activity', {
                   method: 'POST',
                   body: {
@@ -3418,9 +3427,30 @@ export function App() {
                     if (Array.isArray(res?.items)) {
                       setInventory((prev) => ({ ...prev, items: res.items }));
                     }
+                    const earned = Number(res?.earnedCoins ?? 0);
+                    const cdSec = Number(res?.cooldownRemainingSeconds ?? 0);
+                    if (res?.cooldownActive) {
+                      activityCooldownsRef.current[key] = Date.now() + Math.max(60, cdSec) * 1000;
+                      const mins = Math.max(1, Math.ceil(cdSec / 60));
+                      setSpeechOverride(`That was fun! Coin rewards for ${reward.title} recharge in ${mins}m.`);
+                      showNotice(`Fun replay! Next Star Coin reward for ${reward.title} unlocks in ${mins}m.`);
+                    } else if (res?.dailyCapReached) {
+                      setSpeechOverride(`That was so much fun! We hit today's arcade coin limit, back tomorrow!`);
+                      showNotice(`Fun replay! Daily Star Coin activity cap reached for today.`);
+                    } else {
+                      activityCooldownsRef.current[key] = Date.now() + 10 * 60_000;
+                      setSpeechOverride(reward.summary);
+                      showNotice(
+                        earned > 0
+                          ? `Completed ${reward.title} (+${earned} Star Coins)!`
+                          : `Enjoyed ${reward.title}!`,
+                      );
+                    }
+                    window.clearTimeout((window as any).__pikuSpeech);
+                    (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5400);
                   })
                   .catch(() => {
-                    // non-blocking persistence sync
+                    setSpeechOverride(`Enjoyed ${reward.title}!`);
                   });
               }}
             />
@@ -3445,7 +3475,7 @@ export function App() {
           {/* Camera Shutter Flash FX */}
           {cameraFlashKey > 0 && <div key={cameraFlashKey} className="camera-shutter-flash" aria-hidden="true" />}
 
-          {/* On-Screen Interactive 2.5D Adventure Kit Dock (Floating translucent right inside the 3D viewport — zero white background strip!) */}
+          {/* On-Screen Interactive 2.5D Adventure Kit Dock (Floating translucent right inside the 3D viewport - zero white background strip!) */}
           {activeStageDest !== 'home' && advKit && (
             <AdventureKitDock
               loadout={activeKitLoadout}
@@ -3908,7 +3938,9 @@ export function App() {
                       <div style={{ fontSize: 11.5, fontWeight: 900, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                         Star Coin Shop
                       </div>
-                      <span className="star-coins-pill">🪙 {starCoins}</span>
+                      <span className="star-coins-pill">
+                        <CoinValue amount={starCoins} size={14} />
+                      </span>
                     </div>
                     <div className="shop-grid" style={{ maxHeight: 240, overflowY: 'auto', paddingBottom: 4 }}>
                       {shopItems.map((entry: any) => {
@@ -3922,7 +3954,18 @@ export function App() {
                         return (
                           <div key={entry.itemDefinitionId} className="shop-card">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: 18 }}>{entry.emoji}</span>
+                              <img
+                                src={getItemThumbnailUrl(entry.itemDefinitionId)}
+                                alt=""
+                                style={{
+                                  width: 30,
+                                  height: 30,
+                                  borderRadius: 8,
+                                  objectFit: 'contain',
+                                  background: '#f5f6f8',
+                                  padding: 2,
+                                }}
+                              />
                               <span className="shop-tag">{alreadyOwned ? 'Owned ✓' : entry.tag}</span>
                             </div>
                             <div style={{ fontSize: 12, fontWeight: 900, marginTop: 2 }}>{def?.name ?? entry.itemDefinitionId}</div>
@@ -3930,10 +3973,30 @@ export function App() {
                               type="button"
                               className={alreadyOwned ? 'btn-mist' : canAfford ? 'btn-black' : 'btn-mist'}
                               disabled={busy || alreadyOwned || !canAfford}
-                              style={{ marginTop: 6, padding: '6px 8px', fontSize: 11.5 }}
+                              style={{
+                                marginTop: 6,
+                                padding: '6px 8px',
+                                fontSize: 11.5,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: 4,
+                              }}
                               onClick={() => void handleBuyShopItem(entry.itemDefinitionId)}
                             >
-                              {alreadyOwned ? 'Owned ✓' : canAfford ? `Buy · ${entry.priceCoins} 🪙` : `Need ${entry.priceCoins} 🪙`}
+                              {alreadyOwned ? (
+                                'Owned ✓'
+                              ) : canAfford ? (
+                                <>
+                                  <span>Buy ·</span>
+                                  <CoinValue amount={entry.priceCoins} size={12} />
+                                </>
+                              ) : (
+                                <>
+                                  <span>Need</span>
+                                  <CoinValue amount={entry.priceCoins} size={12} />
+                                </>
+                              )}
                             </button>
                           </div>
                         );
@@ -4091,8 +4154,8 @@ export function App() {
                   </div>
                 )}
                 <div className="unpack-summary-bar" style={{ marginTop: 8, marginBottom: 10 }}>
-                  <span>🪙 {starCoins} Star Coins</span>
-                  <span>🎒 {inventory.items.length} Total Inventory Entries</span>
+                  <CoinValue amount={`${starCoins} Star Coins`} size={14} />
+                  <span>{inventory.items.length} Total Inventory Entries</span>
                 </div>
                 <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setShelfShowcaseOpen(false)}>
                   Back to {homeRoomCfg.roomName}
@@ -4183,7 +4246,7 @@ export function App() {
                   ))}
                 </div>
 
-                {/* 3 Pastel Care Cards (Pip Style — with Mood-Aware Companion Agency!) */}
+                {/* 3 Pastel Care Cards (Pip Style - with Mood-Aware Companion Agency!) */}
                 <div className="care-tiles" style={{ marginTop: 16 }}>
                   <button
                     className={`care-tile ${suggestedCare === 'feed' ? 'care-suggested' : ''}`}

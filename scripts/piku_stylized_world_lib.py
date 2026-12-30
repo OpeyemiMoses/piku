@@ -1,5 +1,5 @@
 """
-PIKU — Hand-Painted Stylized 2.5D PBR Material & Hero Prop Library
+PIKU - Hand-Painted Stylized 2.5D PBR Material & Hero Prop Library
 Inspired by chunky, warm, sunlit Nintendo / Animal Crossing / Pixar 2.5D world design:
 - Smooth hand-painted 512x512 stylized textures (wood planks, twisted bark, scalloped terracotta
   tiles, thatched straw, warm plaster, faceted stone, striped canvas awnings, spotted mushroom
@@ -989,7 +989,7 @@ def build_coffee_stall(name, loc, pal, col, parent, rot_z=0.0, scale=1.0, awning
     grp.scale = (scale, scale, scale)
     home_lib.link_to_col(grp, col, parent)
 
-    # Front serving counter ONLY (0.64m deep at y=-0.62, 0.74m tall) — leaves y=-0.28..+0.92 WIDE OPEN for the Barista!
+    # Front serving counter ONLY (0.64m deep at y=-0.62, 0.74m tall) - leaves y=-0.28..+0.92 WIDE OPEN for the Barista!
     add_bevel_box(f"{name}_Counter", (3.25, 0.62, 0.72), (0, -0.62, 0.36), pal["wood_warm"], col, grp, bevel=0.04)
     add_bevel_box(f"{name}_Top", (3.55, 0.86, 0.12), (0, -0.62, 0.76), pal["wood_honey"], col, grp, bevel=0.03)
     # Wooden barista standing platform right behind counter (so Barista is clearly visible over counter!)

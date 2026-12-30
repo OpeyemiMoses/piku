@@ -143,7 +143,7 @@ export async function getCompanionMechanicsSheet(db: DbClient, companionId: stri
     invRes.rows.find((i) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
   );
 
-  // Build sellable excess list (collectibles, crafted items, or unplaced extra furniture)
+  // Build sellable spare list: ONLY items where you own more than 1 copy (you always keep at least 1!)
   const sellableItems = invRes.rows
     .filter((row) => {
       const id = String(row.item_definition_id);
@@ -151,17 +151,14 @@ export async function getCompanionMechanicsSheet(db: DbClient, companionId: stri
       const def = ITEM_CATALOGUE[id];
       if (!def) return false;
       if (def.category === 'clothing' || def.category === 'accessory') return false;
-      if ((def.category === 'furniture' || def.category === 'toy') && placedSet.has(id) && Number(row.quantity) <= 1) {
-        return false; // Must store away placed furniture before selling it
-      }
-      return true;
+      return Number(row.quantity) > 1;
     })
     .slice(0, 24)
     .map((row) => {
       const id = String(row.item_definition_id);
       const def = ITEM_CATALOGUE[id];
       const unitPrice = computeQuickSellPrice(id);
-      const maxSellQty = placedSet.has(id) ? Math.max(0, Number(row.quantity) - 1) : Number(row.quantity);
+      const maxSellQty = Math.max(0, Number(row.quantity) - 1);
       return {
         itemDefinitionId: id,
         name: def?.name ?? id,
@@ -291,25 +288,14 @@ export async function quickSellInventoryItem(
   let totalCoins = earnedCoins;
 
   await db.transaction(async (tx) => {
-    const [invRes, plcRes] = await Promise.all([
-      tx.query<{ instance_id: string; quantity: number }>(
-        'SELECT instance_id, quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
-        [companionId, itemDefinitionId],
-      ),
-      tx.query<{ id: string }>(
-        'SELECT id FROM home_placements WHERE companion_id = $1 AND item_definition_id = $2',
-        [companionId, itemDefinitionId],
-      ),
-    ]);
+    const invRes = await tx.query<{ instance_id: string; quantity: number }>(
+      'SELECT instance_id, quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
+      [companionId, itemDefinitionId],
+    );
     const ownedQty = Number(invRes.rows[0]?.quantity ?? 0);
-    const isPlaced = plcRes.rows.length > 0;
-    const sellableQty = isPlaced ? Math.max(0, ownedQty - 1) : ownedQty;
+    const sellableQty = Math.max(0, ownedQty - 1);
     if (sellableQty < qty) {
-      throw new Error(
-        isPlaced
-          ? 'ITEM_PLACED: Store this furniture away from your room before selling it.'
-          : 'INSUFFICIENT_QUANTITY: Not enough copies in inventory to sell.',
-      );
+      throw new Error('NO_SPARE_COPIES: You can only sell spare items when you own more than 1 copy.');
     }
 
     const remaining = ownedQty - qty;

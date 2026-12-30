@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { WorldInteractableSpec } from '../lib/worldLandmarks.ts';
+import { ClockIcon } from './UiIcons.tsx';
 import { VirtualJoystick } from './VirtualJoystick.tsx';
 
 export interface MiniGameReward {
@@ -12,6 +13,7 @@ export interface MiniGameReward {
 interface WorldMiniGameModalProps {
   spec: WorldInteractableSpec;
   companionName: string;
+  cooldownRemainingSec?: number;
   onClose: () => void;
   onComplete: (reward: MiniGameReward) => void;
 }
@@ -947,7 +949,7 @@ const WorldInteractiveActivity: React.FC<{
 
   if (k === 'fountain') {
     const wishes = [
-      { emoji: '✨', label: 'Wish for Lucky Treasure Finds', res: 'A golden ripple shimmers across the running fountain — luck sparkles around you!' },
+      { emoji: '✨', label: 'Wish for Lucky Treasure Finds', res: 'A golden ripple shimmers across the running fountain - luck sparkles around you!' },
       { emoji: '💛', label: 'Wish for Endless Cozy Joy', res: `${companionName} beams with warm golden happiness!` },
       { emoji: '🐾', label: 'Wish to Meet New Friends', res: 'Water chimes softly like bells across the square!' },
     ];
@@ -1069,11 +1071,14 @@ const WorldInteractiveActivity: React.FC<{
 export const WorldMiniGameModal: React.FC<WorldMiniGameModalProps> = ({
   spec,
   companionName,
+  cooldownRemainingSec = 0,
   onClose,
   onComplete,
 }) => {
   const k = spec.iconKey ?? '';
   const isMarket = k === 'fruit_stall' || k === 'flower_stall' || k === 'bakery_stall' || k === 'trinket_stall';
+  const onCooldown = cooldownRemainingSec > 0;
+  const cooldownMin = Math.max(1, Math.ceil(cooldownRemainingSec / 60));
 
   const renderArcadeGame = () => {
     const gt = spec.gameType ?? 'word_puzzle';
@@ -1097,6 +1102,28 @@ export const WorldMiniGameModal: React.FC<WorldMiniGameModalProps> = ({
             ✕
           </button>
         </div>
+
+        {onCooldown && (
+          <div
+            style={{
+              margin: '0 0 12px',
+              padding: '8px 12px',
+              borderRadius: 12,
+              background: '#f3f4f6',
+              color: '#374151',
+              fontSize: 12,
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+            }}
+          >
+            <ClockIcon size={14} />
+            <span>
+              Fun replay mode: Star Coin reward for this spot recharges in {cooldownMin}m.
+            </span>
+          </div>
+        )}
 
         {k === 'arcade_cabinet' ? (
           renderArcadeGame()

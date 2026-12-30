@@ -1,4 +1,5 @@
 import React from 'react';
+import { CoinValue } from '../../components/UiIcons.tsx';
 
 export interface GrowthInfo {
   xp: number;
@@ -222,8 +223,10 @@ export const GrowthWishesCard: React.FC<GrowthWishesCardProps> = ({
                     {claimed ? '✓ ' : done ? '✦ ' : '○ '}
                     {w.title} ({Math.min(w.progress, w.targetCount)}/{w.targetCount})
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    {w.description} · +🪙{w.rewardCoins} · +{w.rewardXp} XP
+                  <div style={{ fontSize: 11, color: 'var(--muted)', display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                    <span>{w.description} ·</span>
+                    <CoinValue amount={`+${w.rewardCoins}`} size={12} />
+                    <span>· +{w.rewardXp} XP</span>
                   </div>
                 </div>
                 {claimed ? (

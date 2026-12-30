@@ -142,7 +142,7 @@ def rig_wardrobe_variant(species_slug, theme_slug, state_slug, raw_glb_path, ren
 
     rig_lib.COMPANION_REGISTRY[tmp_slug] = {
         "asset_id": asset_id,
-        "name": f"{base_cfg['name']} — {theme_slug.replace('_', ' ').title()} ({state_slug.replace('_', ' ').title()})",
+        "name": f"{base_cfg['name']} - {theme_slug.replace('_', ' ').title()} ({state_slug.replace('_', ' ').title()})",
         "parent_egg": base_cfg["parent_egg"],
         "has_wings": base_cfg["has_wings"],
         "target_body_height": base_cfg["target_body_height"],

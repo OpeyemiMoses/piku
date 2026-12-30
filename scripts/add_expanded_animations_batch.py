@@ -108,7 +108,7 @@ def add_expanded_anims_in_blend(blend_path, render_qc=False, skip_export=False):
         arm.animation_data.action = None
         created_actions[name] = act
 
-    # 1. RUN — 18-frame bouncy energetic sprint
+    # 1. RUN - 18-frame bouncy energetic sprint
     def pose_run(f, end_f):
         t = (f - 1) / (end_f - 1) * 2.0 * math.pi
         s = math.sin(t)
@@ -140,7 +140,7 @@ def add_expanded_anims_in_blend(blend_path, render_qc=False, skip_export=False):
         })
         set_eyelids(f, closed=False)
 
-    # 2. HOP — 24-frame joyful bunny/pet spring skip-hop
+    # 2. HOP - 24-frame joyful bunny/pet spring skip-hop
     def pose_hop(f, end_f):
         u = (f - 1) / (end_f - 1)
         # 0..0.22 crouch -> 0.22..0.78 high spring arc -> 0.78..1.0 soft landing
@@ -184,7 +184,7 @@ def add_expanded_anims_in_blend(blend_path, render_qc=False, skip_export=False):
         })
         set_eyelids(f, closed=(f in (21, 22)))
 
-    # 3. STRETCH — 36-frame cozy morning big overhead stretch!
+    # 3. STRETCH - 36-frame cozy morning big overhead stretch!
     def pose_stretch(f, end_f):
         u = (f - 1) / (end_f - 1)
         env = math.sin(u * math.pi)
@@ -211,7 +211,7 @@ def add_expanded_anims_in_blend(blend_path, render_qc=False, skip_export=False):
         # Cozy eyes-closed stretch at peak, then refreshed wide-open eyes!
         set_eyelids(f, closed=(10 <= f <= 21))
 
-    # 4. CELEBRATE — 28-frame victory double-arm cheer dance!
+    # 4. CELEBRATE - 28-frame victory double-arm cheer dance!
     def pose_celebrate(f, end_f):
         t = (f - 1) / (end_f - 1) * 2.0 * math.pi
         s = math.sin(t)
@@ -239,7 +239,7 @@ def add_expanded_anims_in_blend(blend_path, render_qc=False, skip_export=False):
         })
         set_eyelids(f, closed=(f in (14, 15)))
 
-    # 5. SURPRISED — 24-frame startled gasp recoil with paws raised near cheeks!
+    # 5. SURPRISED - 24-frame startled gasp recoil with paws raised near cheeks!
     def pose_surprised(f, end_f):
         u = (f - 1) / (end_f - 1)
         # Fast snap up (0..0.22), hold startled (0.22..0.55), smooth relieved settle (0.55..1.0)

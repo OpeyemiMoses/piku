@@ -1,13 +1,13 @@
 """
-PIKU — All 7 Truly Distinct 90m x 90m Hand-Painted 2.5D Open-World Destinations
+PIKU - All 7 Truly Distinct 90m x 90m Hand-Painted 2.5D Open-World Destinations
 Each world has its OWN unmistakable identity (all unified by our hand-painted 2.5D reference texture style):
-  1. Whisker Café     — THE ONLY world with the open-counter COFFEE Shop + Pip Barista NPC, Paw Bakery Cottage & outdoor café tables!
-  2. Starlight Arcade — TRUE twilight neon-pastel Arcade Plaza with sculpted Arcade Cabinets, Claw Machines, Star Archways & Lounge Benches (ZERO park grass / ZERO coffee!)
-  3. Mosslight Forest — Pure enchanted woodland with 2 crossable arched bridges, giant spotted mushrooms, Lantern Oaks, pines, picnic grove & Ranger Cabin!
-  4. Tideglass Beach  — Pure sunlit tropical beach with walkable ocean pier, scalloped umbrellas & loungers, sandcastles, coconut palms & cliff tiki gazebo!
-  5. Lantern Plaza    — Grand cobblestone town square with Central Stone Fountain, storybook townhouses, bell tower, plaza benches & streetlamps!
-  6. Sunbeam Park     — Sunlit meadow & playground park with wooden Slide, Swing Set, pond bridge, picnic tables, park benches & shade oaks!
-  7. Bramble Market   — Bustling artisan marketplace with Fruit, Flower, Bakery & Trinket stalls (ZERO coffee stands!), barrels, benches & Guild Hall!
+  1. Whisker Café     - THE ONLY world with the open-counter COFFEE Shop + Pip Barista NPC, Paw Bakery Cottage & outdoor café tables!
+  2. Starlight Arcade - TRUE twilight neon-pastel Arcade Plaza with sculpted Arcade Cabinets, Claw Machines, Star Archways & Lounge Benches (ZERO park grass / ZERO coffee!)
+  3. Mosslight Forest - Pure enchanted woodland with 2 crossable arched bridges, giant spotted mushrooms, Lantern Oaks, pines, picnic grove & Ranger Cabin!
+  4. Tideglass Beach  - Pure sunlit tropical beach with walkable ocean pier, scalloped umbrellas & loungers, sandcastles, coconut palms & cliff tiki gazebo!
+  5. Lantern Plaza    - Grand cobblestone town square with Central Stone Fountain, storybook townhouses, bell tower, plaza benches & streetlamps!
+  6. Sunbeam Park     - Sunlit meadow & playground park with wooden Slide, Swing Set, pond bridge, picnic tables, park benches & shade oaks!
+  7. Bramble Market   - Bustling artisan marketplace with Fruit, Flower, Bakery & Trinket stalls (ZERO coffee stands!), barrels, benches & Guild Hall!
 
 Also emits EXACT authoritative OBB & circle solid colliders + clean non-clipping seats + bridge decks to:
   apps/web/src/lib/worldLandmarks.ts
@@ -435,7 +435,7 @@ def reg_popsicle_stand(lm, pid, bx, by, rot_z, scale, attendant_name, attendant_
         "seatY": 0.50,
         "seatYaw": round(seat_yaw, 3),
         "radius": 3.5,
-        "text": f"{attendant_name}: \"Hey gamer! Here's a frosty Starlight Berry Popsicle — grab a cozy chair and chill!\"",
+        "text": f"{attendant_name}: \"Hey gamer! Here's a frosty Starlight Berry Popsicle - grab a cozy chair and chill!\"",
     })
 
 
@@ -529,7 +529,7 @@ def reg_coffee_shop(lm, cid, bx, by, rot_z, scale, barista_name, barista_species
         "seatY": 0.51,
         "seatYaw": seat_yaw,
         "radius": 3.4,
-        "text": f"{barista_name}: \"Welcome to {shop_label}! Fresh {drink_name} coming right up — have a seat and enjoy!\"",
+        "text": f"{barista_name}: \"Welcome to {shop_label}! Fresh {drink_name} coming right up - have a seat and enjoy!\"",
     })
 
 
@@ -546,7 +546,7 @@ def reg_cottage(lm, hid, bx, by, rot_z, scale, house_name):
         "emoji": "🔒",
         "pos": [tx, tz],
         "radius": 3.0,
-        "text": f"Knock, knock... {house_name}'s wooden door is locked tight! Warm light glows inside — maybe the neighbor is out exploring.",
+        "text": f"Knock, knock... {house_name}'s wooden door is locked tight! Warm light glows inside - maybe the neighbor is out exploring.",
     })
 
 
@@ -759,7 +759,7 @@ def build_whisker_cafe():
     return finalize_world(aid, "Whisker Café", col, root, cam_loc=(0.6, -13.8, 4.6), target_z=1.7)
 
 
-# ==================== 2. STARLIGHT ARCADE (TRUE Neon-Pastel Game House — Popsicle Stand + Cozy Chairs, ZERO Cottage/Coffee/Benches!) ====================
+# ==================== 2. STARLIGHT ARCADE (TRUE Neon-Pastel Game House - Popsicle Stand + Cozy Chairs, ZERO Cottage/Coffee/Benches!) ====================
 def build_starlight_arcade():
     home_lib.clear_scene()
     aid = "PIKU_ENV_STARLIGHT_ARCADE_V01"
@@ -790,7 +790,7 @@ def build_starlight_arcade():
         seat_yaw=math.atan2(math.sin(pop_chair_rz), math.cos(pop_chair_rz)),
     )
 
-    # Rows of REAL Sculpted Hand-Painted Arcade Cabinets — SPACIOUS layout & 6 DISTINCT PLAYABLE ARCADE GAMES!
+    # Rows of REAL Sculpted Hand-Painted Arcade Cabinets - SPACIOUS layout & 6 DISTINCT PLAYABLE ARCADE GAMES!
     cab_rows = [
         ("Arc_Cab1",  -8.2,  6.2, math.radians(24),  "arcade_cab_red", "Word Scramble Arcade",  "word_puzzle",   "🔤", "Unscramble glowing fantasy words to win Starlight Tokens!"),
         ("Arc_Cab2", -11.2,  2.4, math.radians(42),  "arcade_cab_blu", "Neon Brick Breaker",    "brick_breaker", "🧱", "Bounce the neon energy orb to shatter pastel star bricks!"),
@@ -821,7 +821,7 @@ def build_starlight_arcade():
         sty.build_claw_machine(f"Arc_Claw_{idx}", (mx, my, 0.0), pal, col, root, rot_z=rz, scale=1.15)
         add_box_col(lm, mx, my, 0.90, 0.86, rz)
         reg_inspect(lm, f"Arc_Claw_{idx}", "landmark", f"Try {lbl}", "🧸", mx, my, 2.8,
-                    f"Ooh! Look at all the pastel plushies piled inside {lbl} — line up the brass claw and grab a prize!")
+                    f"Ooh! Look at all the pastel plushies piled inside {lbl} - line up the brass claw and grab a prize!")
 
     # Secondary Neon Star Archways framing wide 220m Arcade Hallways!
     for idx, (ax, ay, rz) in enumerate(((-20.0, 2.0, math.radians(90)), (20.0, 2.0, math.radians(-90)), (0.0, -22.0, math.radians(180)))):
@@ -830,7 +830,7 @@ def build_starlight_arcade():
         add_box_col(lm, ax - 2.8 * ca, ay - 2.8 * sa, 0.52, 0.52, rz)
         add_box_col(lm, ax + 2.8 * ca, ay + 2.8 * sa, 0.52, 0.52, rz)
 
-    # 6 Plush Cozy Gaming Lounge Chairs (Spaced cleanly with wide walking aisles — ZERO benches!)
+    # 6 Plush Cozy Gaming Lounge Chairs (Spaced cleanly with wide walking aisles - ZERO benches!)
     for idx, (bx, by, rz, ckey) in enumerate((
         (pop_chair_x, pop_chair_y, pop_chair_rz, "arcade_cab_red"),
         (-5.8,  5.2, math.radians(22),  "arcade_cab_blu"),
@@ -912,7 +912,7 @@ def build_starlight_arcade():
     sty.build_arcade_prize_stage("Arc_NorthStage", (0.0, 76.0, 0.0), pal, col, root, rot_z=0.0, scale=1.28)
     add_box_col(lm, 0.0, 76.0, 4.5, 2.9, 0.0)
     reg_inspect(lm, "Arc_NorthStage", "landmark", "Inspect Championship Stage", "🏆", 0.0, 71.0, 4.2,
-                "Grand Starlight Championship Stage — glowing star spotlights shine down on the tournament arena!")
+                "Grand Starlight Championship Stage - glowing star spotlights shine down on the tournament arena!")
 
     for idx, (lx, ly, rz) in enumerate(((-46.0, -46.0, 0.6), (46.0, -46.0, -0.6), (-52.0, 46.0, 0.3), (52.0, 46.0, -0.3), (-72.0, 0.0, 0.0), (72.0, 0.0, 3.14))):
         sty.build_lantern_post(f"Arc_OuterLan_{idx}", (lx, ly, 0.0), pal, col, root, rot_z=rz)
@@ -921,7 +921,7 @@ def build_starlight_arcade():
     return finalize_world(aid, "Starlight Arcade", col, root, cam_loc=(0.0, -13.5, 4.8), target_z=1.8)
 
 
-# ==================== 3. MOSSLIGHT FOREST (Pure Deep Woodland — ZERO Coffee!) ====================
+# ==================== 3. MOSSLIGHT FOREST (Pure Deep Woodland - ZERO Coffee!) ====================
 def build_mosslight_forest():
     home_lib.clear_scene()
     aid = "PIKU_ENV_MOSSLIGHT_FOREST_V01"
@@ -941,7 +941,7 @@ def build_mosslight_forest():
     for idx, (mx, my, sc, rz, baby, txt) in enumerate((
         (-5.2, 4.4, 1.38, 0.35, True, "Whoa, this giant spotted toadstool feels bouncy and smells like fresh pine needles and rain!"),
         (11.8, 3.6, 1.18, -0.6, True, "Twin red-and-cream forest toadstools! Tiny sparkles of morning dew sit right on their caps."),
-        (-13.8, -9.5, 1.30, 1.2, True, "A huge cozy toadstool cluster tucked in the mossy clearing — big enough to shelter from rain!"),
+        (-13.8, -9.5, 1.30, 1.2, True, "A huge cozy toadstool cluster tucked in the mossy clearing - big enough to shelter from rain!"),
         (14.5, -14.2, 1.15, 2.1, True, "Another storybook mushroom patch! The cream spots look hand-painted."),
         (-6.8, 22.5, 1.32, -0.8, True, "Across the stream! Giant woodland mushrooms thrive on this sunny northern bank."),
     )):
@@ -951,10 +951,10 @@ def build_mosslight_forest():
 
     for idx, (ox, oy, sc, rz, plq, txt) in enumerate((
         (8.2, 10.6, 1.28, -0.45, True, "A massive ancient Lantern Oak beside the stream! Warm amber lanterns hang from its curving limbs."),
-        (-14.5, 14.5, 1.22, 0.8, False, "Towering woodland oak across the west bridge — soft mossy roots grip the meadow."),
+        (-14.5, 14.5, 1.22, 0.8, False, "Towering woodland oak across the west bridge - soft mossy roots grip the meadow."),
         (-12.5, -18.5, 1.24, 1.9, False, "Old Southern Oak with deep warm cinnamon bark and sunlit emerald leaves."),
         (18.5, -9.5, 1.20, -1.3, False, "Sunbeams filter right through the layered canopy of this tall forest oak."),
-        (16.5, 22.0, 1.24, 0.4, True, "Northern Ridge Oak — a carved paw marker shows explorers have visited here before!"),
+        (16.5, 22.0, 1.24, 0.4, True, "Northern Ridge Oak - a carved paw marker shows explorers have visited here before!"),
     )):
         sty.build_hero_lantern_oak(f"For_Oak_{idx}", (ox, oy, 0.0), pal, col, root, scale=sc, rot_z=rz, with_lanterns=True, with_plaques=plq)
         add_circle_col(lm, ox, oy, 1.15 * sc)
@@ -1061,7 +1061,7 @@ def build_mosslight_forest():
     return finalize_world(aid, "Mosslight Forest", col, root, cam_loc=(0.5, -11.8, 4.0), target_z=1.5)
 
 
-# ==================== 4. TIDEGLASS BEACH (Pure Tropical Beach — ZERO Coffee!) ====================
+# ==================== 4. TIDEGLASS BEACH (Pure Tropical Beach - ZERO Coffee!) ====================
 def build_tideglass_beach():
     home_lib.clear_scene()
     aid = "PIKU_ENV_TIDEGLASS_BEACH_V01"
@@ -1112,7 +1112,7 @@ def build_tideglass_beach():
     sty.build_watchtower("Beach_LifeguardTower", (23.5, -2.5, 0.0), pal, col, root, rot_z=math.radians(-35), scale=1.05)
     add_box_col(lm, 23.5, -2.5, 1.45, 1.45, math.radians(-35))
     reg_inspect(lm, "Beach_LifeguardTower", "landmark", "Inspect Lifeguard Tower", "🚩", 23.5, -2.5, 3.5,
-                "Tall coastal lookout tower watching over the turquoise cove — red flag waving in the sea breeze!")
+                "Tall coastal lookout tower watching over the turquoise cove - red flag waving in the sea breeze!")
 
     for idx, (px, py, sc, rz, ln) in enumerate((
         (-9.6, 1.8, 1.25, -0.35, 0.95), (10.8, 2.4, 1.18, 2.5, 0.85), (20.6, 5.8, 1.22, 2.8, 0.90),
@@ -1196,7 +1196,7 @@ def build_tideglass_beach():
     return finalize_world(aid, "Tideglass Beach", col, root, cam_loc=(-0.8, -12.5, 4.0), target_z=1.5)
 
 
-# ==================== 5. LANTERN PLAZA (Grand Cobblestone Town Square — Central Fountain, ZERO Coffee!) ====================
+# ==================== 5. LANTERN PLAZA (Grand Cobblestone Town Square - Central Fountain, ZERO Coffee!) ====================
 def build_lantern_plaza():
     home_lib.clear_scene()
     aid = "PIKU_ENV_LANTERN_PLAZA_V01"
@@ -1208,7 +1208,7 @@ def build_lantern_plaza():
     # GRAND CENTRAL RUNNING STONE FOUNTAIN (landmark centerpiece of Lantern Plaza!)
     sty.build_stone_fountain("Plz_Fountain", (0.0, 8.0, 0.0), pal, col, root, scale=1.22)
     reg_running_fountain(lm, "Plz_Fountain", 0.0, 8.0, 1.22, "Make a Wish at Plaza Fountain",
-                         "Sparkling turquoise water arcs gracefully down Lantern Plaza's central stone fountain — toss a coin and make a wish!")
+                         "Sparkling turquoise water arcs gracefully down Lantern Plaza's central stone fountain - toss a coin and make a wish!")
 
     # Storybook Townhouses & Shops ringing the cobblestone square (Locked Doors!)
     for cname, cx, cy, rz, sc, rk, label in (
@@ -1298,7 +1298,7 @@ def build_lantern_plaza():
     return finalize_world(aid, "Lantern Plaza", col, root, cam_loc=(0.0, -14.5, 4.8), target_z=1.8)
 
 
-# ==================== 6. SUNBEAM PARK (Playground, Slide, Swings, Pond Bridge — ZERO Coffee!) ====================
+# ==================== 6. SUNBEAM PARK (Playground, Slide, Swings, Pond Bridge - ZERO Coffee!) ====================
 def build_sunbeam_park():
     home_lib.clear_scene()
     aid = "PIKU_ENV_SUNBEAM_PARK_V01"
@@ -1418,7 +1418,7 @@ def build_sunbeam_park():
     return finalize_world(aid, "Sunbeam Park", col, root, cam_loc=(-0.5, -13.5, 4.5), target_z=1.6)
 
 
-# ==================== 7. BRAMBLE MARKET (220m Spacious Marketplace — Running Fountain + 14 Stalls + 8 LIVE Shopkeepers + 6 Shops!) ====================
+# ==================== 7. BRAMBLE MARKET (220m Spacious Marketplace - Running Fountain + 14 Stalls + 8 LIVE Shopkeepers + 6 Shops!) ====================
 def build_bramble_market():
     home_lib.clear_scene()
     aid = "PIKU_ENV_BRAMBLE_MARKET_V01"
@@ -1444,7 +1444,7 @@ def build_bramble_market():
         sty.build_paw_cottage(cname, (cx, cy, 0.0), pal, col, root, rot_z=rz, scale=sc, roof_key=rk)
         reg_cottage(lm, cname, cx, cy, rz, sc, lbl)
 
-    # 14 SPACIOUS ARTISAN MARKET STALLS (>= 10m walking aisles between stalls!) — 8 STAFFED BY LIVE 3D SHOPKEEPER PETS!
+    # 14 SPACIOUS ARTISAN MARKET STALLS (>= 10m walking aisles between stalls!) - 8 STAFFED BY LIVE 3D SHOPKEEPER PETS!
     stalls = [
         ("Mkt_Fruit",     10.5,  16.5, math.radians(-22), "awning_red",   "fruit",    "Visit Orchard Fruit Stall",  "🍎", "Clover: \"Fresh crisp apples & golden pears picked at sunrise! Take a bite~\"",      "Clover", "easter_bunny",    "Orchard Fruit"),
         ("Mkt_Flowers",   18.5,   4.0, math.radians(-72), "awning_teal",  "flowers",  "Visit Valley Flower Stall",  "💐", "Mochi: \"Hand-tied valley bouquets & blooming terracotta pots! Smell these~\"",       "Mochi",  "elf_fawn",        "Valley Blooms"),
@@ -1525,7 +1525,7 @@ def write_landmarks_ts():
         for it in dest_data.get("interactables", []):
             it["iconKey"] = infer_icon_key(it)
 
-    ts = """// AUTO-GENERATED by scripts/build_explore_destinations.py — exact Three.js coordinates, water boundaries & solid colliders for all 7 distinct 90m x 90m worlds!
+    ts = """// AUTO-GENERATED by scripts/build_explore_destinations.py - exact Three.js coordinates, water boundaries & solid colliders for all 7 distinct 90m x 90m worlds!
 export interface WorldBridgeSpec {
   id: string;
   pos: [number, number];

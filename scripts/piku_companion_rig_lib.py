@@ -594,7 +594,7 @@ def rig_companion(slug, raw_glb_path):
                 for g in list(v.groups):
                     if g.group in arm_vgs:
                         mesh_obj.vertex_groups[g.group].remove([v.index])
-        # Rigid head lock — exclude outer upper wings behind neck so wings stay wing-driven
+        # Rigid head lock - exclude outer upper wings behind neck so wings stay wing-driven
         is_wing_zone = bool(wing_vgs) and abs(v.co.x) > 0.165 and v.co.y > cy + 0.05 and v.co.z < lm["z_head_base"] + 0.19
         if v.co.z > rigid_head_z and head_vg is not None and not is_wing_zone:
             for g in list(v.groups):

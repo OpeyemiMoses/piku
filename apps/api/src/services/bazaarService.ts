@@ -54,7 +54,7 @@ export function getBazaarPriceBounds(itemDefinitionId: string): {
 }
 
 export async function listBazaarMarketplace(db: DbClient, viewerCompanionId: string) {
-  const [listingsRes, invRes, plcRes] = await Promise.all([
+  const [listingsRes, invRes] = await Promise.all([
     db.query<Record<string, unknown>>(
       `SELECT l.*,
               c.name AS seller_name,
@@ -71,13 +71,8 @@ export async function listBazaarMarketplace(db: DbClient, viewerCompanionId: str
       'SELECT instance_id, item_definition_id, quantity, equipped_slot FROM inventory_items WHERE companion_id = $1 AND quantity > 0 ORDER BY acquired_at DESC',
       [viewerCompanionId],
     ),
-    db.query<{ item_definition_id: string }>(
-      'SELECT item_definition_id FROM home_placements WHERE companion_id = $1',
-      [viewerCompanionId],
-    ),
   ]);
 
-  const placedSet = new Set(plcRes.rows.map((r) => String(r.item_definition_id)));
   const starCoins = Number(
     invRes.rows.find((i) => i.item_definition_id === 'currency_star_coin')?.quantity ?? 0,
   );
@@ -110,6 +105,7 @@ export async function listBazaarMarketplace(db: DbClient, viewerCompanionId: str
     };
   });
 
+  // Only items with MORE than 1 copy count as spare (you always keep at least 1 copy!)
   const listableItems = invRes.rows
     .filter((row) => {
       const id = String(row.item_definition_id);
@@ -118,20 +114,20 @@ export async function listBazaarMarketplace(db: DbClient, viewerCompanionId: str
       const def = ITEM_CATALOGUE[id];
       if (!def) return false;
       if (def.category === 'clothing' || def.category === 'accessory') return false;
-      const avail = placedSet.has(id) ? Math.max(0, Number(row.quantity) - 1) : Number(row.quantity);
-      return avail > 0;
+      const spareQty = Math.max(0, Number(row.quantity) - 1);
+      return spareQty > 0;
     })
     .map((row) => {
       const id = String(row.item_definition_id);
       const def = ITEM_CATALOGUE[id];
       const bounds = getBazaarPriceBounds(id);
-      const avail = placedSet.has(id) ? Math.max(0, Number(row.quantity) - 1) : Number(row.quantity);
+      const spareQty = Math.max(0, Number(row.quantity) - 1);
       return {
         itemDefinitionId: id,
         name: def?.name ?? id,
         category: def?.category ?? 'collectible',
         rarity: def?.rarity ?? 'common',
-        availableQty: avail,
+        availableQty: spareQty,
         ...bounds,
       };
     });
@@ -169,16 +165,10 @@ export async function createBazaarListing(
   const now = new Date().toISOString();
 
   await db.transaction(async (tx) => {
-    const [invRes, plcRes] = await Promise.all([
-      tx.query<{ instance_id: string; quantity: number; equipped_slot: string | null }>(
-        'SELECT instance_id, quantity, equipped_slot FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
-        [params.sellerCompanionId, defId],
-      ),
-      tx.query<{ id: string }>(
-        'SELECT id FROM home_placements WHERE companion_id = $1 AND item_definition_id = $2',
-        [params.sellerCompanionId, defId],
-      ),
-    ]);
+    const invRes = await tx.query<{ instance_id: string; quantity: number; equipped_slot: string | null }>(
+      'SELECT instance_id, quantity, equipped_slot FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
+      [params.sellerCompanionId, defId],
+    );
     if (invRes.rows.length === 0) {
       throw new Error('ITEM_NOT_OWNED: You do not own this item.');
     }
@@ -186,13 +176,10 @@ export async function createBazaarListing(
       throw new Error('ITEM_EQUIPPED: Unequip this item before listing it.');
     }
     const owned = Number(invRes.rows[0].quantity);
-    const isPlaced = plcRes.rows.length > 0;
-    const avail = isPlaced ? Math.max(0, owned - 1) : owned;
-    if (avail < qty) {
+    const spareAvail = Math.max(0, owned - 1);
+    if (spareAvail < qty) {
       throw new Error(
-        isPlaced
-          ? 'ITEM_PLACED: Store this furniture away from your room before listing it on the Bazaar.'
-          : 'INSUFFICIENT_QUANTITY: Not enough spare copies to list.',
+        'NO_SPARE_COPIES: You can only list spare items when you own more than 1 copy.',
       );
     }
 

@@ -1,4 +1,4 @@
-# PIKU — Fly.io Hack-mas 2026 Compliance Evidence
+# PIKU - Fly.io Hack-mas 2026 Compliance Evidence
 
 **Hackathon:** Fly.io Hack-mas 2026 (Dec 26, 2026 – Jan 1, 2027, midnight PST)  
 **Fly.io Organization:** `opeyemi-moses` (`https://api.sprites.dev`, backend `sprites_1`)
@@ -35,7 +35,7 @@ Executed inside `piku-dev` via `sprite exec -s piku-dev`:
       "finish_reason": "stop",
       "message": {
         "role": "assistant",
-        "content": "I waddled through the whispering ferns of Mosslight Forest, my tiny paws stirring the morning mist. I paused when a flash of chestnut caught my eye—there, nestled in the moss, lay the most perfect Cedar Pinecone Charm I had ever seen."
+        "content": "I waddled through the whispering ferns of Mosslight Forest, my tiny paws stirring the morning mist. I paused when a flash of chestnut caught my eye - there, nestled in the moss, lay the most perfect Cedar Pinecone Charm I had ever seen."
       }
     }
   ],

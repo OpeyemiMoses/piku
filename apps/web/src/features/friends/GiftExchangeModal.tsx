@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { CoinIcon, CoinValue, GiftIcon } from '../../components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
 import { pikuSfx } from '../../lib/sfx.ts';
 
 export interface GiftableInventoryItem {
@@ -73,22 +75,26 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
           <button
             type="button"
             className={`seg-pill ${giftKind === 'coins' ? 'active' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             onClick={() => {
               pikuSfx.tap();
               setGiftKind('coins');
             }}
           >
-            🪙 Star Coins ({starCoins})
+            <CoinIcon size={15} />
+            <span>Star Coins ({starCoins})</span>
           </button>
           <button
             type="button"
             className={`seg-pill ${giftKind === 'item' ? 'active' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
             onClick={() => {
               pikuSfx.tap();
               setGiftKind('item');
             }}
           >
-            🎁 Inventory Item ({giftableItems.length})
+            <GiftIcon size={15} />
+            <span>Inventory Item ({giftableItems.length})</span>
           </button>
         </div>
 
@@ -110,7 +116,7 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
                     setCoinsAmount(amt);
                   }}
                 >
-                  🪙 {amt}
+                  <CoinValue amount={amt} size={14} />
                 </button>
               ))}
             </div>
@@ -127,7 +133,7 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
                 No unequipped treats or treasures available to gift yet. Pick up treasures while exploring or grab a treat in the Star Coin Shop!
               </div>
             ) : (
-              <div style={{ maxHeight: 190, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {giftableItems.map((it) => {
                   const def = catalogue[it.item_definition_id];
                   const label = def?.name ?? it.item_definition_id.replace(/^world_/, '').replace(/_/g, ' ');
@@ -144,7 +150,8 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        padding: '9px 12px',
+                        gap: 10,
+                        padding: '8px 12px',
                         borderRadius: 12,
                         border: active ? '2px solid #111114' : '1px solid rgba(17,17,20,0.12)',
                         background: active ? '#111114' : '#f6f7f9',
@@ -154,12 +161,26 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <span>
-                        {it.item_definition_id === 'item_crafted_memory_charm' ? '💖 ' : '🎁 '}
-                        {label}
-                        {it.item_definition_id === 'item_crafted_memory_charm' ? ' (Solidifies Friendship!)' : ''}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                        <img
+                          src={getItemThumbnailUrl(it.item_definition_id)}
+                          alt=""
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 8,
+                            objectFit: 'contain',
+                            background: '#ffffff',
+                            padding: 2,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ textAlign: 'left' }}>
+                          {label}
+                          {it.item_definition_id === 'item_crafted_memory_charm' ? ' (Solidifies Friendship)' : ''}
+                        </span>
                       </span>
-                      <span style={{ opacity: 0.78, fontSize: 12 }}>×{it.quantity}</span>
+                      <span style={{ opacity: 0.78, fontSize: 12, flexShrink: 0 }}>×{it.quantity}</span>
                     </button>
                   );
                 })}

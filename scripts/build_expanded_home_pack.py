@@ -1,22 +1,22 @@
 """
-PIKU — Expanded Home 2.5D Hand-Painted Pack (Categories 07, 08 & 09)
+PIKU - Expanded Home 2.5D Hand-Painted Pack (Categories 07, 08 & 09)
 100% matched to the approved PIKU hand-painted 2.5D storybook texture direction
 using `piku_stylized_world_lib.py` painterly brushstroke PBR textures + vertex gradients + chunky beveled geometry!
 
 Builds 10 assets (.blend + .glb + studio QC renders):
   FOODS (Cat 07):
-    1. PIKU_FOOD_PANCAKE_STACK_V01  — Golden buttermilk pancake stack w/ butter pat, honey drip & berries
-    2. PIKU_FOOD_RAMEN_BOWL_V01     — Hand-painted ceramic noodle soup bowl w/ broth, egg & chopsticks
-    3. PIKU_FOOD_BERRY_PIE_V01      — Lattice-crust meadow berry pie in scalloped ceramic dish
+    1. PIKU_FOOD_PANCAKE_STACK_V01  - Golden buttermilk pancake stack w/ butter pat, honey drip & berries
+    2. PIKU_FOOD_RAMEN_BOWL_V01     - Hand-painted ceramic noodle soup bowl w/ broth, egg & chopsticks
+    3. PIKU_FOOD_BERRY_PIE_V01      - Lattice-crust meadow berry pie in scalloped ceramic dish
   TOYS (Cat 08):
-    4. PIKU_TOY_PLUSH_TEDDY_V01     — Stitched hand-painted plush teddy bear w/ pastel bowtie
-    5. PIKU_TOY_BUBBLE_WAND_V01     — Golden star bubble wand & iridescent soap bottle stand
-    6. PIKU_TOY_WOODEN_DRUM_V01     — Striped painted storybook wooden drum & mallets
+    4. PIKU_TOY_PLUSH_TEDDY_V01     - Stitched hand-painted plush teddy bear w/ pastel bowtie
+    5. PIKU_TOY_BUBBLE_WAND_V01     - Golden star bubble wand & iridescent soap bottle stand
+    6. PIKU_TOY_WOODEN_DRUM_V01     - Striped painted storybook wooden drum & mallets
   FURNITURE (Cat 09):
-    7. PIKU_FURN_COZY_ARMCHAIR_V01  — Chunky quilted storybook reading armchair w/ carved oak legs
-    8. PIKU_FURN_BOOKSHELF_V01      — Carved oak storybook bookcase packed w/ tilted colorful books
-    9. PIKU_FURN_WARDROBE_V01       — Chunky cottage wardrobe w/ brass handles & paw crest
-   10. PIKU_FURN_WALL_CLOCK_V01     — Carved wooden pendulum cottage clock w/ painted dial
+    7. PIKU_FURN_COZY_ARMCHAIR_V01  - Chunky quilted storybook reading armchair w/ carved oak legs
+    8. PIKU_FURN_BOOKSHELF_V01      - Carved oak storybook bookcase packed w/ tilted colorful books
+    9. PIKU_FURN_WARDROBE_V01       - Chunky cottage wardrobe w/ brass handles & paw crest
+   10. PIKU_FURN_WALL_CLOCK_V01     - Carved wooden pendulum cottage clock w/ painted dial
 """
 import math
 import os

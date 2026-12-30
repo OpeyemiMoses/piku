@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 export type DockTabKey = 'home' | 'closet' | 'explore' | 'diary' | 'chat' | 'friends';
 
 function DockSvgIcon({ kind, active }: { kind: DockTabKey; active: boolean }) {
-  const sw = active ? 2.25 : 1.95;
+  const sw = active ? 2.3 : 1.9;
   switch (kind) {
     case 'home':
       return (
@@ -82,20 +82,239 @@ export const BottomDock: React.FC<BottomDockProps> = ({
   dockPill,
   onSelectTab,
 }) => {
+  const [liquidStyle, setLiquidStyle] = useState<{
+    left: number;
+    width: number;
+    scaleY: number;
+    phase: 'idle' | 'stretch' | 'refit' | 'drag';
+  }>({
+    left: dockPill.left,
+    width: dockPill.width,
+    scaleY: 1,
+    phase: 'idle',
+  });
+
+  const prevPillRef = useRef<{ left: number; width: number }>({
+    left: dockPill.left,
+    width: dockPill.width,
+  });
+  const timerStretchRef = useRef<number | null>(null);
+  const timerSettleRef = useRef<number | null>(null);
+  const draggingRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    moved: boolean;
+    hoverKey: DockTabKey | null;
+  }>({ active: false, pointerId: -1, startX: 0, moved: false, hoverKey: null });
+  const [dragHoverKey, setDragHoverKey] = useState<DockTabKey | null>(null);
+
+  // Two-phase Apple Liquid Glass droplet animation: STRETCH toward target -> MOVE & REFIT with elastic settle
+  useEffect(() => {
+    if (draggingRef.current.active) return;
+    if (!dockPill.ready || dockPill.width <= 0) return;
+
+    const prev = prevPillRef.current;
+    const delta = dockPill.left - prev.left;
+    const distance = Math.abs(delta);
+
+    if (timerStretchRef.current) window.clearTimeout(timerStretchRef.current);
+    if (timerSettleRef.current) window.clearTimeout(timerSettleRef.current);
+
+    if (prev.width <= 0 || distance < 4) {
+      prevPillRef.current = { left: dockPill.left, width: dockPill.width };
+      setLiquidStyle({ left: dockPill.left, width: dockPill.width, scaleY: 1, phase: 'idle' });
+      return;
+    }
+
+    const movingRight = delta > 0;
+    const extraStretch = Math.min(distance * 0.62, Math.max(prev.width, dockPill.width) * 0.72);
+    const stretchWidth = Math.max(prev.width, dockPill.width) + extraStretch;
+    const stretchLeft = movingRight
+      ? prev.left + distance * 0.22
+      : Math.max(4, dockPill.left - extraStretch * 0.12);
+
+    // Phase 1: Stretch & thin slightly like a real liquid droplet pulling across glass
+    setLiquidStyle({
+      left: stretchLeft,
+      width: stretchWidth,
+      scaleY: 0.88,
+      phase: 'stretch',
+    });
+
+    // Phase 2: Snap-glide and refit smoothly onto target button
+    timerStretchRef.current = window.setTimeout(() => {
+      setLiquidStyle({
+        left: dockPill.left,
+        width: dockPill.width,
+        scaleY: 1.03,
+        phase: 'refit',
+      });
+      timerSettleRef.current = window.setTimeout(() => {
+        setLiquidStyle({
+          left: dockPill.left,
+          width: dockPill.width,
+          scaleY: 1,
+          phase: 'idle',
+        });
+      }, 220);
+    }, 115);
+
+    prevPillRef.current = { left: dockPill.left, width: dockPill.width };
+
+    return () => {
+      if (timerStretchRef.current) window.clearTimeout(timerStretchRef.current);
+      if (timerSettleRef.current) window.clearTimeout(timerSettleRef.current);
+    };
+  }, [dockPill.left, dockPill.width, dockPill.ready]);
+
+  // Interactive Liquid Glass scrubbing: drag across dock tabs to glide & stretch the lens live
+  const resolveTabAtClientX = (clientX: number): { key: DockTabKey; left: number; width: number } | null => {
+    const dock = dockRef.current;
+    if (!dock) return null;
+    const dockRect = dock.getBoundingClientRect();
+    let best: { key: DockTabKey; left: number; width: number; dist: number } | null = null;
+    for (const [key] of DOCK_ITEMS) {
+      const btn = dockBtnRefs.current[key];
+      if (!btn) continue;
+      const r = btn.getBoundingClientRect();
+      const center = r.left + r.width / 2;
+      const dist = Math.abs(clientX - center);
+      if (!best || dist < best.dist) {
+        best = { key, left: r.left - dockRect.left, width: r.width, dist };
+      }
+    }
+    return best ? { key: best.key, left: best.left, width: best.width } : null;
+  };
+
+  const handleDockPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    draggingRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      moved: false,
+      hoverKey: null,
+    };
+  };
+
+  const handleDockPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = draggingRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    const travel = Math.abs(e.clientX - d.startX);
+    if (!d.moved && travel < 8) return;
+    if (!d.moved) {
+      d.moved = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore pointer capture restriction
+      }
+    }
+    const dock = dockRef.current;
+    if (!dock) return;
+    const dockRect = dock.getBoundingClientRect();
+    const hit = resolveTabAtClientX(e.clientX);
+    if (!hit) return;
+
+    d.hoverKey = hit.key;
+    setDragHoverKey(hit.key);
+
+    const lensWidth = hit.width * 1.14;
+    const rawLeft = e.clientX - dockRect.left - lensWidth / 2;
+    const clampedLeft = Math.max(5, Math.min(dockRect.width - lensWidth - 5, rawLeft));
+    setLiquidStyle({
+      left: clampedLeft,
+      width: lensWidth,
+      scaleY: 0.92,
+      phase: 'drag',
+    });
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = draggingRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    const wasMoved = d.moved;
+    const targetKey = d.hoverKey;
+    draggingRef.current = { active: false, pointerId: -1, startX: 0, moved: false, hoverKey: null };
+    setDragHoverKey(null);
+    if (wasMoved) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      if (targetKey) {
+        onSelectTab(targetKey);
+      } else {
+        setLiquidStyle({ left: dockPill.left, width: dockPill.width, scaleY: 1, phase: 'refit' });
+      }
+    }
+  };
+
+  const showPill = dockPill.ready && liquidStyle.width > 0 && (activeTab !== 'settings' || Boolean(dragHoverKey));
+
   return (
     <nav className="floating-dock-wrap" aria-label="Main navigation">
-      <div className="floating-dock" ref={dockRef}>
+      {/* Real optical refraction filter for Apple Liquid Glass backdrop distortion */}
+      <svg className="liquid-glass-svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="piku-liquid-glass-refract" x="-12%" y="-12%" width="124%" height="124%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.014 0.036"
+              numOctaves="2"
+              seed="7"
+              result="glassNoise"
+            />
+            <feGaussianBlur in="glassNoise" stdDeviation="1.4" result="smoothNoise" />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="smoothNoise"
+              scale="10"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+          <filter id="piku-liquid-lens-refract" x="-15%" y="-15%" width="130%" height="130%">
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.022 0.048"
+              numOctaves="2"
+              seed="11"
+              result="lensNoise"
+            />
+            <feGaussianBlur in="lensNoise" stdDeviation="1.2" result="lensSmooth" />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="lensSmooth"
+              scale="14"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+
+      <div
+        className={`floating-dock ${liquidStyle.phase === 'drag' ? 'is-scrubbing' : ''}`}
+        ref={dockRef}
+        onPointerDown={handleDockPointerDown}
+        onPointerMove={handleDockPointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+      >
         <div
-          className="dock-active-pill"
+          className={`dock-active-pill phase-${liquidStyle.phase}`}
           aria-hidden="true"
           style={{
-            transform: `translateX(${dockPill.left}px)`,
-            width: `${dockPill.width}px`,
-            opacity: dockPill.ready && dockPill.width > 0 ? 1 : 0,
+            transform: `translate3d(${liquidStyle.left}px, 0, 0) scaleY(${liquidStyle.scaleY})`,
+            width: `${liquidStyle.width}px`,
+            opacity: showPill ? 1 : 0,
           }}
         />
         {DOCK_ITEMS.map(([key, label]) => {
-          const isActive = activeTab === key;
+          const isActive = dragHoverKey ? dragHoverKey === key : activeTab === key;
           return (
             <button
               key={key}
@@ -104,7 +323,7 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               }}
               type="button"
               aria-label={label}
-              aria-current={isActive ? 'page' : undefined}
+              aria-current={activeTab === key ? 'page' : undefined}
               title={label}
               className={`dock-btn ${isActive ? 'active' : ''}`}
               onClick={() => onSelectTab(key)}

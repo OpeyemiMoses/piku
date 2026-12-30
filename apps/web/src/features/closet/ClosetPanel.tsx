@@ -12,6 +12,15 @@ import {
 } from '../../lib/models.ts';
 import { WorkshopSection, type CraftRecipeItem } from '../workshop/WorkshopPanel.tsx';
 import { PlayerBazaarPanel, type BazaarDataView } from './PlayerBazaarPanel.tsx';
+import {
+  BagIcon,
+  CoinValue,
+  HangerIcon,
+  SofaIcon,
+  StoreIcon,
+  WrenchCraftIcon,
+} from '../../components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
 
 export type ClosetSubTab = 'wardrobe' | 'collection' | 'furniture' | 'workshop' | 'bazaar';
 
@@ -91,21 +100,31 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
       <div className="clean-card" style={{ padding: '10px 12px', display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         {(
           [
-            ['wardrobe', '🚪 Wardrobe & Shop'],
-            ['bazaar', `🏪 Player Bazaar${bazaar && bazaar.listings.length > 0 ? ` (${bazaar.listings.length})` : ''}`],
-            ['workshop', '🍳 Workshop & Pedestal'],
-            ['collection', '🎒 All Inventory (3D)'],
-            ['furniture', '🛋️ Room Furniture'],
+            ['wardrobe', 'Wardrobe & Shop', <HangerIcon key="i" size={14} />],
+            ['bazaar', `Player Bazaar${bazaar && bazaar.listings.length > 0 ? ` (${bazaar.listings.length})` : ''}`, <StoreIcon key="i" size={14} />],
+            ['workshop', 'Workshop', <WrenchCraftIcon key="i" size={14} />],
+            ['collection', 'Inventory (3D)', <BagIcon key="i" size={14} />],
+            ['furniture', 'Room Furniture', <SofaIcon key="i" size={14} />],
           ] as const
-        ).map(([key, label]) => (
+        ).map(([key, label, icon]) => (
           <button
             key={key}
             type="button"
             className={closetSubTab === key ? 'btn-black' : 'btn-mist'}
-            style={{ flex: 1, minWidth: 115, padding: '8px 10px', fontSize: 12 }}
+            style={{
+              flex: 1,
+              minWidth: 115,
+              padding: '8px 10px',
+              fontSize: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+            }}
             onClick={() => onChangeSubTab(key)}
           >
-            {label}
+            {icon}
+            <span>{label}</span>
           </button>
         ))}
       </div>
@@ -155,7 +174,9 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
               <div className="section-kicker">Furnish Your Sanctuary</div>
               <h2 className="section-heading">Furniture &amp; Toys in {homeRoomName}</h2>
             </div>
-            <span className="star-coins-pill">🪙 {starCoins}</span>
+            <span className="star-coins-pill">
+              <CoinValue amount={starCoins} size={15} />
+            </span>
           </div>
           <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 12px' }}>
             Every room starts with your Pet Bed, Berry Bowl, and Wall Clock. Buy furniture and toys with Star Coins to place them permanently in 3D, or swap and store anything you own anytime!
@@ -295,7 +316,10 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                           }}
                           onClick={() => onBuyShopItem(item.id)}
                         >
-                          🛍️ Buy {item.name} · {shop.priceCoins} 🪙
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <span>Buy {item.name} ·</span>
+                            <CoinValue amount={shop.priceCoins} size={13} />
+                          </span>
                         </button>
                       );
                     })}
@@ -412,15 +436,17 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                 <div className="section-kicker">Spend Earned Coins</div>
                 <h2 className="section-heading">Star Coin Shop</h2>
               </div>
-              <span className="star-coins-pill">🪙 {starCoins}</span>
+              <span className="star-coins-pill">
+                <CoinValue amount={starCoins} size={15} />
+              </span>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
               {(
                 [
                   ['All', 'All'],
-                  ['Furniture', '🛋️ Furniture'],
-                  ['Treat', '🍽️ Treats'],
-                  ['Toy', '🧸 Toys'],
+                  ['Furniture', 'Furniture'],
+                  ['Treat', 'Treats'],
+                  ['Toy', 'Toys'],
                 ] as const
               ).map(([tag, label]) => (
                 <button
@@ -442,7 +468,18 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                 return (
                   <div key={entry.itemDefinitionId} className="shop-card">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                      <span style={{ fontSize: 22 }}>{entry.emoji}</span>
+                      <img
+                        src={getItemThumbnailUrl(entry.itemDefinitionId)}
+                        alt=""
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 9,
+                          objectFit: 'contain',
+                          background: '#f5f6f8',
+                          padding: 3,
+                        }}
+                      />
                       <span className="shop-tag">{alreadyOwned ? 'Owned ✓' : entry.tag}</span>
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{def?.name ?? entry.itemDefinitionId}</div>
@@ -452,11 +489,32 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                     <button
                       type="button"
                       className={alreadyOwned ? 'btn-mist' : canAfford ? 'btn-black' : 'btn-mist'}
-                      style={{ padding: '7px 10px', fontSize: 12, marginTop: 8, width: '100%' }}
+                      style={{
+                        padding: '7px 10px',
+                        fontSize: 12,
+                        marginTop: 8,
+                        width: '100%',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 5,
+                      }}
                       disabled={busy || alreadyOwned || !canAfford}
                       onClick={() => onBuyShopItem(entry.itemDefinitionId)}
                     >
-                      {alreadyOwned ? 'Owned ✓ (Manage in Room Furniture)' : canAfford ? `Buy · 🪙 ${entry.priceCoins}` : `Need 🪙 ${entry.priceCoins}`}
+                      {alreadyOwned ? (
+                        'Owned ✓ (Manage in Room Furniture)'
+                      ) : canAfford ? (
+                        <>
+                          <span>Buy ·</span>
+                          <CoinValue amount={entry.priceCoins} size={13} />
+                        </>
+                      ) : (
+                        <>
+                          <span>Need</span>
+                          <CoinValue amount={entry.priceCoins} size={13} />
+                        </>
+                      )}
                     </button>
                   </div>
                 );

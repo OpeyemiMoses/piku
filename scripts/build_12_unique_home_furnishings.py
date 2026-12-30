@@ -1,5 +1,5 @@
 """
-PIKU — 12 Substantially Distinct Species Home Furnishing Sets (Hand-Painted 2.5D Storybook Style)
+PIKU - 12 Substantially Distinct Species Home Furnishing Sets (Hand-Painted 2.5D Storybook Style)
 Builds a bespoke furnishing pack GLB (`PIKU_HOME_FURN_<SLUG>_V01.glb`) for EVERY ONE of the 12 species!
 Every species gets completely unique silhouettes & models for:
   - FurnSeat_*      (clickable seat at Three.js (1.95, 0, -3.15), Blender (1.95, +3.15, 0))
@@ -168,7 +168,7 @@ def build_species_furnishing_set(slug):
     ]
 
     # =========================================================================
-    # 1. EASTER BUNNY — MEADOW COTTAGE (Classic Oak, Quilted Teal Chair, Carrot Planter!)
+    # 1. EASTER BUNNY - MEADOW COTTAGE (Classic Oak, Quilted Teal Chair, Carrot Planter!)
     # =========================================================================
     if slug == "easter_bunny":
         oak = paint("Oak", "painted_wood", (0.68, 0.44, 0.22), 0.62)
@@ -225,7 +225,7 @@ def build_species_furnishing_set(slug):
             add_sph(f"FurnHero_Top_{cx}", 0.16, (cx, 0.0, 0.76), leaf, col, g_hero, scale=(1.2, 1.0, 0.9))
 
     # =========================================================================
-    # 2. MYTHICAL UNICORN — STARLIGHT PALACE (Velvet Throne, Marble Table, Crystal Harp!)
+    # 2. MYTHICAL UNICORN - STARLIGHT PALACE (Velvet Throne, Marble Table, Crystal Harp!)
     # =========================================================================
     elif slug == "mythical_unicorn":
         marble = paint("PalMarb", "painted_stucco", (0.96, 0.94, 0.99), 0.32)
@@ -280,7 +280,7 @@ def build_species_furnishing_set(slug):
             sty.add_tapered_cyl(f"FurnHero_Str_{si}", 0.012, 0.012, 1.28 - si * 0.12, (sx, 0, 0.88 - si * 0.04), glow, col, g_hero, segs=6)
 
     # =========================================================================
-    # 3. DRAGON LAVA — EMBER HEARTH DEN (Basalt Stone Chair, Iron Table, Dragon Anvil!)
+    # 3. DRAGON LAVA - EMBER HEARTH DEN (Basalt Stone Chair, Iron Table, Dragon Anvil!)
     # =========================================================================
     elif slug == "dragon_lava":
         basalt = paint("Basalt", "painted_rock", (0.26, 0.22, 0.26), 0.82)
@@ -331,7 +331,7 @@ def build_species_furnishing_set(slug):
             sty.add_tapered_cyl(f"FurnHero_EmCry_{ci}", 0.14, 0.02, h, (dx, dy, h / 2), ember, col, g_hero, segs=6)
 
     # =========================================================================
-    # 4. DIAMOND FOX — FROST CRYSTAL CHALET (Ice Armchair, Crystal Table, Prism Fountain!)
+    # 4. DIAMOND FOX - FROST CRYSTAL CHALET (Ice Armchair, Crystal Table, Prism Fountain!)
     # =========================================================================
     elif slug == "diamond_fox":
         ice = paint("Ice", "painted_stucco", (0.64, 0.88, 1.0), 0.18, 0.15, emission=(0.40, 0.80, 1.0), emission_strength=0.45)
@@ -376,7 +376,7 @@ def build_species_furnishing_set(slug):
             sty.add_tapered_cyl(f"FurnHero_Side_{a:.1f}", 0.10, 0.02, 0.62, (math.cos(a) * 0.32, math.sin(a) * 0.32, 0.58), ice, col, g_hero, segs=6)
 
     # =========================================================================
-    # 5. GALAXY CAT — MIDNIGHT OBSERVATORY (Crescent Moon Chair, Star Table, Brass Telescope!)
+    # 5. GALAXY CAT - MIDNIGHT OBSERVATORY (Crescent Moon Chair, Star Table, Brass Telescope!)
     # =========================================================================
     elif slug == "galaxy_cat":
         indigo = paint("ObsInd", "painted_wood", (0.20, 0.18, 0.42), 0.68)
@@ -425,7 +425,7 @@ def build_species_furnishing_set(slug):
         add_sph("FurnHero_Lens", 0.18, (-0.18, -0.52, 1.72), teal, col, g_hero)
 
     # =========================================================================
-    # 6. CLOUD PUP — SKYCLOUD LOFT (Fluffy Cloud Sofa, Rainbow Table, Crescent Moon Swing!)
+    # 6. CLOUD PUP - SKYCLOUD LOFT (Fluffy Cloud Sofa, Rainbow Table, Crescent Moon Swing!)
     # =========================================================================
     elif slug == "cloud_pup":
         cloud = paint("ClWhite", "painted_stucco", (0.98, 0.96, 0.99), 0.88)
@@ -474,7 +474,7 @@ def build_species_furnishing_set(slug):
         add_sph("FurnHero_MoonCush", 0.32, (0, 0, 0.56), peach, col, g_hero, scale=(1.1, 0.8, 0.6))
 
     # =========================================================================
-    # 7. ELF FAWN — EMERALD HOLLOW (Leaf-Back Chair, Hollow Stump Table, Fairy Pond!)
+    # 7. ELF FAWN - EMERALD HOLLOW (Leaf-Back Chair, Hollow Stump Table, Fairy Pond!)
     # =========================================================================
     elif slug == "elf_fawn":
         bark = paint("ElfBark", "painted_wood", (0.44, 0.28, 0.16), 0.78)
@@ -520,7 +520,7 @@ def build_species_furnishing_set(slug):
         add_sph("FurnHero_FairyOrb", 0.20, (0, 0, 1.12), fairy, col, g_hero)
 
     # =========================================================================
-    # 8. YETI SNOW — GLACIER CABIN (Log Recliner, Split-Log Table, Firewood & Sled!)
+    # 8. YETI SNOW - GLACIER CABIN (Log Recliner, Split-Log Table, Firewood & Sled!)
     # =========================================================================
     elif slug == "yeti_snow":
         pine = paint("CabPine", "painted_wood", (0.62, 0.42, 0.24), 0.74)
@@ -570,7 +570,7 @@ def build_species_furnishing_set(slug):
         sty.add_bevel_box("FurnHero_Sled", (0.58, 1.12, 0.08), (0.0, -0.32, 0.82), plaid, col, g_hero, rot=(0.55, 0, 0), bevel=0.025)
 
     # =========================================================================
-    # 9. MOSS BEAR — TOADSTOOL DEN (Log Bench, Giant Mushroom-Cap Table, Herbal Cauldron!)
+    # 9. MOSS BEAR - TOADSTOOL DEN (Log Bench, Giant Mushroom-Cap Table, Herbal Cauldron!)
     # =========================================================================
     elif slug == "moss_bear":
         bark = paint("MsBark", "painted_wood", (0.44, 0.28, 0.16), 0.78)
@@ -617,7 +617,7 @@ def build_species_furnishing_set(slug):
             sty.add_tapered_cyl(f"FurnHero_Leg_{a:.1f}", 0.06, 0.05, 0.34, (math.cos(a) * 0.38, math.sin(a) * 0.38, 0.17), bark, col, g_hero)
 
     # =========================================================================
-    # 10. OCEAN OTTER — CORAL COVE CABIN (Giant Seashell Chair, Boat-Hull Shelf, Reef Aquarium!)
+    # 10. OCEAN OTTER - CORAL COVE CABIN (Giant Seashell Chair, Boat-Hull Shelf, Reef Aquarium!)
     # =========================================================================
     elif slug == "ocean_otter":
         drift = paint("SeaDrift", "painted_wood", (0.76, 0.68, 0.56), 0.74)
@@ -667,7 +667,7 @@ def build_species_furnishing_set(slug):
         add_sph("FurnHero_Coral2", 0.14, (0.28, 0, 0.68), pearl, col, g_hero, scale=(1.2, 0.8, 0.8))
 
     # =========================================================================
-    # 11. HONEY PANDA — HONEYCOMB BAKERY LOFT (Pastry Counter, Honeycomb Rack, Brick Baker's Oven!)
+    # 11. HONEY PANDA - HONEYCOMB BAKERY LOFT (Pastry Counter, Honeycomb Rack, Brick Baker's Oven!)
     # =========================================================================
     elif slug == "honey_panda":
         caramel = paint("BakCar", "painted_wood", (0.72, 0.46, 0.20), 0.66)
@@ -710,7 +710,7 @@ def build_species_furnishing_set(slug):
         sty.add_tapered_cyl("FurnHero_Chim", 0.16, 0.14, 0.65, (0, 0, 1.62), caramel, col, g_hero)
 
     # =========================================================================
-    # 12. ANCIENT GRIFFIN — ANCIENT RUNE STUDY (Wingback Chair, Rune Table, Brass Orrery!)
+    # 12. ANCIENT GRIFFIN - ANCIENT RUNE STUDY (Wingback Chair, Rune Table, Brass Orrery!)
     # =========================================================================
     else:
         sand = paint("RnSand", "painted_rock", (0.82, 0.74, 0.58), 0.78)

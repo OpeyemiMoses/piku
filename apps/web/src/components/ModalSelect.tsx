@@ -8,6 +8,7 @@ export interface ModalSelectOption {
   subtitle?: string;
   badge?: string;
   icon?: string;
+  imageUrl?: string;
 }
 
 export interface ModalSelectProps {
@@ -169,14 +170,32 @@ export const ModalSelect: React.FC<ModalSelectProps> = ({
                     transition: 'background 0.14s ease, border-color 0.14s ease',
                   }}
                 >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {opt.icon && <span>{opt.icon}</span>}
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{opt.label}</span>
-                    </div>
-                    {opt.subtitle && (
-                      <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{opt.subtitle}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    {opt.imageUrl && (
+                      <img
+                        src={opt.imageUrl}
+                        alt=""
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          objectFit: 'contain',
+                          background: '#f5f6f8',
+                          border: '1px solid rgba(17,17,20,0.08)',
+                          padding: 3,
+                          flexShrink: 0,
+                        }}
+                      />
                     )}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {!opt.imageUrl && opt.icon && <span>{opt.icon}</span>}
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{opt.label}</span>
+                      </div>
+                      {opt.subtitle && (
+                        <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>{opt.subtitle}</div>
+                      )}
+                    </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                     {opt.badge && (
@@ -241,11 +260,36 @@ export const ModalSelect: React.FC<ModalSelectProps> = ({
           ...style,
         }}
       >
-        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
           {selected ? (
             <>
-              {selected.icon ? `${selected.icon} ` : ''}
-              {selected.label}
+              {selected.imageUrl ? (
+                <img
+                  src={selected.imageUrl}
+                  alt=""
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 6,
+                    objectFit: 'contain',
+                    background: '#f3f4f6',
+                    flexShrink: 0,
+                  }}
+                />
+              ) : selected.icon ? (
+                <span>{selected.icon}</span>
+              ) : null}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{selected.label}</span>
             </>
           ) : (
             placeholder

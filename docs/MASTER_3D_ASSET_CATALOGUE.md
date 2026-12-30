@@ -1,4 +1,4 @@
-# PIKU — COMPLETE 3D ASSET MASTER CATALOGUE
+# PIKU - COMPLETE 3D ASSET MASTER CATALOGUE
 
 ## Purpose
 
@@ -16,14 +16,14 @@ All assets must follow the approved PIKU art direction (`docs/ART_DIRECTION_2_5D
 
 ---
 
-# CATEGORY 01 — EGGS
+# CATEGORY 01 - EGGS
 
 Every egg has its own unique design, geometry, materials, individual design sheet, and universal gift ribbon.
 
 ## 1.1 Initial Egg Collection
-- [x] Easter Egg (`PIKU_EGG_EASTER_V01` — design sheet + `.blend` + `.glb` + renders complete)
-- [x] Diamond Egg (`PIKU_EGG_DIAMOND_V01` — design sheet + `.blend` + `.glb` + renders complete)
-- [ ] Fluffy Dragon Egg — Lava Style (`PIKU_EGG_DRAGON_V01` — next up)
+- [x] Easter Egg (`PIKU_EGG_EASTER_V01` - design sheet + `.blend` + `.glb` + renders complete)
+- [x] Diamond Egg (`PIKU_EGG_DIAMOND_V01` - design sheet + `.blend` + `.glb` + renders complete)
+- [ ] Fluffy Dragon Egg - Lava Style (`PIKU_EGG_DRAGON_V01` - next up)
 - [ ] Elf Egg (`PIKU_EGG_ELF_V01`)
 - [ ] Yeti Egg (`PIKU_EGG_YETI_V01`)
 
@@ -44,7 +44,7 @@ Every egg has its own unique design, geometry, materials, individual design shee
 
 ---
 
-# CATEGORY 02 — COMPANIONS
+# CATEGORY 02 - COMPANIONS
 
 Every major companion design receives a complete individual character sheet before modelling. Companions must be designed to visually wear clothing and accessories cleanly on screen.
 
@@ -70,7 +70,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 03 — COMPANION RIGS, EXPRESSIONS AND ANIMATIONS
+# CATEGORY 03 - COMPANION RIGS, EXPRESSIONS AND ANIMATIONS
 
 ## 3.1 Rigging Components
 - Main character armature, Root, Pelvis, Spine, Neck, Head, Shoulder, Arm, Hand, Finger (where required), Leg, Foot, Tail, Ear, Wing, Jaw, Facial control bones, Eye controls, Special anatomy controls
@@ -98,7 +98,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 04 — CLOTHING AND OUTFITS
+# CATEGORY 04 - CLOTHING AND OUTFITS
 
 - **4.1 Upper-body:** T-shirts, Long-sleeve shirts, Hoodies, Sweatshirts, Jackets, Coats, Sweaters, Cardigans, Vests, Crop tops, Jerseys, Uniforms, Fantasy robes, Capes, Ponchos
 - **4.2 Lower-body:** Shorts, Trousers, Jeans, Joggers, Skirts, Leggings, Overalls, Cargo pants, Fantasy trousers
@@ -108,7 +108,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 05 — WEARABLE ACCESSORIES
+# CATEGORY 05 - WEARABLE ACCESSORIES
 
 - **5.1 Head:** Caps, Beanies, Hats, Crowns, Headbands, Hair clips, Hair bows, Flower crowns, Helmets, Masks, Party hats, Winter hats, Fantasy headpieces
 - **5.2 Neck:** Necklaces, Pendants, Scarves, Bow ties, Ties, Collars, Bandanas, Neck ribbons
@@ -118,7 +118,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 06 — ADVENTURE KITS AND EQUIPMENT
+# CATEGORY 06 - ADVENTURE KITS AND EQUIPMENT
 
 - **6.1 Adventure bags:** Small backpack, Large backpack, Explorer backpack, Travel bag, Treasure bag, Magical bag, Mini companion pouch
 - **6.2 Exploration equipment:** Flashlight, Lantern, Compass, Binoculars, Magnifying glass, Map, Notebook, Pencil, Camera, Telescope, Spyglass, Walking stick, Climbing rope, Portable ladder
@@ -128,7 +128,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 07 — FOOD AND FEEDING OBJECTS
+# CATEGORY 07 - FOOD AND FEEDING OBJECTS
 
 - **7.1 Fruits:** Apple, Banana, Orange, Strawberry, Grapes, Watermelon, Pineapple, Mango, Peach, Blueberries, Cherries, Pear, Coconut, Lemon
 - **7.2 Vegetables:** Carrot, Corn, Pumpkin, Cucumber, Tomato, Lettuce, Broccoli, Sweet potato
@@ -140,7 +140,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 08 — TOYS AND PLAY OBJECTS
+# CATEGORY 08 - TOYS AND PLAY OBJECTS
 
 - **8.1 Basic:** Balls, Plush toys, Teddy bears, Stuffed animals, Rattles, Toy blocks, Stacking rings, Puzzle toys, Toy cars, Toy trains, Toy boats
 - **8.2 Interactive:** Jumping rope, Hula hoop, Bubble wand, Bubbles, Flying disc, Pull toys, Rolling toys, Bouncing toys, Interactive puzzle boards
@@ -150,7 +150,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 09 — COMPANION HOME AND INTERIORS
+# CATEGORY 09 - COMPANION HOME AND INTERIORS
 
 - **9.1 Structures:** Small companion house, Main house, Treehouse, Fantasy house, Cottage, Cabin, Igloo, Mushroom house, Castle-style home, Seasonal exterior
 - **9.2 Rooms:** Bedroom, Living room, Playroom, Feeding room, Bathroom, Adventure preparation room, Storage room, Garden area, Outdoor patio
@@ -164,7 +164,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 10 — DESTINATIONS AND ENVIRONMENTS
+# CATEGORY 10 - DESTINATIONS AND ENVIRONMENTS
 
 - **10.1 Nature:** Green forest, Enchanted forest, Flower meadow, Grassland, Woodland, Mushroom forest, Mountain landscape, Hillside, Waterfall area, Riverbank, Lake, Beach, Island, Cave, Desert, Snowy landscape
 - **10.2 Fantasy:** Magical forest, Crystal cave, Fairy garden, Floating island, Ancient ruins, Enchanted valley, Dragon habitat, Elf village, Yeti mountain, Cloud kingdom, Magical garden, Hidden treasure valley
@@ -174,7 +174,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 11 — BUILDINGS AND ARCHITECTURAL STRUCTURES
+# CATEGORY 11 - BUILDINGS AND ARCHITECTURAL STRUCTURES
 
 - **11.1 Residential:** Small houses, Cottages, Treehouses, Cabins, Fantasy houses, Mushroom houses, Igloos, Tree dwellings
 - **11.2 Community:** Community centre, Town hall, Marketplace, Shops, Café, Restaurant, Library, Museum, Gallery, Playground structures, Event hall
@@ -183,7 +183,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 12 — NATURE AND WORLD PROPS
+# CATEGORY 12 - NATURE AND WORLD PROPS
 
 - **12.1 Trees:** Small, Large, Pine, Palm, Fruit, Cherry blossom, Fantasy, Dead, Snow-covered
 - **12.2 Plants:** Flowers, Grass, Bushes, Ferns, Shrubs, Vines, Mushrooms, Succulents, Reeds, Water plants, Fantasy plants, Glowing plants
@@ -193,7 +193,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 13 — VEHICLES AND TRANSPORT
+# CATEGORY 13 - VEHICLES AND TRANSPORT
 
 - **13.1 Ground:** Bicycle, Scooter, Skateboard, Small car, Fantasy carriage, Wagon, Miniature truck, Train, Toy train
 - **13.2 Water:** Rowboat, Small boat, Sailboat, Canoe, Fantasy boat
@@ -202,7 +202,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 14 — COLLECTIBLES AND DISCOVERIES
+# CATEGORY 14 - COLLECTIBLES AND DISCOVERIES
 
 - **14.1 Collectibles:** Coins, Stars, Gems, Crystals, Shells, Fossils, Feathers, Rare stones, Special leaves, Flowers, Treasure pieces, Magical fragments, Ancient artefacts
 - **14.2 Treasure:** Treasure chests, Small treasure boxes, Locked chests, Open chests, Treasure bags, Jewellery boxes, Ancient containers, Special discovery containers
@@ -211,7 +211,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 15 — SOCIAL WORLD OBJECTS
+# CATEGORY 15 - SOCIAL WORLD OBJECTS
 
 - **15.1 Social environments:** Community plaza, Meeting areas, Social gathering spaces, Outdoor seating, Picnic areas, Community gardens, Playground areas, Event gathering spaces
 - **15.2 Interaction objects:** Benches, Picnic tables, Conversation seating, Shared play equipment, Group activity tables, Community noticeboards, Event stages, Dance platforms
@@ -220,7 +220,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 16 — SEASONAL AND EVENT COLLECTIONS
+# CATEGORY 16 - SEASONAL AND EVENT COLLECTIONS
 
 - **16.1 Easter:** Eggs, Ribbons, Baskets, Bunny decorations, Flowers, Spring plants, Treats, Furniture, Clothing, Accessories, Collectibles, Environment props
 - **16.2 Halloween:** Pumpkins, Jack-o'-lanterns, Ghost decorations, Witch hats, Fantasy costumes, Spooky furniture, Treats, Haunted house decorations, Collectibles, Special effects
@@ -232,7 +232,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 17 — VISUAL EFFECTS AND ENVIRONMENTAL EFFECTS
+# CATEGORY 17 - VISUAL EFFECTS AND ENVIRONMENTAL EFFECTS
 
 - **17.1 Companion VFX:** Hatching glow, Growth glow, Magical aura, Excitement/Happiness/Sleep/Sadness particles, Special ability effects, Rare companion effects, Transformation effects
 - **17.2 Interaction VFX:** Touch, Feeding, Eating, Playing, Reward, Discovery, Collection, Celebration, Friendship effects
@@ -241,7 +241,7 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 18 — INTERACTIVE OBJECTS AND WORLD MECHANISMS
+# CATEGORY 18 - INTERACTIVE OBJECTS AND WORLD MECHANISMS
 
 - **18.1 Home:** Doors, Drawers, Wardrobe doors, Storage lids, Cabinets, Windows, Curtains, Light switches, Furniture controls
 - **18.2 Feeding:** Food containers (opening), Feeding bowls, Water dispensers, Food storage, Feeding station components
@@ -251,13 +251,13 @@ Every major companion design receives a complete individual character sheet befo
 
 ---
 
-# CATEGORY 19 — PRESENTATION AND DISPLAY ASSETS
+# CATEGORY 19 - PRESENTATION AND DISPLAY ASSETS
 
 - Egg display pedestal, Companion display platform, Character preview platform, Collection display stand, Trophy display, Outfit display mannequin, Accessory display stand, Collectible showcase, Special reward pedestal, Hatching presentation platform, Character introduction platform
 
 ---
 
-# CATEGORY 20 — TECHNICAL AND REUSABLE ASSET COMPONENTS
+# CATEGORY 20 - TECHNICAL AND REUSABLE ASSET COMPONENTS
 
 - **20.1 Character attachment points:** Head, Neck, Back, Tail, Ear, Horn, Wing, Hand, Foot, Accessory sockets
 - **20.2 Clothing attachment systems:** Headwear, Neckwear, Upper-body, Lower-body, Footwear, Backpack, Tail accessory
@@ -267,13 +267,13 @@ Every major companion design receives a complete individual character sheet befo
 ---
 
 # PRODUCTION ORDER (PHASES 1–10)
-1. **Phase 1 — Egg Collection** *(in progress: 2/5 initial eggs modelled!)*
-2. **Phase 2 — Companion Collection**
-3. **Phase 3 — Companion Customisation**
-4. **Phase 4 — Companion Activities**
-5. **Phase 5 — Companion Home**
-6. **Phase 6 — World Building**
-7. **Phase 7 — Exploration and Transport**
-8. **Phase 8 — Collectibles and Social World**
-9. **Phase 9 — Seasonal Content**
-10. **Phase 10 — Effects and Interactions**
+1. **Phase 1 - Egg Collection** *(in progress: 2/5 initial eggs modelled!)*
+2. **Phase 2 - Companion Collection**
+3. **Phase 3 - Companion Customisation**
+4. **Phase 4 - Companion Activities**
+5. **Phase 5 - Companion Home**
+6. **Phase 6 - World Building**
+7. **Phase 7 - Exploration and Transport**
+8. **Phase 8 - Collectibles and Social World**
+9. **Phase 9 - Seasonal Content**
+10. **Phase 10 - Effects and Interactions**

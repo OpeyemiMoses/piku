@@ -797,7 +797,7 @@ def build_warm_lamp():
     return finalize_and_export(
         asset_id, "Amber Glow Lamp", "FURNITURE", col, root,
         cam_loc=(1.15, -1.35, 0.85), target_z=0.62,
-        intended_use="Maps to item_warm_lamp — warm honey-oak floor lamp with pleated amber lantern shade.",
+        intended_use="Maps to item_warm_lamp - warm honey-oak floor lamp with pleated amber lantern shade.",
     )
 
 
@@ -837,7 +837,7 @@ def build_woven_rug():
     return finalize_and_export(
         asset_id, "Woven Sanctuary Rug", "FURNITURE", col, root,
         cam_loc=(1.2, -1.4, 1.35), target_z=0.02,
-        intended_use="Maps to item_woven_rug — plush braided circular rug with concentric storybook bands and fringe tufts.",
+        intended_use="Maps to item_woven_rug - plush braided circular rug with concentric storybook bands and fringe tufts.",
     )
 
 
@@ -913,7 +913,7 @@ def build_potted_fern():
     return finalize_and_export(
         asset_id, "Potted Mosslight Fern", "DECORATION", col, root,
         cam_loc=(0.85, -0.95, 0.62), target_z=0.32,
-        intended_use="Maps to item_potted_fern — glazed ceramic planter with layered 2.5D arching fern fronds and glowing Mosslight buds.",
+        intended_use="Maps to item_potted_fern - glazed ceramic planter with layered 2.5D arching fern fronds and glowing Mosslight buds.",
     )
 
 
@@ -970,7 +970,7 @@ def build_floor_cushion():
     return finalize_and_export(
         asset_id, "Meadow Floor Cushion", "FURNITURE", col, root,
         cam_loc=(0.75, -0.85, 0.58), target_z=0.11,
-        intended_use="Maps to item_floor_cushion — plump pleated terracotta velvet floor pouf with gold button tuft and tassels.",
+        intended_use="Maps to item_floor_cushion - plump pleated terracotta velvet floor pouf with gold button tuft and tassels.",
     )
 
 

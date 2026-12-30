@@ -178,13 +178,47 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
     const destId = (DESTINATIONS[body.destinationId as DestinationId]?.id ?? 'arcade') as DestinationId;
     const destName = DESTINATIONS[destId]?.name ?? destId;
     const rawCoins = Math.max(0, Math.min(100, Math.round(Number(body.coins ?? 15))));
-    const remainingArcadeAllowance = await getRemainingDailyCoinAllowance(db, compId, 'arcade_game', DAILY_ARCADE_COIN_CAP);
-    const earnedCoins = Math.min(rawCoins, remainingArcadeAllowance);
+
+    // Anti-farming cooldown: each world landmark/activity can only pay Star Coins once every 10 minutes
+    const COOLDOWN_MS = 10 * 60_000;
+    const recentRewardRes = await db.query<{ occurred_at: string }>(
+      `SELECT occurred_at
+       FROM companion_events
+       WHERE companion_id = $1
+         AND type = 'WORLD_ACTIVITY_COMPLETED'
+         AND destination_id = $2
+         AND facts_json->>'activityTitle' = $3
+         AND COALESCE((facts_json->>'earnedCoins')::int, 0) > 0
+         AND occurred_at > NOW() - INTERVAL '10 minutes'
+       ORDER BY occurred_at DESC
+       LIMIT 1`,
+      [compId, destId, title],
+    );
+    let cooldownActive = false;
+    let cooldownRemainingSeconds = 0;
+    if (recentRewardRes.rows.length > 0) {
+      const lastMs = new Date(String(recentRewardRes.rows[0].occurred_at)).getTime();
+      const remMs = COOLDOWN_MS - (Date.now() - lastMs);
+      if (remMs > 0) {
+        cooldownActive = true;
+        cooldownRemainingSeconds = Math.ceil(remMs / 1000);
+      }
+    }
+
+    const remainingArcadeAllowance = cooldownActive
+      ? 0
+      : await getRemainingDailyCoinAllowance(db, compId, 'arcade_game', DAILY_ARCADE_COIN_CAP);
+    const earnedCoins = cooldownActive ? 0 : Math.min(rawCoins, remainingArcadeAllowance);
     const now = new Date().toISOString();
     const evtId = generateId('evt');
     const memId = generateId('mem');
 
-    let totalCoins = earnedCoins;
+    let totalCoins = 0;
+    const curCoinRes = await db.query<{ quantity: number }>(
+      `SELECT quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+      [compId],
+    );
+    totalCoins = Number(curCoinRes.rows[0]?.quantity ?? 0);
 
     await db.transaction(async (tx) => {
       if (earnedCoins > 0) {
@@ -200,6 +234,7 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
             exCoins.rows[0].instance_id,
           ]);
         } else {
+          totalCoins = earnedCoins;
           await tx.query(
             `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
              VALUES ($1, $2, 'currency_star_coin', $3, 'world_activity', $4)`,
@@ -216,51 +251,66 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
         );
       }
 
-      const memSummary = `At ${destName}, I enjoyed ${title}: ${rawSummary}`;
-      await tx.query(
-        `INSERT INTO companion_events
-          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
-         VALUES ($1, $2, 'WORLD_ACTIVITY_COMPLETED', 'companion', $3, NULL, $4, $5::jsonb, 'happy', 0.70, $6, $6, $6)`,
-        [
-          evtId,
-          compId,
-          destId,
-          memSummary,
-          JSON.stringify({ activityTitle: title, summary: rawSummary, destinationId: destId, earnedCoins }),
-          now,
-        ],
-      );
+      if (!cooldownActive) {
+        const memSummary = `At ${destName}, I enjoyed ${title}: ${rawSummary}`;
+        await tx.query(
+          `INSERT INTO companion_events
+            (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
+           VALUES ($1, $2, 'WORLD_ACTIVITY_COMPLETED', 'companion', $3, NULL, $4, $5::jsonb, 'happy', 0.70, $6, $6, $6)`,
+          [
+            evtId,
+            compId,
+            destId,
+            memSummary,
+            JSON.stringify({ activityTitle: title, summary: rawSummary, destinationId: destId, earnedCoins }),
+            now,
+          ],
+        );
 
-      await tx.query(
-        `INSERT INTO companion_memories
-          (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
-         VALUES ($1, $2, 'world', $3::jsonb, $4, '[]'::jsonb, $5, $6, 'happy', 0.72, 0.95, $7::jsonb, 'owner_private', 'standard', $4)`,
-        [
-          memId,
-          compId,
-          JSON.stringify([evtId]),
-          now,
-          destId,
-          memSummary,
-          JSON.stringify([destId, 'activity', 'minigame', title.toLowerCase()]),
-        ],
-      );
+        await tx.query(
+          `INSERT INTO companion_memories
+            (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+           VALUES ($1, $2, 'world', $3::jsonb, $4, '[]'::jsonb, $5, $6, 'happy', 0.72, 0.95, $7::jsonb, 'owner_private', 'standard', $4)`,
+          [
+            memId,
+            compId,
+            JSON.stringify([evtId]),
+            now,
+            destId,
+            memSummary,
+            JSON.stringify([destId, 'activity', 'minigame', title.toLowerCase()]),
+          ],
+        );
 
-      await tx.query(
-        `UPDATE companion_state_snapshots
-         SET owner_bond = LEAST(100, owner_bond + 1), current_destination = $1, updated_at = NOW()
-         WHERE companion_id = $2`,
-        [destId, compId],
-      );
+        await tx.query(
+          `UPDATE companion_state_snapshots
+           SET owner_bond = LEAST(100, owner_bond + 1), current_destination = $1, updated_at = NOW()
+           WHERE companion_id = $2`,
+          [destId, compId],
+        );
+      }
     });
 
-    await advanceWishProgress(db, compId, 'explore', 1);
-    await awardGrowthXpAndStreak(db, compId, 18, true, 'explore');
+    if (!cooldownActive) {
+      await advanceWishProgress(db, compId, 'explore', 1);
+      await awardGrowthXpAndStreak(db, compId, 18, true, 'explore');
+    }
 
     const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
       compId,
     ]);
-    return c.json({ ok: true, earnedCoins, totalCoins, items: invRes.rows }, 201);
+    return c.json(
+      {
+        ok: true,
+        earnedCoins,
+        totalCoins,
+        cooldownActive,
+        cooldownRemainingSeconds,
+        dailyCapReached: !cooldownActive && rawCoins > 0 && earnedCoins === 0,
+        items: invRes.rows,
+      },
+      201,
+    );
   });
 
   app.get('/api/adventures', requireAuth, async (c) => {

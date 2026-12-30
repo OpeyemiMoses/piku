@@ -1,12 +1,12 @@
 """
-PIKU — Category 01.5 & 01.6: 3D Egg Lifecycle & Incubation Assets
+PIKU - Category 01.5 & 01.6: 3D Egg Lifecycle & Incubation Assets
 Builds 3 cohesive hand-painted 2.5D Blender assets matching the PIKU art direction:
-  1. PIKU_EGG_INCUBATION_NEST_V01   — Carved wooden pedestal + braided straw/twig nest
+  1. PIKU_EGG_INCUBATION_NEST_V01   - Carved wooden pedestal + braided straw/twig nest
                                        + plush warm cushion + meadow leaves/blossoms
                                        + arched brass-and-wood warming lamp
-  2. PIKU_EGG_CRACK_SHELL_V01       — 3 progressive glowing 3D zig-zag crack stages
+  2. PIKU_EGG_CRACK_SHELL_V01       - 3 progressive glowing 3D zig-zag crack stages
                                        (CrackStage1, CrackStage2, CrackStage3) sized for 0.72m egg
-  3. PIKU_EGG_BROKEN_HALVES_V01     — Thick-walled jagged ShellBottom, popping ShellTop,
+  3. PIKU_EGG_BROKEN_HALVES_V01     - Thick-walled jagged ShellBottom, popping ShellTop,
                                        and 8 curved flying shell shards (Shard_0..Shard_7)
 Also renders studio showcase previews so every asset can be visually inspected!
 """

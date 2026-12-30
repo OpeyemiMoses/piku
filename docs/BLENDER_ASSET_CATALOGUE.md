@@ -1,4 +1,4 @@
-# PIKU — Complete 3D Asset Catalogue & Blender Agent Instructions
+# PIKU - Complete 3D Asset Catalogue & Blender Agent Instructions
 
 **Project:** PIKU  
 **Tagline:** A little life of its own.  
@@ -15,7 +15,7 @@
    - Textures: `assets/blender/textures/piku_[asset_name]_[map]_[resolution].png`
    - Previews: `assets/blender/previews/piku_[asset_name]_preview_[view].png`
    - Manifest: `assets/blender/manifests/piku_[category]_[asset_name]_v001.json`
-5. **Required deliverables per completed asset:** Native `.blend`, runtime export (recommended glTF 2.0 `.glb` — confirm before standardizing), separate textures if needed, preview renders, asset manifest JSON, validation notes, and the Section 6 Completion Report — then **stop and wait** for the user's next instruction.
+5. **Required deliverables per completed asset:** Native `.blend`, runtime export (recommended glTF 2.0 `.glb` - confirm before standardizing), separate textures if needed, preview renders, asset manifest JSON, validation notes, and the Section 6 Completion Report - then **stop and wait** for the user's next instruction.
 
 ## Catalogue Families (A–Q)
 - **A.** Eggs, Hatching & Incubation

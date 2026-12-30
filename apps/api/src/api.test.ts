@@ -136,11 +136,11 @@ describe('@piku/api end-to-end & reliability tests', () => {
     });
     expect(placeRes.status).toBe(201);
 
-    // 5b. Buy Cozy Dining Table + Berry Smoothie, verify auto-placement, consumption, and exact perks
+    // 5b. Play a DIFFERENT arcade game (no farming Star Catcher!) to buy Cozy Dining Table + Berry Smoothie
     await req('/api/world/activity', {
       method: 'POST',
       token: tokenA,
-      body: { destinationId: 'arcade', activityTitle: 'Star Catcher', coins: 60 },
+      body: { destinationId: 'arcade', activityTitle: 'Neon Snake', coins: 60 },
     });
     const buyTable = await req('/api/shop/buy', {
       method: 'POST',
@@ -414,7 +414,21 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(mechRes.json.mechanics.lifeStage.stage).toBe('baby');
     expect(mechRes.json.mechanics.economy.ledger.length).toBeGreaterThan(0);
 
-    // Quick-sell the discovered diamond for Star Coins
+    // Single copy cannot be quick-sold (spare requires > 1 copy!)
+    const sellSingle = await req('/api/economy/sell', {
+      method: 'POST',
+      token: tokenM,
+      body: { itemDefinitionId: 'world_diamond', quantity: 1 },
+    });
+    expect(sellSingle.status).toBe(400);
+    expect(sellSingle.json.error).toBe('NO_SPARE_COPIES');
+
+    // Find a second diamond -> now 1 spare copy can be quick-sold cleanly
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: tokenM,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
+    });
     const sellRes = await req('/api/economy/sell', {
       method: 'POST',
       token: tokenM,
@@ -450,7 +464,21 @@ describe('@piku/api end-to-end & reliability tests', () => {
     const seller = await mkUser(`bazaar_seller_${Date.now()}@example.com`, 'Clover');
     const buyer = await mkUser(`bazaar_buyer_${Date.now()}@example.com`, 'Biscuit');
 
-    // Give both players coins & items to trade/gift
+    // Give seller 1 diamond first -> listing with only 1 copy MUST fail (spare requires > 1)
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: seller.token,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
+    });
+    const listSingle = await req('/api/bazaar/listings', {
+      method: 'POST',
+      token: seller.token,
+      body: { itemDefinitionId: 'world_diamond', priceCoins: 18 },
+    });
+    expect(listSingle.status).toBe(400);
+    expect(listSingle.json.error).toBe('NO_SPARE_COPIES');
+
+    // Give seller a 2nd diamond (now 1 true spare) & buyer coins/item
     await req('/api/world/collect', {
       method: 'POST',
       token: seller.token,
@@ -800,7 +828,37 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(brokeSnap.status).toBe(400);
     expect(brokeSnap.json.error).toBe('INSUFFICIENT_COINS');
 
-    // 9. Pet name can only be changed while Baby; once grown to Sprout, rename MUST return 403 RENAME_LOCKED
+    // 9. Anti-coin-farming cooldown on repeated world landmark mini-games (e.g. Inspect Giant Mushroom)
+    const firstShroom = await req('/api/world/activity', {
+      method: 'POST',
+      token: tokA,
+      body: {
+        destinationId: 'forest',
+        activityTitle: 'Inspect Giant Mushroom',
+        summary: 'Bounced on giant toadstools!',
+        coins: 20,
+      },
+    });
+    expect(firstShroom.status).toBe(201);
+    expect(firstShroom.json.earnedCoins).toBe(20);
+    expect(firstShroom.json.cooldownActive).toBe(false);
+
+    const spamShroom = await req('/api/world/activity', {
+      method: 'POST',
+      token: tokA,
+      body: {
+        destinationId: 'forest',
+        activityTitle: 'Inspect Giant Mushroom',
+        summary: 'Bounced on giant toadstools again!',
+        coins: 20,
+      },
+    });
+    expect(spamShroom.status).toBe(201);
+    expect(spamShroom.json.earnedCoins).toBe(0);
+    expect(spamShroom.json.cooldownActive).toBe(true);
+    expect(spamShroom.json.cooldownRemainingSeconds).toBeGreaterThan(0);
+
+    // 10. Pet name can only be changed while Baby; once grown to Sprout, rename MUST return 403 RENAME_LOCKED
     await db.query(`UPDATE companions SET growth_stage = 'sprout' WHERE id = $1`, [compAId]);
     const lockedRename = await req('/api/companion/name', {
       method: 'PATCH',

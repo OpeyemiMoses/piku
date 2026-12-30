@@ -514,7 +514,7 @@ def upgrade_companion_blend(asset_id, render_qc=False):
             })
             set_eyes(f, True)
 
-    # 3. Brand-new EAT action (48 frames — BOTH arms reach FORWARD cradling the lifted bowl + happy munching!)
+    # 3. Brand-new EAT action (48 frames - BOTH arms reach FORWARD cradling the lifted bowl + happy munching!)
     def build_eat(end_f):
         for f in range(1, end_f + 1, 4):
             t = (f - 1) / (end_f - 1) * 2.0 * math.pi

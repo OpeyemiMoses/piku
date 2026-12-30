@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ModalSelect } from '../../components/ModalSelect.tsx';
+import { CoinValue } from '../../components/UiIcons.tsx';
 import { DEST_THEME, HOME_DECOR_THEMES } from '../../lib/models.ts';
 
 export interface FriendHomeVisitState {
@@ -571,11 +572,25 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                   <button
                     type="button"
                     className="btn-black"
-                    style={{ padding: '7px 12px', fontSize: 12 }}
+                    style={{
+                      padding: '7px 12px',
+                      fontSize: 12,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
                     disabled={busy}
                     onClick={() => onJoinMeetup(m.id)}
                   >
-                    {m.joinedByMe ? '🧭 Go to Meetup' : '✨ Join (+20 🪙)'}
+                    {m.joinedByMe ? (
+                      'Go to Meetup'
+                    ) : (
+                      <>
+                        <span>Join (+</span>
+                        <CoinValue amount={20} size={13} />
+                        <span>)</span>
+                      </>
+                    )}
                   </button>
                   {m.isHost && (
                     <button
@@ -753,7 +768,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
             if (tr.offerItemDefId) {
               offerParts.push(inventoryCatalogue[tr.offerItemDefId]?.name ?? tr.offerItemDefId);
             }
-            if (Number(tr.offerCoins) > 0) offerParts.push(`🪙 ${tr.offerCoins}`);
+            if (Number(tr.offerCoins) > 0) offerParts.push(`${tr.offerCoins} Star Coins`);
             const reqName = inventoryCatalogue[tr.requestItemDefId]?.name ?? tr.requestItemDefId;
             return (
               <div key={tr.id} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>

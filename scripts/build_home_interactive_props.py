@@ -1,12 +1,12 @@
 """
-PIKU — Home Interactive 3D Props (Categories 07, 08, 09.7 & 14.3)
+PIKU - Home Interactive 3D Props (Categories 07, 08, 09.7 & 14.3)
 Builds 6 cohesive hand-painted 2.5D Blender assets matching the PIKU art direction:
-  1. PIKU_FURN_TROPHY_SHELF_V01  — Carved warm-oak 2-tier Collectible Display Shelf w/ brass rails & gold star crest
-  2. PIKU_TOY_BOUNCY_BALL_V01    — Glossy pastel 6-panel Starlight Bouncy Fetch Ball w/ raised star emblems
-  3. PIKU_FOOD_CUPCAKE_V01       — Starlight Berry Cupcake w/ swirled frosting, sprinkles & glossy cherry
-  4. PIKU_FOOD_HONEY_APPLE_V01   — Honey-Glazed Orchard Apple w/ golden caramel drizzle & leaf
-  5. PIKU_FOOD_DONUT_V01         — Sprinkle Cloud Frosted Donut w/ glossy strawberry icing
-  6. PIKU_FOOD_SMOOTHIE_V01      — Meadow Berry Smoothie Cup w/ whipped cream swirl & striped straw
+  1. PIKU_FURN_TROPHY_SHELF_V01  - Carved warm-oak 2-tier Collectible Display Shelf w/ brass rails & gold star crest
+  2. PIKU_TOY_BOUNCY_BALL_V01    - Glossy pastel 6-panel Starlight Bouncy Fetch Ball w/ raised star emblems
+  3. PIKU_FOOD_CUPCAKE_V01       - Starlight Berry Cupcake w/ swirled frosting, sprinkles & glossy cherry
+  4. PIKU_FOOD_HONEY_APPLE_V01   - Honey-Glazed Orchard Apple w/ golden caramel drizzle & leaf
+  5. PIKU_FOOD_DONUT_V01         - Sprinkle Cloud Frosted Donut w/ glossy strawberry icing
+  6. PIKU_FOOD_SMOOTHIE_V01      - Meadow Berry Smoothie Cup w/ whipped cream swirl & striped straw
 """
 import math
 import os

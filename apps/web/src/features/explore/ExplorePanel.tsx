@@ -5,6 +5,8 @@ import {
   type WorldPickupSpec,
 } from '../../lib/models.ts';
 import { ModalSelect } from '../../components/ModalSelect.tsx';
+import { CoinValue } from '../../components/UiIcons.tsx';
+import { getKitThumbnailUrl } from '../../lib/itemIcons.ts';
 
 export interface ExplorePanelProps {
   companionName: string;
@@ -169,10 +171,16 @@ export const ExplorePanel: React.FC<ExplorePanelProps> = ({
             value={advKit}
             onChange={onChangeKit}
             options={[
-              { value: '', label: 'Travel Light (No Kit)', subtitle: 'Head out with empty paws' },
+              {
+                value: '',
+                label: 'Travel Light (No Kit)',
+                subtitle: 'Head out with empty paws',
+                imageUrl: '/kit-icons/explorer_pack.png',
+              },
               ...kits.map((k) => ({
                 value: k.id,
                 label: k.name,
+                imageUrl: getKitThumbnailUrl(k.id),
                 subtitle: k.description || 'Field kit equipped for this biome',
               })),
             ]}
@@ -205,7 +213,9 @@ export const ExplorePanel: React.FC<ExplorePanelProps> = ({
             <div className="section-kicker">Saved Forever</div>
             <h2 className="section-heading">Treasure Bag ({savedWorldTreasures.length})</h2>
           </div>
-          <span className="star-coins-pill">🪙 {starCoins} Coins</span>
+          <span className="star-coins-pill">
+            <CoinValue amount={starCoins} size={15} />
+          </span>
         </div>
         {savedWorldTreasures.length === 0 ? (
           <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
