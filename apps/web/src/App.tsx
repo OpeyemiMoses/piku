@@ -1579,7 +1579,7 @@ export function App() {
     setSpeakingKey(null);
   };
 
-  const handleSpeakCompanionText = async (key: string, text: string) => {
+  const handleSpeakCompanionText = async (key: string, text: string, speciesSlugOverride?: string) => {
     const clean = text.trim();
     if (!clean) return;
     if (speakingKey === key) {
@@ -1594,7 +1594,7 @@ export function App() {
         token,
         body: {
           text: clean,
-          speciesSlug: speciesInfo.slug,
+          speciesSlug: speciesSlugOverride || speciesInfo.slug,
           emotion: companion?.emotion?.primary ?? 'happy',
         },
       });
@@ -3972,10 +3972,11 @@ export function App() {
               memoryBrainStatus={memoryBrainStatus}
               voiceStatus={voiceStatus}
               speakingKey={speakingKey}
-              onPreviewCuteVoice={() =>
+              onPreviewCuteVoice={(overrideSlug) =>
                 void handleSpeakCompanionText(
-                  'lab_preview',
-                  `Hi!! I'm ${companion.profile.name}! ${speciesInfo.defaultLines.greeting}`,
+                  overrideSlug ? `lab_voice_${overrideSlug}` : 'lab_preview',
+                  `Hi friend!! Look at the sunshine today! Want to explore together?`,
+                  overrideSlug,
                 )
               }
               onStopCuteVoice={handleStopCompanionVoice}

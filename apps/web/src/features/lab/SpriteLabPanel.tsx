@@ -43,7 +43,7 @@ export interface SpriteLabPanelProps {
   memoryBrainStatus: MemoryBrainStatusView | null;
   voiceStatus: DeepgramVoiceStatusView | null;
   speakingKey?: string | null;
-  onPreviewCuteVoice: () => void;
+  onPreviewCuteVoice: (speciesSlug?: string) => void;
   onStopCuteVoice: () => void;
   onSearchMemoryBrain: (query: string, category?: string) => Promise<{
     hits: ChatSemanticHit[];
@@ -314,7 +314,7 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           <button
             type="button"
             className="btn-black"
@@ -322,12 +322,48 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
             disabled={busy}
             onClick={() => (speakingKey === 'lab_preview' ? onStopCuteVoice() : onPreviewCuteVoice())}
           >
-            {speakingKey === 'lab_preview' ? '⏹ Stop Voice Preview' : '🔊 Preview Cute Species Voice'}
+            {speakingKey === 'lab_preview' ? '⏹ Stop Voice Preview' : '🔊 Preview My Pet Voice'}
           </button>
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            12 unique species voice models active across Chat & Fantasy Diary Read Aloud
+            Cute Piku-ese formant synth locally · Deepgram Aura-2 studio speech when connected
           </span>
         </div>
+
+        {voiceStatus && voiceStatus.allVoices.length > 0 && (
+          <div>
+            <div className="section-kicker" style={{ marginBottom: 6 }}>
+              Audition All 12 Cute Species Voices
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {voiceStatus.allVoices.map((v) => {
+                const k = `lab_voice_${v.speciesSlug}`;
+                const active = speakingKey === k;
+                const isMine = v.speciesSlug === voiceStatus.activeVoice.speciesSlug;
+                return (
+                  <button
+                    key={v.speciesSlug}
+                    type="button"
+                    onClick={() => (active ? onStopCuteVoice() : onPreviewCuteVoice(v.speciesSlug))}
+                    style={{
+                      border: isMine ? '1.5px solid #6B2DC4' : '1px solid var(--line)',
+                      background: active ? '#6B2DC4' : isMine ? '#F4ECFF' : '#fff',
+                      color: active ? '#fff' : '#24292E',
+                      borderRadius: 99,
+                      padding: '5px 10px',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                    title={`${v.personaName}: ${v.voiceStyle} (${v.deepgramModel})`}
+                  >
+                    {active ? '⏹ ' : '🔊 '}
+                    {v.personaName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="clean-card">
