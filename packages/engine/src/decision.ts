@@ -16,7 +16,7 @@ import {
 } from '@piku/shared';
 import { createSeededRng } from './rng.js';
 
-export const DECISION_RULE_VERSION = 'piku-decision-v1';
+export const DECISION_RULE_VERSION = 'piku-decision-v2';
 
 export interface DecisionContext {
   companionId: string;
@@ -43,27 +43,17 @@ export function selectNextAction(ctx: DecisionContext): DecisionSelection {
   const rng = createSeededRng(ctx.seed);
   const candidates: CandidateScore[] = [];
 
-  // Determine candidate destinations
+  // Determine candidate destinations across ALL 13 worlds (home + all 12 open worlds!)
+  const allDestinations = Object.keys(DESTINATIONS) as DestinationId[];
   const candidateDestinations: DestinationId[] = ctx.activeAdventure
     ? [ctx.activeAdventure.destinationId]
-    : Array.from(
-        new Set<DestinationId>([
-          ctx.currentDestination,
-          'home',
-          'park',
-          'cafe',
-          'forest',
-          'beach',
-          'city',
-          'arcade',
-          'marketplace',
-        ]),
-      );
+    : Array.from(new Set<DestinationId>([ctx.currentDestination, ...allDestinations]));
 
-  const recentActivityIds = ctx.recentEvents
-    .slice(0, 4)
+  const recentWindow = ctx.recentEvents.slice(0, 8);
+  const recentActivityIds = recentWindow
     .map((e) => e.activityId)
     .filter((id): id is string => id !== null);
+  const recentDestinationIds = recentWindow.map((e) => e.destinationId);
 
   const prefMap = new Map<string, PreferenceRecord>();
   for (const p of ctx.preferences) {
@@ -109,7 +99,11 @@ export function selectNextAction(ctx: DecisionContext): DecisionSelection {
         needScore += ((65 - ctx.needs.hunger) / 65) * 0.9;
       }
       if (((act.needEffects.energy ?? 0) > 15 || (act.needEffects.rest ?? 0) > 15) && ctx.needs.energy < 55) {
-        needScore += ((55 - ctx.needs.energy) / 55) * 1.1;
+        const recoveryStrength = Math.min(1.5, ((act.needEffects.energy ?? 0) + (act.needEffects.rest ?? 0)) / 45);
+        needScore += ((55 - ctx.needs.energy) / 55) * (0.9 + recoveryStrength * 0.5);
+        if (ctx.needs.energy < 35 && (act.needEffects.energy ?? 0) >= 25) {
+          needScore += 0.45;
+        }
       }
       if ((act.needEffects.stimulation ?? 0) > 0 && ctx.needs.stimulation < 70) {
         needScore += ((70 - ctx.needs.stimulation) / 70) * 0.6;
@@ -139,32 +133,47 @@ export function selectNextAction(ctx: DecisionContext): DecisionSelection {
       }
       factors.traits = Math.round(traitScore * 1000) / 1000;
 
-      // 4. Learned preferences
+      // 4. Learned preferences (bounded so favorite worlds never cause infinite lock-in!)
       const actPref = prefMap.get(`activity:${act.id}`)?.score ?? 0;
       const destPref = prefMap.get(`destination:${destId}`)?.score ?? 0;
-      const prefScore = actPref * 0.4 + destPref * 0.25;
+      const rawPrefScore = actPref * 0.16 + destPref * 0.12;
+      const prefScore = Math.max(-0.2, Math.min(0.24, rawPrefScore));
       factors.preferences = Math.round(prefScore * 1000) / 1000;
 
       // 5. Location & Adventure alignment
-      let contextScore = destId === ctx.currentDestination ? 0.18 : 0;
+      let contextScore = destId === ctx.currentDestination ? 0.04 : 0;
       if (ctx.activeAdventure && destId === ctx.activeAdventure.destinationId) {
-        contextScore += 0.45;
+        contextScore += 0.5;
       }
       if (ctx.world.timeOfDay === 'night' && act.id === 'quiet_nap') {
-        contextScore += 0.35;
+        contextScore += 0.32;
+      }
+      if (ctx.world.timeOfDay === 'night' && destId === 'observatory') {
+        contextScore += 0.16;
       }
       if (ctx.hasNearbyCompanions && act.id === 'socialize_greet') {
-        contextScore += 0.25 * ctx.personality.sociability;
+        contextScore += 0.2 * ctx.personality.sociability;
       }
       factors.context = Math.round(contextScore * 1000) / 1000;
 
-      // 6. Novelty / anti-repetition penalty
-      const repeatCount = recentActivityIds.filter((id) => id === act.id).length;
-      const noveltyScore = repeatCount === 0 ? 0.14 : -0.18 * repeatCount;
+      // 6. Strong Destination Wanderlust + Anti-Repetition Penalty (prevents camping in one biome!)
+      const repeatActCount = recentActivityIds.filter((id) => id === act.id).length;
+      const repeatDestCount = recentDestinationIds.filter((id) => id === destId).length;
+      const lastDestId = recentDestinationIds[0];
+      const actNovelty = repeatActCount === 0 ? 0.22 : -Math.min(0.95, 0.35 * repeatActCount);
+      let destNovelty = 0;
+      if (!ctx.activeAdventure) {
+        if (repeatDestCount === 0) {
+          destNovelty = destId === 'home' ? 0.08 : ctx.needs.energy >= 30 ? 0.34 : 0.04;
+        } else {
+          destNovelty = -Math.min(1.25, 0.42 * repeatDestCount) - (lastDestId === destId ? 0.24 : 0);
+        }
+      }
+      const noveltyScore = actNovelty + destNovelty;
       factors.novelty = Math.round(noveltyScore * 1000) / 1000;
 
-      // 7. Bounded exploration noise
-      const exploration = Math.round(rng.range(0, 0.12) * 1000) / 1000;
+      // 7. Bounded curiosity & spontaneity so each outing feels fresh and varied
+      const exploration = Math.round(rng.range(0, 0.34) * 1000) / 1000;
       factors.exploration = exploration;
 
       const totalScore =

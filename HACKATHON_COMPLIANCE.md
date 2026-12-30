@@ -80,9 +80,9 @@ Observed full monorepo verification results:
 
 - **Build (`npm run build`):** All 6 workspaces compile cleanly (`@piku/shared`, `@piku/db`, `@piku/engine`, `@piku/sprite-runtime` including `dist/bundle.mjs`, `@piku/api`, `@piku/web` Vite chunked build).
 - **Typecheck (`npm run typecheck`):** Zero TypeScript errors across all 6 workspaces.
-- **Tests (`npm test`):** `33/33` Vitest tests passing:
+- **Tests (`npm test`):** `34/34` Vitest tests passing:
   - `@piku/db`: `2/2` (idempotent migrations, 1-companion DB constraint, scrypt & HMAC Sprite tokens)
-  - `@piku/engine`: `8/8` (seeded personality, bounded offline decay, memory formation, grounded diary validator, social encounter symmetry)
+  - `@piku/engine`: `9/9` (seeded personality, bounded offline decay, memory formation, grounded diary validator, social encounter symmetry, multi-world wanderlust anti-camping)
   - `@piku/sprite-runtime`: `7/7` (zero-key connector URLs, bounded cycle, conversation safety, Pinecone namespace/ranking, 12 species voices, Box multipart builder)
   - `@piku/api`: `16/16` (end-to-end lifecycle, tenant isolation, rate limits, lease recovery, Section 4 expansions, multiplayer presence/visits/kick-out, Bazaar spares, coin-gated photos, anti-farming cooldown, Deepgram voice commands, Pinecone hybrid swarm + Kindred Spirits, Box Reading Satchel + Shared Almanac, and Partner Emblem Vault progression)
 - **Live Sprite Check Script:** `./scripts/verify-live-sprite.sh piku-dev`

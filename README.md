@@ -17,7 +17,7 @@ What PIKU makes live and verifiable:
 1. **Zero raw API keys inside any companion Sprite:** Every external gateway URL is built through Fly.io's connector proxy in [`openrouter.adapter.ts`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L46), [`pinecone.adapter.ts`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L49), [`deepgram.adapter.ts`](apps/sprite-runtime/src/adapters/deepgram.adapter.ts#L242), and [`box.adapter.ts`](apps/sprite-runtime/src/adapters/box.adapter.ts#L70).
 2. **Real Fly.io Sprite execution proven live:** Sprite `piku-dev` in org `opeyemi-moses` executed an authenticated OpenRouter Connector call (`gen-1798283004-RDZjpiVyYFcy5q4N6aS8`, `cost: 0`) verified by [`scripts/verify-live-sprite.sh`](scripts/verify-live-sprite.sh).
 3. **All five partner tracks wired into gameplay, not developer widgets:** Box active Reading Satchel & Shared Friendship Almanacs, Pinecone dual-layer Swarm Memory (`comp_<id>` + `world_collective`) & Kindred Spirits matchmaking, Deepgram hands-free voice commands & Live Closed Captions, WorkOS AuthKit & security seal verification, plus 5 playable Partner House mini-games and 40 progressive partner-specific riddles/ciphers.
-4. **33 automated tests passing across 4 packages:** `npm run check` builds all 6 workspaces, passes `tsc --noEmit` across every package, and passes `33/33` Vitest tests (`@piku/db`: 2, `@piku/engine`: 8, `@piku/sprite-runtime`: 7, `@piku/api`: 16).
+4. **34 automated tests passing across 4 packages:** `npm run check` builds all 6 workspaces, passes `tsc --noEmit` across every package, and passes `34/34` Vitest tests (`@piku/db`: 2, `@piku/engine`: 9, `@piku/sprite-runtime`: 7, `@piku/api`: 16).
 
 ---
 
@@ -181,8 +181,8 @@ npm run build
 # 4. Typecheck every workspace (tsc --noEmit)
 npm run typecheck
 
-# 5. Run all 33 automated tests across 4 workspaces
-#    @piku/db (2), @piku/engine (8), @piku/sprite-runtime (7), @piku/api (16)
+# 5. Run all 34 automated tests across 4 workspaces
+#    @piku/db (2), @piku/engine (9), @piku/sprite-runtime (7), @piku/api (16)
 npm test
 
 # Or run build + typecheck + test together

@@ -224,4 +224,80 @@ describe('@piku/engine unit & simulation quality tests', () => {
     }
     expect(openings.size).toBeGreaterThanOrEqual(3);
   });
+
+  it('prevents camping in Mosslight Forest and explores diverse worlds and activities across consecutive steps', () => {
+    const personality = generateInitialPersonality('seed_wanderlust_test');
+    const needs = createInitialNeeds();
+    const now = '2026-12-30T14:00:00.000Z';
+    const emotion = createInitialEmotion(now);
+    const recentEvents: CompanionEvent[] = [];
+    const visitedDestinations = new Set<string>();
+    const chosenActivities = new Set<string>();
+    let currentDest: CompanionEvent['destinationId'] = 'forest';
+
+    // Even with a heavy existing preference for Mosslight Forest, anti-camp wanderlust explores across worlds!
+    const preferences = [
+      {
+        id: 'pref_forest',
+        companionId: 'piku_wander',
+        domain: 'destination' as const,
+        targetId: 'forest',
+        score: 1.0,
+        confidence: 0.95,
+        evidenceCount: 25,
+        lastReinforcedAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 'pref_trail',
+        companionId: 'piku_wander',
+        domain: 'activity' as const,
+        targetId: 'forest_trail',
+        score: 1.0,
+        confidence: 0.95,
+        evidenceCount: 25,
+        lastReinforcedAt: now,
+        updatedAt: now,
+      },
+    ];
+
+    for (let step = 0; step < 8; step++) {
+      const sel = selectNextAction({
+        companionId: 'piku_wander',
+        seed: `seed_wanderlust_test:job_${step}:step:${step}`,
+        needs,
+        personality,
+        traits: [],
+        emotion,
+        preferences,
+        currentDestination: currentDest,
+        activeAdventure: null,
+        recentEvents,
+        world: deriveWorldConditions(now),
+        hasNearbyCompanions: true,
+      });
+      visitedDestinations.add(sel.selectedDestination);
+      chosenActivities.add(sel.selectedActivity.id);
+      currentDest = sel.selectedDestination;
+      recentEvents.unshift({
+        id: `evt_w_${step}`,
+        companionId: 'piku_wander',
+        type: 'ACTIVITY_COMPLETED',
+        actor: 'sprite_runtime',
+        destinationId: sel.selectedDestination,
+        activityId: sel.selectedActivity.id,
+        summary: `Mochi chose "${sel.selectedActivity.name}" at ${sel.selectedDestination}.`,
+        facts: { activityDescription: sel.selectedActivity.description },
+        emotionImpact: 'curious',
+        importanceHint: 0.6,
+        idempotencyKey: null,
+        occurredAt: now,
+        simulationTime: now,
+        createdAt: now,
+      });
+    }
+
+    expect(visitedDestinations.size).toBeGreaterThanOrEqual(5);
+    expect(chosenActivities.size).toBeGreaterThanOrEqual(5);
+  });
 });

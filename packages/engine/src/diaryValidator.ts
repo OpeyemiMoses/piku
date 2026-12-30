@@ -93,6 +93,10 @@ const RANDOM_OPENINGS = [
   'Honestly, I really needed a chill day like this.',
   'Before the day slips away, wanted to save a few memories here.',
   'Kind of a sweet, mellow one today.',
+  'My paws are pleasantly tired after bouncing around out there.',
+  'Felt like exploring somewhere fresh today, and I am so glad I went.',
+  'Tucked a fresh page open while the memories are still warm.',
+  'Every time I step outside lately, something unexpected catches my eye.',
 ];
 
 const RANDOM_CLOSINGS = [
@@ -103,6 +107,9 @@ const RANDOM_CLOSINGS = [
   'Cannot wait to catch up next time we hang out.',
   'Feeling pretty content right about now.',
   'Curious to see where tomorrow takes me.',
+  'Already wondering which spot I should wander to next.',
+  'Saving the rest of my energy for our next outing together.',
+  'Funny how quickly a little wander lifts my whole mood.',
   '',
 ];
 
@@ -112,6 +119,8 @@ const ACTIVITY_VERBS = [
   'passed some easy time with',
   'ended up enjoying',
   'wandered over for',
+  'stayed a while to enjoy',
+  'took my time with',
 ];
 
 const DISCOVERY_VERBS = [
@@ -155,14 +164,33 @@ function rewriteFactNaturally(params: {
 
   let line = event.summary.trim();
 
-  // Pattern 1: "<Name> chose "<Activity>" at <Place>." -> natural conversational prose without quotes!
+  // Pattern 1: "<Name> chose "<Activity>" at <Place>." -> vivid conversational prose using activity description & landmark!
   const choseMatch = line.match(new RegExp(`^${escaped}\\s+chose\\s+"([^"]+)"\\s+(?:at|in)\\s+(.+?)[.!]?$`, 'i'));
   if (choseMatch) {
     const actPhrase = choseMatch[1].trim().toLowerCase();
-    const verb = pickFrom(ACTIVITY_VERBS, seed + sentenceIdx * 7);
+    const facts = event.facts as Record<string, unknown> | undefined;
+    const rawDesc = typeof facts?.activityDescription === 'string' ? facts.activityDescription.trim() : '';
+    const landmark = typeof facts?.landmark === 'string' && facts.landmark.trim() ? facts.landmark.trim() : null;
     const lead = sentenceIdx === 0 ? 'I' : pickFrom(TRANSITIONS, seed + sentenceIdx * 11);
-    const placeSuffix = alreadyMentionedHere ? '' : ` over at ${destName}`;
-    return `${lead} ${verb} ${actPhrase}${placeSuffix}.`;
+    const placeSuffix = alreadyMentionedHere ? '' : ` at ${destName}`;
+
+    if (rawDesc.length > 12) {
+      const cleanDesc = rawDesc
+        .replace(/[.!]+$/, '')
+        .replace(/^[A-Z]/, (ch) => ch.toLowerCase());
+      const style = Math.abs(seed + sentenceIdx * 19) % 3;
+      if (style === 0 && landmark) {
+        return `${lead} stopped by the ${landmark}${placeSuffix} to ${cleanDesc}.`;
+      }
+      if (style === 1) {
+        return `${lead} headed over${placeSuffix} to ${cleanDesc}.`;
+      }
+      return `${lead} ${pickFrom(ACTIVITY_VERBS, seed + sentenceIdx * 7)} ${actPhrase}${placeSuffix}, taking a moment to ${cleanDesc}.`;
+    }
+
+    const verb = pickFrom(ACTIVITY_VERBS, seed + sentenceIdx * 7);
+    const spotBit = landmark && Math.abs(seed + sentenceIdx) % 2 === 0 ? ` near the ${landmark}` : '';
+    return `${lead} ${verb} ${actPhrase}${spotBit}${placeSuffix}.`;
   }
 
   // Pattern 2: "<Name> discovered <Item> at <Place>." -> natural varied discovery sentence!
@@ -304,6 +332,13 @@ export function buildVerifiedFallbackDiary(params: {
       ? pickFrom(weatherSentenceMap[weatherFact], seed + 41)
       : '';
 
+  const discoveredItemName = sourceEvents
+    .map((e) => {
+      const f = e.facts as Record<string, unknown> | undefined;
+      return typeof f?.itemName === 'string' && f.itemName.trim() ? f.itemName.trim() : null;
+    })
+    .find((n): n is string => Boolean(n));
+
   const titleOptions =
     destinations.length === 1
       ? [
@@ -312,12 +347,19 @@ export function buildVerifiedFallbackDiary(params: {
           `Quiet highlights from ${primaryDest}`,
           `Afternoon notes: ${primaryDest}`,
           `Easygoing moments at ${primaryDest}`,
+          `Paws on the path at ${primaryDest}`,
+          `Postcard memories from ${primaryDest}`,
+          `Fresh air and small adventures at ${primaryDest}`,
+          ...(discoveredItemName ? [`Found a ${discoveredItemName} at ${primaryDest}!`, `Lucky find: ${discoveredItemName}`] : []),
         ]
       : [
           `From ${destinations[0]} to ${destinations[1]}`,
           `Wandering between ${destinations[0]} & ${destinations[1]}`,
           `Notes from ${destinations[0]} and ${destinations[1]}`,
           `A full little loop out and about`,
+          `Two stops today: ${destinations[0]} and ${destinations[1]}`,
+          `Hopping across ${destinations[0]} and ${destinations[1]}`,
+          ...(discoveredItemName ? [`A ${discoveredItemName} and a big day out`, `Out exploring: ${destinations[0]} to ${destinations[1]}`] : []),
         ];
 
   const title = pickFrom(titleOptions, seed + 3);

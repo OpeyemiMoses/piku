@@ -140,6 +140,10 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
     needs = applyNeedEffects(needs, act.needEffects);
 
     const eventId = makeId('evt');
+    const stepRng = createSeededRng(`${input.profile.personalitySeed}:${input.jobId}:spot:${step}`);
+    const landmarkRaw =
+      destDef.interactiveObjects.length > 0 ? stepRng.pick(destDef.interactiveObjects) : null;
+    const landmarkLabel = landmarkRaw ? landmarkRaw.replace(/_/g, ' ') : null;
     const actEvent: CompanionEvent = {
       id: eventId,
       companionId: input.profile.id,
@@ -151,6 +155,8 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
       facts: {
         activityId: act.id,
         activityName: act.name,
+        activityDescription: act.description,
+        landmark: landmarkLabel,
         destinationId: destId,
         destinationName: destDef.name,
         weather: world.weather,
@@ -158,7 +164,7 @@ export async function executeSimulationCycle(input: CycleInput): Promise<CycleOu
         autonomous: true,
       },
       emotionImpact: act.id === 'quiet_nap' ? 'relaxed' : act.id === 'socialize_greet' ? 'happy' : 'curious',
-      importanceHint: destId === 'home' ? 0.35 : 0.55,
+      importanceHint: destId === 'home' ? 0.35 : 0.58,
       idempotencyKey: `${input.jobId}:step:${step}`,
       occurredAt: stepTimeIso,
       simulationTime: stepTimeIso,

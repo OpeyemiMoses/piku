@@ -289,16 +289,24 @@ export async function composeDiaryWithConnector(params: {
   const eventFacts = params.sourceEvents.map((e) => {
     const f = e.facts as Record<string, unknown> | undefined;
     const weatherTag = typeof f?.weather === 'string' && f.weather ? ` [weather: ${f.weather}]` : '';
-    return `- [${e.id}] (${DESTINATIONS[e.destinationId]?.name ?? e.destinationId}${weatherTag}) ${e.summary}`;
+    const spotTag = typeof f?.landmark === 'string' && f.landmark ? ` [spot: ${f.landmark}]` : '';
+    const detailTag =
+      typeof f?.activityDescription === 'string' && f.activityDescription
+        ? ` [scene: ${f.activityDescription}]`
+        : '';
+    return `- [${e.id}] (${DESTINATIONS[e.destinationId]?.name ?? e.destinationId}${weatherTag}${spotTag}) ${e.summary}${detailTag}`;
   });
   const memoryLines = params.memories.slice(0, 4).map((m) => `- ${m.summary}`);
 
   const openingStyles = [
     'Start casually mid-thought (like jumping straight into how the outing felt).',
-    'Start with a small sensory detail or mood before mentioning what happened.',
+    'Start with a small sensory detail (sound, smell, temperature, or light) before mentioning what happened.',
     'Start with a relaxed reflection ("Funny how...", "Not gonna lie...", "Still grinning about...").',
     'Start right with the favorite moment of the day, then fill in the rest.',
     'Start with an easygoing check-in vibe ("Just kicked my paws up...", "Taking a breather...").',
+    'Start like a cozy postcard from the place you visited, highlighting the specific spot you hung out at.',
+    'Start with a tiny playful observation or surprise from the activity you tried.',
+    'Start with the weather or sky overhead and weave smoothly into what you did.',
   ];
   const openerHint = openingStyles[Math.floor(Math.random() * openingStyles.length)];
 
