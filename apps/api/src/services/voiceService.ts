@@ -19,20 +19,20 @@ import { recordConnectorCalls } from './memoryBrainService.js';
 
 const execFileAsync = promisify(execFile);
 
-// Distinct, clear base voices for local macOS pre-slowed Chipmunk varispeed synthesis
-// (literally Ross Bagdasarian's studio half-speed technique: record slow -> play fast at +5..+8 st!)
+// Distinct, clear base voices for local macOS pre-slowed easygoing Chipmunk varispeed synthesis
+// Relaxed tempo (~126-138 wpm) x varispeed (1.20x-1.36x) -> ~160-174 wpm natural, easygoing speech!
 const LOCAL_MAC_BASE_VOICE: Record<string, { voice: string; slowWpm: number }> = {
-  easter_bunny: { voice: 'Shelley (English (US))', slowWpm: 126 },
+  easter_bunny: { voice: 'Shelley (English (US))', slowWpm: 128 },
   mythical_unicorn: { voice: 'Flo (English (UK))', slowWpm: 128 },
-  dragon_lava: { voice: 'Eddy (English (US))', slowWpm: 124 },
+  dragon_lava: { voice: 'Eddy (English (US))', slowWpm: 128 },
   diamond_fox: { voice: 'Sandy (English (UK))', slowWpm: 130 },
-  galaxy_cat: { voice: 'Shelley (English (UK))', slowWpm: 132 },
-  cloud_pup: { voice: 'Flo (English (US))', slowWpm: 120 },
-  elf_fawn: { voice: 'Sandy (English (US))', slowWpm: 128 },
+  galaxy_cat: { voice: 'Shelley (English (UK))', slowWpm: 130 },
+  cloud_pup: { voice: 'Flo (English (US))', slowWpm: 124 },
+  elf_fawn: { voice: 'Sandy (English (US))', slowWpm: 130 },
   yeti_snow: { voice: 'Reed (English (US))', slowWpm: 136 },
   moss_bear: { voice: 'Rocko (English (US))', slowWpm: 136 },
-  ocean_otter: { voice: 'Eddy (English (UK))', slowWpm: 126 },
-  honey_panda: { voice: 'Shelley (English (US))', slowWpm: 124 },
+  ocean_otter: { voice: 'Eddy (English (UK))', slowWpm: 128 },
+  honey_panda: { voice: 'Shelley (English (US))', slowWpm: 128 },
   ancient_griffin: { voice: 'Reed (English (UK))', slowWpm: 134 },
 };
 

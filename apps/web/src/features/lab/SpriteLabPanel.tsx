@@ -325,7 +325,7 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
             {speakingKey === 'lab_preview' ? '⏹ Stop Voice Preview' : '🔊 Preview My Pet Voice'}
           </button>
           <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-            Authentic Alvin &amp; the Chipmunks varispeed (+5.0 to +8.2 st) · Deepgram Aura-2 studio speech when connected
+            Natural easygoing Chipmunk varispeed (+3.2 to +5.4 st) · Deepgram Aura-2 studio speech when connected
           </span>
         </div>
 

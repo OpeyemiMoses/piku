@@ -161,40 +161,40 @@ export async function playModeledCompanionSpeech(
         const decoded = await ctx.decodeAudioData(rawBuf.slice(0));
 
         const totalSemi = Math.max(
-          4.5,
-          Math.min(8.8, (profile.pitchSemitones ?? 7.2) + (payload.emotionPitchDelta ?? 0) * 0.45),
+          2.8,
+          Math.min(5.8, (profile.pitchSemitones ?? 4.5) + (payload.emotionPitchDelta ?? 0) * 0.35),
         );
-        const chipmunkRate = Math.pow(2, totalSemi / 12); // e.g. +7.2 st -> 1.52x Alvin/Chipettes!
+        const chipmunkRate = Math.pow(2, totalSemi / 12); // e.g. +4.5 st -> 1.30x natural easygoing Chipmunk!
 
         // If audio came from normal-speed Deepgram Aura-2, pre-stretch tempo with WSOLA so varispeed
-        // lands at natural, intelligible ~1.05x word speed while preserving the exact Chipmunk timbre!
+        // lands at a relaxed, easygoing ~0.99x word speed while preserving authentic Chipmunk warmth!
         const finalBuf = payload.preSlowedForChipmunk
           ? decoded
-          : wsolaTimeStretchBuffer(ctx, decoded, chipmunkRate / (profile.speakingRate ?? 1.04));
+          : wsolaTimeStretchBuffer(ctx, decoded, chipmunkRate / (profile.speakingRate ?? 0.99));
 
         const src = ctx.createBufferSource();
         src.buffer = finalBuf;
         src.playbackRate.value = chipmunkRate;
 
-        // Plush cozy warmth so the high Chipmunk voice stays round, cute, and never shrill
+        // Plush cozy warmth so the voice stays natural, mellow, and never shrill or babyish
         const warmShelf = ctx.createBiquadFilter();
         warmShelf.type = 'lowshelf';
-        warmShelf.frequency.value = 320;
-        warmShelf.gain.value = Math.min(4.8, profile.warmthGainDb ?? 3.2);
+        warmShelf.frequency.value = 285;
+        warmShelf.gain.value = Math.min(5.0, profile.warmthGainDb ?? 3.6);
 
-        // Crisp vocal intelligibility presence
+        // Gentle clarity presence
         const presence = ctx.createBiquadFilter();
         presence.type = 'peaking';
-        presence.frequency.value = profile.formantBrightHz ?? 2800;
-        presence.Q.value = 1.2;
-        presence.gain.value = 1.8;
+        presence.frequency.value = profile.formantBrightHz ?? 2550;
+        presence.Q.value = 1.1;
+        presence.gain.value = 1.4;
 
-        // Gentle de-esser cut so high-pitched 's'/'sh' consonants sound studio-clean
+        // Smooth de-esser cut so 's'/'t' consonants stay silky and relaxed
         const deEss = ctx.createBiquadFilter();
         deEss.type = 'peaking';
-        deEss.frequency.value = 6400;
-        deEss.Q.value = 2.2;
-        deEss.gain.value = -2.8;
+        deEss.frequency.value = 5800;
+        deEss.Q.value = 2.0;
+        deEss.gain.value = -3.2;
 
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -16;

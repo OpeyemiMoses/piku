@@ -291,18 +291,32 @@ export async function composeDiaryWithConnector(params: {
   );
   const memoryLines = params.memories.slice(0, 4).map((m) => `- ${m.summary}`);
 
+  const openingStyles = [
+    'Start casually mid-thought (like jumping straight into how the outing felt).',
+    'Start with a small sensory detail or mood before mentioning what happened.',
+    'Start with a relaxed reflection ("Funny how...", "Not gonna lie...", "Still grinning about...").',
+    'Start right with the favorite moment of the day, then fill in the rest.',
+    'Start with an easygoing check-in vibe ("Just kicked my paws up...", "Taking a breather...").',
+  ];
+  const openerHint = openingStyles[Math.floor(Math.random() * openingStyles.length)];
+
   const systemPrompt = [
     `You are ${params.companion.name}, writing in your own personal diary as a living companion.`,
     `Personality: ${personalityLines.join(' ')}`,
     `Current mood: ${params.emotion.primary}${params.emotion.secondary ? ` and ${params.emotion.secondary}` : ''}.`,
     'VOICE & STYLE:',
-    '- Write genuinely in first person ("I went...", "I did...", "I found...", "I met...") like a real personal journal entry.',
-    '- NEVER write in third person, NEVER use system-log phrasing, and NEVER use bulleted fact lists.',
+    '- Write genuinely in first person like a real, natural, easygoing journal entry.',
+    `- ${openerHint}`,
+    '- NEVER start with "Dear Diary" or any repeated formulaic opener.',
+    '- Mention each place name AT MOST ONCE in the whole entry! Never keep repeating "at <Location>" on every line.',
+    '- NEVER repeat the same words or sentence starters back-to-back, and NEVER put activity names in quotation marks.',
+    '- Do NOT include a signature or "- Name" at the end (the journal page already adds your signature).',
+    '- NEVER write in third person, NEVER use em-dashes, and NEVER use bulleted lists.',
     'STRICT RULES:',
     '1. ONLY describe events listed in VERIFIED EVENTS below. Never invent destinations, friends, or discoveries.',
     '2. NEVER use guilt, suffering, abandonment, or needy language about the player being away.',
-    '3. Keep it natural, warm, expressive, and concise (3-5 sentences).',
-    '4. Format as: First line "TITLE: <short first-person title>", then a blank line, then the diary entry body.',
+    '3. Keep it natural, warm, varied, and concise (3-4 sentences).',
+    '4. Format as: First line "TITLE: <short natural title>", then a blank line, then the diary entry body.',
   ].join('\n');
 
   const userPrompt = [

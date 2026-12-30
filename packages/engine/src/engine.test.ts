@@ -3,6 +3,7 @@ import type { CompanionEvent } from '@piku/shared';
 import {
   SAFE_OFFLINE_FLOOR,
   applyNeedDecay,
+  buildVerifiedFallbackDiary,
   createInitialEmotion,
   createInitialNeeds,
   deriveWorldConditions,
@@ -169,5 +170,58 @@ describe('@piku/engine unit & simulation quality tests', () => {
       [parkEvent],
     );
     expect(validCheck.valid).toBe(true);
+  });
+
+  it('writes natural, varied diary prose without Dear Diary openers, activity quotes, or repeated location names', () => {
+    const now = '2026-12-30T11:30:00.000Z';
+    const personality = generateInitialPersonality('seed_diary_natural');
+    const makeEv = (id: string, type: CompanionEvent['type'], summary: string, occurredAt = now): CompanionEvent => ({
+      id,
+      companionId: 'piku_1',
+      type,
+      actor: 'sprite_runtime',
+      destinationId: 'forest',
+      activityId: 'forest_explore',
+      summary,
+      facts: {},
+      emotionImpact: 'curious',
+      importanceHint: 0.7,
+      idempotencyKey: null,
+      occurredAt,
+      simulationTime: occurredAt,
+      createdAt: occurredAt,
+    });
+
+    const d1 = buildVerifiedFallbackDiary({
+      companionName: 'Mochi',
+      personality,
+      traits: [],
+      sourceEvents: [
+        makeEv('evt_1', 'ACTIVITY_COMPLETED', 'Mochi chose "Explore Forest Trail" at Mosslight Forest.'),
+        makeEv('evt_2', 'ITEM_DISCOVERED', 'Mochi discovered a Mosslight Glow Pebble at Mosslight Forest!'),
+        makeEv('evt_3', 'SOCIAL_ENCOUNTER', 'Mochi and Tom met at Mosslight Forest; they shared a warm, easygoing chat.'),
+      ],
+    });
+
+    expect(d1.body.toLowerCase()).not.toContain('dear diary');
+    expect(d1.body).not.toContain('"Explore Forest Trail"');
+    const forestMentions = (d1.body.match(/Mosslight Forest/gi) ?? []).length;
+    expect(forestMentions).toBeLessThanOrEqual(1);
+    expect(validateDiaryAgainstEvents(d1.title, d1.body, [makeEv('evt_1', 'ACTIVITY_COMPLETED', 'x')]).valid).toBe(true);
+
+    // Different event timestamps/IDs produce varied openings instead of repeating the same opener every time
+    const openings = new Set<string>();
+    for (let i = 0; i < 6; i++) {
+      const entry = buildVerifiedFallbackDiary({
+        companionName: 'Mochi',
+        personality,
+        traits: [],
+        sourceEvents: [
+          makeEv(`evt_var_${i}`, 'ACTIVITY_COMPLETED', 'Mochi chose "Explore Forest Trail" at Mosslight Forest.', `2026-12-30T1${i}:00:00.000Z`),
+        ],
+      });
+      openings.add(entry.body.split('\n')[0]);
+    }
+    expect(openings.size).toBeGreaterThanOrEqual(3);
   });
 });

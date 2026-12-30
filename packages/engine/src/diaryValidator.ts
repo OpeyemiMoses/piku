@@ -63,19 +63,146 @@ export function validateDiaryAgainstEvents(
   };
 }
 
-function rewriteFactAsFirstPerson(summary: string, companionName: string): string {
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function pickFrom<T>(list: T[], seed: number): T {
+  return list[Math.abs(seed) % list.length];
+}
+
+const RANDOM_OPENINGS = [
+  'Just got back and kicked my paws up, what a nice stretch of the day.',
+  'Quick note before I forget how good earlier felt.',
+  'Honestly, today had such an easygoing rhythm to it.',
+  'Still smiling to myself thinking back on what I got up to.',
+  'Grabbed my pen while everything from earlier is still fresh.',
+  'Not gonna lie, today turned out way nicer than I expected.',
+  'Funny how small little moments end up being the best part of a day.',
+  'You know those days where you just wander and see what happens?',
+  'Settling in for a breather and jotting down a few highlights.',
+  'Had one of those really cozy, unhurried afternoons.',
+  'Popped my notebook open because earlier actually made me grin.',
+  'Took things at my own pace for a bit and loved every minute of it.',
+  'Little update from my corner of the world:',
+  'Honestly, I really needed a chill day like this.',
+  'Before the day slips away, wanted to save a few memories here.',
+  'Kind of a sweet, mellow one today.',
+];
+
+const RANDOM_CLOSINGS = [
+  'Definitely going back again soon.',
+  'Gonna rest my paws for a bit now.',
+  'All in all, a really good one.',
+  'Glad I took a minute to write this down.',
+  'Cannot wait to catch up next time we hang out.',
+  'Feeling pretty content right about now.',
+  'Curious to see where tomorrow takes me.',
+  '',
+];
+
+const ACTIVITY_VERBS = [
+  'spent a little while trying out',
+  'got completely into',
+  'passed some easy time with',
+  'ended up enjoying',
+  'wandered over for',
+];
+
+const DISCOVERY_VERBS = [
+  'spotted',
+  'came across',
+  'tucked away',
+  'picked up',
+  'stumbled onto',
+];
+
+const TRANSITIONS = [
+  'While I was around there, I',
+  'A bit later, I',
+  'Before heading off, I',
+  'After that, I',
+  'Along the way, I',
+  'I also',
+];
+
+function stripRepeatedDestination(text: string, destName: string): string {
+  const escapedDest = destName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text
+    .replace(new RegExp(`\\s+(?:at|in|around|near)\\s+${escapedDest}(?=[.,!?;:]|$)`, 'gi'), '')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function rewriteFactNaturally(params: {
+  event: CompanionEvent;
+  companionName: string;
+  mentionedDestinations: Set<string>;
+  sentenceIdx: number;
+  seed: number;
+}): string {
+  const { event, companionName, mentionedDestinations, sentenceIdx, seed } = params;
   const escaped = companionName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  let line = summary.trim();
-  // Convert leading "<Name> ..." into warm first-person "I ..."
-  line = line.replace(new RegExp(`^${escaped}\\s+chose\\s+"([^"]+)"\\s+at\\s+`, 'i'), 'I went to spend time on "$1" at ');
-  line = line.replace(new RegExp(`^${escaped}\\s+discovered\\s+`, 'i'), 'I discovered ');
+  const destName = DESTINATIONS[event.destinationId]?.name ?? event.destinationId;
+  const alreadyMentionedHere = mentionedDestinations.has(destName.toLowerCase());
+  mentionedDestinations.add(destName.toLowerCase());
+
+  let line = event.summary.trim();
+
+  // Pattern 1: "<Name> chose "<Activity>" at <Place>." -> natural conversational prose without quotes!
+  const choseMatch = line.match(new RegExp(`^${escaped}\\s+chose\\s+"([^"]+)"\\s+(?:at|in)\\s+(.+?)[.!]?$`, 'i'));
+  if (choseMatch) {
+    const actPhrase = choseMatch[1].trim().toLowerCase();
+    const verb = pickFrom(ACTIVITY_VERBS, seed + sentenceIdx * 7);
+    const lead = sentenceIdx === 0 ? 'I' : pickFrom(TRANSITIONS, seed + sentenceIdx * 11);
+    const placeSuffix = alreadyMentionedHere ? '' : ` over at ${destName}`;
+    return `${lead} ${verb} ${actPhrase}${placeSuffix}.`;
+  }
+
+  // Pattern 2: "<Name> discovered <Item> at <Place>." -> natural varied discovery sentence!
+  const discMatch = line.match(new RegExp(`^${escaped}\\s+discovered\\s+(.+?)(?:\\s+(?:at|in)\\s+${destName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?[.!]?$`, 'i'));
+  if (discMatch) {
+    const thing = discMatch[1].trim().replace(/[.!]+$/, '');
+    const verb = pickFrom(DISCOVERY_VERBS, seed + sentenceIdx * 13);
+    const lead = sentenceIdx === 0 ? 'I' : pickFrom(TRANSITIONS, seed + sentenceIdx * 5);
+    const placeSuffix = alreadyMentionedHere ? '' : ` around ${destName}`;
+    return `${lead} ${verb} ${thing}${placeSuffix}!`;
+  }
+
+  // Pattern 3: Social encounter "<A> and <B> met at <Place>; ..."
+  const encMatch = line.match(new RegExp(`^${escaped}\\s+and\\s+([^;]+?)\\s+met\\s+at\\s+([^;]+?)(?:;\\s*(.*))?$`, 'i'));
+  if (encMatch) {
+    const friend = encMatch[1].trim();
+    const tail = (encMatch[3] || '').trim();
+    const placeBit = alreadyMentionedHere ? '' : ` at ${destName}`;
+    const tailClean = tail
+      ? tail
+          .replace(/\bthey shared\b/gi, 'we had')
+          .replace(/\bthey\b/gi, 'we')
+          .replace(/[.!]+$/, '')
+      : 'we had a really easygoing chat';
+    return `Ran into ${friend}${placeBit} and ${tailClean.charAt(0).toLowerCase()}${tailClean.slice(1)}.`;
+  }
+
+  // General first-person rewrite with redundant destination stripping
   line = line.replace(new RegExp(`^${escaped}\\s+wrapped up\\s+`, 'i'), 'I finished ');
-  line = line.replace(new RegExp(`^${escaped}\\s+developed\\s+`, 'i'), 'I noticed I have been feeling more ');
-  // Legacy encounter format "<A> and <B> met at <Dest>; ..." -> "I met up with <B> at <Dest>; ..."
-  line = line.replace(new RegExp(`^${escaped}\\s+and\\s+([^;]+?)\\s+met\\s+at\\s+`, 'i'), 'I met up with $1 at ');
+  line = line.replace(new RegExp(`^${escaped}\\s+developed\\s+`, 'i'), 'I have been feeling more ');
   line = line.replace(new RegExp(`^${escaped}\\s+and\\s+`, 'i'), 'I hung out with ');
-  line = line.replace(new RegExp(`^${escaped}\\s+introduced themselves to\\s+`, 'i'), 'I introduced myself to ');
+  line = line.replace(new RegExp(`^${escaped}\\s+introduced themselves to\\s+`, 'i'), 'I said hi to ');
   line = line.replace(new RegExp(`^${escaped}\\s+`, 'i'), 'I ');
+  // Remove quotes around system activity titles if any remain
+  line = line.replace(/"([^"]+)"/g, (_, inner: string) => inner.toLowerCase());
+
+  if (alreadyMentionedHere) {
+    line = stripRepeatedDestination(line, destName);
+  }
+  if (!/[.!?]$/.test(line)) line += '.';
   return line;
 }
 
@@ -85,53 +212,77 @@ export function buildVerifiedFallbackDiary(params: {
   traits: CompanionTrait[];
   sourceEvents: CompanionEvent[];
 }): { title: string; body: string; verifiedClaims: string[] } {
-  const { companionName, personality, sourceEvents } = params;
+  const { companionName, sourceEvents } = params;
   const destinations = Array.from(
     new Set(sourceEvents.map((e) => DESTINATIONS[e.destinationId]?.name ?? e.destinationId)),
   );
-  const toneOpening =
-    personality.curiosity >= 0.6
-      ? 'Dear Diary, there was so much to notice today!'
-      : personality.sociability >= 0.6
-        ? 'Dear Diary, it felt really lovely being out and about today.'
-        : 'Dear Diary, I took today at my own cozy pace.';
+
+  const seed = hashSeed(
+    `${companionName}:${sourceEvents.map((e) => `${e.id}:${e.occurredAt}`).join('|')}`,
+  );
 
   let includedSocial = 0;
-  const seenSummaries = new Set<string>();
-  const narrativeSentences = sourceEvents
+  const seenKeys = new Set<string>();
+  const filteredEvents = sourceEvents
     .filter((e) => {
       const facts = e.facts as Record<string, unknown> | undefined;
-      if (facts && typeof facts.otherCompanionName === 'string' && facts.otherCompanionName.toLowerCase() === companionName.toLowerCase()) {
+      if (
+        facts &&
+        typeof facts.otherCompanionName === 'string' &&
+        facts.otherCompanionName.toLowerCase() === companionName.toLowerCase()
+      ) {
         return false;
       }
       if (e.type === 'SOCIAL_ENCOUNTER') {
         if (includedSocial >= 1) return false;
         includedSocial++;
       }
-      const norm = e.summary.trim().toLowerCase();
-      if (seenSummaries.has(norm)) return false;
-      seenSummaries.add(norm);
+      // Deduplicate repeated identical activities or summaries within the same journal entry
+      const dedupeKey = `${e.type}:${e.activityId ?? ''}:${e.summary.trim().toLowerCase()}`;
+      if (seenKeys.has(dedupeKey)) return false;
+      seenKeys.add(dedupeKey);
       return true;
     })
-    .slice(0, 5)
-    .map((e) => rewriteFactAsFirstPerson(e.summary, companionName));
+    .slice(0, 4);
 
-  const title =
+  const mentionedDestinations = new Set<string>();
+  const narrativeSentences = filteredEvents.map((ev, idx) =>
+    rewriteFactNaturally({
+      event: ev,
+      companionName,
+      mentionedDestinations,
+      sentenceIdx: idx,
+      seed,
+    }),
+  );
+
+  const primaryDest = destinations[0] ?? 'Home Sanctuary';
+  const titleOptions =
     destinations.length === 1
-      ? `My time at ${destinations[0]}`
-      : `Notes from ${destinations.slice(0, 2).join(' & ')}`;
+      ? [
+          `A little wander around ${primaryDest}`,
+          `Good vibes at ${primaryDest}`,
+          `Quiet highlights from ${primaryDest}`,
+          `Afternoon notes: ${primaryDest}`,
+          `Easygoing moments at ${primaryDest}`,
+        ]
+      : [
+          `From ${destinations[0]} to ${destinations[1]}`,
+          `Wandering between ${destinations[0]} & ${destinations[1]}`,
+          `Notes from ${destinations[0]} and ${destinations[1]}`,
+          `A full little loop out and about`,
+        ];
 
-  const body = [
-    toneOpening,
-    '',
-    narrativeSentences.join(' '),
-    '',
-    `I can't wait to tell you all about it next time we hang out! - ${companionName}`,
-  ].join('\n');
+  const title = pickFrom(titleOptions, seed + 3);
+  const opening = pickFrom(RANDOM_OPENINGS, seed + 17);
+  const closing = pickFrom(RANDOM_CLOSINGS, seed + 29);
+
+  const paragraphs = [opening, narrativeSentences.join(' ')];
+  if (closing) paragraphs.push(closing);
 
   return {
     title,
-    body,
+    body: paragraphs.join('\n\n'),
     verifiedClaims: sourceEvents.map((e) => e.summary),
   };
 }
