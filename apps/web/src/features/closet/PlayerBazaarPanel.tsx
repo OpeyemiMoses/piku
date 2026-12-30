@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../../components/CollectionEncyclopedia.tsx';
-import { ModalSelect } from '../../components/ModalSelect.tsx';
-import { CoinIcon, CoinValue, SearchIcon, StoreIcon, TagIcon } from '../../components/UiIcons.tsx';
-import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
+import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from './CollectionEncyclopedia.tsx';
+import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
+import { CoinIcon, CoinValue, SearchIcon, StoreIcon, TagIcon } from '../../shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 
 export interface BazaarListingItem {
   id: string;

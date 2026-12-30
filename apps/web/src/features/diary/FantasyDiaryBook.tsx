@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DEST_THEME } from '../lib/models.ts';
-import { getStorybookPhotoUrl, type CompanionPhotoRecord } from '../lib/photoRenderer.ts';
-import { pikuSfx } from '../lib/sfx.ts';
+import { DEST_THEME } from '../../lib/models.ts';
+import { getStorybookPhotoUrl, type CompanionPhotoRecord } from '../../shared/lib/photo-renderer.ts';
+import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 
 export interface DiaryEntryRecord {
   id: string;

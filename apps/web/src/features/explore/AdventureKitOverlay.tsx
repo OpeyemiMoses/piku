@@ -3,9 +3,9 @@ import {
   ADVENTURE_KIT_LOADOUTS,
   type AdventureKitLoadout,
   type AdventureKitToolSpec,
-} from '../lib/models.ts';
-import { pikuSfx } from '../lib/sfx.ts';
-import { CoinValue } from './UiIcons.tsx';
+} from '../../lib/models.ts';
+import { pikuSfx } from '../../shared/lib/audio-engine.ts';
+import { CoinValue } from '../../shared/components/UiIcons.tsx';
 
 export interface OutingBagItem {
   id: string;

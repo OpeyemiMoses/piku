@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CoinIcon, CoinValue, GiftIcon } from '../../components/UiIcons.tsx';
-import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
-import { pikuSfx } from '../../lib/sfx.ts';
+import { CoinIcon, CoinValue, GiftIcon } from '../../shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
+import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 
 export interface GiftableInventoryItem {
   instance_id: string;

@@ -4,9 +4,9 @@ import {
   type WorldNpcSpec,
   type WorldPickupSpec,
 } from '../../lib/models.ts';
-import { ModalSelect } from '../../components/ModalSelect.tsx';
-import { CoinValue } from '../../components/UiIcons.tsx';
-import { getKitThumbnailUrl } from '../../lib/itemIcons.ts';
+import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
+import { CoinValue } from '../../shared/components/UiIcons.tsx';
+import { getKitThumbnailUrl } from '../../shared/lib/item-icons.ts';
 
 export interface ExplorePanelProps {
   companionName: string;

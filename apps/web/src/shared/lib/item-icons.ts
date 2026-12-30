@@ -1,5 +1,5 @@
-import { MASTER_COLLECTION } from '../components/CollectionEncyclopedia.tsx';
-import { getAdventureKitLoadout } from './models.ts';
+import { MASTER_COLLECTION } from '../../features/closet/CollectionEncyclopedia.tsx';
+import { getAdventureKitLoadout } from '../../lib/models.ts';
 
 const DIRECT_ICON_MAP: Record<string, string> = {
   world_apple: '/item-icons/apple.png',

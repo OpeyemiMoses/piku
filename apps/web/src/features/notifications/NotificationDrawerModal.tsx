@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { pikuSfx } from '../../lib/sfx.ts';
+import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 
 export interface NotificationItem {
   id: string;

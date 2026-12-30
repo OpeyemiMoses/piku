@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PartnerPlaceSpec } from '../lib/partnerWorlds.ts';
-import { stopCompanionSpeech } from '../lib/petVoice.ts';
+import { stopCompanionSpeech } from '../shared/lib/pet-voice.ts';
 import {
   BoxPlayRoom,
   DeepgramPlayRoom,
@@ -10,7 +10,7 @@ import {
   PineconePlayRoom,
   WorkosPlayRoom,
 } from './PartnerHouseGames.tsx';
-import { LockIcon, SparkleIcon } from './UiIcons.tsx';
+import { LockIcon, SparkleIcon } from '../shared/components/UiIcons.tsx';
 
 interface FriendOption {
   companionId: string;

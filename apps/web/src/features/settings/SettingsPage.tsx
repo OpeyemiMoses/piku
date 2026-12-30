@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ModalSelect } from '../../components/ModalSelect.tsx';
-import type { AccountSettingsState } from '../../components/SettingsModal.tsx';
+import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
+import type { AccountSettingsState } from './settings.types.ts';
 import {
   ArrowLeftIcon,
   CaptionsIcon,
@@ -14,7 +14,7 @@ import {
   UserProfileIcon,
   VolumeMutedIcon,
   VolumeOnIcon,
-} from '../../components/UiIcons.tsx';
+} from '../../shared/components/UiIcons.tsx';
 
 export const VOICE_LANGUAGE_OPTIONS = [
   { value: 'multi', label: 'Auto-Detect (Multilingual)', subtitle: 'Speak naturally in English, Spanish, French, German, Portuguese, or Japanese' },

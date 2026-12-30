@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ModalSelect } from '../../components/ModalSelect.tsx';
-import { CoinValue } from '../../components/UiIcons.tsx';
+import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
+import { CoinValue } from '../../shared/components/UiIcons.tsx';
 import { DEST_THEME, HOME_DECOR_THEMES } from '../../lib/models.ts';
 
 export interface FriendHomeVisitState {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { CoinIcon, CoinValue, SofaIcon, SparkleIcon } from '../../components/UiIcons.tsx';
-import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
+import { CoinIcon, CoinValue, SofaIcon, SparkleIcon } from '../../shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 
 export interface MechanicsSheetView {
   companionId: string;

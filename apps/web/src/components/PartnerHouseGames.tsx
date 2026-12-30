@@ -6,8 +6,8 @@ import {
   stopCompanionSpeech,
   type ActiveVoiceRecorder,
   type SpeakResponsePayload,
-} from '../lib/petVoice.ts';
-import { CoinValue, LockIcon, MicIcon, SparkleIcon, VolumeOnIcon } from './UiIcons.tsx';
+} from '../shared/lib/pet-voice.ts';
+import { CoinValue, LockIcon, MicIcon, SparkleIcon, VolumeOnIcon } from '../shared/components/UiIcons.tsx';
 
 export type ApiFetchFn = <T = any>(
   path: string,

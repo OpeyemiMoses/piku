@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { ChatSemanticHit } from '../chat/ChatPanel.tsx';
-import type { ClientVoiceProfile } from '../../lib/petVoice.ts';
-import { ModalSelect } from '../../components/ModalSelect.tsx';
+import type { ClientVoiceProfile } from '../../shared/lib/pet-voice.ts';
+import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 
 export interface DeepgramVoiceStatusView {
   configured: boolean;

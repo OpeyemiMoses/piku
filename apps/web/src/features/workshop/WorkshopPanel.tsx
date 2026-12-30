@@ -1,5 +1,5 @@
 import React from 'react';
-import { CoinValue } from '../../components/UiIcons.tsx';
+import { CoinValue } from '../../shared/components/UiIcons.tsx';
 
 export interface GrowthInfo {
   xp: number;

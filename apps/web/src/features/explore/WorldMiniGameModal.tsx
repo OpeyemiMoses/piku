@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { WorldInteractableSpec } from '../lib/worldLandmarks.ts';
-import { ClockIcon } from './UiIcons.tsx';
-import { VirtualJoystick } from './VirtualJoystick.tsx';
+import type { WorldInteractableSpec } from '../../lib/worldLandmarks.ts';
+import { ClockIcon } from '../../shared/components/UiIcons.tsx';
+import { VirtualJoystick } from '../../shared/components/VirtualJoystick.tsx';
 
 export interface MiniGameReward {
   title: string;

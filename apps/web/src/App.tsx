@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { apiFetch, getStoredToken, setStoredToken } from './api.ts';
+import { apiFetch, getStoredToken, setStoredToken } from './shared/lib/api-client.ts';
 import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
@@ -42,13 +42,13 @@ import {
   HomeReturnIcon,
   MailInboxIcon,
   SettingsGearIcon,
-} from './components/UiIcons.tsx';
-import { getItemThumbnailUrl } from './lib/itemIcons.ts';
+} from './shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from './shared/lib/item-icons.ts';
 import {
   playModeledCompanionSpeech,
   stopCompanionSpeech,
   type SpeakResponsePayload,
-} from './lib/petVoice.ts';
+} from './shared/lib/pet-voice.ts';
 import { BottomDock, type DockTabKey } from './features/navigation/BottomDock.tsx';
 import {
   ThreeStage,
@@ -59,22 +59,22 @@ import {
   type OwnedDiningFood,
   type SanctuaryChoreography,
 } from './components/ThreeStage.tsx';
-import { VirtualJoystick } from './components/VirtualJoystick.tsx';
-import { WorldMiniGameModal, isInteractiveActivity } from './components/WorldMiniGameModal.tsx';
+import { VirtualJoystick } from './shared/components/VirtualJoystick.tsx';
+import { WorldMiniGameModal, isInteractiveActivity } from './features/explore/WorldMiniGameModal.tsx';
 import { PartnerPlaceModal } from './components/PartnerPlaceModal.tsx';
 import type { PartnerPlaceSpec } from './lib/partnerWorlds.ts';
-import { CatchUpModal, type CatchUpPayload } from './components/CatchUpModal.tsx';
-import { VoiceCommandOverlay, type VoiceCommandAction } from './components/VoiceCommandOverlay.tsx';
-import type { AccountSettingsState } from './components/SettingsModal.tsx';
+import { CatchUpModal, type CatchUpPayload } from './features/home/CatchUpModal.tsx';
+import { VoiceCommandOverlay, type VoiceCommandAction } from './features/voice/VoiceCommandOverlay.tsx';
+import type { AccountSettingsState } from './features/settings/settings.types.ts';
 import {
   AdventureKitDock,
   AdventureUnpackModal,
   PhotoPostcardModal,
   type OutingBagItem,
-} from './components/AdventureKitOverlay.tsx';
-import { FantasyDiaryBook } from './components/FantasyDiaryBook.tsx';
-import { CollectionEncyclopedia, MASTER_COLLECTION } from './components/CollectionEncyclopedia.tsx';
-import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './lib/photoRenderer.ts';
+} from './features/explore/AdventureKitOverlay.tsx';
+import { FantasyDiaryBook } from './features/diary/FantasyDiaryBook.tsx';
+import { CollectionEncyclopedia, MASTER_COLLECTION } from './features/closet/CollectionEncyclopedia.tsx';
+import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './shared/lib/photo-renderer.ts';
 import {
   getAmbienceVolume,
   getSfxVolume,
@@ -86,7 +86,7 @@ import {
   setAudioEnvironment,
   setSfxEnabled,
   setSfxVolume,
-} from './lib/sfx.ts';
+} from './shared/lib/audio-engine.ts';
 import {
   describeWeatherShift,
   INDOOR_DESTINATIONS,

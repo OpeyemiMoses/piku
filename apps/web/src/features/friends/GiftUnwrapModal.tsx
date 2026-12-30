@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../../components/CollectionEncyclopedia.tsx';
+import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../closet/CollectionEncyclopedia.tsx';
 
 export interface ReceivedGiftDelivery {
   id: string;

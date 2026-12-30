@@ -3,7 +3,7 @@ import {
   runBrowserSpeechRecognitionOnce,
   startMicRecorder,
   type ActiveVoiceRecorder,
-} from '../../lib/petVoice.ts';
+} from '../../shared/lib/pet-voice.ts';
 
 export interface ChatSemanticHit {
   memoryId: string;

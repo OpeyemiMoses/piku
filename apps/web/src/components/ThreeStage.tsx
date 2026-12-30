@@ -21,7 +21,7 @@ import {
   type WorldInteractableSpec,
   type WorldWaterZoneSpec,
 } from '../lib/worldLandmarks.ts';
-import { getSurfaceForDestination, pikuSfx } from '../lib/sfx.ts';
+import { getSurfaceForDestination, pikuSfx } from '../shared/lib/audio-engine.ts';
 import {
   getVehiclesForDestination,
   type VehicleKind,
@@ -40,7 +40,7 @@ import {
 import {
   drawPhotoIntoWallFrameCanvas,
   type CompanionPhotoRecord,
-} from '../lib/photoRenderer.ts';
+} from '../shared/lib/photo-renderer.ts';
 
 export type HomeInteractKind =
   | 'bed'

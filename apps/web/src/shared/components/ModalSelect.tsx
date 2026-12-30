@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { pikuSfx } from '../lib/sfx.ts';
+import { pikuSfx } from '../lib/audio-engine.ts';
 
 export interface ModalSelectOption {
   value: string;

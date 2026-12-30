@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ModalSelect } from '../../components/ModalSelect.tsx';
-import { CoinValue, SwapIcon } from '../../components/UiIcons.tsx';
-import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
+import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
+import { CoinValue, SwapIcon } from '../../shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 
 export interface TradeOfferModalProps {
   target: { companionId: string; companionName: string };

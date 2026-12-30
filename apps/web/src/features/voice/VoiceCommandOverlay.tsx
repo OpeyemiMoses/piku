@@ -8,8 +8,8 @@ import {
   type ActiveVoiceRecorder,
   type SpeakResponsePayload,
   type VoiceCaptionState,
-} from '../lib/petVoice.ts';
-import { CaptionsIcon, MicIcon, StopCircleIcon } from './UiIcons.tsx';
+} from '../../shared/lib/pet-voice.ts';
+import { CaptionsIcon, MicIcon, StopCircleIcon } from '../../shared/components/UiIcons.tsx';
 
 export interface VoiceCommandAction {
   type:

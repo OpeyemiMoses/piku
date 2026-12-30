@@ -3,7 +3,7 @@ import {
   CollectionEncyclopedia,
   FURNITURE_SLOTS,
   MASTER_COLLECTION,
-} from '../../components/CollectionEncyclopedia.tsx';
+} from './CollectionEncyclopedia.tsx';
 import {
   HOME_DECOR_THEMES,
   type OutfitStateId,
@@ -19,8 +19,8 @@ import {
   SofaIcon,
   StoreIcon,
   WrenchCraftIcon,
-} from '../../components/UiIcons.tsx';
-import { getItemThumbnailUrl } from '../../lib/itemIcons.ts';
+} from '../../shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 
 export type ClosetSubTab = 'wardrobe' | 'collection' | 'furniture' | 'workshop' | 'bazaar';
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { StopCircleIcon, VolumeOnIcon } from './UiIcons.tsx';
+import { StopCircleIcon, VolumeOnIcon } from '../../shared/components/UiIcons.tsx';
 
 export interface CatchUpPayload {
   awayMinutes: number;
