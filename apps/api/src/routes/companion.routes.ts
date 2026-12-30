@@ -13,14 +13,14 @@ import {
   hatchEggForUser,
   interactWithEgg,
   renameCompanionForOwner,
-} from '../services/companionService.js';
+} from '../services/companion.service.js';
 import {
   claimDailyTrophyDividend,
   getCompanionMechanicsSheet,
   quickSellInventoryItem,
-} from '../services/economyService.js';
-import { runAutonomousCycleIfEligible } from '../services/autonomousScheduler.js';
-import { runWithIdempotency } from '../services/idempotencyService.js';
+} from '../services/economy.service.js';
+import { runAutonomousCycleIfEligible } from '../services/autonomous-scheduler.service.js';
+import { runWithIdempotency } from '../services/idempotency.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {

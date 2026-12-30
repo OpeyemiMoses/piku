@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDbClient, generateId, runMigrations, signSpriteToken, type DbClient } from '@piku/db';
 import { createApp } from './app.js';
-import { recoverExpiredLeasesAndProcessRetries } from './services/simulationService.js';
+import { recoverExpiredLeasesAndProcessRetries } from './services/simulation.service.js';
 
 const TEST_AUTH_SECRET = 'test-secret-key-32-bytes-minimum!';
 const TEST_ADMIN_KEY = 'test-admin-key-super-secret';

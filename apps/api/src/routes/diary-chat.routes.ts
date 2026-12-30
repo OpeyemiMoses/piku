@@ -11,9 +11,9 @@ import {
 import { retrieveRelevantMemories } from '@piku/engine';
 import { converseWithConnector, loadConnectorConfigFromEnv } from '@piku/sprite-runtime';
 import { generateId } from '@piku/db';
-import { getCompanionSnapshot } from '../services/companionService.js';
-import { recordCoinLedgerEntry } from '../services/economyService.js';
-import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
+import { getCompanionSnapshot } from '../services/companion.service.js';
+import { recordCoinLedgerEntry } from '../services/economy.service.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansion.service.js';
 import {
   findKindredSpirits,
   getMemoryBrainStatus,
@@ -21,13 +21,13 @@ import {
   recallSemanticMemories,
   recallSwarmHybridMemories,
   syncMemoriesToPinecone,
-} from '../services/memoryBrainService.js';
+} from '../services/memory-brain.service.js';
 import {
   getDeepgramVoiceStatus,
   parseVoiceCommandIntent,
   speakAsCompanion,
   transcribeVoiceNote,
-} from '../services/voiceService.js';
+} from '../services/voice.service.js';
 import {
   archiveScrapbookToBox,
   companionCheckBoxMailbox,
@@ -35,9 +35,9 @@ import {
   dropReadingSatchelNoteInBox,
   getBoxVaultStatus,
   synthesizeBoxChronicle,
-} from '../services/boxVaultService.js';
-import { recordWorkosAuditEvent } from '../services/workosService.js';
-import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
+} from '../services/box-vault.service.js';
+import { recordWorkosAuditEvent } from '../services/workos.service.js';
+import { resolveDiscoveryPhotoUrl } from '../services/simulation.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {

@@ -14,7 +14,7 @@ import {
   resolveEncounterOutcome,
 } from '@piku/engine';
 import { generateId, type DbClient } from '@piku/db';
-import { recordCoinLedgerEntry } from './economyService.js';
+import { recordCoinLedgerEntry } from './economy.service.js';
 import { validateConversationReply } from '@piku/sprite-runtime';
 
 export async function getVisibleCompanions(

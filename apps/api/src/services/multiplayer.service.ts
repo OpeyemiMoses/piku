@@ -1,6 +1,6 @@
 import { DESTINATIONS, type DestinationId } from '@piku/shared';
 import { generateId, type DbClient, type DbExecutor } from '@piku/db';
-import { recordCoinLedgerEntry } from './economyService.js';
+import { recordCoinLedgerEntry } from './economy.service.js';
 
 export interface LivePresenceHeartbeatInput {
   destinationId: DestinationId;

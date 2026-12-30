@@ -10,7 +10,7 @@ import {
 } from '@piku/shared';
 import { applyNeedEffects } from '@piku/engine';
 import { generateId, type DbClient } from '@piku/db';
-import { enqueueAndRunSimulation, recoverExpiredLeasesAndProcessRetries } from './simulationService.js';
+import { enqueueAndRunSimulation, recoverExpiredLeasesAndProcessRetries } from './simulation.service.js';
 
 const ROAMABLE_DESTINATIONS: DestinationId[] = [
   'cafe',

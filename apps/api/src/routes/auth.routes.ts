@@ -1,14 +1,14 @@
 import { LoginSchema, RegisterSchema, SettingsUpdateSchema } from '@piku/shared';
 import { generateId, generateSessionToken, hashPassword, verifyPassword } from '@piku/db';
-import { getCompanionIdForUser, getCompanionSnapshot, getOrCreateEggForUser } from '../services/companionService.js';
+import { getCompanionIdForUser, getCompanionSnapshot, getOrCreateEggForUser } from '../services/companion.service.js';
 import {
   buildWorkosAuthKitUrl,
   exchangeWorkosAuthCode,
   getWorkosIdentityStatus,
   loadWorkosConfigFromEnv,
   recordWorkosAuditEvent,
-} from '../services/workosService.js';
-import { cleanupUserSprites } from '../spritesClient.js';
+} from '../services/workos.service.js';
+import { cleanupUserSprites } from '../infrastructure/sprites.client.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {

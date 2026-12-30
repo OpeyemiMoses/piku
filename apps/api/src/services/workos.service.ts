@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { generateId, type DbClient } from '@piku/db';
 import type { WorkosAuditRecord, WorkosIdentityStatus } from '@piku/shared';
-import { recordConnectorCalls } from './memoryBrainService.js';
+import { recordConnectorCalls } from './memory-brain.service.js';
 
 export interface WorkosConfig {
   clientId: string;

@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { DbClient } from '@piku/db';
-import { rateLimit } from './middleware/rateLimit.js';
-import { requestContext } from './middleware/requestContext.js';
+import { rateLimit } from './middleware/rate-limit.middleware.js';
+import { requestContext } from './middleware/request-context.middleware.js';
 import { createRouteDeps, type AppConfig, type AppVars } from './routes/context.js';
 import { registerAuthRoutes } from './routes/auth.routes.js';
 import { registerCompanionRoutes } from './routes/companion.routes.js';

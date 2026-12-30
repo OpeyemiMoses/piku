@@ -11,20 +11,20 @@ import {
 import { deriveWorldConditions } from '@piku/engine';
 import { generateId } from '@piku/db';
 import { loadBoxConfigFromEnv, sanitizeBoxFileName, uploadFileToBoxVault } from '@piku/sprite-runtime';
-import { getCompanionSnapshot } from '../services/companionService.js';
+import { getCompanionSnapshot } from '../services/companion.service.js';
 import {
   DAILY_ARCADE_COIN_CAP,
   getRemainingDailyCoinAllowance,
   recordCoinLedgerEntry,
-} from '../services/economyService.js';
-import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
-import { recordConnectorCalls } from '../services/memoryBrainService.js';
+} from '../services/economy.service.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansion.service.js';
+import { recordConnectorCalls } from '../services/memory-brain.service.js';
 import {
   getOrGeneratePartnerVault,
   PARTNER_VAULT_META,
   solvePartnerVaultChallenge,
   type PartnerPlaceKey,
-} from '../services/partnerVaultService.js';
+} from '../services/partner-vault.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {

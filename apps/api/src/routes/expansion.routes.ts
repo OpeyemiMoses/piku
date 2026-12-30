@@ -18,7 +18,7 @@ import {
   respondToTradeOffer,
   updateDisplayPedestal,
   updateHomeZone,
-} from '../services/expansionService.js';
+} from '../services/expansion.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerExpansionRoutes(app: PikuApp, deps: RouteDeps): void {

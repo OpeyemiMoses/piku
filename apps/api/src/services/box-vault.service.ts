@@ -9,7 +9,7 @@ import {
   sanitizeBoxFileName,
   uploadFileToBoxVault,
 } from '@piku/sprite-runtime';
-import { indexMemoriesInBackground, recordConnectorCalls } from './memoryBrainService.js';
+import { indexMemoriesInBackground, recordConnectorCalls } from './memory-brain.service.js';
 
 function mapVaultRow(row: Record<string, unknown>): BoxVaultFileRecord {
   return {

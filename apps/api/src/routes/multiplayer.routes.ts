@@ -24,7 +24,7 @@ import {
   sendOwnerDirectMessage,
   toggleNoticeboardLike,
   upsertLiveWorldPresence,
-} from '../services/multiplayerService.js';
+} from '../services/multiplayer.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerMultiplayerRoutes(app: PikuApp, deps: RouteDeps): void {

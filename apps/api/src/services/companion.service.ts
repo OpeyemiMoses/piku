@@ -37,9 +37,9 @@ import {
 } from '@piku/engine';
 import crypto from 'node:crypto';
 import { generateId, type DbClient } from '@piku/db';
-import { provisionCompanionSprite } from '../spritesClient.js';
-import { advanceWishProgress, awardGrowthXpAndStreak } from './expansionService.js';
-import { indexMemoriesInBackground } from './memoryBrainService.js';
+import { provisionCompanionSprite } from '../infrastructure/sprites.client.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from './expansion.service.js';
+import { indexMemoriesInBackground } from './memory-brain.service.js';
 
 export const PLAYABLE_SPECIES_SLUGS = [
   'easter_bunny',

@@ -15,7 +15,7 @@ import {
   synthesizeCompanionSpeech,
   transcribePlayerVoiceNote,
 } from '@piku/sprite-runtime';
-import { recordConnectorCalls } from './memoryBrainService.js';
+import { recordConnectorCalls } from './memory-brain.service.js';
 
 const execFileAsync = promisify(execFile);
 

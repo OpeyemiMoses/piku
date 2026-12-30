@@ -16,13 +16,13 @@ import {
   openGiftDelivery,
   sendCompanionGift,
   visitFriendHome,
-} from '../services/socialService.js';
+} from '../services/social.service.js';
 import {
   claimSimulationJob,
   commitSimulationJob,
   enqueueAndRunSimulation,
   mapJobRow,
-} from '../services/simulationService.js';
+} from '../services/simulation.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerSocialAndOpsRoutes(app: PikuApp, deps: RouteDeps): void {

@@ -14,11 +14,11 @@ import {
   type CycleOutput,
 } from '@piku/sprite-runtime';
 import { generateId, signSpriteToken, type DbClient } from '@piku/db';
-import { getCompanionSnapshot } from './companionService.js';
-import { autoArchiveDiaryInBackground } from './boxVaultService.js';
-import { indexMemoriesInBackground, recallSemanticMemories } from './memoryBrainService.js';
-import { createSharedEncounter, getVisibleCompanions } from './socialService.js';
-import { provisionCompanionSprite, wakeFlySpriteForJob } from '../spritesClient.js';
+import { getCompanionSnapshot } from './companion.service.js';
+import { autoArchiveDiaryInBackground } from './box-vault.service.js';
+import { indexMemoriesInBackground, recallSemanticMemories } from './memory-brain.service.js';
+import { createSharedEncounter, getVisibleCompanions } from './social.service.js';
+import { provisionCompanionSprite, wakeFlySpriteForJob } from '../infrastructure/sprites.client.js';
 
 const DISCOVERY_ICON_MAP: Record<string, string> = {
   item_pressed_clover: '/item-icons/book.png',

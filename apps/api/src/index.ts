@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server';
 import { createDbClient, runMigrations } from '@piku/db';
 import { createApp } from './app.js';
 import { loadApiConfig, loadDotEnvFiles } from './config/env.js';
-import { startAutonomousScheduler } from './services/autonomousScheduler.js';
+import { startAutonomousScheduler } from './services/autonomous-scheduler.service.js';
 
 async function main() {
   loadDotEnvFiles();

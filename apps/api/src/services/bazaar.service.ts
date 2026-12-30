@@ -5,7 +5,7 @@ import {
   SHOP_CATALOGUE,
 } from '@piku/shared';
 import { generateId, type DbClient } from '@piku/db';
-import { recordCoinLedgerEntry } from './economyService.js';
+import { recordCoinLedgerEntry } from './economy.service.js';
 
 export interface BazaarListingView {
   id: string;

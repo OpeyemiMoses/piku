@@ -1,6 +1,6 @@
 import type { Hono, MiddlewareHandler } from 'hono';
 import type { DbClient } from '@piku/db';
-import { getCompanionIdForUser } from '../services/companionService.js';
+import { getCompanionIdForUser } from '../services/companion.service.js';
 
 export interface AppConfig {
   authSecret: string;

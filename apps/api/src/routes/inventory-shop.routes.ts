@@ -7,14 +7,14 @@ import {
   type EquipmentSlot,
 } from '@piku/shared';
 import { generateId } from '@piku/db';
-import { getCompanionSnapshot } from '../services/companionService.js';
-import { recordCoinLedgerEntry } from '../services/economyService.js';
+import { getCompanionSnapshot } from '../services/companion.service.js';
+import { recordCoinLedgerEntry } from '../services/economy.service.js';
 import {
   buyBazaarListing,
   cancelBazaarListing,
   createBazaarListing,
   listBazaarMarketplace,
-} from '../services/bazaarService.js';
+} from '../services/bazaar.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 const SLOT_BY_FURNITURE_ID: Record<string, string> = {
