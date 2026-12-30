@@ -22,12 +22,23 @@ import { GiftUnwrapModal, type ReceivedGiftDelivery } from './features/friends/G
 import type { BazaarDataView } from './features/closet/PlayerBazaarPanel.tsx';
 import { TradeOfferModal } from './features/friends/TradeOfferModal.tsx';
 import {
-  GrowthWishesCard,
   type CraftRecipeItem,
   type DailyWishItem,
   type GrowthInfo,
 } from './features/workshop/WorkshopPanel.tsx';
-import { PetMechanicsCard, type MechanicsSheetView } from './features/home/PetMechanicsCard.tsx';
+import { TopHeaderBar } from './features/home/TopHeaderBar.tsx';
+import { HomeDashboardPanel } from './features/home/HomeDashboardPanel.tsx';
+import {
+  OUTFIT_ICONS,
+  OUTFIT_KEY_PREFIX,
+  SPECIES_KEY,
+  formatFoodPerks,
+  loadSavedOutfit,
+  loadSavedSpecies,
+  resolveFoodAssetUrl,
+  type Tab,
+} from './app/app.constants.ts';
+import type { MechanicsSheetView } from './features/home/PetMechanicsCard.tsx';
 import {
   type BoxVaultStatusView,
   type DeepgramVoiceStatusView,
@@ -113,70 +124,6 @@ import {
   type WorldNpcSpec,
   type WorldPickupSpec,
 } from './features/stage/models.constants.ts';
-
-type Tab = 'home' | 'closet' | 'explore' | 'diary' | 'chat' | 'friends' | 'settings';
-
-const SPECIES_KEY = 'piku_selected_species_v1';
-const OUTFIT_KEY_PREFIX = 'piku_outfit_state_v1_';
-
-function loadSavedSpecies(): string {
-  return localStorage.getItem(SPECIES_KEY) || 'easter_bunny';
-}
-
-function loadSavedOutfit(slug: string): OutfitStateId {
-  const val = localStorage.getItem(OUTFIT_KEY_PREFIX + slug) as OutfitStateId | null;
-  if (val && ['bare', 'hat', 'top', 'bottoms', 'full'].includes(val)) return val;
-  // Freshly hatched companions always start bare (natural fur/coat) until dressed in the Closet!
-  return 'bare';
-}
-
-const OUTFIT_ICONS: Record<OutfitStateId, string> = {
-  bare: '🌿',
-  hat: '👑',
-  top: '🧥',
-  bottoms: '👟',
-  full: '✨',
-};
-
-const FOOD_MODEL_FALLBACK_BY_ID: Record<string, string> = {
-  food_honey_apple: '/models/PIKU_FOOD_HONEY_APPLE_V01.glb',
-  food_frosted_donut: '/models/PIKU_FOOD_DONUT_V01.glb',
-  food_berry_smoothie: '/models/PIKU_FOOD_SMOOTHIE_V01.glb',
-  food_starlight_cupcake: '/models/PIKU_FOOD_CUPCAKE_V01.glb',
-  food_pancake_stack: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
-  food_ramen_bowl: '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb',
-  food_berry_pie: '/models/PIKU_FOOD_BERRY_PIE_V01.glb',
-  food_crafted_apple_tart: '/models/PIKU_CRAFT_APPLE_TART_V01.glb',
-  food_crafted_forest_cocoa: '/models/PIKU_CRAFT_FOREST_COCOA_V01.glb',
-  food_crafted_starlight_elixir: '/models/PIKU_CRAFT_STARLIGHT_ELIXIR_V01.glb',
-  item_berry_tart: '/models/PIKU_CRAFT_APPLE_TART_V01.glb',
-};
-
-function resolveFoodAssetUrl(itemDefId?: string, assetId?: string | null): string | null {
-  if (assetId && assetId.startsWith('PIKU_')) {
-    return `/models/${assetId}.glb`;
-  }
-  if (itemDefId && FOOD_MODEL_FALLBACK_BY_ID[itemDefId]) {
-    return FOOD_MODEL_FALLBACK_BY_ID[itemDefId];
-  }
-  return null;
-}
-
-function formatFoodPerks(boost?: Record<string, number> | null): string {
-  if (!boost) return '';
-  const labels: Record<string, string> = {
-    hunger: 'Hunger',
-    comfort: 'Comfort',
-    energy: 'Energy',
-    stimulation: 'Fun',
-    rest: 'Rest',
-    social: 'Social',
-  };
-  const parts = Object.entries(boost)
-    .filter(([, v]) => typeof v === 'number' && v > 0)
-    .map(([k, v]) => `+${Math.round(v)} ${labels[k] ?? k}`);
-  return parts.length > 0 ? ` (${parts.join(', ')})` : '';
-}
 
 export function App() {
   const [token, setToken] = useState<string | null>(() => getStoredToken());
@@ -2664,107 +2611,21 @@ export function App() {
       )}
 
       {/* Clean Airy Top Bar - NO pet switcher once picked, NO clutter labels */}
-      <div className="app-topbar">
-        <div>
-          <div className="topbar-title-sub">{roomDisplayTitle}</div>
-          <h1 className="topbar-title">{companion.profile.name}</h1>
-        </div>
-
-        <div className="topbar-actions">
-          <button
-            type="button"
-            className="star-coins-pill"
-            style={{ cursor: 'pointer', border: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            onClick={() => setTab('closet')}
-            title="Open Star Coin Shop & Closet"
-          >
-            <CoinIcon size={16} />
-            <span>{starCoins}</span>
-          </button>
-          {catchUpData && (catchUpData.latestDiary || catchUpData.highlights.length > 0) && (
-            <button
-              className="icon-circle"
-              onClick={() => setCatchUpOpen(true)}
-              title="While You Were Away Catch-Up"
-              aria-label="Open While You Were Away Catch-Up"
-            >
-              <MailInboxIcon size={18} />
-            </button>
-          )}
-          {isExploring && (
-            <button
-              className="btn-mist"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              disabled={busy}
-              onClick={() => handleReturnHome(true)}
-            >
-              <HomeReturnIcon size={16} />
-              <span>Return Home</span>
-            </button>
-          )}
-          <button
-            className="icon-circle"
-            style={{ position: 'relative' }}
-            onClick={() => {
-              pikuSfx.tap();
-              setNotifOpen(true);
-            }}
-            title={unreadNotifs > 0 ? `Notifications (${unreadNotifs} unread)` : 'Notifications'}
-            aria-label={unreadNotifs > 0 ? `Open notifications (${unreadNotifs} unread)` : 'Open notifications'}
-          >
-            <BellIcon size={18} />
-            {unreadNotifs > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: -3,
-                  right: -3,
-                  minWidth: 17,
-                  height: 17,
-                  padding: '0 4px',
-                  borderRadius: 999,
-                  background: '#e53935',
-                  color: '#ffffff',
-                  fontSize: 10,
-                  fontWeight: 900,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 2px 6px rgba(229,57,53,0.4)',
-                }}
-              >
-                {unreadNotifs > 9 ? '9+' : unreadNotifs}
-              </span>
-            )}
-          </button>
-          <button
-            className={`icon-circle ${tab === 'settings' ? 'active' : ''}`}
-            style={{ position: 'relative' }}
-            onClick={() => {
-              pikuSfx.tap();
-              setTab(tab === 'settings' ? 'home' : 'settings');
-            }}
-            title="Settings"
-            aria-label="Open Settings"
-          >
-            <SettingsGearIcon size={18} />
-            {ownerUnreadCount > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: -2,
-                  right: -2,
-                  width: 10,
-                  height: 10,
-                  borderRadius: '50%',
-                  background: '#16a34a',
-                  border: '2px solid #ffffff',
-                }}
-              />
-            )}
-          </button>
-        </div>
-      </div>
+      <TopHeaderBar
+        roomDisplayTitle={roomDisplayTitle}
+        companionName={companion.profile.name}
+        starCoins={starCoins}
+        hasCatchUp={Boolean(catchUpData && (catchUpData.latestDiary || catchUpData.highlights.length > 0))}
+        isExploring={isExploring}
+        busy={busy}
+        unreadNotifs={unreadNotifs}
+        ownerUnreadCount={ownerUnreadCount}
+        tab={tab}
+        onSelectTab={(nextTab) => setTab(nextTab)}
+        onOpenCatchUp={() => setCatchUpOpen(true)}
+        onReturnHome={() => handleReturnHome(true)}
+        onOpenNotifications={() => setNotifOpen(true)}
+      />
 
       {/* Main Responsive Two-Column Sanctuary (Diary & Settings use full page without the sticky pet stage) */}
       <div className={`sanctuary-grid ${(tab === 'diary' || tab === 'settings') && !stageFullscreen ? 'diary-only-page' : ''}`}>
@@ -4471,363 +4332,79 @@ export function App() {
           {tab !== 'diary' && <div className="desktop-scroll-fade-veil" aria-hidden="true" />}
           {/* ---------------- HOME TAB ---------------- */}
           {tab === 'home' && (
-            <>
-              {/* Pip-style Happiness & Bond 6-Spark Card */}
-              <div className="clean-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div>
-                    <div className="section-kicker">
-                      Feeling {companion.emotion.primary}
-                      {companion.emotion.secondary ? ` & ${companion.emotion.secondary}` : ''}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-                      <span style={{ fontSize: 32, fontWeight: 900, letterSpacing: '-0.03em' }}>{sparkCount}</span>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
-                        of 6 sparks · {avgNeed}% wellbeing
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    className="icon-circle dark"
-                    disabled={busy}
-                    title="Give Comfort"
-                    onClick={() =>
-                      void handleCareAction(
-                        'comfort',
-                        'comfort',
-                        'Thank you for comforting me!',
-                        `${companion.profile.name} leaned in warmly!`,
-                      )
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-
-                <div className="spark-bars">
-                  {[1, 2, 3, 4, 5, 6].map((n) => (
-                    <div
-                      key={n}
-                      className="spark-bar"
-                      style={{
-                        background:
-                          n <= sparkCount ? (n === sparkCount ? '#111114' : speciesInfo.accentBg) : 'var(--mist)',
-                        color: n === sparkCount ? '#ffffff' : 'var(--muted)',
-                      }}
-                    >
-                      {n}
-                    </div>
-                  ))}
-                </div>
-
-                {/* 3 Pastel Care Cards (Pip Style - with Mood-Aware Companion Agency!) */}
-                <div className="care-tiles" style={{ marginTop: 16 }}>
-                  <button
-                    className={`care-tile ${suggestedCare === 'feed' ? 'care-suggested' : ''}`}
-                    style={{ background: '#FFF1E6' }}
-                    disabled={busy}
-                    onClick={() => void handleFeedSnack()}
-                  >
-                    <div className="care-tile-title">Berries</div>
-                    <div className="care-tile-sub">
-                      {suggestedCare === 'feed' ? '✨ Wants food!' : 'Free light nibble'}
-                    </div>
-                    <div className="care-tile-icon">🍓</div>
-                  </button>
-
-                  <button
-                    className={`care-tile ${suggestedCare === 'play' ? 'care-suggested' : ''}`}
-                    style={{ background: '#EFEAFF' }}
-                    disabled={busy}
-                    onClick={() =>
-                      void handleCareAction(
-                        'play',
-                        'play',
-                        speciesInfo.defaultLines.play,
-                        `Played together with ${companion.profile.name}!`,
-                      )
-                    }
-                  >
-                    <div className="care-tile-title">Play</div>
-                    <div className="care-tile-sub">
-                      {suggestedCare === 'play' ? '✨ Wants this!' : 'Happy jump'}
-                    </div>
-                    <div className="care-tile-icon">🎾</div>
-                  </button>
-
-                  <button
-                    className={`care-tile ${suggestedCare === 'rest' ? 'care-suggested' : ''}`}
-                    style={{ background: '#E3F7EC' }}
-                    disabled={busy}
-                    onClick={() =>
-                      void handleCareAction(
-                        'rest',
-                        'nap',
-                        speciesInfo.defaultLines.rest,
-                        `${companion.profile.name} walked to bed and closed its eyes for a nap.`,
-                      )
-                    }
-                  >
-                    <div className="care-tile-title">Rest</div>
-                    <div className="care-tile-sub">
-                      {suggestedCare === 'rest' ? '✨ Wants this!' : 'Sleep in bed'}
-                    </div>
-                    <div className="care-tile-icon">🌙</div>
-                  </button>
-                </div>
-
-                {/* Owned Pantry Treats & Owned Toys (strictly earned, crafted, or starter food, zero free unowned items!) */}
-                {activeStageDest === 'home' && (
-                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {placements.some((p: any) => p.item_definition_id === 'toy_bouncy_ball') && (
-                        <button
-                          className="btn-mist"
-                          style={{ padding: '7px 11px', fontSize: 12 }}
-                          disabled={busy}
-                          onClick={() => void handleTossBall()}
-                        >
-                          🏐 Toss Ball
-                        </button>
-                      )}
-                      {ownedSnacks.map((sn: any) => {
-                        const def = inventory.catalogue?.[sn.item_definition_id];
-                        const icon =
-                          sn.item_definition_id === 'food_starlight_cupcake'
-                            ? '🧁'
-                            : sn.item_definition_id === 'food_frosted_donut'
-                              ? '🍩'
-                              : sn.item_definition_id === 'food_berry_smoothie' || sn.item_definition_id === 'food_crafted_starlight_elixir'
-                                ? '✨'
-                                : sn.item_definition_id === 'food_pancake_stack'
-                                  ? '🥞'
-                                  : sn.item_definition_id === 'food_ramen_bowl'
-                                    ? '🍜'
-                                    : sn.item_definition_id === 'food_berry_pie' || sn.item_definition_id === 'food_crafted_apple_tart'
-                                      ? '🥧'
-                                      : sn.item_definition_id === 'food_crafted_forest_cocoa'
-                                        ? '☕'
-                                        : '🍎';
-                        return (
-                          <button
-                            key={sn.instance_id}
-                            className="btn-mist"
-                            style={{ padding: '7px 11px', fontSize: 12 }}
-                            disabled={busy}
-                            onClick={() => void handleFeedSnack(sn.instance_id, def?.name, def?.assetId, sn.item_definition_id)}
-                          >
-                            {icon} {def?.name ?? 'Treat'} (×{sn.quantity})
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                        🎨 Room Style:
-                      </span>
-                      {HOME_DECOR_THEMES.map((th) => (
-                        <button
-                          key={th.id}
-                          type="button"
-                          title={`Room Style: ${th.label}`}
-                          onClick={() => selectHomeDecorTheme(th.id, th.label)}
-                          style={{
-                            width: 24,
-                            height: 24,
-                            borderRadius: '50%',
-                            background: th.swatch,
-                            border: homeDecorThemeId === th.id ? '2.5px solid #111114' : '1.5px solid rgba(0,0,0,0.16)',
-                            cursor: 'pointer',
-                            transform: homeDecorThemeId === th.id ? 'scale(1.14)' : 'scale(1)',
-                            transition: 'transform 0.14s ease',
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Incoming Unwrapped Friend Gifts Banner (shows on login!) */}
-              {unopenedGifts.length > 0 && (
-                <div
-                  className="clean-card"
-                  style={{
-                    background: 'linear-gradient(135deg, #FFF3F8, #FFF8E6)',
-                    border: '1.5px solid #F3BDD4',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div>
-                    <div className="section-kicker" style={{ color: '#9D174D' }}>
-                      🎁 You Received {unopenedGifts.length} Friend Gift{unopenedGifts.length === 1 ? '' : 's'}!
-                    </div>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, color: '#171A26' }}>
-                      {unopenedGifts[0].senderName} gifted you <b>{unopenedGifts[0].giftLabel}</b>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-black"
-                    style={{ padding: '8px 14px', fontSize: 12.5 }}
-                    onClick={() => setActiveUnwrapGift(unopenedGifts[0])}
-                  >
-                    🎁 Unwrap &amp; Explore in 3D
-                  </button>
-                </div>
-              )}
-
-              {/* Growth Stage, Garden Yard & Daily Random Wishes */}
-              <GrowthWishesCard
-                companionName={companion.profile.name}
-                growth={growth}
-                wishes={wishes}
-                homeZone={homeZone}
-                busy={busy}
-                onClaimWish={(wishId) => void handleClaimWish(wishId)}
-                onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
-              />
-
-              {/* Live Home Visitors Banner (Host sees guests right in their home & can kick them out!) */}
-              {!visitingHome && activeHomeVisitors.length > 0 && (
-                <div
-                  className="clean-card"
-                  style={{
-                    background: 'linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%)',
-                    border: '1.5px solid rgba(217, 119, 6, 0.35)',
-                  }}
-                >
-                  <div className="section-kicker" style={{ color: '#b45309' }}>Live Guests in Your Sanctuary</div>
-                  <h2 className="section-heading" style={{ marginBottom: 8 }}>
-                    🏡 Visitors in Your Home ({activeHomeVisitors.length})
-                  </h2>
-                  {activeHomeVisitors.map((v) => (
-                    <div key={v.visitId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-                      <div>
-                        <div style={{ fontSize: 13.5, fontWeight: 800 }}>
-                          🐾 {v.visitorName}{' '}
-                          {v.visitorUsername && (
-                            <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>@{v.visitorUsername}</span>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                          Owner: {v.visitorOwnerName} is visiting your room right now
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-mist danger"
-                        style={{ padding: '7px 12px', fontSize: 12, fontWeight: 800 }}
-                        disabled={busy}
-                        onClick={() => void handleKickHomeVisitor(v.visitId, v.visitorName)}
-                      >
-                        🚪 Kick Out
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Phase 1: Species Perks, Life-Stage Needs, Active Room Buffs & Coin Manager */}
-              {mechanicsSheet && (
-                <PetMechanicsCard
-                  mechanics={mechanicsSheet}
-                  ownerUsername={accountInfo.username}
-                  busy={busy}
-                  onCopyHandle={(handle) => {
-                    try {
-                      void navigator.clipboard?.writeText(handle);
-                    } catch {
-                      // ignore clipboard restrictions
-                    }
-                    showNotice(`🏷️ Copied shareable pet tag ${handle}!`);
-                  }}
-                  onClaimDividend={() => {
-                    void runAction(
-                      async () => {
-                        const res: any = await apiFetch('/api/economy/claim-dividend', {
-                          method: 'POST',
-                          token,
-                        });
-                        pikuSfx.sparkle();
-                        showNotice(`🏆 ${res?.message ?? 'Claimed daily Trophy Shelf dividend!'}`);
-                      },
-                      undefined,
-                      'Collecting Trophy Shelf dividend...',
+            <HomeDashboardPanel
+              companion={companion}
+              speciesInfo={speciesInfo}
+              sparkCount={sparkCount}
+              avgNeed={avgNeed}
+              suggestedCare={suggestedCare}
+              busy={busy}
+              activeStageDest={activeStageDest}
+              placements={placements}
+              ownedSnacks={ownedSnacks}
+              inventoryCatalogue={inventory.catalogue}
+              homeDecorThemeId={homeDecorThemeId}
+              unopenedGifts={unopenedGifts}
+              growth={growth}
+              wishes={wishes}
+              homeZone={homeZone}
+              visitingHome={Boolean(visitingHome)}
+              activeHomeVisitors={activeHomeVisitors}
+              mechanicsSheet={mechanicsSheet}
+              ownerUsername={accountInfo.username}
+              memories={memories}
+              onCareAction={(actionType, choreo, speech, notice) =>
+                void handleCareAction(actionType, choreo, speech, notice)
+              }
+              onFeedSnack={(instanceId, snackName, assetId, itemDefId) =>
+                void handleFeedSnack(instanceId, snackName, assetId, itemDefId)
+              }
+              onTossBall={() => void handleTossBall()}
+              onSelectHomeDecorTheme={(themeId, label) => selectHomeDecorTheme(themeId, label)}
+              onUnwrapGift={(gift) => setActiveUnwrapGift(gift)}
+              onClaimWish={(wishId) => void handleClaimWish(wishId)}
+              onChangeHomeZone={(zone) => void handleChangeHomeZone(zone)}
+              onKickHomeVisitor={(visitId, visitorName) => void handleKickHomeVisitor(visitId, visitorName)}
+              onCopyHandle={(handle) => {
+                try {
+                  void navigator.clipboard?.writeText(handle);
+                } catch {
+                  // ignore clipboard restrictions
+                }
+                showNotice(`🏷️ Copied shareable pet tag ${handle}!`);
+              }}
+              onClaimDividend={() => {
+                void runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/economy/claim-dividend', {
+                      method: 'POST',
+                      token,
+                    });
+                    pikuSfx.sparkle();
+                    showNotice(`🏆 ${res?.message ?? 'Claimed daily Trophy Shelf dividend!'}`);
+                  },
+                  undefined,
+                  'Collecting Trophy Shelf dividend...',
+                );
+              }}
+              onQuickSellItem={(itemDefinitionId, itemName) => {
+                void runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/economy/sell', {
+                      method: 'POST',
+                      token,
+                      body: { itemDefinitionId, quantity: 1 },
+                    });
+                    pikuSfx.sparkle();
+                    showNotice(
+                      `🪙 Sold 1× ${res?.soldName ?? itemName} for +${res?.earnedCoins ?? 0} Star Coins (${res?.totalCoins ?? 0} 🪙 total)!`,
                     );
-                  }}
-                  onQuickSellItem={(itemDefinitionId, itemName) => {
-                    void runAction(
-                      async () => {
-                        const res: any = await apiFetch('/api/economy/sell', {
-                          method: 'POST',
-                          token,
-                          body: { itemDefinitionId, quantity: 1 },
-                        });
-                        pikuSfx.sparkle();
-                        showNotice(
-                          `🪙 Sold 1× ${res?.soldName ?? itemName} for +${res?.earnedCoins ?? 0} Star Coins (${res?.totalCoins ?? 0} 🪙 total)!`,
-                        );
-                      },
-                      undefined,
-                      `Selling ${itemName}...`,
-                    );
-                  }}
-                />
-              )}
-
-              {/* Personality & Recent Memories */}
-              <div className="clean-card">
-                <div className="section-kicker">Who {companion.profile.name} Is Becoming</div>
-                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {(companion.personalitySummary as string[]).map((line, idx) => (
-                    <div key={idx} style={{ fontSize: 13.5, fontWeight: 500, lineHeight: 1.45 }}>
-                      {line}
-                    </div>
-                  ))}
-                </div>
-                {companion.traits?.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-                    {companion.traits.map((t: any) => (
-                      <span
-                        key={t.traitId}
-                        style={{
-                          padding: '5px 11px',
-                          borderRadius: 999,
-                          background: speciesInfo.accentBg,
-                          color: speciesInfo.accentText,
-                          fontSize: 11.5,
-                          fontWeight: 800,
-                        }}
-                      >
-                        ✦ {t.traitId.replace(/_/g, ' ')}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                {memories.length > 0 && (
-                  <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--line)' }}>
-                    <div className="section-kicker" style={{ marginBottom: 6 }}>
-                      Cherished Memories
-                    </div>
-                    {memories.slice(0, 3).map((m) => (
-                      <div key={m.id} className="list-row" style={{ display: 'block' }}>
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>{m.summary}</div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                          {m.category} · felt {m.emotional_context}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </>
+                  },
+                  undefined,
+                  `Selling ${itemName}...`,
+                );
+              }}
+            />
           )}
 
           {/* ---------------- CLOSET, COLLECTION & FURNITURE TAB ---------------- */}
