@@ -519,4 +519,38 @@ describe('@piku/api end-to-end & reliability tests', () => {
     const inboxAfter = await req('/api/social/gifts/inbox', { token: seller.token });
     expect(inboxAfter.json.unopened.length).toBe(0);
   }, 15_000);
+
+  it('performs true autonomous pantry self-feeding and nap self-care when away or idle and reports them in catchup', async () => {
+    const regI = await req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: `idle_life_${Date.now()}@example.com`,
+        password: 'password123',
+        displayName: 'Idle Tester',
+        acceptedPrivacyTerms: true,
+      },
+    });
+    const tokI = regI.json.token as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: tokI, body: { action } });
+    }
+    const hatchI = await req('/api/egg/hatch', { method: 'POST', token: tokI, body: { companionName: 'Nori' } });
+    const noriId = hatchI.json.companion.profile.id as string;
+
+    // Make Nori hungry & tired and backdate last_simulated_at & last_player_seen_at to simulate 2 hours away
+    await db.query(
+      `UPDATE companion_state_snapshots
+       SET needs_json = '{"hunger":34,"energy":32,"rest":30,"stimulation":60,"comfort":55,"social":50}'::jsonb,
+           last_simulated_at = NOW() - INTERVAL '2 hours',
+           last_player_seen_at = NOW() - INTERVAL '2 hours'
+       WHERE companion_id = $1`,
+      [noriId],
+    );
+
+    const catchup = await req('/api/companion/catchup', { token: tokI });
+    expect(catchup.status).toBe(200);
+    expect(catchup.json.awayMinutes).toBeGreaterThanOrEqual(100);
+    expect(Array.isArray(catchup.json.selfCareActions)).toBe(true);
+    expect(catchup.json.selfCareActions.length).toBeGreaterThan(0);
+  }, 15_000);
 });

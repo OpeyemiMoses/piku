@@ -1036,6 +1036,7 @@ export function App() {
   useEffect(() => {
     if (!token || !companion?.profile?.id) return;
     let lastInteractionMs = Date.now();
+    let lastIdleEmoteMs = 0;
     let hiddenAtMs: number | null = null;
     let inFlight = false;
 
@@ -1054,7 +1055,9 @@ export function App() {
         });
         if (res?.ran) {
           await loadAll();
-          if (res.wroteDiary) {
+          if (Array.isArray(res.selfCareActions) && res.selfCareActions.length > 0) {
+            showNotice(`🌿 ${res.selfCareActions[0]}`);
+          } else if (res.wroteDiary) {
             showNotice(`📖 ${companion.profile.name} wrote a new diary page on their own!`);
           }
         }
@@ -1066,7 +1069,19 @@ export function App() {
     };
 
     const idleInterval = window.setInterval(() => {
-      if (!document.hidden && Date.now() - lastInteractionMs >= 150_000) {
+      const idleForMs = Date.now() - lastInteractionMs;
+      if (!document.hidden && idleForMs >= 75_000 && Date.now() - lastIdleEmoteMs >= 70_000) {
+        lastIdleEmoteMs = Date.now();
+        const idleMoments: Array<{ choreo: SanctuaryChoreography; line: string }> = [
+          { choreo: 'stretch', line: 'Mmm, big cozy stretch while things are quiet...' },
+          { choreo: 'nap', line: 'Just resting my eyes for a cozy little catnap...' },
+          { choreo: 'hop', line: 'Humming a quiet tune to myself over here!' },
+          { choreo: 'roll', line: 'Just lounging around my sanctuary!' },
+        ];
+        const pick = idleMoments[Math.floor(Math.random() * idleMoments.length)]!;
+        triggerChoreo(pick.choreo, pick.line);
+      }
+      if (!document.hidden && idleForMs >= 150_000) {
         lastInteractionMs = Date.now();
         void runPassiveAutonomousCheck('page_idle');
       }
@@ -1796,6 +1811,15 @@ export function App() {
           onOpenDiary={() => {
             dismissCatchUp();
             setTab('diary');
+          }}
+          onComfortPet={() => {
+            dismissCatchUp();
+            void handleCareAction(
+              'comfort',
+              'comfort',
+              'Aww, thank you! I missed you so much!',
+              `Comforted ${companion.profile.name} after your time away`,
+            );
           }}
         />
       )}

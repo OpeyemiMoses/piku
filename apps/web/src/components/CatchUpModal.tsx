@@ -1,8 +1,11 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 export interface CatchUpPayload {
   awayMinutes: number;
   hasNewActivity: boolean;
+  selfCareActions?: string[];
+  needsComfort?: boolean;
   latestDiary: {
     id: string;
     title: string;
@@ -39,6 +42,7 @@ interface CatchUpModalProps {
   data: CatchUpPayload;
   onDismiss: () => void;
   onOpenDiary: () => void;
+  onComfortPet?: () => void;
 }
 
 function formatAwayLabel(mins: number): string {
@@ -57,9 +61,10 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
   data,
   onDismiss,
   onOpenDiary,
+  onComfortPet,
 }) => {
-  return (
-    <div className="modal-backdrop" onClick={onDismiss}>
+  return createPortal(
+    <div className="modal-backdrop" style={{ zIndex: 10020 }} onClick={onDismiss}>
       <div className="modal-sheet catchup-sheet" onClick={(e) => e.stopPropagation()}>
         <button className="icon-circle modal-close" onClick={onDismiss} aria-label="Close">
           ✕
@@ -71,11 +76,51 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
         </div>
 
         <h2 className="section-heading" style={{ fontSize: 23, margin: '8px 0 4px' }}>
-          Welcome back! {companionName} has been busy
+          Welcome back! {companionName} has been living its own life
         </h2>
         <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>
-          Currently feeling <b>{emotionLabel}</b> — here’s what {companionName} got up to on their own.
+          Currently feeling <b>{emotionLabel}</b>. Here is what {companionName} got up to while you were away.
         </p>
+
+        {/* Autonomous Self-Care (Pantry Eating & Bed Naps!) */}
+        {data.selfCareActions && data.selfCareActions.length > 0 && (
+          <div
+            style={{
+              padding: '10px 13px',
+              borderRadius: 14,
+              background: '#F4F9F5',
+              border: '1px solid #CBE7D3',
+              marginBottom: 12,
+            }}
+          >
+            <div className="section-kicker" style={{ color: '#166534', marginBottom: 4 }}>
+              🍽️ Self-Care While You Were Away
+            </div>
+            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5, color: '#1E293B', lineHeight: 1.5 }}>
+              {data.selfCareActions.slice(0, 3).map((act, idx) => (
+                <li key={idx}>{act}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Moody / Wants Comfort Note */}
+        {data.needsComfort && (
+          <div
+            style={{
+              padding: '10px 13px',
+              borderRadius: 14,
+              background: '#FFF7E8',
+              border: '1px solid #F4D59A',
+              marginBottom: 12,
+              fontSize: 12.5,
+              color: '#6B4206',
+              fontWeight: 600,
+            }}
+          >
+            💛 {companionName} felt a little quiet while you were away and would really love a quick cuddle or chat!
+          </div>
+        )}
 
         {/* Self-written first-person diary postcard */}
         {data.latestDiary && (
@@ -140,7 +185,19 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
+        <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
+          {data.needsComfort && onComfortPet && (
+            <button
+              className="btn-mist"
+              style={{ flex: 1 }}
+              onClick={() => {
+                onDismiss();
+                onComfortPet();
+              }}
+            >
+              💛 Comfort {companionName}
+            </button>
+          )}
           {data.latestDiary && (
             <button className="btn-mist" style={{ flex: 1 }} onClick={onOpenDiary}>
               📖 Open Diary
@@ -151,6 +208,7 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };

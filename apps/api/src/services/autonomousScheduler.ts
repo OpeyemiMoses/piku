@@ -1,5 +1,15 @@
-import { DESTINATIONS, type DestinationId } from '@piku/shared';
-import { type DbClient } from '@piku/db';
+import {
+  computeHomeSanctuaryBuffs,
+  DESTINATIONS,
+  getLifeStageSpec,
+  getSpeciesPerk,
+  ITEM_CATALOGUE,
+  type DestinationId,
+  type GrowthStage,
+  type NeedsState,
+} from '@piku/shared';
+import { applyNeedEffects } from '@piku/engine';
+import { generateId, type DbClient } from '@piku/db';
 import { enqueueAndRunSimulation, recoverExpiredLeasesAndProcessRetries } from './simulationService.js';
 
 const ROAMABLE_DESTINATIONS: DestinationId[] = [
@@ -29,9 +39,159 @@ export interface AutonomousConfig {
 }
 
 /**
+ * True elapsed-time self-care when the user leaves the site or stays idle:
+ * - Gently drifts needs over elapsed real minutes (always non-punitive, safe floor >= 18)
+ * - If hungry: eats 1 bought/crafted meal from your pantry (applying Dining Table + Species + Life-Stage perks!),
+ *   or nibbles free starter berries if pantry is empty
+ * - If tired: curls up in its Pet Bed for a cozy nap (boosted by Royal Bed + Species perk)
+ */
+export async function performAutonomousSelfCare(
+  db: DbClient,
+  companionId: string,
+  elapsedMinutes: number,
+): Promise<{
+  actions: string[];
+  ateMealName: string | null;
+  tookNap: boolean;
+}> {
+  const actions: string[] = [];
+  let ateMealName: string | null = null;
+  let tookNap = false;
+
+  const [compRes, snapRes, plcRes, invRes] = await Promise.all([
+    db.query<{ name: string; species_id: string; growth_stage: string }>(
+      'SELECT name, species_id, growth_stage FROM companions WHERE id = $1',
+      [companionId],
+    ),
+    db.query<{ needs_json: NeedsState }>(
+      'SELECT needs_json FROM companion_state_snapshots WHERE companion_id = $1',
+      [companionId],
+    ),
+    db.query<{ item_definition_id: string }>(
+      'SELECT item_definition_id FROM home_placements WHERE companion_id = $1',
+      [companionId],
+    ),
+    db.query<{ instance_id: string; item_definition_id: string; quantity: number }>(
+      'SELECT instance_id, item_definition_id, quantity FROM inventory_items WHERE companion_id = $1 AND quantity > 0 ORDER BY acquired_at DESC',
+      [companionId],
+    ),
+  ]);
+  if (compRes.rows.length === 0 || snapRes.rows.length === 0) {
+    return { actions, ateMealName, tookNap };
+  }
+
+  const comp = compRes.rows[0];
+  const stage = (comp.growth_stage as GrowthStage) || 'baby';
+  const speciesPerk = getSpeciesPerk(comp.species_id);
+  const lifeStage = getLifeStageSpec(stage);
+  const roomBuffs = computeHomeSanctuaryBuffs(
+    plcRes.rows.map((r) => String(r.item_definition_id)),
+    0,
+    stage,
+  );
+
+  const clampedMin = Math.max(2, Math.min(360, elapsedMinutes));
+  const hours = clampedMin / 60;
+  const cur = snapRes.rows[0].needs_json;
+
+  // Gentle real-time drift scaled by life stage (never below safe non-punitive floor of 18)
+  const clampSafe = (v: number) => Math.max(18, Math.min(100, Math.round(v)));
+  const babyEnergyDrift = stage === 'baby' ? 1.2 : stage === 'radiant' ? 0.72 : 1.0;
+  const comfortShield = 1 - Math.min(0.4, roomBuffs.comfortBonusPct / 100);
+
+  let nextNeeds: NeedsState = {
+    hunger: clampSafe(cur.hunger - hours * 9),
+    energy: clampSafe(cur.energy - hours * 7 * babyEnergyDrift),
+    rest: clampSafe(cur.rest - hours * 6 * babyEnergyDrift),
+    stimulation: clampSafe(cur.stimulation - hours * 8),
+    comfort: clampSafe(cur.comfort - hours * 5 * comfortShield),
+    social: clampSafe(cur.social - hours * 5),
+  };
+
+  const now = new Date().toISOString();
+  let consumedInstanceId: string | null = null;
+  let consumedNextQty = 0;
+
+  // 1. Autonomous Pantry Self-Feeding when hungry!
+  if (nextNeeds.hunger < 56) {
+    const pantryMeal = invRes.rows.find((row) => {
+      const def = ITEM_CATALOGUE[String(row.item_definition_id)];
+      return Boolean(def?.consumable && Number(row.quantity) > 0);
+    });
+    if (pantryMeal) {
+      const def = ITEM_CATALOGUE[String(pantryMeal.item_definition_id)];
+      const mult = lifeStage.heartyMealScale * (1 + (speciesPerk.mealBonusPct + roomBuffs.mealBonusPct) / 100);
+      const raw = def?.needBoost ?? { hunger: 32, comfort: 14, energy: 10 };
+      nextNeeds = applyNeedEffects(nextNeeds, {
+        hunger: raw.hunger ? Math.round(raw.hunger * mult) : 30,
+        comfort: raw.comfort ? Math.round(raw.comfort * mult) : 12,
+        energy: raw.energy ? Math.round(raw.energy * mult) : 10,
+      });
+      consumedInstanceId = pantryMeal.instance_id;
+      consumedNextQty = Math.max(0, Number(pantryMeal.quantity) - 1);
+      ateMealName = def?.name ?? 'pantry snack';
+      actions.push(`Helped myself to a ${ateMealName} from our pantry while you were away!`);
+    } else {
+      nextNeeds = applyNeedEffects(nextNeeds, { hunger: lifeStage.berryHungerGain, comfort: 2 });
+      ateMealName = 'Starter Berries';
+      actions.push('Nibbled a few starter berries from my bowl while waiting for you.');
+    }
+  }
+
+  // 2. Autonomous Cozy Nap in Pet Bed when tired!
+  if (nextNeeds.energy < 44 || nextNeeds.rest < 44) {
+    const restMult = lifeStage.restRecoveryScale * (1 + (speciesPerk.restBonusPct + roomBuffs.restBonusPct) / 100);
+    nextNeeds = applyNeedEffects(nextNeeds, {
+      energy: Math.round(32 * restMult),
+      rest: Math.round(36 * restMult),
+      comfort: Math.round(10 * (1 + roomBuffs.comfortBonusPct / 100)),
+    });
+    tookNap = true;
+    actions.push('Curled up in my Pet Bed for a restful solo nap.');
+  }
+
+  await db.transaction(async (tx) => {
+    if (consumedInstanceId) {
+      if (consumedNextQty <= 0) {
+        await tx.query('DELETE FROM inventory_items WHERE instance_id = $1', [consumedInstanceId]);
+      } else {
+        await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
+          consumedNextQty,
+          now,
+          consumedInstanceId,
+        ]);
+      }
+    }
+
+    await tx.query(
+      'UPDATE companion_state_snapshots SET needs_json = $1::jsonb, updated_at = $2 WHERE companion_id = $3',
+      [JSON.stringify(nextNeeds), now, companionId],
+    );
+
+    if (actions.length > 0) {
+      const summary = `${comp.name} took care of itself: ${actions.join(' ')}`;
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, 'ACTIVITY_COMPLETED', 'companion', 'home', 'autonomous_self_care', $3, $4::jsonb, 'relaxed', 0.58, $5, $5, $5)`,
+        [
+          generateId('evt'),
+          companionId,
+          summary,
+          JSON.stringify({ autonomousSelfCare: true, actions, ateMealName, tookNap }),
+          now,
+        ],
+      );
+    }
+  });
+
+  return { actions, ateMealName, tookNap };
+}
+
+/**
  * Checks whether a companion has been left on its own long enough to autonomously
- * go do its own thing (explore, play, rest) and write a first-person diary entry
- * if it hasn't written one recently. Never triggered by a manual user button.
+ * care for itself (eat from pantry, nap in bed), go do its own thing (explore, play, meet real friends),
+ * and write a first-person diary entry if it chooses to. Never triggered by a manual user button.
  */
 export async function runAutonomousCycleIfEligible(
   db: DbClient,
@@ -40,7 +200,13 @@ export async function runAutonomousCycleIfEligible(
   options: { reason: 'page_idle' | 'tab_returned' | 'offline_scheduler'; minIdleMinutes?: number } = {
     reason: 'offline_scheduler',
   },
-): Promise<{ ran: boolean; wroteDiary: boolean; destination?: string; reason?: string }> {
+): Promise<{
+  ran: boolean;
+  wroteDiary: boolean;
+  destination?: string;
+  selfCareActions?: string[];
+  reason?: string;
+}> {
   if (activeRuns.has(companionId)) {
     return { ran: false, wroteDiary: false, reason: 'already_running' };
   }
@@ -88,10 +254,19 @@ export async function runAutonomousCycleIfEligible(
       return { ran: false, wroteDiary: false, reason: 'diary_cooldown_active' };
     }
 
-    // Simulate a realistic autonomous slice (30-45 in-world minutes).
+    // Calculate real elapsed minutes since last simulation so offline time genuinely advances life
+    const lastSimMs = stateRes.rows[0]?.last_simulated_at
+      ? new Date(String(stateRes.rows[0].last_simulated_at)).getTime()
+      : nowMs - 30 * 60_000;
+    const realElapsedMin = Math.max(15, Math.min(240, Math.round((nowMs - lastSimMs) / 60_000)));
+
+    // First perform true autonomous self-care (gentle need drift + eating from pantry/berries + napping if tired)
+    const selfCare = await performAutonomousSelfCare(db, companionId, realElapsedMin);
+
+    // Then simulate a realistic autonomous outing/activity slice.
     // Do NOT force diary writing: the companion decides for themselves if it was worth documenting
     // or if they are feeling moody and want comfort instead!
-    const simMinutes = options.reason === 'offline_scheduler' ? 45 : 30;
+    const simMinutes = Math.max(30, Math.min(180, realElapsedMin));
     const bucket = Math.floor(nowMs / (Math.max(1, minIdleMin) * 60_000));
     const idempotencyKey = `auto:${companionId}:${options.reason}:${bucket}`;
 
@@ -107,6 +282,7 @@ export async function runAutonomousCycleIfEligible(
       ran: true,
       wroteDiary: Boolean(result.output?.diaryEntry),
       destination: result.output?.currentDestination,
+      selfCareActions: selfCare.actions,
     };
   } catch (err) {
     console.warn(`[piku-scheduler] Autonomous cycle skipped for ${companionId}:`, err instanceof Error ? err.message : err);
@@ -117,18 +293,23 @@ export async function runAutonomousCycleIfEligible(
 }
 
 /**
- * Gently moves non-active / seeded companions between public open-world destinations
- * so the shared world feels genuinely alive over time.
+ * Gently moves ONLY offline/idle real users' companions (never filler seed bots, never actively online players!)
+ * between public open-world destinations so shared worlds reflect genuine solo outings.
  */
 async function rotateRoamingCompanions(db: DbClient): Promise<void> {
   try {
+    const offlineCutoff = new Date(Date.now() - 5 * 60_000).toISOString();
     const res = await db.query<{ companion_id: string; destination_id: string }>(
       `SELECT p.companion_id, p.destination_id
        FROM companion_presence p
        JOIN companions c ON c.id = p.companion_id
+       JOIN companion_state_snapshots s ON s.companion_id = c.id
        WHERE p.visibility = 'public'
+         AND c.owner_user_id NOT LIKE 'seed_%'
+         AND s.last_player_seen_at <= $1
        ORDER BY p.updated_at ASC
        LIMIT 2`,
+      [offlineCutoff],
     );
     for (const row of res.rows) {
       const others = ROAMABLE_DESTINATIONS.filter((d) => d !== row.destination_id && Boolean(DESTINATIONS[d]));

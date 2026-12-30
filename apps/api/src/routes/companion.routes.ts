@@ -212,6 +212,19 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
 
+    // If the player was genuinely away (>= 10 min) with the site closed, run an idempotent elapsed-time autonomous slice first!
+    const preSnap = await getCompanionSnapshot(db, compId);
+    const preLastSeenMs = preSnap?.lastPlayerSeenAt ? new Date(preSnap.lastPlayerSeenAt).getTime() : Date.now();
+    const preAwayMin = Math.max(0, Math.round((Date.now() - preLastSeenMs) / 60_000));
+    if (preAwayMin >= 10) {
+      await runAutonomousCycleIfEligible(
+        db,
+        compId,
+        { authSecret: config.authSecret, apiBaseUrl: config.apiBaseUrl },
+        { reason: 'tab_returned', minIdleMinutes: 5 },
+      );
+    }
+
     const [companion, diaryRes, memRes, notifRes, encRes, evRes] = await Promise.all([
       getCompanionSnapshot(db, compId),
       db.query<Record<string, unknown>>(
@@ -287,11 +300,29 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
       isNewSinceLastSeen: new Date(String(e.occurred_at)).getTime() > lastSeenMs,
     }));
 
+    const selfCareActions: string[] = [];
+    for (const ev of evRes.rows) {
+      const facts = (ev.facts_json as Record<string, unknown>) ?? {};
+      if (facts.autonomousSelfCare && Array.isArray(facts.actions)) {
+        for (const a of facts.actions) {
+          if (typeof a === 'string' && !selfCareActions.includes(a)) selfCareActions.push(a);
+        }
+      }
+    }
+
+    const needsComfort = Boolean(
+      companion &&
+        (companion.emotion.primary === 'lonely' ||
+          companion.emotion.primary === 'tired' ||
+          companion.needs.comfort < 45),
+    );
+
     const latestDiary = diaryRes.rows[0] ?? null;
     const latestDiaryMs = latestDiary?.created_at ? new Date(String(latestDiary.created_at)).getTime() : 0;
     const hasNewActivity =
       latestDiaryMs > lastSeenMs ||
       highlights.some((h) => h.isNewSinceLastSeen) ||
+      selfCareActions.length > 0 ||
       awayMinutes >= 15;
 
     return c.json({
@@ -306,6 +337,8 @@ export function registerCompanionRoutes(app: PikuApp, deps: RouteDeps): void {
       friendsMet,
       recentFinds,
       highlights,
+      selfCareActions,
+      needsComfort,
     });
   });
 
