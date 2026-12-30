@@ -1284,8 +1284,9 @@ export function App() {
         const pick = idleMoments[Math.floor(Math.random() * idleMoments.length)]!;
         triggerChoreo(pick.choreo, pick.line);
       }
-      if (!document.hidden && idleForMs >= 150_000) {
+      if (!document.hidden && idleForMs >= 300_000) {
         lastInteractionMs = Date.now();
+        // On-screen idle ONLY performs gentle self-care (never writes an offline diary while you're right here!)
         void runPassiveAutonomousCheck('page_idle');
       }
     }, 30_000);
@@ -1293,17 +1294,18 @@ export function App() {
     const onVisibility = () => {
       if (document.hidden) {
         hiddenAtMs = Date.now();
-      } else if (hiddenAtMs && Date.now() - hiddenAtMs >= 120_000) {
+      } else if (hiddenAtMs && Date.now() - hiddenAtMs >= 600_000) {
         hiddenAtMs = null;
         void runPassiveAutonomousCheck('tab_returned');
       } else {
         hiddenAtMs = null;
-        // Silently sync any diary entries written by the background server scheduler while closed
+        // Silently sync any diary entries written by the background server scheduler while away
         void loadAll();
       }
     };
 
     window.addEventListener('pointerdown', markActive, { passive: true });
+    window.addEventListener('pointermove', markActive, { passive: true });
     window.addEventListener('keydown', markActive, { passive: true });
     window.addEventListener('touchstart', markActive, { passive: true });
     window.addEventListener('wheel', markActive, { passive: true });
@@ -1312,6 +1314,7 @@ export function App() {
     return () => {
       window.clearInterval(idleInterval);
       window.removeEventListener('pointerdown', markActive);
+      window.removeEventListener('pointermove', markActive);
       window.removeEventListener('keydown', markActive);
       window.removeEventListener('touchstart', markActive);
       window.removeEventListener('wheel', markActive);
@@ -1319,16 +1322,17 @@ export function App() {
     };
   }, [token, companion?.profile?.id, companion?.profile?.name, loadAll, showNotice]);
 
-  // Global online presence heartbeat (every 20s) so real online status works everywhere, including at Home!
+  // Global online presence heartbeat (every 20s while tab is visible) so active users NEVER trigger offline diaries!
   useEffect(() => {
-    if (!token) return;
+    if (!token || !isOnline) return;
     const ping = () => {
+      if (document.hidden) return;
       apiFetch('/api/account/heartbeat', { method: 'POST', token }).catch(() => {});
     };
     ping();
     const iv = window.setInterval(ping, 20_000);
     return () => window.clearInterval(iv);
-  }, [token]);
+  }, [token, isOnline]);
 
   // Live Mutual Home Visit Sync:
   // - When you are hosting at home: poll live visitors every 2.5s so you see them in 3D & can kick them out!

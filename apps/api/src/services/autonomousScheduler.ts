@@ -215,9 +215,9 @@ export async function runAutonomousCycleIfEligible(
   try {
     const minIdleMin = options.minIdleMinutes ?? DEFAULT_IDLE_MINUTES;
 
-    const [stateRes, lastDiaryRes, lastJobRes] = await Promise.all([
-      db.query<{ last_simulated_at: string; updated_at: string; current_destination: string }>(
-        'SELECT last_simulated_at, updated_at, current_destination FROM companion_state_snapshots WHERE companion_id = $1',
+    const [stateRes, lastDiaryRes, lastJobRes, ownerRes] = await Promise.all([
+      db.query<{ last_simulated_at: string; last_player_seen_at: string; updated_at: string; current_destination: string }>(
+        'SELECT last_simulated_at, last_player_seen_at, updated_at, current_destination FROM companion_state_snapshots WHERE companion_id = $1',
         [companionId],
       ),
       db.query<{ created_at: string }>(
@@ -228,6 +228,13 @@ export async function runAutonomousCycleIfEligible(
         'SELECT created_at FROM simulation_jobs WHERE companion_id = $1 ORDER BY created_at DESC LIMIT 1',
         [companionId],
       ),
+      db.query<{ last_seen_at: string | null }>(
+        `SELECT u.last_seen_at
+         FROM companions c
+         JOIN users u ON u.id = c.owner_user_id
+         WHERE c.id = $1`,
+        [companionId],
+      ),
     ]);
 
     if (stateRes.rows.length === 0) {
@@ -235,6 +242,21 @@ export async function runAutonomousCycleIfEligible(
     }
 
     const nowMs = Date.now();
+    // Never run offline diary simulation while the caretaker is actively online on screen!
+    if (options.reason === 'offline_scheduler') {
+      const ownerSeenMs = ownerRes.rows[0]?.last_seen_at
+        ? new Date(String(ownerRes.rows[0].last_seen_at)).getTime()
+        : 0;
+      const playerSeenMs = stateRes.rows[0]?.last_player_seen_at
+        ? new Date(String(stateRes.rows[0].last_player_seen_at)).getTime()
+        : 0;
+      const latestSeenMs = Math.max(ownerSeenMs, playerSeenMs);
+      const offlineRequiredMin = Math.max(10, minIdleMin);
+      if (latestSeenMs > 0 && (nowMs - latestSeenMs) / 60_000 < offlineRequiredMin) {
+        return { ran: false, wroteDiary: false, reason: 'owner_active_online' };
+      }
+    }
+
     const lastJobMs = lastJobRes.rows[0]?.created_at
       ? new Date(String(lastJobRes.rows[0].created_at)).getTime()
       : 0;
@@ -248,12 +270,6 @@ export async function runAutonomousCycleIfEligible(
       return { ran: false, wroteDiary: false, reason: 'cooldown_active' };
     }
 
-    // Also skip if a diary entry was written very recently to keep life updates calm and unhurried
-    const minsSinceDiary = lastDiaryMs > 0 ? (nowMs - lastDiaryMs) / 60_000 : 999;
-    if (minsSinceDiary < DEFAULT_DIARY_COOLDOWN_MINUTES && options.reason !== 'offline_scheduler') {
-      return { ran: false, wroteDiary: false, reason: 'diary_cooldown_active' };
-    }
-
     // Calculate real elapsed minutes since last simulation so offline time genuinely advances life
     const lastSimMs = stateRes.rows[0]?.last_simulated_at
       ? new Date(String(stateRes.rows[0].last_simulated_at)).getTime()
@@ -262,6 +278,24 @@ export async function runAutonomousCycleIfEligible(
 
     // First perform true autonomous self-care (gentle need drift + eating from pantry/berries + napping if tired)
     const selfCare = await performAutonomousSelfCare(db, companionId, realElapsedMin);
+
+    // While the caretaker is still on screen (`page_idle`), ONLY perform gentle self-care;
+    // NEVER write an offline diary right in front of an active player!
+    if (options.reason === 'page_idle') {
+      return {
+        ran: selfCare.actions.length > 0,
+        wroteDiary: false,
+        destination: stateRes.rows[0].current_destination,
+        selfCareActions: selfCare.actions,
+        reason: selfCare.actions.length > 0 ? 'onscreen_self_care_only' : 'owner_on_screen',
+      };
+    }
+
+    // Also skip if a diary entry was written very recently to keep life updates calm and unhurried
+    const minsSinceDiary = lastDiaryMs > 0 ? (nowMs - lastDiaryMs) / 60_000 : 999;
+    if (minsSinceDiary < DEFAULT_DIARY_COOLDOWN_MINUTES && options.reason !== 'offline_scheduler') {
+      return { ran: false, wroteDiary: false, reason: 'diary_cooldown_active' };
+    }
 
     // Then simulate a realistic autonomous outing/activity slice.
     // Do NOT force diary writing: the companion decides for themselves if it was worth documenting
@@ -344,23 +378,26 @@ export function startAutonomousScheduler(db: DbClient, config: AutonomousConfig)
       // 1. Rotate a couple of roaming shared-world companions
       await rotateRoamingCompanions(db);
 
-      // 2. Find companions whose owner has been inactive / web closed for >= idle threshold
-      const idleCutoffIso = new Date(Date.now() - DEFAULT_IDLE_MINUTES * 60_000).toISOString();
+      // 2. Find companions whose owner has ACTUALLY been offline/away (tab closed/hidden >= 10 minutes)
+      const offlineMinutes = Math.max(10, DEFAULT_DIARY_COOLDOWN_MINUTES);
+      const offlineCutoffIso = new Date(Date.now() - offlineMinutes * 60_000).toISOString();
       const candidates = await db.query<{ companion_id: string }>(
         `SELECT s.companion_id
          FROM companion_state_snapshots s
          JOIN companions c ON c.id = s.companion_id
-         WHERE s.updated_at <= $1
+         JOIN users u ON u.id = c.owner_user_id
+         WHERE COALESCE(u.last_seen_at, '1970-01-01'::timestamptz) <= $1
+           AND s.last_player_seen_at <= $1
            AND c.owner_user_id NOT LIKE 'seed_%'
-         ORDER BY s.updated_at ASC
+         ORDER BY s.last_simulated_at ASC
          LIMIT 3`,
-        [idleCutoffIso],
+        [offlineCutoffIso],
       );
 
       for (const row of candidates.rows) {
         const res = await runAutonomousCycleIfEligible(db, row.companion_id, config, {
           reason: 'offline_scheduler',
-          minIdleMinutes: DEFAULT_DIARY_COOLDOWN_MINUTES,
+          minIdleMinutes: offlineMinutes,
         });
         if (res.ran) {
           console.log(

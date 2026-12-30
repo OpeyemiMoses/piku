@@ -254,7 +254,15 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
 
   app.post('/api/account/heartbeat', requireAuth, async (c) => {
     const userId = c.get('userId');
-    await db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [userId]);
+    await Promise.all([
+      db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [userId]),
+      db.query(
+        `UPDATE companion_state_snapshots
+         SET last_player_seen_at = NOW()
+         WHERE companion_id IN (SELECT id FROM companions WHERE owner_user_id = $1)`,
+        [userId],
+      ),
+    ]);
     return c.json({ ok: true });
   });
 
