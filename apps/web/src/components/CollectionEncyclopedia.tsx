@@ -24,17 +24,28 @@ export interface MasterCollectionItem {
   alwaysUnlocked?: boolean;
 }
 
-export const FURNITURE_SLOTS: Array<{ slotId: string; label: string; emoji: string; baseLabel: string }> = [
-  { slotId: 'slot_bed', label: 'Pet Bed', emoji: '🛏️', baseLabel: 'Species Base Bed' },
-  { slotId: 'slot_rug', label: 'Center Rug', emoji: '🧶', baseLabel: 'Species Base Rug' },
-  { slotId: 'slot_armchair', label: 'Reading Chair', emoji: '🪑', baseLabel: 'Cottage Armchair' },
-  { slotId: 'slot_lamp', label: 'Floor Lamp', emoji: '💡', baseLabel: 'Warm Floor Lamp' },
-  { slotId: 'slot_plant', label: 'Potted Plant', emoji: '🪴', baseLabel: 'Sunlit Fern' },
-  { slotId: 'slot_cushion', label: 'Floor Cushion', emoji: '🛋️', baseLabel: 'Cozy Cushion' },
-  { slotId: 'slot_clock', label: 'Wall Clock', emoji: '🕰️', baseLabel: 'Pendulum Clock' },
-  { slotId: 'slot_bookshelf', label: 'Bookcase', emoji: '📚', baseLabel: 'Storybook Bookcase' },
-  { slotId: 'slot_wardrobe', label: 'Wardrobe', emoji: '🚪', baseLabel: 'Cottage Wardrobe' },
-  { slotId: 'slot_trophy_shelf', label: 'Trophy Shelf', emoji: '🏆', baseLabel: 'Oak Trophy Shelf' },
+export const FURNITURE_SLOTS: Array<{
+  slotId: string;
+  label: string;
+  emoji: string;
+  baseLabel: string;
+  hasDefault?: boolean;
+}> = [
+  { slotId: 'slot_bed', label: 'Pet Bed', emoji: '🛏️', baseLabel: 'Starter Pet Bed', hasDefault: true },
+  { slotId: 'slot_clock', label: 'Wall Clock', emoji: '🕰️', baseLabel: 'Pendulum Wall Clock', hasDefault: true },
+  { slotId: 'slot_rug', label: 'Center Rug', emoji: '🧶', baseLabel: 'Empty Floor' },
+  { slotId: 'slot_armchair', label: 'Reading Chair', emoji: '🪑', baseLabel: 'Empty Corner' },
+  { slotId: 'slot_lamp', label: 'Floor Lamp', emoji: '💡', baseLabel: 'Empty Corner' },
+  { slotId: 'slot_plant', label: 'Potted Plant', emoji: '🪴', baseLabel: 'Empty Corner' },
+  { slotId: 'slot_cushion', label: 'Floor Cushion', emoji: '🛋️', baseLabel: 'Empty Floor' },
+  { slotId: 'slot_bookshelf', label: 'Bookcase', emoji: '📚', baseLabel: 'Empty Wall' },
+  { slotId: 'slot_wardrobe', label: 'Wardrobe', emoji: '🚪', baseLabel: 'Empty Wall' },
+  { slotId: 'slot_trophy_shelf', label: 'Trophy Shelf', emoji: '🏆', baseLabel: 'Empty Wall' },
+  { slotId: 'slot_pedestal', label: 'Display Pedestal', emoji: '🏛️', baseLabel: 'Empty Spot' },
+  { slotId: 'slot_ball', label: 'Bouncy Ball Toy', emoji: '🏐', baseLabel: 'No Toy Placed' },
+  { slotId: 'slot_teddy', label: 'Plush Teddy Toy', emoji: '🧸', baseLabel: 'No Toy Placed' },
+  { slotId: 'slot_bubble_wand', label: 'Bubble Wand Toy', emoji: '🫧', baseLabel: 'No Toy Placed' },
+  { slotId: 'slot_drum', label: 'Wooden Drum Toy', emoji: '🥁', baseLabel: 'No Toy Placed' },
 ];
 
 export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
@@ -120,10 +131,11 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
     ['item_woven_rug', 'Sunlit Woven Rug', '🧶', '/models/PIKU_FURN_WOVEN_RUG_V01.glb', '/item-icons/bell.png', 'Cozy striped meadow rug braided from soft pastel yarn.', 'slot_rug', 'common'],
     ['item_potted_fern', 'Sunlit Potted Fern', '🪴', '/models/PIKU_FURN_POTTED_FERN_V01.glb', '/item-icons/bell.png', 'Lush terracotta-potted fern that rustles softly when tapped.', 'slot_plant', 'common'],
     ['item_floor_cushion', 'Plush Floor Cushion', '🛋️', '/models/PIKU_FURN_FLOOR_CUSHION_V01.glb', '/item-icons/croissant.png', 'Soft stitched meadow cushion for lounging right in the middle of the room.', 'slot_cushion', 'common'],
-    ['item_wall_clock', 'Pendulum Cottage Clock', '🕰️', '/models/PIKU_FURN_WALL_CLOCK_V01.glb', '/item-icons/pocket_watch.png', 'Carved wooden wall clock with brass pendulum chiming softly.', 'slot_clock', 'uncommon'],
+    ['item_wall_clock', 'Pendulum Cottage Clock', '🕰️', '/models/PIKU_FURN_WALL_CLOCK_V01.glb', '/item-icons/pocket_watch.png', 'Carved wooden wall clock with brass pendulum chiming softly. Included by default in every home!', 'slot_clock', 'uncommon'],
     ['item_bookshelf', 'Storybook Oak Bookcase', '📚', '/models/PIKU_FURN_BOOKSHELF_V01.glb', '/item-icons/fantasy_diary.png', 'Carved oak bookcase packed with colorful volumes and your Fantasy Diary!', 'slot_bookshelf', 'rare'],
     ['item_wardrobe', 'Cottage Oak Wardrobe', '🚪', '/models/PIKU_FURN_WARDROBE_V01.glb', '/item-icons/backpack.png', 'Painted cottage wardrobe storing all your companion outfits and room themes.', 'slot_wardrobe', 'rare'],
     ['item_trophy_shelf', 'Treasure Trophy Shelf', '🏆', '/models/PIKU_FURN_TROPHY_SHELF_V01.glb', '/item-icons/mini_crown.png', '2-tier velvet-lined oak trophy display shelf holding up to 10 real 3D treasures!', 'slot_trophy_shelf', 'rare'],
+    ['item_display_pedestal', 'Velvet Display Pedestal', '🏛️', '/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', '/item-icons/mini_crown.png', 'Carved oak and crimson velvet pedestal that rotates your favorite crafted creation or treasure in 3D!', 'slot_pedestal', 'uncommon'],
   ];
   for (const [id, name, emoji, modelUrl, iconUrl, desc, slotId, rarity] of furn) {
     list.push({
@@ -137,17 +149,18 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
       iconUrl,
       emoji,
       roomSlotId: slotId,
+      alwaysUnlocked: id === 'item_wall_clock',
     });
   }
 
   // 4. Interactive 3D Room Toys
-  const toys: Array<[string, string, string, string, string, string]> = [
-    ['toy_bouncy_ball', 'Starlight Bouncy Ball', '🏐', '/models/PIKU_TOY_BOUNCY_BALL_V01.glb', '/item-icons/diamond.png', 'Glossy pastel fetch ball your companion loves chasing across the room!'],
-    ['toy_plush_teddy', 'Stitched Plush Teddy', '🧸', '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb', '/item-icons/bell.png', 'Cozy stitched teddy bear. Tap it in your room for cuddly hearts!'],
-    ['toy_bubble_wand', 'Starlight Bubble Wand', '🫧', '/models/PIKU_TOY_BUBBLE_WAND_V01.glb', '/item-icons/potion.png', 'Blows iridescent floating soap bubbles right across the sanctuary!'],
-    ['toy_wooden_drum', 'Storybook Toy Drum', '🥁', '/models/PIKU_TOY_WOODEN_DRUM_V01.glb', '/item-icons/bell.png', 'Striped wooden drum & mallets for cheerful cottage drumbeats!'],
+  const toys: Array<[string, string, string, string, string, string, string]> = [
+    ['toy_bouncy_ball', 'Starlight Bouncy Ball', '🏐', '/models/PIKU_TOY_BOUNCY_BALL_V01.glb', '/item-icons/diamond.png', 'Glossy pastel fetch ball your companion loves chasing across the room!', 'slot_ball'],
+    ['toy_plush_teddy', 'Stitched Plush Teddy', '🧸', '/models/PIKU_TOY_PLUSH_TEDDY_V01.glb', '/item-icons/bell.png', 'Cozy stitched teddy bear. Tap it in your room for cuddly hearts!', 'slot_teddy'],
+    ['toy_bubble_wand', 'Starlight Bubble Wand', '🫧', '/models/PIKU_TOY_BUBBLE_WAND_V01.glb', '/item-icons/potion.png', 'Blows iridescent floating soap bubbles right across the sanctuary!', 'slot_bubble_wand'],
+    ['toy_wooden_drum', 'Storybook Toy Drum', '🥁', '/models/PIKU_TOY_WOODEN_DRUM_V01.glb', '/item-icons/bell.png', 'Striped wooden drum & mallets for cheerful cottage drumbeats!', 'slot_drum'],
   ];
-  for (const [id, name, emoji, modelUrl, iconUrl, desc] of toys) {
+  for (const [id, name, emoji, modelUrl, iconUrl, desc, slotId] of toys) {
     list.push({
       id,
       inventoryIds: [id],
@@ -158,6 +171,7 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
       modelUrl,
       iconUrl,
       emoji,
+      roomSlotId: slotId,
     });
   }
 

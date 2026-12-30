@@ -120,53 +120,155 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
 
       {closetSubTab === 'furniture' && (
         <div className="clean-card">
-          <div className="section-kicker">Base vs. Shop Furniture</div>
-          <h2 className="section-heading" style={{ marginBottom: 6 }}>
-            Swap Furniture in {homeRoomName}
-          </h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <div>
+              <div className="section-kicker">Furnish Your Sanctuary</div>
+              <h2 className="section-heading">Furniture &amp; Toys in {homeRoomName}</h2>
+            </div>
+            <span className="star-coins-pill">🪙 {starCoins}</span>
+          </div>
           <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: '0 0 12px' }}>
-            Switch any room slot between your original base furniture and any furniture you own from the Star Coin Shop!
+            Every room starts with your Pet Bed, Berry Bowl, and Wall Clock. Buy furniture and toys with Star Coins to place them permanently in 3D, or swap and store anything you own anytime!
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {FURNITURE_SLOTS.map((slot) => {
-              const ownedForSlot = MASTER_COLLECTION.filter(
-                (it) =>
-                  it.roomSlotId === slot.slotId &&
-                  inventory.items.some((inv: any) => inv.item_definition_id === it.id && Number(inv.quantity) > 0),
+              const allSlotItems = MASTER_COLLECTION.filter((it) => it.roomSlotId === slot.slotId);
+              const ownedForSlot = allSlotItems.filter((it) =>
+                inventory.items.some((inv: any) => inv.item_definition_id === it.id && Number(inv.quantity) > 0),
               );
-              const activeOverride = placements.find((p: any) => p.room_id === slot.slotId)?.item_definition_id ?? 'base';
+              const unownedShopOptions = allSlotItems
+                .filter((it) => !ownedForSlot.some((o) => o.id === it.id))
+                .map((it) => ({
+                  item: it,
+                  shop: shopItems.find((s: any) => s.itemDefinitionId === it.id),
+                }))
+                .filter((x) => Boolean(x.shop));
+
+              const placedItemId = placements.find((p: any) => p.room_id === slot.slotId)?.item_definition_id ?? null;
+              const isDefaultSlot = Boolean(slot.hasDefault);
+
               return (
                 <div key={slot.slotId} style={{ padding: '10px 12px', borderRadius: 16, background: 'var(--mist)' }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 900, marginBottom: 6 }}>
-                    {slot.emoji} {slot.label}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className={activeOverride === 'base' ? 'btn-black' : 'btn-mist'}
-                      style={{ padding: '6px 10px', fontSize: 11.5, background: activeOverride === 'base' ? undefined : '#fff' }}
-                      onClick={() => onSwapFurnitureSlot(slot.slotId, 'base', slot.baseLabel)}
-                    >
-                      {slot.baseLabel} {activeOverride === 'base' ? '✓' : ''}
-                    </button>
-                    {ownedForSlot.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        disabled={busy}
-                        className={activeOverride === opt.id ? 'btn-black' : 'btn-mist'}
-                        style={{ padding: '6px 10px', fontSize: 11.5, background: activeOverride === opt.id ? undefined : '#fff' }}
-                        onClick={() => onSwapFurnitureSlot(slot.slotId, opt.id, opt.name)}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 900 }}>
+                      {slot.emoji} {slot.label}
+                    </div>
+                    {isDefaultSlot ? (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: '#DCF6E4',
+                          color: '#157347',
+                        }}
                       >
-                        {opt.emoji} {opt.name} {activeOverride === opt.id ? '✓' : ''}
-                      </button>
-                    ))}
-                    {ownedForSlot.length === 0 && (
-                      <span style={{ fontSize: 11.5, color: 'var(--muted)', alignSelf: 'center' }}>
-                        Buy alternate styles in Star Coin Shop
+                        Default Included ✓
+                      </span>
+                    ) : placedItemId ? (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: '#DCF6E4',
+                          color: '#157347',
+                        }}
+                      >
+                        In Room ✓
+                      </span>
+                    ) : ownedForSlot.length > 0 ? (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: '#FFF4DC',
+                          color: '#7D4A0A',
+                        }}
+                      >
+                        Owned (Stored)
+                      </span>
+                    ) : (
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          padding: '2px 8px',
+                          borderRadius: 999,
+                          background: '#FFFFFF',
+                          color: 'var(--muted)',
+                        }}
+                      >
+                        Not Owned Yet
                       </span>
                     )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {isDefaultSlot && (
+                      <button
+                        type="button"
+                        disabled={busy || !placedItemId}
+                        className={!placedItemId ? 'btn-black' : 'btn-mist'}
+                        style={{ padding: '6px 10px', fontSize: 11.5, background: !placedItemId ? undefined : '#fff' }}
+                        onClick={() => onSwapFurnitureSlot(slot.slotId, 'base', slot.baseLabel)}
+                      >
+                        {slot.baseLabel} {!placedItemId ? '✓' : ''}
+                      </button>
+                    )}
+
+                    {ownedForSlot.map((opt) => {
+                      const active = placedItemId === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          disabled={busy}
+                          className={active ? 'btn-black' : 'btn-mist'}
+                          style={{ padding: '6px 10px', fontSize: 11.5, background: active ? undefined : '#fff' }}
+                          onClick={() => onSwapFurnitureSlot(slot.slotId, opt.id, opt.name)}
+                        >
+                          {opt.emoji} {opt.name} {active ? '✓' : '· Place'}
+                        </button>
+                      );
+                    })}
+
+                    {!isDefaultSlot && placedItemId && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="btn-mist"
+                        style={{ padding: '6px 10px', fontSize: 11.5, background: '#fff', color: 'var(--muted)' }}
+                        onClick={() => onSwapFurnitureSlot(slot.slotId, 'none', slot.label)}
+                      >
+                        Store Away
+                      </button>
+                    )}
+
+                    {unownedShopOptions.map(({ item, shop }) => {
+                      const canAfford = starCoins >= shop.priceCoins;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={busy || !canAfford}
+                          className={canAfford ? 'btn-black' : 'btn-mist'}
+                          style={{
+                            padding: '6px 10px',
+                            fontSize: 11.5,
+                            background: canAfford ? undefined : '#fff',
+                            opacity: canAfford ? 1 : 0.72,
+                          }}
+                          onClick={() => onBuyShopItem(item.id)}
+                        >
+                          🛍️ Buy {item.name} · {shop.priceCoins} 🪙
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               );

@@ -1476,9 +1476,11 @@ export function App() {
       if (Array.isArray(res?.placements)) setPlacements(res.placements);
       pikuSfx.sparkle();
       showNotice(
-        itemDefinitionId === 'base'
-          ? `↩️ Restored your base room furniture!`
-          : `🏡 Placed ${label} right into ${homeRoomCfg.roomName}!`,
+        itemDefinitionId === 'none'
+          ? `📦 Stored ${label} away in your Furniture Inventory!`
+          : itemDefinitionId === 'base'
+            ? `↩️ Restored your starter room furniture!`
+            : `🏡 Placed ${label} right into ${homeRoomCfg.roomName}!`,
       );
     } catch (err) {
       showNotice(err instanceof Error ? err.message : 'Could not swap furniture', true);
@@ -3447,7 +3449,7 @@ export function App() {
                 {activeStageDest === 'home' && (
                   <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                      {inventory.items.some((it: any) => it.item_definition_id === 'toy_bouncy_ball' && Number(it.quantity) > 0) && (
+                      {placements.some((p: any) => p.item_definition_id === 'toy_bouncy_ball') && (
                         <button
                           className="btn-mist"
                           style={{ padding: '7px 11px', fontSize: 12 }}

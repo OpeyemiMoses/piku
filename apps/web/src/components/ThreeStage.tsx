@@ -465,8 +465,9 @@ function resolveHomeCollisions(
   return hit;
 }
 
-// Fresh-start rule: nothing is pre-placed for free! Every piece of furniture & toy appears once earned, crafted, or shopped.
-const HOME_ALWAYS_SHOWCASE_IDS: string[] = [];
+// Default room item included for every newly hatched companion: Wall Clock (plus starter Bed & Berry Bowl).
+// Every other furniture piece & toy must be bought with Star Coins and persists via home_placements!
+const HOME_ALWAYS_SHOWCASE_IDS: string[] = ['item_wall_clock'];
 
 const HOME_DINING_MEALS: Array<{
   id: string;
@@ -1378,19 +1379,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const ownedKey = ownedItemIds.slice().sort().join(',');
   const activeHomeTagsRef = useRef<Set<string>>(new Set(['bed', 'bowl']));
   {
-    const ownedSet = new Set([...ownedItemIds, ...roomPlacements.map((p) => p.item_definition_id)]);
+    const placedSet = new Set(roomPlacements.map((p) => p.item_definition_id));
+    const ownedSet = new Set(ownedItemIds);
     const tags = new Set<string>(['bed', 'bowl']);
-    if (ownedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId)) tags.add('pedestal');
-    if (ownedSet.has('item_trophy_shelf')) tags.add('trophy_shelf');
-    if (ownedSet.has('item_warm_lamp') || ownedSet.has('item_moonstone_lamp')) tags.add('lamp');
-    if (ownedSet.has('item_wardrobe')) tags.add('wardrobe');
-    if (ownedSet.has('item_bookshelf')) tags.add('bookshelf');
-    if (ownedSet.has('item_cozy_armchair') || ownedSet.has('item_velvet_armchair')) tags.add('armchair');
-    if (ownedSet.has('item_potted_fern')) tags.add('fern');
-    if (ownedSet.has('item_floor_cushion')) tags.add('cushion');
-    if (ownedSet.has('toy_plush_teddy')) tags.add('teddy');
-    if (ownedSet.has('toy_bubble_wand')) tags.add('bubble_wand');
-    if (ownedSet.has('toy_wooden_drum')) tags.add('drum');
+    if (placedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId)) tags.add('pedestal');
+    if (placedSet.has('item_trophy_shelf')) tags.add('trophy_shelf');
+    if (placedSet.has('item_warm_lamp') || placedSet.has('item_moonstone_lamp')) tags.add('lamp');
+    if (placedSet.has('item_wardrobe')) tags.add('wardrobe');
+    if (placedSet.has('item_bookshelf')) tags.add('bookshelf');
+    if (placedSet.has('item_cozy_armchair') || placedSet.has('item_velvet_armchair')) tags.add('armchair');
+    if (placedSet.has('item_potted_fern')) tags.add('fern');
+    if (placedSet.has('item_floor_cushion')) tags.add('cushion');
+    if (placedSet.has('toy_plush_teddy')) tags.add('teddy');
+    if (placedSet.has('toy_bubble_wand')) tags.add('bubble_wand');
+    if (placedSet.has('toy_wooden_drum')) tags.add('drum');
     if (
       ownedSet.has('food_pancake_stack') ||
       ownedSet.has('food_ramen_bowl') ||
@@ -6040,12 +6042,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (bowlRef.current) bowlRef.current.visible = inIndoorHome;
     if (trophyShelfGroupRef.current && !inIndoorHome) trophyShelfGroupRef.current.visible = false;
     if (bowlFoodGroupRef.current && !inIndoorHome) bowlFoodGroupRef.current.visible = false;
-    const ownedSetNow = new Set([...ownedItemIds, ...roomPlacements.map((p) => p.item_definition_id)]);
-    const ownsBall = ownedSetNow.has('toy_bouncy_ball');
-    if (ballGroupRef.current && (!inRoom || !ownsBall)) {
+    const placedSetNow = new Set(roomPlacements.map((p) => p.item_definition_id));
+    const hasPlacedBall = placedSetNow.has('toy_bouncy_ball');
+    if (ballGroupRef.current && (!inRoom || !hasPlacedBall)) {
       ballGroupRef.current.visible = false;
       ballStateRef.current.active = false;
-    } else if (ballGroupRef.current && inRoom && ownsBall) {
+    } else if (ballGroupRef.current && inRoom && hasPlacedBall) {
       ballGroupRef.current.visible = true;
     }
     if (envGroupRef.current) envGroupRef.current.visible = hasEnvModel;
@@ -6239,7 +6241,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       const bedUrl = bedOverride && FURNITURE_MODEL_MAP[bedOverride] ? FURNITURE_MODEL_MAP[bedOverride].url : roomCfg.bedModelUrl;
       const rugUrl = rugOverride && FURNITURE_MODEL_MAP[rugOverride] ? FURNITURE_MODEL_MAP[rugOverride].url : roomCfg.rugModelUrl;
       loadPiece(roomGroup, bedUrl, [BED_POS.x, 0, BED_POS.z], 0.52, 'bed', 1.55, (o) => groundObjectToY(o, 0.012, false));
-      const ownsRug = ownedSetNow.has('item_woven_rug') || ownedSetNow.has('item_starlight_rug') || Boolean(rugOverride);
+      const ownsRug = placedSetNow.has('item_woven_rug') || placedSetNow.has('item_starlight_rug') || Boolean(rugOverride);
       if (ownsRug) {
         loadPiece(roomGroup, rugUrl, [0.0, 0.008, 0.3], 0, undefined, 2.2);
       }
@@ -6966,8 +6968,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       };
     }
 
-    const ownedSet = new Set([...ownedItemIds, ...roomPlacements.map((p) => p.item_definition_id)]);
-    const showPedestal = ownedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId);
+    const placedSet = new Set(roomPlacements.map((p) => p.item_definition_id));
+    const ownedSet = new Set(ownedItemIds);
+    const showPedestal = placedSet.has('item_display_pedestal') || Boolean(displayPedestalItemId);
     const pedPos: [number, number, number] = [-3.95, 0, -0.65];
     if (showPedestal) {
       loader.load('/models/PIKU_FURN_DISPLAY_PEDESTAL_V01.glb', (gltf) => {
@@ -7023,19 +7026,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     for (const p of roomPlacements) {
       if (p.room_id) slotMap.set(p.room_id, p.item_definition_id);
     }
-    const swappedArmchair = slotMap.get('slot_armchair');
-    const swappedLamp = slotMap.get('slot_lamp');
+    const placedArmchair = slotMap.get('slot_armchair');
+    const placedLamp = slotMap.get('slot_lamp');
 
-    // 3A. Fresh-start rule: Only show species furnishing pieces that the player has actually earned/bought!
-    const ownsArmchair = ownedSet.has('item_cozy_armchair') || ownedSet.has('item_velvet_armchair');
-    const ownsLamp = ownedSet.has('item_warm_lamp') || ownedSet.has('item_moonstone_lamp');
-    const ownsWardrobe = ownedSet.has('item_wardrobe');
-    const ownsBookshelf = ownedSet.has('item_bookshelf');
+    // 3A. Fresh-start persistent rule: Only show species furnishing pieces actively placed in home_placements!
+    const hasCozyArmchair = placedArmchair === 'item_cozy_armchair';
+    const hasWarmLamp = placedLamp === 'item_warm_lamp';
+    const hasWardrobe = placedSet.has('item_wardrobe');
+    const hasBookshelf = placedSet.has('item_bookshelf');
+    const hasLampAny = placedLamp === 'item_warm_lamp' || placedLamp === 'item_moonstone_lamp';
     const ownsMealForTable =
       ownedSet.has('food_pancake_stack') || ownedSet.has('food_ramen_bowl') || ownedSet.has('food_berry_pie');
-    const anySpeciesFurnOwned = ownsArmchair || ownsLamp || ownsWardrobe || ownsBookshelf || ownsMealForTable;
+    const anySpeciesFurnPlaced = hasCozyArmchair || hasWarmLamp || hasWardrobe || hasBookshelf || ownsMealForTable;
 
-    if (anySpeciesFurnOwned) {
+    if (anySpeciesFurnPlaced) {
       loader.load(roomCfg.furnishingsModelUrl, (gltf) => {
         if (cancelled) return;
         const setRoot = gltf.scene;
@@ -7043,19 +7047,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const nm = n.name || '';
           if (nm.startsWith('FurnSeat')) {
             n.userData.homeInteract = 'armchair';
-            n.visible = ownsArmchair && !swappedArmchair;
+            n.visible = hasCozyArmchair;
           } else if (nm.startsWith('FurnTable')) {
             n.userData.homeInteract = 'dining_table';
             n.visible = ownsMealForTable;
           } else if (nm.startsWith('FurnWardrobe')) {
             n.userData.homeInteract = 'wardrobe';
-            n.visible = ownsWardrobe;
+            n.visible = hasWardrobe;
           } else if (nm.startsWith('FurnBookshelf')) {
             n.userData.homeInteract = 'bookshelf';
-            n.visible = ownsBookshelf;
+            n.visible = hasBookshelf;
           } else if (nm.startsWith('FurnLamp')) {
             n.userData.homeInteract = 'lamp';
-            n.visible = ownsLamp && !swappedLamp;
+            n.visible = hasWarmLamp;
           } else if (nm.startsWith('FurnHero')) {
             n.userData.homeInteract = 'hero_prop';
             n.visible = false;
@@ -7066,29 +7070,33 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         });
         furnGroup.add(setRoot);
-        if (ownsLamp) {
+        if (hasLampAny) {
           const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
           pt.position.set(-5.85, 1.55, -4.35);
           homeLampLightRef.current = pt;
           furnGroup.add(pt);
         }
       });
+    } else if (hasLampAny) {
+      const pt = new THREE.PointLight('#FFCA6B', homeLampOnRef.current ? 3.6 : 0.0, 7.5, 1.4);
+      pt.position.set(-5.85, 1.55, -4.35);
+      homeLampLightRef.current = pt;
+      furnGroup.add(pt);
     }
 
-    // 3B. Load ONLY owned/placed Toys, Decor & Shop Furniture (zero unowned items pre-placed!)
+    // 3B. Load Default Wall Clock + ALL actively placed Furniture & Toys from persistent home_placements!
     const skipReplacedBySpeciesSet = new Set([
       'item_woven_rug',
       'item_royal_bed',
       'item_starlight_rug',
       'item_bookshelf',
       'item_wardrobe',
+      'item_warm_lamp',
+      'item_cozy_armchair',
     ]);
-    if (!swappedLamp) skipReplacedBySpeciesSet.add('item_warm_lamp');
-    if (!swappedArmchair) skipReplacedBySpeciesSet.add('item_cozy_armchair');
 
     const placedIds = new Set([
       ...HOME_ALWAYS_SHOWCASE_IDS,
-      ...ownedItemIds,
       ...roomPlacements.map((p) => p.item_definition_id),
     ]);
 
@@ -7571,10 +7579,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const itemsHolder = trophyItemsHolderRef.current;
     if (!shelfGroup || !itemsHolder) return;
 
-    const ownsShelf =
-      ownedItemIds.includes('item_trophy_shelf') ||
-      roomPlacements.some((p) => p.item_definition_id === 'item_trophy_shelf');
-    const shouldShow = inRoom && homeZone === 'room' && ownsShelf;
+    const hasPlacedShelf = roomPlacements.some((p) => p.item_definition_id === 'item_trophy_shelf');
+    const shouldShow = inRoom && homeZone === 'room' && hasPlacedShelf;
     shelfGroup.visible = shouldShow;
     if (!shouldShow) return;
 

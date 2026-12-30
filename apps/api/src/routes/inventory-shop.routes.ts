@@ -24,6 +24,8 @@ const SLOT_BY_FURNITURE_ID: Record<string, string> = {
   item_wardrobe: 'slot_wardrobe',
   item_wall_clock: 'slot_clock',
   item_trophy_shelf: 'slot_trophy_shelf',
+  item_display_pedestal: 'slot_pedestal',
+  toy_bouncy_ball: 'slot_ball',
   toy_plush_teddy: 'slot_teddy',
   toy_bubble_wand: 'slot_bubble_wand',
   toy_wooden_drum: 'slot_drum',
@@ -152,7 +154,7 @@ export function registerInventoryShopRoutes(app: PikuApp, deps: RouteDeps): void
         }
 
         const roomSlot = SLOT_BY_FURNITURE_ID[itemId];
-        if (roomSlot && (def.category === 'furniture' || def.category === 'decoration')) {
+        if (roomSlot && (def.category === 'furniture' || def.category === 'decoration' || def.category === 'toy')) {
           const alreadyPlaced = await tx.query(
             'SELECT id FROM home_placements WHERE companion_id = $1 AND room_id = $2',
             [compId, roomSlot],
@@ -281,7 +283,7 @@ export function registerInventoryShopRoutes(app: PikuApp, deps: RouteDeps): void
     const itemDefId = body.itemDefinitionId ? String(body.itemDefinitionId).trim() : null;
     await db.transaction(async (tx) => {
       await tx.query('DELETE FROM home_placements WHERE companion_id = $1 AND room_id = $2', [compId, slotId]);
-      if (itemDefId && itemDefId !== 'base') {
+      if (itemDefId && itemDefId !== 'base' && itemDefId !== 'none') {
         const inv = await tx.query<{ instance_id: string }>(
           'SELECT instance_id FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
           [compId, itemDefId],
