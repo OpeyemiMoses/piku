@@ -7,11 +7,20 @@ export interface AccountSettingsState {
   socialNotifications: boolean;
 }
 
+export interface WorkosSecuritySummary {
+  configured: boolean;
+  authProvider: 'local' | 'workos_authkit';
+  blueprintId: string;
+  spriteId: string;
+  auditCount: number;
+}
+
 interface SettingsModalProps {
   userEmail: string;
   displayName: string;
   companionName: string;
   settings: AccountSettingsState;
+  workosSummary?: WorkosSecuritySummary | null;
   sfxEnabled: boolean;
   sfxVolume: number;
   ambienceEnabled: boolean;
@@ -32,6 +41,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   displayName,
   companionName,
   settings,
+  workosSummary = null,
   sfxEnabled,
   sfxVolume,
   ambienceEnabled,
@@ -204,6 +214,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         >
           {busy ? 'Saving...' : 'Save Preferences'}
         </button>
+
+        {/* WorkOS Delegated Identity & Sprite Security */}
+        {workosSummary && (
+          <div className="settings-block" style={{ marginTop: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800 }}>🛡️ WorkOS Identity &amp; Sprite Security</div>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 800,
+                  padding: '2px 8px',
+                  borderRadius: 99,
+                  background: workosSummary.configured ? '#FFF1E6' : '#F2F4F7',
+                  color: workosSummary.configured ? '#B85012' : '#475467',
+                }}
+              >
+                {workosSummary.authProvider === 'workos_authkit'
+                  ? 'AuthKit Linked'
+                  : workosSummary.configured
+                    ? 'WorkOS Ready'
+                    : 'Local Audit Mode'}
+              </span>
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.45 }}>
+              Agent Blueprint: <code>{workosSummary.blueprintId}</code> · Sprite: <code>{workosSummary.spriteId}</code> · Zero raw partner keys on Sprite · {workosSummary.auditCount} security audit events logged.
+            </div>
+          </div>
+        )}
 
         {/* Data Export & Account Deletion */}
         <div className="settings-block" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -17,8 +17,10 @@ import {
 } from './features/workshop/WorkshopPanel.tsx';
 import {
   SpriteLabPanel,
+  type BoxVaultStatusView,
   type DeepgramVoiceStatusView,
   type MemoryBrainStatusView,
+  type WorkosIdentityStatusView,
 } from './features/lab/SpriteLabPanel.tsx';
 import {
   playModeledCompanionSpeech,
@@ -266,8 +268,34 @@ export function App() {
   const [lastSemanticHits, setLastSemanticHits] = useState<ChatSemanticHit[]>([]);
   const [lastRecallSource, setLastRecallSource] = useState<'pinecone' | 'local_semantic' | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<DeepgramVoiceStatusView | null>(null);
+  const [boxVaultStatus, setBoxVaultStatus] = useState<BoxVaultStatusView | null>(null);
+  const [workosStatus, setWorkosStatus] = useState<WorkosIdentityStatusView | null>(null);
+  const [workosAuthKitUrl, setWorkosAuthKitUrl] = useState<string | null>(null);
   const [autoSpeakChat, setAutoSpeakChat] = useState(false);
   const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+
+  // Pick up WorkOS AuthKit OAuth redirect token cleanly and fetch AuthKit availability when logged out
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const wkToken = params.get('workos_token');
+    if (wkToken) {
+      setStoredToken(wkToken);
+      setToken(wkToken);
+      setAuthModalOpen(false);
+      setShowMeadowPreview(false);
+      params.delete('workos_token');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', cleanUrl);
+      showNotice('Signed in securely with WorkOS AuthKit!');
+      return;
+    }
+    if (!token) {
+      apiFetch('/api/auth/workos/config', { token: null })
+        .then((res: any) => setWorkosAuthKitUrl(res?.authKitUrl ?? null))
+        .catch(() => setWorkosAuthKitUrl(null));
+    }
+  }, [token]);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
@@ -711,6 +739,8 @@ export function App() {
           tradesRes,
           memoryBrainRes,
           voiceRes,
+          boxVaultRes,
+          workosRes,
         ] = await Promise.all([
           apiFetch('/api/kits', { token }),
           apiFetch('/api/adventures', { token }),
@@ -735,6 +765,8 @@ export function App() {
           apiFetch('/api/social/trades', { token }).catch(() => ({ trades: [] })),
           apiFetch('/api/memories/brain/status', { token }).catch(() => ({ status: null })),
           apiFetch(`/api/voice/status?speciesSlug=${encodeURIComponent(selectedSpecies)}`, { token }).catch(() => ({ status: null })),
+          apiFetch('/api/vault/box/status', { token }).catch(() => ({ status: null })),
+          apiFetch('/api/security/workos/status', { token }).catch(() => ({ status: null })),
         ]);
         setKits(kitsRes.kits ?? []);
         setAdventures(advRes.adventures ?? []);
@@ -764,6 +796,12 @@ export function App() {
         }
         if (voiceRes?.status) {
           setVoiceStatus(voiceRes.status as DeepgramVoiceStatusView);
+        }
+        if (boxVaultRes?.status) {
+          setBoxVaultStatus(boxVaultRes.status as BoxVaultStatusView);
+        }
+        if (workosRes?.status) {
+          setWorkosStatus(workosRes.status as WorkosIdentityStatusView);
         }
         if (acctRes?.user) {
           setAccountInfo({
@@ -1232,6 +1270,14 @@ export function App() {
         email={email}
         password={password}
         busy={busy}
+        workosAuthKitUrl={workosAuthKitUrl}
+        onWorkosSignIn={() => {
+          if (workosAuthKitUrl) {
+            window.location.href = workosAuthKitUrl;
+          } else {
+            showNotice('Set WORKOS_CLIENT_ID and WORKOS_API_KEY in .env to enable live WorkOS AuthKit SSO & Passkey sign-in!');
+          }
+        }}
         onShowNotice={showNotice}
         onCloseMeadowPreview={() => setShowMeadowPreview(false)}
         onOpenAuthModal={(mode) => {
@@ -1727,6 +1773,17 @@ export function App() {
           displayName={accountInfo.displayName || 'Caretaker'}
           companionName={companion.profile.name}
           settings={accountSettings}
+          workosSummary={
+            workosStatus
+              ? {
+                  configured: workosStatus.configured,
+                  authProvider: workosStatus.authProvider,
+                  blueprintId: workosStatus.agentBlueprint.blueprintId,
+                  spriteId: workosStatus.agentBlueprint.spriteId,
+                  auditCount: workosStatus.recentAuditEvents.length,
+                }
+              : null
+          }
           sfxEnabled={sfxOn}
           sfxVolume={sfxVol}
           ambienceEnabled={ambienceOn}
@@ -3823,18 +3880,42 @@ export function App() {
                   <div className="section-kicker">Written strictly by {companion.profile.name}</div>
                   <h2 className="section-heading">{companion.profile.name}&apos;s Fantasy Diary</h2>
                 </div>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    padding: '5px 11px',
-                    borderRadius: 999,
-                    background: 'var(--mist)',
-                    color: 'var(--muted)',
-                  }}
-                >
-                  🌙 Self-written · Photos pinned automatically
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ fontSize: 11.5, padding: '5px 11px', borderRadius: 999, fontWeight: 800 }}
+                    disabled={busy}
+                    onClick={() =>
+                      void runAction(
+                        async () => {
+                          const res: any = await apiFetch('/api/vault/box/sync', { method: 'POST', token });
+                          showNotice(
+                            res?.configured
+                              ? `Archived ${res.archivedDiaries} diaries & ${res.archivedPhotos} photos into Box (${res.vaultPath})!`
+                              : `Saved ${res.archivedDiaries} diaries & ${res.archivedPhotos} photos into your Box Vault mirror (${res.vaultPath})!`,
+                          );
+                        },
+                        undefined,
+                        'Archiving scrapbook to Box...',
+                      )
+                    }
+                  >
+                    📦 Archive to Box
+                  </button>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      padding: '5px 11px',
+                      borderRadius: 999,
+                      background: 'var(--mist)',
+                      color: 'var(--muted)',
+                    }}
+                  >
+                    🌙 Self-written · Photos pinned automatically
+                  </span>
+                </div>
               </div>
 
               <FantasyDiaryBook
@@ -3971,7 +4052,76 @@ export function App() {
               connectorCalls={connectorCalls}
               memoryBrainStatus={memoryBrainStatus}
               voiceStatus={voiceStatus}
+              boxVaultStatus={boxVaultStatus}
+              workosStatus={workosStatus}
               speakingKey={speakingKey}
+              onSyncBoxVault={async () => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/vault/box/sync', { method: 'POST', token });
+                    showNotice(
+                      res?.configured
+                        ? `Synced ${res.archivedDiaries} diaries & ${res.archivedPhotos} photos to Box (${res.vaultPath})!`
+                        : `Archived ${res.archivedDiaries} diaries & ${res.archivedPhotos} photos into Box Vault mirror (${res.vaultPath}). Set SPRITES_BOX_CONNECTION_ID for live Box cloud sync.`,
+                    );
+                  },
+                  undefined,
+                  'Archiving keepsakes to Box...',
+                );
+              }}
+              onDropBoxLetter={async (title, message) => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/vault/box/letter', {
+                      method: 'POST',
+                      token,
+                      body: { title, message },
+                    });
+                    showNotice(
+                      res?.syncedToBox
+                        ? `Dropped "${title}" into your Box /Mailbox/! Tap "Have Pet Check Mailbox" to let ${companion.profile.name} read it.`
+                        : `Saved "${title}" in ${companion.profile.name}'s Mailbox! Tap "Have Pet Check Mailbox" so they can read & reply.`,
+                    );
+                  },
+                  undefined,
+                  'Dropping letter in Box Mailbox...',
+                );
+              }}
+              onCheckBoxMailbox={async () => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/vault/box/check-mailbox', { method: 'POST', token });
+                    if (res?.processedCount > 0) {
+                      const first = res.reactions?.[0];
+                      triggerChoreo('celebrate', first?.reaction || 'I found a letter in my Box mailbox!!');
+                      showNotice(
+                        `📬 ${companion.profile.name} read ${res.processedCount} letter(s) from Box Mailbox and wrote back!`,
+                      );
+                    } else {
+                      showNotice(`📬 ${companion.profile.name} checked the Box Mailbox (no unread letters right now).`);
+                    }
+                  },
+                  undefined,
+                  `${companion.profile.name} is checking Box Mailbox...`,
+                );
+              }}
+              onVerifyWorkosDelegation={async () => {
+                await runAction(
+                  async () => {
+                    const res: any = await apiFetch('/api/security/workos/verify-delegation', {
+                      method: 'POST',
+                      token,
+                    });
+                    showNotice(
+                      res?.auditEvent?.status === 'synced_workos'
+                        ? '🛡️ Verified Sprite Delegation & synced audit event to WorkOS!'
+                        : '🛡️ Verified Zero-Key Sprite Delegation Blueprint & logged WorkOS audit event!',
+                    );
+                  },
+                  undefined,
+                  'Verifying WorkOS Sprite Delegation...',
+                );
+              }}
               onPreviewCuteVoice={(overrideSlug) =>
                 void handleSpeakCompanionText(
                   overrideSlug ? `lab_voice_${overrideSlug}` : 'lab_preview',

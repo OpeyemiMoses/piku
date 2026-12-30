@@ -582,7 +582,8 @@ export type ConnectorTaskType =
   | 'voice_stt'
   | 'voice_tts'
   | 'vault_sync'
-  | 'vault_read';
+  | 'vault_read'
+  | 'auth_audit';
 
 export interface ConnectorCallRecord {
   id: string;
@@ -657,6 +658,70 @@ export interface DeepgramVoiceStatus {
   gatewayUrlPreview: string;
   activeVoice: CompanionVoiceProfile;
   allVoices: CompanionVoiceProfile[];
+}
+
+export interface BoxVaultFileRecord {
+  id: string;
+  companionId: string;
+  folder: 'Diaries' | 'Photos' | 'Mailbox';
+  fileName: string;
+  boxFileId: string | null;
+  sourceType: 'diary' | 'photo' | 'caretaker_letter' | 'companion_reply';
+  sourceRefId: string | null;
+  contentPreview: string;
+  syncedToBox: boolean;
+  readByCompanion: boolean;
+  companionReaction: string | null;
+  createdAt: string;
+}
+
+export interface BoxVaultStatus {
+  configured: boolean;
+  provider: 'box';
+  connectionId: string;
+  rootFolderName: string;
+  vaultPath: string;
+  gatewayUrlPreview: string;
+  archivedDiaries: number;
+  archivedPhotos: number;
+  mailboxLetters: number;
+  unreadLetters: number;
+  lastSyncedAt: string | null;
+  files: BoxVaultFileRecord[];
+}
+
+export interface WorkosAuditRecord {
+  id: string;
+  userId: string;
+  companionId: string | null;
+  action: string;
+  actorType: 'caretaker' | 'sprite_agent';
+  targetType: string;
+  targetId: string;
+  metadata: Record<string, unknown>;
+  workosEventId: string | null;
+  status: 'recorded' | 'synced_workos' | 'fallback';
+  createdAt: string;
+}
+
+export interface WorkosIdentityStatus {
+  configured: boolean;
+  provider: 'workos';
+  clientId: string;
+  organizationId: string | null;
+  redirectUri: string;
+  authKitUrl: string | null;
+  linkedWorkosUserId: string | null;
+  authProvider: 'local' | 'workos_authkit';
+  agentBlueprint: {
+    blueprintId: string;
+    spriteId: string;
+    delegatedCaretakerEmail: string;
+    allowedConnectors: string[];
+    grantedScopes: string[];
+    zeroRawKeysOnSprite: boolean;
+  };
+  recentAuditEvents: WorkosAuditRecord[];
 }
 
 export interface CompanionProfile {

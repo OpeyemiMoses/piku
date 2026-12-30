@@ -707,4 +707,68 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(dgCalls.some((c) => c.task_type === 'voice_tts')).toBe(true);
     expect(dgCalls.some((c) => c.task_type === 'voice_stt')).toBe(true);
   });
+
+  it('powers Box Keepsake Vault archiving, two-way Mailbox letters, and WorkOS Delegated Sprite Security & Audit Trail', async () => {
+    const u = await registerAndHatch('boxworkos@piku.test', 'VaultOwner', 'Biscuit');
+
+    // 1. Archive scrapbook into Box Vault
+    const syncRes = await req('/api/vault/box/sync', { method: 'POST', token: u.token });
+    expect(syncRes.status).toBe(200);
+    expect(syncRes.json.ok).toBe(true);
+    expect(String(syncRes.json.vaultPath)).toContain('/PIKU/Biscuit/');
+
+    // 2. Drop a personal caretaker letter into /Mailbox/ and have Biscuit read & reply!
+    const dropRes = await req('/api/vault/box/letter', {
+      method: 'POST',
+      token: u.token,
+      body: {
+        title: 'Miss you buddy',
+        message: 'I am so proud of you! Saving warm apple pie for when I get back.',
+      },
+    });
+    expect(dropRes.status).toBe(201);
+    expect(dropRes.json.letter.folder).toBe('Mailbox');
+    expect(dropRes.json.letter.readByCompanion).toBe(false);
+
+    const checkRes = await req('/api/vault/box/check-mailbox', { method: 'POST', token: u.token });
+    expect(checkRes.status).toBe(200);
+    expect(checkRes.json.processedCount).toBe(1);
+    expect(String(checkRes.json.reactions[0].reaction).length).toBeGreaterThan(20);
+
+    const boxStatus = await req('/api/vault/box/status', { token: u.token });
+    expect(boxStatus.status).toBe(200);
+    expect(boxStatus.json.status.unreadLetters).toBe(0);
+    expect(
+      (boxStatus.json.status.files as Array<{ sourceType: string }>).some((f) => f.sourceType === 'companion_reply'),
+    ).toBe(true);
+
+    // 3. WorkOS AuthKit config, Delegated Agent Blueprint & Security Audit Trail
+    const wkCfg = await req('/api/auth/workos/config');
+    expect(wkCfg.status).toBe(200);
+    expect(wkCfg.json.provider).toBe('workos');
+
+    const verifyRes = await req('/api/security/workos/verify-delegation', {
+      method: 'POST',
+      token: u.token,
+    });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.json.ok).toBe(true);
+    expect(verifyRes.json.status.agentBlueprint.zeroRawKeysOnSprite).toBe(true);
+    expect(verifyRes.json.status.agentBlueprint.allowedConnectors).toContain('box');
+    expect(verifyRes.json.status.agentBlueprint.allowedConnectors).toContain('pinecone');
+    expect(verifyRes.json.status.agentBlueprint.allowedConnectors).toContain('deepgram');
+    expect(verifyRes.json.status.agentBlueprint.allowedConnectors).toContain('workos');
+
+    const actions = (verifyRes.json.status.recentAuditEvents as Array<{ action: string }>).map((e) => e.action);
+    expect(actions).toContain('caretaker.registered');
+    expect(actions).toContain('box.scrapbook_archived');
+    expect(actions).toContain('box.letter_dropped');
+    expect(actions).toContain('sprite.delegation_verified');
+
+    const connRes = await req('/api/ops/connectors', { token: u.token });
+    expect(connRes.status).toBe(200);
+    const providers = new Set((connRes.json.calls as Array<{ provider: string }>).map((c) => c.provider));
+    expect(providers.has('box')).toBe(true);
+    expect(providers.has('workos')).toBe(true);
+  });
 });

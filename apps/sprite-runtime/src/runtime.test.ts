@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createInitialEmotion, createInitialNeeds, generateInitialPersonality } from '@piku/engine';
 import {
   SPECIES_VOICE_PROFILES,
+  buildBoxGatewayUrl,
+  buildBoxMultipartPayload,
   buildConnectorGatewayUrl,
   buildDeepgramGatewayUrl,
   buildPineconeGatewayUrl,
@@ -9,6 +11,7 @@ import {
   converseWithConnector,
   detectSemanticLifePatterns,
   executeSimulationCycle,
+  formatDiaryMarkdownForBox,
   localSemanticSearchMemories,
   resolveSpeciesVoiceProfile,
   sanitizeTextForSpeech,
@@ -260,5 +263,40 @@ describe('@piku/sprite-runtime tests', () => {
     );
     expect(url).toBe('http://sprite.internal/v1/gateway/deepgram/conn_dg_01/v1/speak?model=aura-2-phoebe-en&encoding=mp3');
     expect(sanitizeTextForSpeech('**Hi!** Check https://example.com ~yay~')).toBe('Hi! Check yay');
+  });
+
+  it('builds Box Sprites Connector upload URLs with attributes-before-file multipart ordering and clean diary markdown', () => {
+    const uploadUrl = buildBoxGatewayUrl(
+      {
+        provider: 'box',
+        connectionId: 'conn_box_01',
+        gatewayBaseUrl: 'http://sprite.internal/v1/gateway',
+        rootFolderName: 'PIKU',
+      },
+      'upload/files/content',
+    );
+    expect(uploadUrl).toBe('http://sprite.internal/v1/gateway/box/conn_box_01/upload/files/content');
+
+    const mp = buildBoxMultipartPayload({
+      fileName: 'note.md',
+      parentFolderId: '12345',
+      contentBuffer: Buffer.from('Hello Mochi!', 'utf8'),
+      contentType: 'text/markdown',
+      boundary: 'testBoundary',
+    });
+    const bodyStr = mp.body.toString('utf8');
+    // Box requires the attributes JSON part strictly BEFORE the file content part
+    expect(bodyStr.indexOf('name="attributes"')).toBeGreaterThan(-1);
+    expect(bodyStr.indexOf('name="file"')).toBeGreaterThan(bodyStr.indexOf('name="attributes"'));
+    expect(bodyStr).toContain('"parent":{"id":"12345"}');
+
+    const md = formatDiaryMarkdownForBox({
+      companionName: 'Mochi',
+      title: 'Sunny Walk',
+      body: 'Had a lovely walk around Mosslight Forest.',
+      createdAt: '2026-12-30T11:30:00.000Z',
+    });
+    expect(md).toContain('# Sunny Walk');
+    expect(md).toContain('Mochi');
   });
 });

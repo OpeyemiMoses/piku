@@ -10,6 +10,8 @@ export interface AuthScreenProps {
   email: string;
   password: string;
   busy: boolean;
+  workosAuthKitUrl?: string | null;
+  onWorkosSignIn?: () => void;
   onShowNotice: (text: string, error?: boolean) => void;
   onCloseMeadowPreview: () => void;
   onOpenAuthModal: (mode: 'register' | 'login') => void;
@@ -30,6 +32,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   email,
   password,
   busy,
+  workosAuthKitUrl = null,
+  onWorkosSignIn,
   onShowNotice,
   onCloseMeadowPreview,
   onOpenAuthModal,
@@ -147,6 +151,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <span>✦</span>
               </button>
             </form>
+
+            {onWorkosSignIn && (
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ width: '100%', padding: '11px 14px', fontSize: 13, fontWeight: 800 }}
+                  onClick={onWorkosSignIn}
+                >
+                  🛡️ Continue with WorkOS AuthKit {workosAuthKitUrl ? '(SSO / Passkey / Magic Auth)' : ''}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

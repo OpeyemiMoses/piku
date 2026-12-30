@@ -15,6 +15,7 @@ import {
 } from '@piku/sprite-runtime';
 import { generateId, signSpriteToken, type DbClient } from '@piku/db';
 import { getCompanionSnapshot } from './companionService.js';
+import { autoArchiveDiaryInBackground } from './boxVaultService.js';
 import { indexMemoriesInBackground, recallSemanticMemories } from './memoryBrainService.js';
 import { createSharedEncounter, getVisibleCompanions } from './socialService.js';
 import { provisionCompanionSprite, wakeFlySpriteForJob } from '../spritesClient.js';
@@ -778,13 +779,24 @@ export async function commitSimulationJob(
   });
 
   // Auto-index newly formed offline Sprite memories into Pinecone long-term memory namespace
-  if (output.newMemories.length > 0) {
+  // and archive any newly written diary page into the Box Keepsake Vault when configured
+  if (output.newMemories.length > 0 || output.diaryEntry) {
     const runtimeRow = await db.query<{ sprite_id: string }>(
       'SELECT sprite_id FROM companion_runtime_assignments WHERE companion_id = $1',
       [companionId],
     );
     const activeSpriteId = runtimeRow.rows[0]?.sprite_id ?? 'local';
-    indexMemoriesInBackground(db, companionId, activeSpriteId, output.newMemories);
+    if (output.newMemories.length > 0) {
+      indexMemoriesInBackground(db, companionId, activeSpriteId, output.newMemories);
+    }
+    if (output.diaryEntry) {
+      const compNameRes = await db.query<{ name: string }>('SELECT name FROM companions WHERE id = $1', [companionId]);
+      autoArchiveDiaryInBackground(db, {
+        companionId,
+        spriteId: activeSpriteId,
+        companionName: compNameRes.rows[0]?.name ?? 'Companion',
+      });
+    }
   }
 
   // Coordinate an eligible shared-world encounter with strict cooldown & presence moderation

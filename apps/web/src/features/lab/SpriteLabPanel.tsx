@@ -12,6 +12,63 @@ export interface DeepgramVoiceStatusView {
   allVoices: ClientVoiceProfile[];
 }
 
+export interface BoxVaultFileView {
+  id: string;
+  folder: 'Diaries' | 'Photos' | 'Mailbox';
+  fileName: string;
+  sourceType: 'diary' | 'photo' | 'caretaker_letter' | 'companion_reply';
+  contentPreview: string;
+  syncedToBox: boolean;
+  readByCompanion: boolean;
+  companionReaction: string | null;
+  createdAt: string;
+}
+
+export interface BoxVaultStatusView {
+  configured: boolean;
+  provider: 'box';
+  connectionId: string;
+  rootFolderName: string;
+  vaultPath: string;
+  gatewayUrlPreview: string;
+  archivedDiaries: number;
+  archivedPhotos: number;
+  mailboxLetters: number;
+  unreadLetters: number;
+  lastSyncedAt: string | null;
+  files: BoxVaultFileView[];
+}
+
+export interface WorkosAuditEventView {
+  id: string;
+  action: string;
+  actorType: 'caretaker' | 'sprite_agent';
+  targetType: string;
+  targetId: string;
+  status: 'recorded' | 'synced_workos' | 'fallback';
+  createdAt: string;
+}
+
+export interface WorkosIdentityStatusView {
+  configured: boolean;
+  provider: 'workos';
+  clientId: string;
+  organizationId: string | null;
+  redirectUri: string;
+  authKitUrl: string | null;
+  linkedWorkosUserId: string | null;
+  authProvider: 'local' | 'workos_authkit';
+  agentBlueprint: {
+    blueprintId: string;
+    spriteId: string;
+    delegatedCaretakerEmail: string;
+    allowedConnectors: string[];
+    grantedScopes: string[];
+    zeroRawKeysOnSprite: boolean;
+  };
+  recentAuditEvents: WorkosAuditEventView[];
+}
+
 export interface MemoryBrainPattern {
   id: string;
   label: string;
@@ -42,6 +99,8 @@ export interface SpriteLabPanelProps {
   assetContract: Record<string, unknown>;
   memoryBrainStatus: MemoryBrainStatusView | null;
   voiceStatus: DeepgramVoiceStatusView | null;
+  boxVaultStatus: BoxVaultStatusView | null;
+  workosStatus: WorkosIdentityStatusView | null;
   speakingKey?: string | null;
   onPreviewCuteVoice: (speciesSlug?: string) => void;
   onStopCuteVoice: () => void;
@@ -50,6 +109,10 @@ export interface SpriteLabPanelProps {
     source: 'pinecone' | 'local_semantic';
   }>;
   onSyncMemoryBrain: () => Promise<void>;
+  onSyncBoxVault: () => Promise<void>;
+  onDropBoxLetter: (title: string, message: string) => Promise<void>;
+  onCheckBoxMailbox: () => Promise<void>;
+  onVerifyWorkosDelegation: () => Promise<void>;
   busy?: boolean;
 }
 
@@ -69,11 +132,17 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
   assetContract,
   memoryBrainStatus,
   voiceStatus,
+  boxVaultStatus,
+  workosStatus,
   speakingKey = null,
   onPreviewCuteVoice,
   onStopCuteVoice,
   onSearchMemoryBrain,
   onSyncMemoryBrain,
+  onSyncBoxVault,
+  onDropBoxLetter,
+  onCheckBoxMailbox,
+  onVerifyWorkosDelegation,
   busy = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,6 +150,8 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<ChatSemanticHit[] | null>(null);
   const [searchSource, setSearchSource] = useState<'pinecone' | 'local_semantic' | null>(null);
+  const [letterTitle, setLetterTitle] = useState('');
+  const [letterBody, setLetterBody] = useState('');
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,6 +433,246 @@ export const SpriteLabPanel: React.FC<SpriteLabPanelProps> = ({
                 );
               })}
             </div>
+          </div>
+        )}
+      </div>
+
+      <div className="clean-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+          <div>
+            <div className="section-kicker">Partner Integration · Box Sprites OAuth Connector</div>
+            <h2 className="section-heading">Living Keepsake Vault &amp; Two-Way Mailbox</h2>
+          </div>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              padding: '4px 10px',
+              borderRadius: 99,
+              background: boxVaultStatus?.configured ? '#E8F3FF' : '#FFF4DC',
+              color: boxVaultStatus?.configured ? '#0061D5' : '#9A6300',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {boxVaultStatus?.configured ? 'Box Live Sync' : 'Local Vault Mirror'}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Vault Folder</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2, wordBreak: 'break-all' }}>
+              {boxVaultStatus?.vaultPath ?? '/PIKU/Companion/'}
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Archived Keepsakes</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {boxVaultStatus?.archivedDiaries ?? 0} diaries · {boxVaultStatus?.archivedPhotos ?? 0} photos
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Two-Way Mailbox</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {boxVaultStatus?.mailboxLetters ?? 0} letters
+              {boxVaultStatus && boxVaultStatus.unreadLetters > 0 ? ` · ${boxVaultStatus.unreadLetters} unread` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <button
+            type="button"
+            className="btn-black"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            disabled={busy}
+            onClick={() => void onSyncBoxVault()}
+          >
+            📦 Archive Scrapbook to Box
+          </button>
+          <button
+            type="button"
+            className="btn-mist"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            disabled={busy}
+            onClick={() => void onCheckBoxMailbox()}
+          >
+            📬 Have Pet Check Mailbox{boxVaultStatus && boxVaultStatus.unreadLetters > 0 ? ` (${boxVaultStatus.unreadLetters})` : ''}
+          </button>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const body = letterBody.trim();
+            if (!body) return;
+            const title = letterTitle.trim() || 'Note for You';
+            setLetterTitle('');
+            setLetterBody('');
+            void onDropBoxLetter(title, body);
+          }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 10 }}
+        >
+          <div className="section-kicker">Drop a Letter in /Mailbox/ (Companion Reads &amp; Replies)</div>
+          <input
+            className="piku-input"
+            style={{ padding: '8px 12px', fontSize: 12.5 }}
+            placeholder="Letter subject (e.g. 'Thinking of you today!')"
+            value={letterTitle}
+            onChange={(e) => setLetterTitle(e.target.value)}
+          />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              className="piku-input"
+              style={{ flex: 1, padding: '8px 12px', fontSize: 12.5 }}
+              placeholder="Write a personal note to drop into your companion's Box Mailbox..."
+              value={letterBody}
+              onChange={(e) => setLetterBody(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="btn-black"
+              style={{ padding: '8px 14px', fontSize: 12.5 }}
+              disabled={busy || !letterBody.trim()}
+            >
+              Send Letter
+            </button>
+          </div>
+        </form>
+
+        {boxVaultStatus && boxVaultStatus.files.length > 0 && (
+          <div>
+            <div className="section-kicker" style={{ marginBottom: 6 }}>
+              Recent Vault Files &amp; Replies ({boxVaultStatus.files.length})
+            </div>
+            {boxVaultStatus.files.slice(0, 6).map((f) => (
+              <div key={f.id} className="list-row" style={{ display: 'block', padding: '7px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                  <strong>
+                    /{f.folder}/{f.fileName}
+                  </strong>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      color: f.syncedToBox ? '#0061D5' : f.readByCompanion ? '#157347' : '#B57A1A',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {f.sourceType === 'caretaker_letter'
+                      ? f.readByCompanion
+                        ? 'Read & Replied'
+                        : 'Unread in Mailbox'
+                      : f.syncedToBox
+                        ? 'Synced to Box'
+                        : 'Archived'}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+                  {f.companionReaction ? `Pet reply: "${f.companionReaction}"` : f.contentPreview}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="clean-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
+          <div>
+            <div className="section-kicker">Partner Integration · WorkOS AuthKit &amp; Delegated Agent Auth</div>
+            <h2 className="section-heading">Sprite Security Blueprint &amp; Audit Trail</h2>
+          </div>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              padding: '4px 10px',
+              borderRadius: 99,
+              background: workosStatus?.configured ? '#FFF1E6' : '#F2F4F7',
+              color: workosStatus?.configured ? '#B85012' : '#475467',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {workosStatus?.authProvider === 'workos_authkit'
+              ? 'WorkOS AuthKit Active'
+              : workosStatus?.configured
+                ? 'WorkOS Ready'
+                : 'Local Security Audit'}
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Agent Blueprint</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2 }}>
+              {workosStatus?.agentBlueprint.blueprintId ?? 'bp_piku'}
+            </div>
+            <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 2 }}>
+              Zero raw keys on Sprite
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Delegated Caretaker</div>
+            <div style={{ fontSize: 12, fontWeight: 800, marginTop: 2, wordBreak: 'break-all' }}>
+              {workosStatus?.agentBlueprint.delegatedCaretakerEmail ?? 'caretaker'}
+            </div>
+          </div>
+          <div style={{ background: 'var(--bg-soft, #F6F7F5)', borderRadius: 12, padding: '8px 10px' }}>
+            <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>Allowed Connectors</div>
+            <div style={{ fontSize: 11.5, fontWeight: 800, marginTop: 2 }}>
+              {(workosStatus?.agentBlueprint.allowedConnectors ?? ['openrouter', 'pinecone', 'deepgram', 'box', 'workos']).join(', ')}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn-black"
+            style={{ padding: '8px 14px', fontSize: 12.5 }}
+            disabled={busy}
+            onClick={() => void onVerifyWorkosDelegation()}
+          >
+            🛡️ Verify &amp; Log Sprite Delegation
+          </button>
+          <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+            Scopes: {(workosStatus?.agentBlueprint.grantedScopes ?? []).slice(0, 3).join(' · ')}
+          </span>
+        </div>
+
+        {workosStatus && workosStatus.recentAuditEvents.length > 0 && (
+          <div>
+            <div className="section-kicker" style={{ marginBottom: 6 }}>
+              Recent WorkOS Security Audit Events ({workosStatus.recentAuditEvents.length})
+            </div>
+            {workosStatus.recentAuditEvents.slice(0, 6).map((ev) => (
+              <div key={ev.id} className="list-row" style={{ display: 'block', padding: '6px 0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                  <strong>{ev.action}</strong>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, color: ev.status === 'synced_workos' ? '#157347' : '#B85012' }}>
+                    {ev.status}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+                  Actor: {ev.actorType} · Target: {ev.targetType} ({ev.targetId})
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

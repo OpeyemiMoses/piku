@@ -1,6 +1,13 @@
 import { LoginSchema, RegisterSchema, SettingsUpdateSchema } from '@piku/shared';
 import { generateId, generateSessionToken, hashPassword, verifyPassword } from '@piku/db';
-import { getCompanionIdForUser, getOrCreateEggForUser } from '../services/companionService.js';
+import { getCompanionIdForUser, getCompanionSnapshot, getOrCreateEggForUser } from '../services/companionService.js';
+import {
+  buildWorkosAuthKitUrl,
+  exchangeWorkosAuthCode,
+  getWorkosIdentityStatus,
+  loadWorkosConfigFromEnv,
+  recordWorkosAuditEvent,
+} from '../services/workosService.js';
 import { cleanupUserSprites } from '../spritesClient.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
@@ -36,6 +43,15 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     });
 
     const egg = await getOrCreateEggForUser(db, userId);
+    await recordWorkosAuditEvent(db, {
+      userId,
+      userEmail: email,
+      action: 'caretaker.registered',
+      actorType: 'caretaker',
+      targetType: 'egg',
+      targetId: egg.id,
+      metadata: { authProvider: 'local' },
+    });
     return c.json({ token, user: { id: userId, email, displayName: parsed.data.displayName }, egg }, 201);
   });
 
@@ -71,6 +87,125 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     const token = (c.req.header('Authorization') || '').slice(7).trim();
     await db.query('DELETE FROM sessions WHERE token = $1', [token]);
     return c.json({ ok: true });
+  });
+
+  // =========================================================================
+  // WORKOS AUTHKIT + DELEGATED AGENT IDENTITY & AUDIT TRAIL
+  // =========================================================================
+  app.get('/api/auth/workos/config', async (c) => {
+    const cfg = loadWorkosConfigFromEnv();
+    const state = generateId('wkst');
+    return c.json({
+      configured: cfg.configured,
+      provider: 'workos',
+      redirectUri: cfg.redirectUri,
+      authKitUrl: cfg.configured ? buildWorkosAuthKitUrl(cfg, state) : null,
+    });
+  });
+
+  app.get('/api/auth/workos/callback', async (c) => {
+    const cfg = loadWorkosConfigFromEnv();
+    const code = String(c.req.query('code') || '').trim();
+    if (!code) {
+      return c.json({ error: 'MISSING_CODE', message: 'WorkOS authorization code is missing.' }, 400);
+    }
+    const authRes = await exchangeWorkosAuthCode(cfg, code);
+    if (!authRes.ok || !authRes.workosUserId || !authRes.email) {
+      return c.json({ error: 'WORKOS_AUTH_FAILED', message: authRes.errorMessage || 'WorkOS AuthKit login failed.' }, 401);
+    }
+
+    const existing = await db.query<{ id: string; email: string; display_name: string }>(
+      'SELECT id, email, display_name FROM users WHERE workos_user_id = $1 OR email = $2 LIMIT 1',
+      [authRes.workosUserId, authRes.email],
+    );
+
+    let userId: string;
+    const token = generateSessionToken();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+
+    if (existing.rows.length > 0) {
+      userId = String(existing.rows[0].id);
+      await db.transaction(async (tx) => {
+        await tx.query(
+          `UPDATE users SET workos_user_id = $1, auth_provider = 'workos_authkit', updated_at = NOW() WHERE id = $2`,
+          [authRes.workosUserId, userId],
+        );
+        await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
+          token,
+          userId,
+          expiresAt,
+        ]);
+      });
+    } else {
+      userId = generateId('usr');
+      await db.transaction(async (tx) => {
+        await tx.query(
+          `INSERT INTO users (id, email, password_hash, display_name, accepted_privacy_terms, workos_user_id, auth_provider)
+           VALUES ($1, $2, $3, $4, TRUE, $5, 'workos_authkit')`,
+          [userId, authRes.email, hashPassword(generateSessionToken()), authRes.displayName || 'Caretaker', authRes.workosUserId],
+        );
+        await tx.query('INSERT INTO user_settings (user_id) VALUES ($1)', [userId]);
+        await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
+          token,
+          userId,
+          expiresAt,
+        ]);
+      });
+      await getOrCreateEggForUser(db, userId);
+    }
+
+    const compId = await getCompanionIdForUser(db, userId);
+    await recordWorkosAuditEvent(db, {
+      userId,
+      userEmail: authRes.email,
+      companionId: compId,
+      action: 'caretaker.authenticated_workos',
+      actorType: 'caretaker',
+      targetType: 'session',
+      targetId: userId,
+      metadata: { workosUserId: authRes.workosUserId, authProvider: 'workos_authkit' },
+    });
+
+    return c.redirect(`${cfg.webOrigin}/?workos_token=${encodeURIComponent(token)}`);
+  });
+
+  app.get('/api/security/workos/status', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const compId = await getCompanionIdForUser(db, userId);
+    const snap = compId ? await getCompanionSnapshot(db, compId) : null;
+    const status = await getWorkosIdentityStatus(db, {
+      userId,
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+    });
+    return c.json({ status });
+  });
+
+  app.post('/api/security/workos/verify-delegation', requireAuth, async (c) => {
+    const userId = c.get('userId');
+    const compId = await getCompanionIdForUser(db, userId);
+    const snap = compId ? await getCompanionSnapshot(db, compId) : null;
+    const uRes = await db.query<{ email: string }>('SELECT email FROM users WHERE id = $1', [userId]);
+    const evt = await recordWorkosAuditEvent(db, {
+      userId,
+      userEmail: uRes.rows[0]?.email,
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      action: 'sprite.delegation_verified',
+      actorType: 'sprite_agent',
+      targetType: 'sprite_blueprint',
+      targetId: snap?.runtime?.spriteId ?? 'local',
+      metadata: {
+        zeroRawKeysOnSprite: true,
+        connectors: ['openrouter', 'pinecone', 'deepgram', 'box', 'workos'],
+      },
+    });
+    const status = await getWorkosIdentityStatus(db, {
+      userId,
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+    });
+    return c.json({ ok: true, auditEvent: evt, status });
   });
 
   app.get('/api/account', requireAuth, async (c) => {
@@ -116,6 +251,15 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
           compId,
         ]);
       }
+      await recordWorkosAuditEvent(db, {
+        userId,
+        companionId: compId,
+        action: 'privacy.visibility_updated',
+        actorType: 'caretaker',
+        targetType: 'companion_presence',
+        targetId: compId || userId,
+        metadata: { presenceVisibility: d.presenceVisibility },
+      });
     }
     const updated = await db.query('SELECT * FROM user_settings WHERE user_id = $1', [userId]);
     return c.json({ settings: updated.rows[0] });

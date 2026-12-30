@@ -19,6 +19,13 @@ import {
   syncMemoriesToPinecone,
 } from '../services/memoryBrainService.js';
 import { getDeepgramVoiceStatus, speakAsCompanion, transcribeVoiceNote } from '../services/voiceService.js';
+import {
+  archiveScrapbookToBox,
+  companionCheckBoxMailbox,
+  dropCaretakerLetterInBox,
+  getBoxVaultStatus,
+} from '../services/boxVaultService.js';
+import { recordWorkosAuditEvent } from '../services/workosService.js';
 import { resolveDiscoveryPhotoUrl } from '../services/simulationService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
@@ -482,6 +489,81 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       }
       throw err;
     }
+  });
+
+  // =========================================================================
+  // BOX LIVING KEEPSAKE VAULT & TWO-WAY MAILBOX (Fly.io Sprites Box Connector)
+  // =========================================================================
+  app.get('/api/vault/box/status', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const snap = await getCompanionSnapshot(db, compId);
+    const data = await getBoxVaultStatus(db, compId, snap?.profile.name ?? 'Companion');
+    return c.json(data);
+  });
+
+  app.post('/api/vault/box/sync', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const snap = await getCompanionSnapshot(db, compId);
+    const res = await archiveScrapbookToBox(db, {
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      companionName: snap?.profile.name ?? 'Companion',
+    });
+    await recordWorkosAuditEvent(db, {
+      userId: c.get('userId'),
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      action: 'box.scrapbook_archived',
+      actorType: 'sprite_agent',
+      targetType: 'box_vault',
+      targetId: res.vaultPath,
+      metadata: { archivedDiaries: res.archivedDiaries, archivedPhotos: res.archivedPhotos },
+    });
+    return c.json(res);
+  });
+
+  app.post('/api/vault/box/letter', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { title?: string; message?: string };
+    const message = String(body.message ?? '').trim();
+    if (!message || message.length > 2000) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Letter message must be between 1 and 2000 characters.' }, 400);
+    }
+    const snap = await getCompanionSnapshot(db, compId);
+    const res = await dropCaretakerLetterInBox(db, {
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      companionName: snap?.profile.name ?? 'Companion',
+      title: String(body.title ?? 'Note from Caretaker'),
+      message,
+    });
+    await recordWorkosAuditEvent(db, {
+      userId: c.get('userId'),
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      action: 'box.letter_dropped',
+      actorType: 'caretaker',
+      targetType: 'box_mailbox',
+      targetId: res.letter.fileName,
+      metadata: { syncedToBox: res.syncedToBox },
+    });
+    return c.json(res, 201);
+  });
+
+  app.post('/api/vault/box/check-mailbox', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const snap = await getCompanionSnapshot(db, compId);
+    const res = await companionCheckBoxMailbox(db, {
+      userId: c.get('userId'),
+      companionId: compId,
+      spriteId: snap?.runtime?.spriteId ?? 'local',
+      companionName: snap?.profile.name ?? 'Companion',
+    });
+    return c.json(res);
   });
 
   app.get('/api/photos', requireAuth, async (c) => {
