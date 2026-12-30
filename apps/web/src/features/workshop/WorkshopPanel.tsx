@@ -1,5 +1,7 @@
 import React from 'react';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
+import { ModalSelect, type ModalSelectOption } from '../../shared/components/ModalSelect.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 
 export interface GrowthInfo {
   xp: number;
@@ -496,38 +498,44 @@ export const WorkshopSection: React.FC<WorkshopSectionProps> = ({
         <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--muted)' }}>
           Pick a discovered treasure or crafted keepsake to display rotating on your carved oak and velvet Sanctuary pedestal.
         </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <button
-            type="button"
-            disabled={busy}
-            className={!displayPedestalItemId ? 'btn-black' : 'btn-mist'}
-            style={{ padding: '7px 11px', fontSize: 12 }}
-            onClick={() => onSelectPedestalItem(null)}
-          >
-            Empty Cushion {!displayPedestalItemId ? '✓' : ''}
-          </button>
-          {showcaseableItems.map((it) => {
-            const name = inventoryCatalogue[it.item_definition_id]?.name ?? it.item_definition_id;
-            const active = displayPedestalItemId === it.item_definition_id;
-            return (
-              <button
-                key={it.instance_id}
-                type="button"
-                disabled={busy}
-                className={active ? 'btn-black' : 'btn-mist'}
-                style={{ padding: '7px 11px', fontSize: 12 }}
-                onClick={() => onSelectPedestalItem(it.item_definition_id)}
-              >
-                ✦ {name} {active ? '✓' : ''}
-              </button>
-            );
-          })}
-          {showcaseableItems.length === 0 && (
-            <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Explore any world and collect 3D treasures to showcase them here!
-            </span>
-          )}
-        </div>
+        {(() => {
+          const pedestalOptions: ModalSelectOption[] = [
+            {
+              value: '',
+              label: 'Empty Cushion',
+              subtitle: 'Clear the velvet pedestal cushion',
+              icon: '🛋️',
+            },
+            ...showcaseableItems.map((it) => {
+              const def = inventoryCatalogue[it.item_definition_id];
+              const name = def?.name ?? it.item_definition_id;
+              return {
+                value: it.item_definition_id,
+                label: name,
+                subtitle: def?.description ?? '3D collectible keepsake',
+                badge: it.quantity > 1 ? `×${it.quantity}` : undefined,
+                imageUrl: getItemThumbnailUrl(it.item_definition_id) ?? undefined,
+                icon: '✦',
+              };
+            }),
+          ];
+          return (
+            <ModalSelect
+              value={displayPedestalItemId ?? ''}
+              options={pedestalOptions}
+              disabled={busy}
+              kicker="Sanctuary Trophy Showcase"
+              title="Choose Pedestal Treasure"
+              placeholder="Select a treasure to display..."
+              onChange={(val) => onSelectPedestalItem(val ? val : null)}
+            />
+          );
+        })()}
+        {showcaseableItems.length === 0 && (
+          <p style={{ margin: '10px 0 0', fontSize: 12, color: 'var(--muted)' }}>
+            Explore any world and collect 3D treasures to showcase them here!
+          </p>
+        )}
       </div>
     </>
   );
