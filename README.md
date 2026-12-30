@@ -120,7 +120,7 @@ Migrations live in `packages/db/src/migrations/` and run automatically on API bo
 
 ## 11. Deployment Overview
 
-Production deployment targets Fly.io (API app, static/web app, Fly Postgres, and per-companion Fly.io Sprites with `bundle.mjs` auto-bootstrapped via `spritesClient.ts`). See [docs/operations/OPERATIONS.md](docs/operations/OPERATIONS.md) and [docs/architecture/SPRITES.md](docs/architecture/SPRITES.md).
+Production deployment targets Fly.io (API app, static/web app, Fly Postgres, and per-companion Fly.io Sprites with `bundle.mjs` auto-bootstrapped via `infrastructure/sprites.client.ts`). See [docs/operations/OPERATIONS.md](docs/operations/OPERATIONS.md) and [docs/architecture/SPRITES.md](docs/architecture/SPRITES.md).
 
 ## 12. Documentation Index
 

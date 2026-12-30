@@ -4,6 +4,12 @@ All notable changes to PIKU are documented in this file.
 
 ## [Unreleased] - 2026-12-30
 
+### Architecture & Codebase Standardization
+- **Universal Codebase Structure Alignment:** Reorganized the entire monorepo into strict feature, shared, infrastructure, and adapter boundaries with consistent `kebab-case.<role>.ts` naming across commits:
+  - `apps/sprite-runtime/src/adapters/`: isolated `openrouter.adapter.ts`, `pinecone.adapter.ts`, `deepgram.adapter.ts`, and `box.adapter.ts`.
+  - `apps/api/src/`: moved Sprites control plane to `infrastructure/sprites.client.ts`, renamed middleware to `*.middleware.ts` and services to `*.service.ts`, and extracted the 40-puzzle catalog into `services/partner-vault.catalog.ts`.
+  - `apps/web/src/`: retired legacy `components/` and `lib/` dumping grounds into strict `shared/` (`components/` + `lib/`), `app/app.constants.ts`, and domain-owned `features/` (`partners/` split into 5 individual Play Room games + `PartnerEmblemVault.tsx`, `stage/` with 12 per-biome `landmarks/*.json` modules, and `home/` with `TopHeaderBar.tsx` + `HomeDashboardPanel.tsx`), removing dead `SettingsModal.tsx`.
+
 ### Partner Judge Upgrades (Fly.io Hack-mas)
 - **Deepgram Hands-Free Voice Control & Accessibility:** Added multilingual Nova-3 STT (`language=multi` + explicit language selector) streamed over binary stdin (`sprite exec --stdin`), `POST /api/voice/command` driving 3D pet actions & travel ("Go back home", "Feed", "Take a nap", "Play", "Explore Forest", "Read diary", "Take a photo"), accessible Live Closed Captions bar, Settings -> Voice Control & Accessibility panel, and 1-tap spoken Catch-Up audio recaps.
 - **Pinecone Dual-Layer Swarm Memory & Hybrid Search:** Added global `world_collective` swarm namespace alongside per-companion `comp_<id>` slices, `X-Pinecone-Api-Version: 2026-10` hybrid dense + lexical fusion (plus native Documents API support), village rumor sharing in companion chat & Wishing Library, and real-player **Kindred Spirits** matchmaking (`GET /api/memories/brain/kindred`).
