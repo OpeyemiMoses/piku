@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../lib/models.ts';
@@ -401,17 +402,23 @@ const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ modelUrl }) 
 interface CollectionEncyclopediaProps {
   inventoryItems: Array<{ instance_id: string; item_definition_id: string; quantity: number }>;
   roomPlacements: Array<{ id: string; room_id?: string; item_definition_id: string }>;
+  shopItems?: Array<{ itemDefinitionId: string; priceCoins: number; tag?: string }>;
+  starCoins?: number;
   busy?: boolean;
   onEatFood?: (itemDefinitionId: string, itemName: string) => void;
   onSwapFurniture?: (slotId: string, itemDefinitionId: string | 'base', label: string) => void;
+  onBuyShopItem?: (itemDefinitionId: string) => void;
 }
 
 export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
   inventoryItems,
   roomPlacements,
+  shopItems = [],
+  starCoins = 0,
   busy = false,
   onEatFood,
   onSwapFurniture,
+  onBuyShopItem,
 }) => {
   const [cat, setCat] = useState<CollectionCategory>('all');
   const [inspectItem, setInspectItem] = useState<MasterCollectionItem | null>(null);
@@ -511,8 +518,10 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
       {/* Interactive 3D Space Model Inspector Modal (Works for BOTH Owned & Unowned Preview!) */}
       {inspectItem && (() => {
         const inspectOwned = getOwnedQty(inspectItem) > 0;
-        return (
-        <div className="modal-backdrop" onClick={() => setInspectItem(null)}>
+        const shopMatch = shopItems.find((s) => s.itemDefinitionId === inspectItem.id);
+        const canAffordShop = shopMatch ? starCoins >= Number(shopMatch.priceCoins) : false;
+        return createPortal(
+        <div className="modal-backdrop" style={{ zIndex: 10050 }} onClick={() => setInspectItem(null)}>
           <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div>
@@ -546,11 +555,28 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
                   marginBottom: 12,
                 }}
               >
-                🔒 You do not own this item yet. Discover it while exploring open worlds or unlock it in the Star Coin Shop!
+                {shopMatch
+                  ? `🛍️ Available in the Star Coin Shop for ${shopMatch.priceCoins} 🪙 (you have ${starCoins} 🪙).`
+                  : '🔒 You do not own this item yet. Discover it while exploring open worlds or visiting landmarks!'}
               </div>
             )}
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {!inspectOwned && shopMatch && onBuyShopItem && (
+                <button
+                  type="button"
+                  className={canAffordShop ? 'btn-black' : 'btn-mist'}
+                  disabled={busy || !canAffordShop}
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    onBuyShopItem(inspectItem.id);
+                    setInspectItem(null);
+                  }}
+                >
+                  {canAffordShop ? `🛍️ Buy & Place · ${shopMatch.priceCoins} 🪙` : `Need ${shopMatch.priceCoins} 🪙`}
+                </button>
+              )}
+
               {inspectOwned && inspectItem.edible && onEatFood && (
                 <button
                   type="button"
@@ -601,7 +627,8 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
         );
       })()}
     </div>

@@ -7970,7 +7970,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     let cancelled = false;
     const loader = new GLTFLoader();
 
-    // Load the carved-oak Trophy Shelf mesh safely under React StrictMode (set flag ONLY inside callback!)
+    // Load the carved-oak Trophy Shelf mesh safely under React StrictMode and ground it flush to y = 0!
     if (!trophyShelfLoadedRef.current && !shelfGroup.getObjectByName('trophy_shelf_mesh')) {
       loader.load('/models/PIKU_FURN_TROPHY_SHELF_V01.glb', (gltf) => {
         if (cancelled || shelfGroup.getObjectByName('trophy_shelf_mesh')) return;
@@ -7982,6 +7982,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             n.receiveShadow = true;
           }
         });
+        const shelfBox = new THREE.Box3().setFromObject(obj);
+        const yLift = Number.isFinite(shelfBox.min.y) && shelfBox.min.y < -0.005 ? -shelfBox.min.y : 0;
+        if (yLift > 0) {
+          obj.position.y += yLift;
+          itemsHolder.position.y = yLift;
+        }
         shelfGroup.add(obj);
         trophyShelfLoadedRef.current = true;
       });

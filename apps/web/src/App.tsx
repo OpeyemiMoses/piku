@@ -3381,25 +3381,30 @@ export function App() {
                       </div>
                       <span className="star-coins-pill">🪙 {starCoins}</span>
                     </div>
-                    <div className="shop-grid" style={{ maxHeight: 190, overflowY: 'auto', paddingBottom: 4 }}>
-                      {shopItems.slice(0, 8).map((entry: any) => {
+                    <div className="shop-grid" style={{ maxHeight: 240, overflowY: 'auto', paddingBottom: 4 }}>
+                      {shopItems.map((entry: any) => {
                         const def = entry.definition;
+                        const alreadyOwned =
+                          entry.tag !== 'Treat' &&
+                          inventory.items.some(
+                            (it: any) => it.item_definition_id === entry.itemDefinitionId && Number(it.quantity) > 0,
+                          );
                         const canAfford = starCoins >= entry.priceCoins;
                         return (
                           <div key={entry.itemDefinitionId} className="shop-card">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                               <span style={{ fontSize: 18 }}>{entry.emoji}</span>
-                              <span className="shop-tag">{entry.tag}</span>
+                              <span className="shop-tag">{alreadyOwned ? 'Owned ✓' : entry.tag}</span>
                             </div>
                             <div style={{ fontSize: 12, fontWeight: 900, marginTop: 2 }}>{def?.name ?? entry.itemDefinitionId}</div>
                             <button
                               type="button"
-                              className={canAfford ? 'btn-black' : 'btn-mist'}
-                              disabled={busy || !canAfford}
+                              className={alreadyOwned ? 'btn-mist' : canAfford ? 'btn-black' : 'btn-mist'}
+                              disabled={busy || alreadyOwned || !canAfford}
                               style={{ marginTop: 6, padding: '6px 8px', fontSize: 11.5 }}
                               onClick={() => void handleBuyShopItem(entry.itemDefinitionId)}
                             >
-                              {canAfford ? `Buy · ${entry.priceCoins} 🪙` : `Need ${entry.priceCoins} 🪙`}
+                              {alreadyOwned ? 'Owned ✓' : canAfford ? `Buy · ${entry.priceCoins} 🪙` : `Need ${entry.priceCoins} 🪙`}
                             </button>
                           </div>
                         );
@@ -3472,9 +3477,12 @@ export function App() {
                 <CollectionEncyclopedia
                   inventoryItems={inventory.items}
                   roomPlacements={placements}
+                  shopItems={shopItems}
+                  starCoins={starCoins}
                   busy={busy}
                   onEatFood={(id, name) => void handleEatInventoryFood(id, name)}
                   onSwapFurniture={(slotId, itemId, label) => void handleSwapFurnitureSlot(slotId, itemId, label)}
+                  onBuyShopItem={(itemId) => void handleBuyShopItem(itemId)}
                 />
               </div>
             </div>

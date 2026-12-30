@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CollectionEncyclopedia,
   FURNITURE_SLOTS,
@@ -66,9 +66,16 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
   onCraftRecipe,
   onSelectPedestalItem,
 }) => {
+  const [shopFilter, setShopFilter] = useState<'All' | 'Furniture' | 'Treat' | 'Toy'>('All');
   const ownedFoods = inventory.items.filter(
     (it: any) => String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0,
   );
+  const ownedNonConsumableIds = new Set(
+    inventory.items
+      .filter((it: any) => !String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0)
+      .map((it: any) => String(it.item_definition_id)),
+  );
+  const filteredShopItems = shopItems.filter((entry: any) => shopFilter === 'All' || entry.tag === shopFilter);
 
   return (
     <>
@@ -111,9 +118,12 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
           <CollectionEncyclopedia
             inventoryItems={inventory.items}
             roomPlacements={placements}
+            shopItems={shopItems}
+            starCoins={starCoins}
             busy={busy}
             onEatFood={(id, name) => onEatInventoryFood(id, name)}
             onSwapFurniture={(slotId, itemId, label) => onSwapFurnitureSlot(slotId, itemId, label)}
+            onBuyShopItem={(itemId) => onBuyShopItem(itemId)}
           />
         </div>
       )}
@@ -384,15 +394,36 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
               </div>
               <span className="star-coins-pill">🪙 {starCoins}</span>
             </div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              {(
+                [
+                  ['All', 'All'],
+                  ['Furniture', '🛋️ Furniture'],
+                  ['Treat', '🍽️ Treats'],
+                  ['Toy', '🧸 Toys'],
+                ] as const
+              ).map(([tag, label]) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className={shopFilter === tag ? 'btn-black' : 'btn-mist'}
+                  style={{ padding: '5px 11px', fontSize: 11.5 }}
+                  onClick={() => setShopFilter(tag)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="shop-grid">
-              {shopItems.map((entry: any) => {
+              {filteredShopItems.map((entry: any) => {
                 const def = entry.definition;
+                const alreadyOwned = entry.tag !== 'Treat' && ownedNonConsumableIds.has(entry.itemDefinitionId);
                 const canAfford = starCoins >= Number(entry.priceCoins);
                 return (
                   <div key={entry.itemDefinitionId} className="shop-card">
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
                       <span style={{ fontSize: 22 }}>{entry.emoji}</span>
-                      <span className="shop-tag">{entry.tag}</span>
+                      <span className="shop-tag">{alreadyOwned ? 'Owned ✓' : entry.tag}</span>
                     </div>
                     <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{def?.name ?? entry.itemDefinitionId}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)', lineHeight: 1.35, flex: 1 }}>
@@ -400,12 +431,12 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                     </div>
                     <button
                       type="button"
-                      className={canAfford ? 'btn-black' : 'btn-mist'}
+                      className={alreadyOwned ? 'btn-mist' : canAfford ? 'btn-black' : 'btn-mist'}
                       style={{ padding: '7px 10px', fontSize: 12, marginTop: 8, width: '100%' }}
-                      disabled={busy || !canAfford}
+                      disabled={busy || alreadyOwned || !canAfford}
                       onClick={() => onBuyShopItem(entry.itemDefinitionId)}
                     >
-                      {canAfford ? `Buy · 🪙 ${entry.priceCoins}` : `Need 🪙 ${entry.priceCoins}`}
+                      {alreadyOwned ? 'Owned ✓ (Manage in Room Furniture)' : canAfford ? `Buy · 🪙 ${entry.priceCoins}` : `Need 🪙 ${entry.priceCoins}`}
                     </button>
                   </div>
                 );
