@@ -284,4 +284,83 @@ describe('@piku/api end-to-end & reliability tests', () => {
     });
     expect(blockedEnc.status).toBe(403);
   });
+
+  it('collects 3D partner logo medallions, awards idempotent first-visit keepsakes, and mails pet postcards', async () => {
+    const regP = await req('/api/auth/register', {
+      method: 'POST',
+      body: {
+        email: `partner_tester_${Date.now()}@example.com`,
+        password: 'password123',
+        displayName: 'Partner Explorer',
+        acceptedPrivacyTerms: true,
+      },
+    });
+    expect(regP.status).toBe(201);
+    const tokenP = regP.json.token as string;
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: tokenP, body: { action } });
+    }
+    const hatchP = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: tokenP,
+      body: { companionName: 'Koko' },
+    });
+    expect(hatchP.status).toBe(201);
+
+    // 1. Collect sculpted 3D Box Logo Medallion in Bramble Market
+    const colRes = await req('/api/world/collect', {
+      method: 'POST',
+      token: tokenP,
+      body: {
+        itemId: 'partner_logo_box',
+        itemName: 'Box Cobalt Emblem',
+        destinationId: 'marketplace',
+      },
+    });
+    expect(colRes.status).toBe(201);
+    expect(colRes.json.itemDefinitionId).toBe('partner_logo_box');
+    expect(colRes.json.items.some((i: any) => i.item_definition_id === 'partner_logo_box')).toBe(true);
+
+    // 2. First visit to Box Post Office awards 3D keepsake souvenir + coins; second visit is idempotent
+    const firstVisit = await req('/api/world/partner-visit', {
+      method: 'POST',
+      token: tokenP,
+      body: {
+        placeId: 'box_post',
+        placeName: 'Box Post Office',
+        keepsakeItemId: 'keep_box_parcel',
+        destinationId: 'marketplace',
+      },
+    });
+    expect(firstVisit.status).toBe(201);
+    expect(firstVisit.json.firstVisit).toBe(true);
+    expect(firstVisit.json.awardedKeepsake.id).toBe('keep_box_parcel');
+
+    const secondVisit = await req('/api/world/partner-visit', {
+      method: 'POST',
+      token: tokenP,
+      body: {
+        placeId: 'box_post',
+        placeName: 'Box Post Office',
+        keepsakeItemId: 'keep_box_parcel',
+        destinationId: 'marketplace',
+      },
+    });
+    expect(secondVisit.status).toBe(200);
+    expect(secondVisit.json.firstVisit).toBe(false);
+
+    // 3. Pet mails a postcard to a friend from Box Post Office
+    const pcRes = await req('/api/world/partner-postcard', {
+      method: 'POST',
+      token: tokenP,
+      body: {
+        recipientName: 'Pip',
+        message: 'Sunny greetings from Bramble Market!',
+        destinationId: 'marketplace',
+      },
+    });
+    expect(pcRes.status).toBe(201);
+    expect(pcRes.json.ok).toBe(true);
+    expect(pcRes.json.recipientName).toBe('Pip');
+  });
 });

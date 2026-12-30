@@ -6227,6 +6227,276 @@ export const ASSET_MANIFEST: Record<string, AssetManifestEntry> = {
     "supportedAnimations": [],
     "placeholderGeometry": { "shape": "prop_sphere", "color": "#f4b932", "scale": [0.4, 0.5, 0.4] },
     "publicationStatus": "published"
+  },
+  "PIKU_BLDG_BOX_POST_V01": {
+    "assetId": "PIKU_BLDG_BOX_POST_V01",
+    "version": "1.0.0",
+    "type": "environment",
+    "url": "/models/PIKU_BLDG_BOX_POST_V01.glb",
+    "contentHash": "6742c7583c4c",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_BLDG_PINECONE_LIBRARY_V01": {
+    "assetId": "PIKU_BLDG_PINECONE_LIBRARY_V01",
+    "version": "1.0.0",
+    "type": "environment",
+    "url": "/models/PIKU_BLDG_PINECONE_LIBRARY_V01.glb",
+    "contentHash": "c6bafdbb7c1f",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_BLDG_DEEPGRAM_RADIO_V01": {
+    "assetId": "PIKU_BLDG_DEEPGRAM_RADIO_V01",
+    "version": "1.0.0",
+    "type": "environment",
+    "url": "/models/PIKU_BLDG_DEEPGRAM_RADIO_V01.glb",
+    "contentHash": "21f28750be6b",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_BLDG_FLYIO_SKYPORT_V01": {
+    "assetId": "PIKU_BLDG_FLYIO_SKYPORT_V01",
+    "version": "1.0.0",
+    "type": "environment",
+    "url": "/models/PIKU_BLDG_FLYIO_SKYPORT_V01.glb",
+    "contentHash": "68e54f466028",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_BLDG_WORKOS_GATEHOUSE_V01": {
+    "assetId": "PIKU_BLDG_WORKOS_GATEHOUSE_V01",
+    "version": "1.0.0",
+    "type": "environment",
+    "url": "/models/PIKU_BLDG_WORKOS_GATEHOUSE_V01.glb",
+    "contentHash": "5921b58bdc26",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_LOGO_BOX_V01": {
+    "assetId": "PIKU_LOGO_BOX_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_LOGO_BOX_V01.glb",
+    "contentHash": "6433409c234d",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_LOGO_PINECONE_V01": {
+    "assetId": "PIKU_LOGO_PINECONE_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_LOGO_PINECONE_V01.glb",
+    "contentHash": "4c276e971900",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_LOGO_DEEPGRAM_V01": {
+    "assetId": "PIKU_LOGO_DEEPGRAM_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_LOGO_DEEPGRAM_V01.glb",
+    "contentHash": "cd001e8455de",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_LOGO_FLYIO_V01": {
+    "assetId": "PIKU_LOGO_FLYIO_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_LOGO_FLYIO_V01.glb",
+    "contentHash": "41688364eff2",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_LOGO_WORKOS_V01": {
+    "assetId": "PIKU_LOGO_WORKOS_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_LOGO_WORKOS_V01.glb",
+    "contentHash": "5145ec84a668",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_KEEP_BOX_PARCEL_V01": {
+    "assetId": "PIKU_KEEP_BOX_PARCEL_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_KEEP_BOX_PARCEL_V01.glb",
+    "contentHash": "10324fe45816",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_KEEP_PINECONE_ACORN_V01": {
+    "assetId": "PIKU_KEEP_PINECONE_ACORN_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_KEEP_PINECONE_ACORN_V01.glb",
+    "contentHash": "7099822983e7",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_KEEP_DEEPGRAM_MIC_V01": {
+    "assetId": "PIKU_KEEP_DEEPGRAM_MIC_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_KEEP_DEEPGRAM_MIC_V01.glb",
+    "contentHash": "fc8c1cb245c3",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_KEEP_FLYIO_BALLOON_V01": {
+    "assetId": "PIKU_KEEP_FLYIO_BALLOON_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_KEEP_FLYIO_BALLOON_V01.glb",
+    "contentHash": "9ba3fd68e9fe",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
+  },
+  "PIKU_KEEP_WORKOS_COMPASS_V01": {
+    "assetId": "PIKU_KEEP_WORKOS_COMPASS_V01",
+    "version": "1.0.0",
+    "type": "prop",
+    "url": "/models/PIKU_KEEP_WORKOS_COMPASS_V01.glb",
+    "contentHash": "47ff577cdbaf",
+    "format": "glb",
+    "placeholder": false,
+    "compatibleRigs": [],
+    "attachmentPoints": [],
+    "supportedAnimations": [],
+    "placeholderGeometry": {
+      "shape": "prop_sphere",
+      "color": "#6f7bf7",
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "publicationStatus": "published"
   }
 };
 

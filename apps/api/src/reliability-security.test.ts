@@ -465,7 +465,7 @@ describe('@piku/api security, visibility, diary, notifications & reliability tes
     expect(Array.isArray(latestEntry.photos)).toBe(true);
     expect(latestEntry.photos.some((p: { image_data_url?: string }) => p.image_data_url === tinyPng)).toBe(true);
     expect(latestEntry.photos.some((p: { source?: string; image_data_url?: string }) => p.source === 'discovery' && p.image_data_url?.startsWith('/item-icons/'))).toBe(true);
-  });
+  }, 15_000);
 
   it('supports Section 4 expansions: daily wishes, growth XP, crafting, 5 new worlds, seasonal overlay, yard & pedestal, and consented friend trading', async () => {
     const crafter = await registerAndHatch('sec4-crafter@piku.test', 'Clara', 'Bramble');

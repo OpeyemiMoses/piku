@@ -33,6 +33,11 @@ import {
   type WorldSocialPropSpec,
 } from '../lib/socialWorld.ts';
 import {
+  getPartnerPlaceForDestination,
+  PARTNER_PLACES,
+  type PartnerPlaceSpec,
+} from '../lib/partnerWorlds.ts';
+import {
   drawPhotoIntoWallFrameCanvas,
   type CompanionPhotoRecord,
 } from '../lib/photoRenderer.ts';
@@ -99,7 +104,7 @@ export type SanctuaryChoreography =
 export type ExploreCameraPreset = 'explorer' | 'closeup' | 'scenic';
 
 export interface NearbyWorldTarget {
-  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | 'vehicle' | 'dismount' | 'social_prop' | null;
+  kind: 'pickup' | 'dig_spot' | 'npc' | 'landmark' | 'stand_up' | 'vehicle' | 'dismount' | 'social_prop' | 'partner_place' | null;
   id?: string;
   landmarkKind?: WorldInteractableSpec['kind'];
   label: string;
@@ -165,6 +170,7 @@ interface ThreeStageProps {
   onVehicleStateChange?: (state: ActiveVehicleUiState | null) => void;
   weatherMode?: WeatherMode;
   onSocialPropInteract?: (payload: { spec: WorldSocialPropSpec; snapshotDataUrl?: string }) => void;
+  onPartnerPlaceInteract?: (place: PartnerPlaceSpec) => void;
   wallPhotos?: CompanionPhotoRecord[];
   companionName?: string;
   roomSpeciesSlug?: string;
@@ -295,6 +301,16 @@ function resolvePedestalModelUrl(itemDefId: string): string {
     food_pancake_stack: '/models/PIKU_FOOD_PANCAKE_STACK_V01.glb',
     food_ramen_bowl: '/models/PIKU_FOOD_RAMEN_BOWL_V01.glb',
     food_berry_pie: '/models/PIKU_FOOD_BERRY_PIE_V01.glb',
+    partner_logo_box: '/models/PIKU_LOGO_BOX_V01.glb',
+    partner_logo_pinecone: '/models/PIKU_LOGO_PINECONE_V01.glb',
+    partner_logo_deepgram: '/models/PIKU_LOGO_DEEPGRAM_V01.glb',
+    partner_logo_flyio: '/models/PIKU_LOGO_FLYIO_V01.glb',
+    partner_logo_workos: '/models/PIKU_LOGO_WORKOS_V01.glb',
+    keep_box_parcel: '/models/PIKU_KEEP_BOX_PARCEL_V01.glb',
+    keep_pinecone_acorn: '/models/PIKU_KEEP_PINECONE_ACORN_V01.glb',
+    keep_deepgram_mic: '/models/PIKU_KEEP_DEEPGRAM_MIC_V01.glb',
+    keep_flyio_balloon: '/models/PIKU_KEEP_FLYIO_BALLOON_V01.glb',
+    keep_workos_compass: '/models/PIKU_KEEP_WORKOS_COMPASS_V01.glb',
   };
   if (directMap[itemDefId]) return directMap[itemDefId];
   const slug = itemDefId.startsWith('world_')
@@ -1366,6 +1382,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   onVehicleStateChange,
   weatherMode = 'auto',
   onSocialPropInteract,
+  onPartnerPlaceInteract,
   wallPhotos = [],
   companionName = 'Piku',
   roomSpeciesSlug,
@@ -1439,6 +1456,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   weatherModeRef.current = weatherMode;
   const onSocialPropRef = useRef(onSocialPropInteract);
   onSocialPropRef.current = onSocialPropInteract;
+  const onPartnerPlaceRef = useRef(onPartnerPlaceInteract);
+  onPartnerPlaceRef.current = onPartnerPlaceInteract;
   const wallPhotosRef = useRef<CompanionPhotoRecord[]>(wallPhotos);
   wallPhotosRef.current = wallPhotos;
   const visitingHostRef = useRef<WorldNpcSpec | null>(visitingHost);
@@ -1700,6 +1719,19 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }>
   >([]);
   const pendingSocialPropRef = useRef<(typeof socialPropsRuntimeRef.current)[number] | null>(null);
+  const partnerPlaceGroupRef = useRef<THREE.Group | null>(null);
+  const loadedPartnerDestRef = useRef<string>('');
+  const partnerPlaceRuntimeRef = useRef<
+    Array<{
+      spec: PartnerPlaceSpec;
+      group: THREE.Group;
+      pos: THREE.Vector3;
+      yaw: number;
+      beaconRing?: THREE.Mesh;
+      floatingNode?: THREE.Object3D;
+    }>
+  >([]);
+  const pendingPartnerPlaceRef = useRef<(typeof partnerPlaceRuntimeRef.current)[number] | null>(null);
   const deployedPropsRuntimeRef = useRef<
     Array<{
       toolId: string;
@@ -1962,7 +1994,38 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           pushed = true;
         }
       }
+      // Solid 3D Partner Pavilions (Box Post Office, Pinecone Library, Deepgram Radio, Fly.io Skyport, WorkOS Gatehouse)
+      for (const pp of partnerPlaceRuntimeRef.current) {
+        const dx = p.x - pp.pos.x;
+        const dz = p.z - pp.pos.z;
+        const d = Math.hypot(dx, dz);
+        const minD = pp.spec.colliderRadius + entityRadius;
+        if (d < minD) {
+          if (d > 1e-4) {
+            p.x = pp.pos.x + (dx / d) * minD;
+            p.z = pp.pos.z + (dz / d) * minD;
+          } else {
+            p.z = pp.pos.z + minD;
+          }
+          pushed = true;
+        }
+      }
       return pushed;
+    };
+
+    const triggerPartnerPlaceInteraction = (pp: (typeof partnerPlaceRuntimeRef.current)[number]) => {
+      clearWorldInteraction();
+      pendingPartnerPlaceRef.current = null;
+      exploreTargetRef.current = null;
+      if (waypointRingRef.current) waypointRingRef.current.visible = false;
+      velRef.current.set(0, 0);
+      yawRef.current = Math.atan2(pp.pos.x - posRef.current.x, pp.pos.z - posRef.current.z);
+      phaseRef.current = 'celebrating';
+      phaseTimerRef.current = 0;
+      switchClip(actionsRef.current.wave ? 'wave' : actionsRef.current.celebrate ? 'celebrate' : 'idle', 0.14);
+      pikuSfx.tap();
+      spawnVfx('sparkle', new THREE.Vector3(pp.pos.x, 1.35, pp.pos.z), 10);
+      onPartnerPlaceRef.current?.(pp.spec);
     };
 
     const triggerSocialPropInteraction = (sp: (typeof socialPropsRuntimeRef.current)[number]) => {
@@ -2352,6 +2415,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     socialPropsGroupRef.current = socialPropsGroup;
     scene.add(socialPropsGroup);
 
+    const partnerPlaceGroup = new THREE.Group();
+    partnerPlaceGroup.visible = false;
+    partnerPlaceGroupRef.current = partnerPlaceGroup;
+    scene.add(partnerPlaceGroup);
+
     // Ambient Biome Weather & Atmosphere Particle Field (Blossom Petals, Fireflies, Seafoam, Steam, Rain, Snow, Autumn Leaves)
     const wCount = 240;
     const wPos = new Float32Array(wCount * 3);
@@ -2701,6 +2769,41 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
                   exploreTargetRef.current = approachPos;
                   if (waypointRingRef.current) {
                     waypointRingRef.current.position.set(approachPos.x, 0.04, approachPos.z);
+                    waypointRingRef.current.visible = true;
+                  }
+                }
+                dragging = false;
+                try {
+                  renderer.domElement.releasePointerCapture(e.pointerId);
+                } catch {
+                  // ignore
+                }
+                return;
+              }
+            }
+          }
+
+          // 0a2. Tapped a 3D Partner Pavilion -> walk up to its front counter & open its Pet-First Story & Activity Modal!
+          const partnerRoots = partnerPlaceRuntimeRef.current.map((p) => p.group);
+          if (!ridingVehicleRef.current && partnerRoots.length > 0) {
+            const pHits = raycaster.intersectObjects(partnerRoots, true);
+            if (pHits.length > 0) {
+              let cur: THREE.Object3D | null = pHits[0].object;
+              while (cur && !cur.userData?.partnerPlaceId) cur = cur.parent;
+              const pp = partnerPlaceRuntimeRef.current.find((p) => p.spec.id === cur?.userData?.partnerPlaceId);
+              if (pp) {
+                clearWorldInteraction();
+                const dist = Math.hypot(posRef.current.x - pp.pos.x, posRef.current.z - pp.pos.z);
+                if (dist <= pp.spec.interactRadius + 0.6) {
+                  triggerPartnerPlaceInteraction(pp);
+                } else {
+                  pendingPartnerPlaceRef.current = pp;
+                  const front = new THREE.Vector3(0, 0, pp.spec.colliderRadius + 1.15)
+                    .applyAxisAngle(new THREE.Vector3(0, 1, 0), pp.yaw)
+                    .add(pp.pos);
+                  exploreTargetRef.current = front;
+                  if (waypointRingRef.current) {
+                    waypointRingRef.current.position.set(front.x, 0.04, front.z);
                     waypointRingRef.current.visible = true;
                   }
                 }
@@ -4605,18 +4708,22 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               const dist = Math.hypot(dx, dz);
               const arriveDist = pendingVehicleRef.current
                 ? Math.max(1.45, pendingVehicleRef.current.spec.interactRadius * 0.82)
-                : pendingSocialPropRef.current
-                  ? Math.max(1.35, pendingSocialPropRef.current.spec.interactRadius * 0.75)
-                  : pendingDeployedPropRef.current
-                    ? Math.max(1.45, pendingDeployedPropRef.current.radius * 0.88)
-                    : pendingLandmarkRef.current
-                      ? Math.max(1.45, pendingLandmarkRef.current.radius * 0.94)
-                      : 0.24;
+                : pendingPartnerPlaceRef.current
+                  ? Math.max(1.45, pendingPartnerPlaceRef.current.spec.interactRadius * 0.72)
+                  : pendingSocialPropRef.current
+                    ? Math.max(1.35, pendingSocialPropRef.current.spec.interactRadius * 0.75)
+                    : pendingDeployedPropRef.current
+                      ? Math.max(1.45, pendingDeployedPropRef.current.radius * 0.88)
+                      : pendingLandmarkRef.current
+                        ? Math.max(1.45, pendingLandmarkRef.current.radius * 0.94)
+                        : 0.24;
               if (dist < arriveDist) {
                 exploreTargetRef.current = null;
                 if (waypointRingRef.current) waypointRingRef.current.visible = false;
                 if (pendingVehicleRef.current) {
                   boardVehicle(pendingVehicleRef.current);
+                } else if (pendingPartnerPlaceRef.current) {
+                  triggerPartnerPlaceInteraction(pendingPartnerPlaceRef.current);
                 } else if (pendingSocialPropRef.current) {
                   triggerSocialPropInteraction(pendingSocialPropRef.current);
                 } else if (pendingDeployedPropRef.current) {
@@ -5169,6 +5276,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             }
           }
 
+          // Check nearby 3D Partner Pavilions (Box Post Office, Pinecone Library, Deepgram Radio, Fly.io Skyport, WorkOS Gatehouse)
+          for (const pp of partnerPlaceRuntimeRef.current) {
+            const d = Math.hypot(posRef.current.x - pp.pos.x, posRef.current.z - pp.pos.z);
+            if (d <= pp.spec.interactRadius && d < nearestDist) {
+              nearestDist = d;
+              nearestTarget = {
+                kind: 'partner_place',
+                id: pp.spec.id,
+                label: `Visit ${pp.spec.placeName}`,
+                emoji: '🏛️',
+              };
+            }
+          }
+
           // Check nearby Social World Props (Photo Booth, Campfire Ring, Community Noticeboard)
           for (const sp of socialPropsRuntimeRef.current) {
             const d = Math.hypot(posRef.current.x - sp.pos.x, posRef.current.z - sp.pos.z);
@@ -5371,6 +5492,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         }
 
+        // Gently pulse Partner Pavilion welcome ring & float Skyport Balloon
+        for (const pp of partnerPlaceRuntimeRef.current) {
+          if (pp.beaconRing) {
+            const s = 1.0 + Math.sin(t * 2.6) * 0.05;
+            pp.beaconRing.scale.set(s, s, 1);
+          }
+          if (pp.floatingNode) {
+            pp.floatingNode.position.y = (pp.floatingNode.userData.baseY ?? pp.floatingNode.position.y) + Math.sin(t * 1.9) * 0.06;
+          }
+        }
+
         // Animate Ambient Biome Weather VFX (Blossom Petals, Fireflies, Seafoam, Steam, Rain, Snow, Autumn Leaves)
         const wPts = weatherPointsRef.current;
         const wSeeds = weatherSeedsRef.current;
@@ -5553,6 +5685,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       loadedSocialDestRef.current = '';
       socialPropsRuntimeRef.current = [];
       pendingSocialPropRef.current = null;
+      loadedPartnerDestRef.current = '';
+      partnerPlaceRuntimeRef.current = [];
+      pendingPartnerPlaceRef.current = null;
       npcsRuntimeRef.current = [];
       baristasRuntimeRef.current = [];
       fountainFxRuntimeRef.current = [];
@@ -5680,6 +5815,27 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         onVehicleStateRef.current?.(null);
       }
       return;
+    }
+
+    // 0a. Check nearest 3D Partner Pavilion first if right beside its front counter
+    for (const pp of partnerPlaceRuntimeRef.current) {
+      const d = Math.hypot(posRef.current.x - pp.pos.x, posRef.current.z - pp.pos.z);
+      if (d <= pp.spec.interactRadius) {
+        activeInteractionRef.current = null;
+        pendingLandmarkRef.current = null;
+        pendingPartnerPlaceRef.current = null;
+        exploreTargetRef.current = null;
+        if (waypointRingRef.current) waypointRingRef.current.visible = false;
+        velRef.current.set(0, 0);
+        yawRef.current = Math.atan2(pp.pos.x - posRef.current.x, pp.pos.z - posRef.current.z);
+        phaseRef.current = 'celebrating';
+        phaseTimerRef.current = 0;
+        switchClip(actionsRef.current.wave ? 'wave' : 'idle', 0.14);
+        pikuSfx.tap();
+        spawnVfx('sparkle', new THREE.Vector3(pp.pos.x, 1.35, pp.pos.z), 10);
+        onPartnerPlaceRef.current?.(pp.spec);
+        return;
+      }
     }
 
     // 0b. Compare nearest Rideable Vehicle vs nearest Social World Prop so clicking ALWAYS matches the displayed button label!
@@ -6123,15 +6279,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (digSpotsGroupRef.current) digSpotsGroupRef.current.visible = inDest;
     if (vehiclesGroupRef.current) vehiclesGroupRef.current.visible = inDest;
     if (socialPropsGroupRef.current) socialPropsGroupRef.current.visible = inDest;
+    if (partnerPlaceGroupRef.current) partnerPlaceGroupRef.current.visible = inDest;
     if (weatherPointsRef.current && !inDest) weatherPointsRef.current.visible = false;
     if (!inDest) {
       loadedVehiclesDestRef.current = '';
       loadedSocialDestRef.current = '';
+      loadedPartnerDestRef.current = '';
       walkableSurfacesRef.current = [];
     }
     ridingVehicleRef.current = null;
     pendingVehicleRef.current = null;
     pendingSocialPropRef.current = null;
+    pendingPartnerPlaceRef.current = null;
     balloonLandingRef.current = false;
     if (lastVehicleUiKeyRef.current !== '') {
       lastVehicleUiKeyRef.current = '';
@@ -6547,6 +6706,79 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             },
             undefined,
             (err) => console.warn('Failed to load social prop GLB:', spSpec.modelUrl, err),
+          );
+        }
+      }
+
+      // Load World's Bespoke 3D Partner Pavilion (Box Post Office, Pinecone Library, Deepgram Radio, Fly.io Skyport, WorkOS Gatehouse)
+      const ppGroup = partnerPlaceGroupRef.current;
+      if (inDest && ppGroup && loadedPartnerDestRef.current !== destinationId) {
+        while (ppGroup.children.length > 0) ppGroup.remove(ppGroup.children[0]);
+        partnerPlaceRuntimeRef.current = [];
+        const ppSpec = getPartnerPlaceForDestination(destinationId);
+        if (!ppSpec) {
+          loadedPartnerDestRef.current = destinationId;
+        } else {
+          const destColsP = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
+          const destWaterP = WORLD_LANDMARKS[destinationId]?.waterZones ?? [];
+          const pLoader = new GLTFLoader();
+          pLoader.load(
+            ppSpec.buildingModelUrl,
+            (gltf) => {
+              if (cancelled) return;
+              const root = new THREE.Group();
+              root.userData = { partnerPlaceId: ppSpec.id };
+              const model = gltf.scene;
+              let floatingNode: THREE.Object3D | undefined;
+              model.traverse((n) => {
+                if ((n as THREE.Mesh).isMesh) {
+                  n.castShadow = true;
+                  n.receiveShadow = true;
+                }
+                if (n.name === 'SkyportBalloon_Root') {
+                  floatingNode = n;
+                  n.userData.baseY = n.position.y;
+                }
+              });
+              model.scale.setScalar(1.08);
+              groundObjectToY(model, 0.0, false);
+              root.add(model);
+
+              // Subtle welcoming floor halo right in front of the entrance counter so players spot it effortlessly
+              const welcomeRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.62, 0.80, 32),
+                new THREE.MeshBasicMaterial({
+                  color: ppSpec.accentColor,
+                  side: THREE.DoubleSide,
+                  transparent: true,
+                  opacity: 0.52,
+                }),
+              );
+              welcomeRing.rotation.x = -Math.PI / 2;
+              welcomeRing.position.set(0, 0.04, ppSpec.colliderRadius + 0.85);
+              root.add(welcomeRing);
+
+              const startPos = new THREE.Vector3(ppSpec.buildingPos[0], 0, ppSpec.buildingPos[1]);
+              for (let pass = 0; pass < 4; pass++) {
+                for (const wz of destWaterP) pushOutOfWaterZone(startPos, wz, ppSpec.colliderRadius + 0.8);
+                for (const col of destColsP) pushOutOfCollider(startPos, col, ppSpec.colliderRadius + 0.5);
+              }
+              root.position.set(startPos.x, 0, startPos.z);
+              root.rotation.y = ppSpec.buildingYaw;
+              ppGroup.add(root);
+
+              partnerPlaceRuntimeRef.current.push({
+                spec: ppSpec,
+                group: root,
+                pos: startPos,
+                yaw: ppSpec.buildingYaw,
+                beaconRing: welcomeRing,
+                floatingNode,
+              });
+              loadedPartnerDestRef.current = destinationId;
+            },
+            undefined,
+            (err) => console.warn('Failed to load Partner Pavilion GLB:', ppSpec.buildingModelUrl, err),
           );
         }
       }
@@ -7783,6 +8015,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         ];
 
         const itemUrlMap = new Map(REAL_WORLD_ITEMS.map((it) => [it.itemId, it.modelUrl]));
+        for (const pp of PARTNER_PLACES) {
+          itemUrlMap.set(pp.logoItemId, pp.logoModelUrl);
+          itemUrlMap.set(pp.keepsakeItemId, pp.keepsakeModelUrl);
+        }
         let loadedCount = 0;
         const targets = trophyItemIds.slice(0, 10);
 

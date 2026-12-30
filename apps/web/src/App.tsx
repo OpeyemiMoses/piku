@@ -39,6 +39,8 @@ import {
 } from './components/ThreeStage.tsx';
 import { VirtualJoystick } from './components/VirtualJoystick.tsx';
 import { WorldMiniGameModal, isInteractiveActivity } from './components/WorldMiniGameModal.tsx';
+import { PartnerPlaceModal } from './components/PartnerPlaceModal.tsx';
+import type { PartnerPlaceSpec } from './lib/partnerWorlds.ts';
 import { CatchUpModal, type CatchUpPayload } from './components/CatchUpModal.tsx';
 import { SettingsModal, type AccountSettingsState } from './components/SettingsModal.tsx';
 import {
@@ -396,6 +398,12 @@ export function App() {
   const [vehicleAltDelta, setVehicleAltDelta] = useState(0);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('auto');
   const [noticeboardOpen, setNoticeboardOpen] = useState<WorldSocialPropSpec | null>(null);
+  const [activePartnerPlace, setActivePartnerPlace] = useState<PartnerPlaceSpec | null>(null);
+  const [partnerFirstVisitAward, setPartnerFirstVisitAward] = useState<{
+    id: string;
+    name: string;
+    earnedCoins: number;
+  } | null>(null);
   const [noticeNoteInput, setNoticeNoteInput] = useState('');
   const [boardNotes, setBoardNotes] = useState<Array<{ id: string; author: string; dest: string; text: string; color: string }>>([
     {
@@ -1471,6 +1479,7 @@ export function App() {
   };
   const resolveTrophy3dSlug = (defId: string): string | null => {
     if (defId.startsWith('world_')) return defId.replace(/^world_/, '');
+    if (defId.startsWith('partner_logo_') || defId.startsWith('keep_')) return defId;
     return LEGACY_COLLECTIBLE_TO_3D[defId] ?? null;
   };
   const savedWorldTreasures = inventory.items.filter((i) => {
@@ -2749,6 +2758,37 @@ export function App() {
             emotionPrimary={companion.emotion?.primary}
             onWallPhotoTap={(pic) => setViewedWallPhoto(pic)}
             onRestStateChange={(rest) => setActiveRest(rest)}
+            onPartnerPlaceInteract={(place) => {
+              setActivePartnerPlace(place);
+              setPartnerFirstVisitAward(null);
+              setSpeechOverride(place.petWelcomeLine);
+              window.clearTimeout((window as any).__pikuSpeech);
+              (window as any).__pikuSpeech = window.setTimeout(() => setSpeechOverride(null), 5400);
+              void apiFetch<any>('/api/world/partner-visit', {
+                method: 'POST',
+                token,
+                body: {
+                  placeId: place.id,
+                  placeName: place.placeName,
+                  keepsakeItemId: place.keepsakeItemId,
+                  destinationId: place.destinationId,
+                },
+              })
+                .then((res) => {
+                  if (res?.firstVisit && res?.awardedKeepsake) {
+                    setPartnerFirstVisitAward({
+                      id: String(res.awardedKeepsake.id),
+                      name: String(res.awardedKeepsake.name),
+                      earnedCoins: Number(res.earnedCoins ?? 15),
+                    });
+                    showNotice(
+                      `🎁 ${companion.profile.name} received the ${res.awardedKeepsake.name} (+${res.earnedCoins ?? 15} coins)!`,
+                    );
+                    void loadAll();
+                  }
+                })
+                .catch(() => {});
+            }}
             onSocialPropInteract={({ spec, snapshotDataUrl }) => {
               if (spec.kind === 'photobooth') {
                 setCameraFlashKey((k) => k + 1);
@@ -4176,6 +4216,44 @@ export function App() {
           )}
         </div>
       </div>
+
+      {/* PET-FIRST IN-WORLD PARTNER PLACE & ILLUSTRATED STORIES MODAL */}
+      {activePartnerPlace && companion && (
+        <PartnerPlaceModal
+          place={activePartnerPlace}
+          companionName={companion.profile.name}
+          speciesSlug={speciesInfo.slug}
+          caretakerEmail={workosStatus?.agentBlueprint?.delegatedCaretakerEmail ?? undefined}
+          latestDiaryTitle={diaries[0]?.title}
+          latestDiaryBody={diaries[0]?.body}
+          friends={relationships
+            .filter((r: any) => r.other_companion_id && r.other_companion_name)
+            .map((r: any) => ({
+              companionId: String(r.other_companion_id),
+              companionName: String(r.other_companion_name),
+            }))}
+          visitedDestinations={Array.from(
+            new Set([
+              activeStageDest,
+              ...adventures.map((a: any) => String(a.destination_id || '')).filter(Boolean),
+              ...memories.map((m: any) => String(m.destination_id || '')).filter(Boolean),
+            ]),
+          )}
+          ownedLogoAlready={inventory.items.some(
+            (i: any) => i.item_definition_id === activePartnerPlace.logoItemId && Number(i.quantity) > 0,
+          )}
+          ownedKeepsakeAlready={inventory.items.some(
+            (i: any) => i.item_definition_id === activePartnerPlace.keepsakeItemId && Number(i.quantity) > 0,
+          )}
+          firstVisitAward={partnerFirstVisitAward}
+          apiFetch={(path, opts) => apiFetch(path, { ...opts, token })}
+          onInventoryUpdated={() => loadAll()}
+          onClose={() => {
+            setActivePartnerPlace(null);
+            setPartnerFirstVisitAward(null);
+          }}
+        />
+      )}
 
       {/* iOS FLOATING LIQUID-GLASS SLIDING-PILL BOTTOM DOCK */}
       <BottomDock

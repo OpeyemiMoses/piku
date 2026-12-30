@@ -1,3 +1,5 @@
+import { getPartnerPlaceForDestination } from './partnerWorlds.ts';
+
 export type OutfitStateId = 'bare' | 'hat' | 'top' | 'bottoms' | 'full';
 export type AnimationClipName =
   | 'idle'
@@ -1225,6 +1227,20 @@ export function generateRandomWorldSession(
     modelUrl: it.modelUrl,
     pos: spots[i],
   }));
+
+  // 2B. Dedicated Sculpted 3D Partner Logo Medallion placed visibly in each Partner World (collectible into Inventory!)
+  const partnerPlace = getPartnerPlaceForDestination(destinationId);
+  if (partnerPlace) {
+    pickups.unshift({
+      id: `${destinationId}_${partnerPlace.logoItemId}_${Math.floor(Math.random() * 10000)}`,
+      itemId: partnerPlace.logoItemId,
+      name: partnerPlace.logoName,
+      emoji: '🏅',
+      color: partnerPlace.accentColor,
+      modelUrl: partnerPlace.logoModelUrl,
+      pos: [partnerPlace.logoPos[0], partnerPlace.logoPos[1]],
+    });
+  }
 
   // 3. Dedicated buried treasure mounds (strictly limited to 5 real buried spots on dry sand/soil!)
   const digEligibleDests = new Set(['beach', 'forest', 'park']);

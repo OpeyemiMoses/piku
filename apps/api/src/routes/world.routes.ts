@@ -9,8 +9,10 @@ import {
 } from '@piku/shared';
 import { deriveWorldConditions } from '@piku/engine';
 import { generateId } from '@piku/db';
+import { loadBoxConfigFromEnv, sanitizeBoxFileName, uploadFileToBoxVault } from '@piku/sprite-runtime';
 import { getCompanionSnapshot } from '../services/companionService.js';
 import { advanceWishProgress, awardGrowthXpAndStreak } from '../services/expansionService.js';
+import { recordConnectorCalls } from '../services/memoryBrainService.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
 export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
@@ -350,5 +352,205 @@ export function registerWorldRoutes(app: PikuApp, deps: RouteDeps): void {
       );
     });
     return c.json({ ok: true, destination: 'home', cancelledAdventures: cancelledCount });
+  });
+
+  // Partner Landmark First-Visit Souvenir Award (idempotent: awards 3D keepsake trophy once + logs cozy visit memory)
+  app.post('/api/world/partner-visit', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      placeId?: string;
+      placeName?: string;
+      keepsakeItemId?: string;
+      destinationId?: string;
+    };
+    const placeId = String(body.placeId ?? '').replace(/[^a-z0-9_]/gi, '').slice(0, 64);
+    const keepsakeId = String(body.keepsakeItemId ?? '').replace(/[^a-z0-9_]/gi, '').slice(0, 64);
+    if (!placeId || !keepsakeId || !ITEM_CATALOGUE[keepsakeId]) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Valid placeId and keepsakeItemId are required.' }, 400);
+    }
+    const keepsakeDef = ITEM_CATALOGUE[keepsakeId];
+    const placeName = String(body.placeName ?? 'Village Landmark').slice(0, 100);
+    const destId = (DESTINATIONS[body.destinationId as DestinationId]?.id ?? 'park') as DestinationId;
+    const destName = DESTINATIONS[destId]?.name ?? destId;
+    const now = new Date().toISOString();
+
+    const existing = await db.query<{ instance_id: string; quantity: number }>(
+      'SELECT instance_id, quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = $2',
+      [compId, keepsakeId],
+    );
+    if (existing.rows.length > 0 && Number(existing.rows[0].quantity) > 0) {
+      return c.json({
+        ok: true,
+        firstVisit: false,
+        awardedKeepsake: null,
+        earnedCoins: 0,
+      });
+    }
+
+    const bonusCoins = 15;
+    const evtId = generateId('evt');
+    const memId = generateId('mem');
+
+    await db.transaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
+         VALUES ($1, $2, $3, 1, 'partner_landmark', $4)`,
+        [generateId('inv'), compId, keepsakeId, now],
+      );
+      const exCoins = await tx.query<{ instance_id: string; quantity: number }>(
+        `SELECT instance_id, quantity FROM inventory_items WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+        [compId],
+      );
+      if (exCoins.rows.length > 0) {
+        await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = $2 WHERE instance_id = $3', [
+          Number(exCoins.rows[0].quantity) + bonusCoins,
+          now,
+          exCoins.rows[0].instance_id,
+        ]);
+      } else {
+        await tx.query(
+          `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
+           VALUES ($1, $2, 'currency_star_coin', $3, 'partner_landmark', $4)`,
+          [generateId('inv'), compId, bonusCoins, now],
+        );
+      }
+
+      const summary = `I visited ${placeName} in ${destName} and received a ${keepsakeDef.name} souvenir!`;
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, 'PARTNER_LANDMARK_VISITED', 'companion', $3, NULL, $4, $5::jsonb, 'happy', 0.78, $6, $6, $6)`,
+        [evtId, compId, destId, summary, JSON.stringify({ placeId, placeName, keepsakeId, bonusCoins }), now],
+      );
+      await tx.query(
+        `INSERT INTO companion_memories
+          (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+         VALUES ($1, $2, 'world', $3::jsonb, $4, '[]'::jsonb, $5, $6, 'happy', 0.78, 0.96, $7::jsonb, 'owner_private', 'standard', $4)`,
+        [memId, compId, JSON.stringify([evtId]), now, destId, summary, JSON.stringify([destId, placeId, keepsakeId, 'souvenir'])],
+      );
+    });
+
+    await awardGrowthXpAndStreak(db, compId, 18, true, 'explore');
+    const invRes = await db.query('SELECT * FROM inventory_items WHERE companion_id = $1 ORDER BY acquired_at DESC', [
+      compId,
+    ]);
+    return c.json(
+      {
+        ok: true,
+        firstVisit: true,
+        awardedKeepsake: { id: keepsakeId, name: keepsakeDef.name },
+        earnedCoins: bonusCoins,
+        items: invRes.rows,
+      },
+      201,
+    );
+  });
+
+  // Box Post Office: Your pet mails a real postcard TO a friend's pet (or Village Pen-Pal), archived in Box!
+  app.post('/api/world/partner-postcard', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      recipientCompanionId?: string;
+      recipientName?: string;
+      message?: string;
+      destinationId?: string;
+    };
+    const recipientName = String(body.recipientName ?? 'Village Pen-Pal').trim().slice(0, 60) || 'Village Pen-Pal';
+    const message = String(body.message ?? '').trim().slice(0, 400);
+    if (!message) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Postcard message is required.' }, 400);
+    }
+    const destId = (DESTINATIONS[body.destinationId as DestinationId]?.id ?? 'marketplace') as DestinationId;
+    const snap = await getCompanionSnapshot(db, compId);
+    const petName = snap?.profile.name ?? 'Piku';
+    const now = new Date().toISOString();
+    const dateStamp = now.slice(0, 10);
+    const safeRec = sanitizeBoxFileName(recipientName).slice(0, 28);
+    const fileName = `${dateStamp}_Postcard_to_${safeRec}_${generateId('pc').slice(-5)}.md`;
+    const postcardMd = [
+      `# Postcard from ${petName} to ${recipientName}`,
+      ``,
+      `- **Mailed from:** Box Post Office, Bramble Market`,
+      `- **Date:** ${now}`,
+      ``,
+      `> ${message}`,
+      ``,
+      `With warm paws, ${petName}`,
+    ].join('\n');
+
+    let syncedToBox = false;
+    let boxFileId: string | null = null;
+    const boxCfg = loadBoxConfigFromEnv();
+    if (boxCfg.connectionId) {
+      try {
+        const up = await uploadFileToBoxVault({
+          companionId: compId,
+          spriteId: snap?.runtime?.spriteId ?? `local_${compId}`,
+          companionName: petName,
+          folder: 'Mailbox',
+          fileName,
+          contentBuffer: Buffer.from(postcardMd, 'utf8'),
+          contentType: 'text/markdown',
+          config: boxCfg,
+        });
+        syncedToBox = up.ok;
+        boxFileId = up.boxFileId;
+        if (up.record) await recordConnectorCalls(db, [up.record]);
+      } catch {
+        // Keep cozy postcard saved locally if Box network is momentarily unavailable
+      }
+    }
+
+    const evtId = generateId('evt');
+    const memId = generateId('mem');
+    const summary = `I mailed a postcard from Box Post Office to ${recipientName}: "${message.slice(0, 120)}"`;
+
+    await db.transaction(async (tx) => {
+      await tx.query(
+        `INSERT INTO box_vault_files
+          (id, companion_id, folder, file_name, box_file_id, source_type, source_ref_id, content_preview, synced_to_box, read_by_companion, companion_reaction, created_at)
+         VALUES ($1, $2, 'Mailbox', $3, $4, 'companion_reply', $5, $6, $7, TRUE, $8, $9)`,
+        [
+          generateId('bvf'),
+          compId,
+          fileName,
+          boxFileId,
+          body.recipientCompanionId ?? null,
+          `Postcard to ${recipientName}: ${message.slice(0, 140)}`,
+          syncedToBox,
+          `Stamped & mailed from Box Post Office to ${recipientName}!`,
+          now,
+        ],
+      );
+      await tx.query(
+        `INSERT INTO companion_events
+          (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
+         VALUES ($1, $2, 'POSTCARD_SENT', 'companion', $3, NULL, $4, $5::jsonb, 'happy', 0.72, $6, $6, $6)`,
+        [evtId, compId, destId, summary, JSON.stringify({ recipientName, recipientCompanionId: body.recipientCompanionId ?? null, syncedToBox }), now],
+      );
+      await tx.query(
+        `INSERT INTO companion_memories
+          (id, companion_id, category, source_event_ids, occurred_at, participants, destination_id, summary, emotional_context, importance, confidence, tags, privacy_scope, retention_class, created_at)
+         VALUES ($1, $2, 'social', $3::jsonb, $4, $5::jsonb, $6, $7, 'happy', 0.74, 0.95, $8::jsonb, 'owner_private', 'standard', $4)`,
+        [
+          memId,
+          compId,
+          JSON.stringify([evtId]),
+          now,
+          JSON.stringify(body.recipientCompanionId ? [body.recipientCompanionId] : []),
+          destId,
+          summary,
+          JSON.stringify(['postcard', 'box_post', recipientName.toLowerCase()]),
+        ],
+      );
+      await tx.query(
+        `UPDATE companion_state_snapshots SET owner_bond = LEAST(100, owner_bond + 1), updated_at = NOW() WHERE companion_id = $1`,
+        [compId],
+      );
+    });
+
+    return c.json({ ok: true, fileName, recipientName, syncedToBox, boxFileId }, 201);
   });
 }

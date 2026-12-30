@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../lib/models.ts';
+import { PARTNER_PLACES } from '../lib/partnerWorlds.ts';
 
 export type CollectionCategory = 'all' | 'treasure' | 'food' | 'furniture' | 'toy' | 'kit';
 
@@ -106,6 +107,32 @@ export function buildMasterCollectionCatalog(): MasterCollectionItem[] {
     iconUrl: '/item-icons/crafted_friendship_charm.png',
     emoji: '🎀',
   });
+
+  // 1B. Sculpted 3D Partner Logo Medallions & First-Visit Keepsakes (Inspectable in 3D & Placeable on Pedestal!)
+  for (const pp of PARTNER_PLACES) {
+    list.push({
+      id: pp.logoItemId,
+      inventoryIds: [pp.logoItemId],
+      name: pp.logoName,
+      category: 'treasure',
+      rarity: 'rare',
+      description: `Sculpted 3D ${pp.partnerName} emblem discovered while exploring ${pp.destinationLabel}. Displays on your Trophy Shelf and Velvet Pedestal!`,
+      modelUrl: pp.logoModelUrl,
+      iconUrl: pp.logoIconUrl,
+      emoji: '🏅',
+    });
+    list.push({
+      id: pp.keepsakeItemId,
+      inventoryIds: [pp.keepsakeItemId],
+      name: pp.keepsakeName,
+      category: 'treasure',
+      rarity: 'rare',
+      description: `Special 3D travel souvenir gifted when your companion visits ${pp.placeName} in ${pp.destinationLabel}.`,
+      modelUrl: pp.keepsakeModelUrl,
+      iconUrl: pp.keepsakeIconUrl,
+      emoji: '🎁',
+    });
+  }
   for (const [id, name, emoji, modelUrl, iconUrl, desc, rarity] of foods) {
     list.push({
       id,
