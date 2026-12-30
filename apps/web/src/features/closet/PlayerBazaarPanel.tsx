@@ -45,7 +45,12 @@ export interface BazaarDataView {
 interface PlayerBazaarPanelProps {
   bazaar: BazaarDataView;
   busy: boolean;
-  onCreateListing: (payload: { itemDefinitionId: string; priceCoins: number; note?: string }) => Promise<void>;
+  onCreateListing: (payload: {
+    itemDefinitionId: string;
+    quantity: number;
+    priceCoins: number;
+    note?: string;
+  }) => Promise<void>;
   onBuyListing: (listingId: string) => Promise<void>;
   onCancelListing: (listingId: string) => Promise<void>;
 }
@@ -66,6 +71,7 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
   const [selectedSellId, setSelectedSellId] = useState<string>(bazaar.listableItems[0]?.itemDefinitionId ?? '');
   const selectedSellItem =
     bazaar.listableItems.find((i) => i.itemDefinitionId === selectedSellId) ?? bazaar.listableItems[0] ?? null;
+  const [qtyDraft, setQtyDraft] = useState<number>(1);
   const [priceDraft, setPriceDraft] = useState<number>(selectedSellItem?.suggestedPrice ?? 15);
   const [noteDraft, setNoteDraft] = useState('');
   const [previewListing, setPreviewListing] = useState<BazaarListingItem | null>(null);
@@ -76,10 +82,25 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
     return l.category === filter;
   });
 
+  const maxListQty = Math.max(1, selectedSellItem?.availableQty ?? 1);
+  const safeQty = Math.max(1, Math.min(maxListQty, Math.floor(Number(qtyDraft) || 1)));
+  const minAllowedPrice = selectedSellItem?.minPrice ?? 2;
+  const maxAllowedPrice = (selectedSellItem?.maxPrice ?? 20) * safeQty;
+  const totalRetailPrice = selectedSellItem?.retailPrice ? selectedSellItem.retailPrice * safeQty : null;
+
   const handleSelectSell = (nextId: string) => {
     setSelectedSellId(nextId);
+    setQtyDraft(1);
     const found = bazaar.listableItems.find((i) => i.itemDefinitionId === nextId);
     if (found) setPriceDraft(found.suggestedPrice);
+  };
+
+  const handleChangeQty = (rawVal: number) => {
+    const clamped = Math.max(1, Math.min(maxListQty, Math.floor(rawVal) || 1));
+    setQtyDraft(clamped);
+    if (selectedSellItem) {
+      setPriceDraft(selectedSellItem.suggestedPrice * clamped);
+    }
   };
 
   return (
@@ -269,18 +290,72 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
 
             {selectedSellItem && (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: 160 }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
+                  <div style={{ minWidth: 145 }}>
+                    <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
+                      Quantity (1 - {maxListQty} spare)
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn-mist"
+                        disabled={safeQty <= 1}
+                        style={{ padding: '7px 10px', fontSize: 13, fontWeight: 900 }}
+                        onClick={() => handleChangeQty(safeQty - 1)}
+                        aria-label="Decrease quantity"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        className="piku-input"
+                        min={1}
+                        max={maxListQty}
+                        value={qtyDraft}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (!Number.isFinite(v)) {
+                            setQtyDraft(1);
+                          } else {
+                            handleChangeQty(v);
+                          }
+                        }}
+                        style={{ width: 64, padding: '8px 8px', fontSize: 13.5, fontWeight: 800, textAlign: 'center' }}
+                        aria-label="Quantity to list"
+                      />
+                      <button
+                        type="button"
+                        className="btn-mist"
+                        disabled={safeQty >= maxListQty}
+                        style={{ padding: '7px 10px', fontSize: 13, fontWeight: 900 }}
+                        onClick={() => handleChangeQty(safeQty + 1)}
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                      {maxListQty > 1 && (
+                        <button
+                          type="button"
+                          className="btn-mist"
+                          style={{ padding: '7px 9px', fontSize: 11, fontWeight: 800 }}
+                          onClick={() => handleChangeQty(maxListQty)}
+                        >
+                          Max
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 165 }}>
                     <label style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4, flexWrap: 'wrap' }}>
-                      <span>Your Bargain Price ({selectedSellItem.minPrice} - {selectedSellItem.maxPrice}</span>
+                      <span>Total Price ({minAllowedPrice} - {maxAllowedPrice}</span>
                       <CoinIcon size={12} />
-                      <span>{selectedSellItem.retailPrice ? `, below Shop ${selectedSellItem.retailPrice})` : ')'}</span>
+                      <span>{totalRetailPrice ? `, below Shop ${totalRetailPrice})` : ')'}</span>
                     </label>
                     <input
                       type="number"
                       className="piku-input"
-                      min={selectedSellItem.minPrice}
-                      max={selectedSellItem.maxPrice}
+                      min={minAllowedPrice}
+                      max={maxAllowedPrice}
                       value={priceDraft}
                       onChange={(e) => setPriceDraft(Number(e.target.value))}
                       style={{ width: 120, padding: '8px 12px', fontSize: 13.5, fontWeight: 800 }}
@@ -308,22 +383,29 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
                     disabled={
                       busy ||
                       !selectedSellItem ||
-                      priceDraft < selectedSellItem.minPrice ||
-                      priceDraft > selectedSellItem.maxPrice
+                      safeQty < 1 ||
+                      safeQty > maxListQty ||
+                      priceDraft < minAllowedPrice ||
+                      priceDraft > maxAllowedPrice
                     }
                     className="btn-black"
                     style={{ padding: '9px 16px', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 6 }}
                     onClick={async () => {
                       await onCreateListing({
                         itemDefinitionId: selectedSellItem.itemDefinitionId,
+                        quantity: safeQty,
                         priceCoins: priceDraft,
                         note: noteDraft.trim() || undefined,
                       });
+                      setQtyDraft(1);
                       setNoteDraft('');
                     }}
                   >
                     <StoreIcon size={15} />
-                    <span>List {selectedSellItem.name} for</span>
+                    <span>
+                      List {safeQty > 1 ? `${safeQty}× ` : ''}
+                      {selectedSellItem.name} for
+                    </span>
                     <CoinValue amount={priceDraft} size={14} />
                   </button>
                 </div>

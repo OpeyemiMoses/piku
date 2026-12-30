@@ -123,21 +123,9 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
       if (res?.ok && res?.transcript) {
         await dispatchCommandResponse(res);
       } else {
-        // Fallback to browser SpeechRecognition if Deepgram connector returned empty/unconfigured
-        try {
-          const browserText = await runBrowserSpeechRecognitionOnce(voiceLanguage);
-          if (browserText) {
-            const parsedRes = await apiFetch<any>('/api/voice/command', {
-              method: 'POST',
-              body: { transcript: browserText, language: voiceLanguage },
-            });
-            await dispatchCommandResponse(parsedRes);
-          } else {
-            onStatusToast?.('Could not hear speech clearly. Tap the mic and try again.');
-          }
-        } catch {
-          onStatusToast?.('Could not hear a command. Try speaking a bit closer to the mic.');
-        }
+        onStatusToast?.(
+          'Did not hear clear speech in that clip. Tap Voice, speak clearly ("Go back home", "Feed", "Explore Forest"), then tap Listening to send.',
+        );
       }
     } catch (err: any) {
       onStatusToast?.(err?.message ?? 'Voice command could not be processed right now.');

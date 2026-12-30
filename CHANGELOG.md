@@ -2,7 +2,22 @@
 
 All notable changes to PIKU are documented in this file.
 
-## [Unreleased] - 2026-12-29
+## [Unreleased] - 2026-12-30
+
+### Partner Judge Upgrades (Fly.io Hack-mas)
+- **Deepgram Hands-Free Voice Control & Accessibility:** Added multilingual Nova-3 STT (`language=multi` + explicit language selector) streamed over binary stdin (`sprite exec --stdin`), `POST /api/voice/command` driving 3D pet actions & travel ("Go back home", "Feed", "Take a nap", "Play", "Explore Forest", "Read diary", "Take a photo"), accessible Live Closed Captions bar, Settings -> Voice Control & Accessibility panel, and 1-tap spoken Catch-Up audio recaps.
+- **Pinecone Dual-Layer Swarm Memory & Hybrid Search:** Added global `world_collective` swarm namespace alongside per-companion `comp_<id>` slices, `X-Pinecone-Api-Version: 2026-10` hybrid dense + lexical fusion (plus native Documents API support), village rumor sharing in companion chat & Wishing Library, and real-player **Kindred Spirits** matchmaking (`GET /api/memories/brain/kindred`).
+- **Box Active Context Layer & Shared Chronicles (`014_box_active_chronicles.sql`):** Added Reading Satchel (`POST /api/vault/box/reading` -> `/PIKU/<Pet>/Reading/`), multi-file Box document reads, synthesized solo Field Reports (`/Chronicles/`), and co-authored multiplayer Shared Friendship Almanacs (`/PIKU/Shared/`) via `POST /api/vault/box/chronicle`.
+- **In-World Partner Landmarks & Sculpted 3D Assets:** Modeled and placed 5 partner pavilions, official 3D collectible partner logos, and first-visit keepsakes across the open worlds, plus documented all partner architecture in `docs/architecture/partner-integrations.md`.
+
+### Economy, Multiplayer, UI & Reliability
+- **Multi-Quantity Player-to-Player Bazaar (`011_player_bazaar_and_gifts.sql`):** Sellers can choose exact quantity (`1` up to available spares, keeping at least 1 copy for themselves), set custom bargain prices with auto-scaled bounds, preview items in 3D, and settle trades atomically with sale notifications.
+- **Real-Player-Only Multiplayer & Live Home Visits (`012`, `013`):** Clean `@username` handles, live presence heartbeats, friend requests, persistent community noticeboards, Owner-to-Owner DM & World Chat, Owner Meetups (+20 Star Coin bonus), online-only mutual home visits with live 3D visitor rendering and Host Kick-Out.
+- **Autonomous Idle Self-Care & Economy Safeguards:** Elapsed-time pantry self-feeding and bed naps while away with Catch-Up recap, coin-based Photo Booth (10 coins) and Field Camera (5 coins), 10-minute anti-coin-farming landmark cooldowns, species perks, life-stage needs, room buffs, and Trophy Shelf daily dividends.
+- **Consumer UI Polish:** Apple Liquid Glass bottom dock with SVG optical refraction & droplet physics, crisp SVG icons across the app, full-page consumer Settings (baby-only pet rename, username, sound, voice/accessibility, privacy, sign out, delete account), modal-based dropdowns with item thumbnails, and zero em-dashes repo-wide.
+- **Per-Session Rate Limiting:** Keyed rate-limit buckets by Bearer token hash and exempted lightweight `GET` reads and `/heartbeat` polls so live multiplayer tabs never false-trigger `429`.
+
+## [0.2.0] - 2026-12-29
 
 ### Architecture, Testing & Documentation
 - Adopted the Universal Codebase Structure Standard in `docs/ENGINEERING_STANDARD.md`.

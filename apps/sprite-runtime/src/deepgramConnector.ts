@@ -1,9 +1,49 @@
 import crypto from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { CompanionVoiceProfile, ConnectorCallRecord } from '@piku/shared';
 
 const execFileAsync = promisify(execFile);
+
+function spriteExecWithBinaryStdin(
+  spriteName: string,
+  args: string[],
+  stdinData: Buffer,
+  timeoutMs = 30_000,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('sprite', ['exec', '--stdin', '-s', spriteName, '--', ...args], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const outChunks: Buffer[] = [];
+    const errChunks: Buffer[] = [];
+    const timer = setTimeout(() => {
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // ignore
+      }
+      reject(new Error(`Sprite Deepgram exec timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    child.stdout.on('data', (c: Buffer) => outChunks.push(c));
+    child.stderr.on('data', (c: Buffer) => errChunks.push(c));
+    child.on('error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const stdout = Buffer.concat(outChunks).toString('utf8');
+      const stderr = Buffer.concat(errChunks).toString('utf8');
+      if (code === 0) resolve(stdout);
+      else reject(new Error(stderr.trim() || `sprite exec exited with code ${code}`));
+    });
+
+    child.stdin.write(stdinData);
+    child.stdin.end();
+  });
+}
 
 export interface DeepgramConnectorConfig {
   provider: 'deepgram';
@@ -455,19 +495,12 @@ export async function transcribePlayerVoiceNote(params: {
 
   if (params.config.spriteExecName) {
     try {
-      const b64Audio = params.audioBuffer.toString('base64');
-      const { stdout } = await execFileAsync(
-        'sprite',
-        [
-          'exec',
-          '-s',
-          params.config.spriteExecName,
-          '--',
-          'bash',
-          '-c',
-          `echo ${b64Audio} | base64 -d | curl -fsS -X POST '${gatewayUrl}' -H 'Content-Type: ${safeMime}' --data-binary @-`,
-        ],
-        { timeout: params.config.timeoutMs ?? 30_000, maxBuffer: 4 * 1024 * 1024 },
+      // Stream raw audio bytes directly over stdin so any clip size (up to 12 MB) never hits shell ARG_MAX!
+      const stdout = await spriteExecWithBinaryStdin(
+        params.config.spriteExecName,
+        ['curl', '-fsS', '-X', 'POST', gatewayUrl, '-H', `Content-Type: ${safeMime}`, '--data-binary', '@-'],
+        params.audioBuffer,
+        params.config.timeoutMs ?? 30_000,
       );
       const jsonStart = stdout.indexOf('{');
       const data = JSON.parse(jsonStart >= 0 ? stdout.slice(jsonStart) : stdout) as {

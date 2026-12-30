@@ -2034,28 +2034,46 @@ export function App() {
 
   const handleExecuteVoiceCommand = async (action: VoiceCommandAction, transcript: string) => {
     const petName = companion?.profile?.name ?? 'Companion';
+    const closeOpenOverlays = () => {
+      setActivePartnerPlace(null);
+      setNoticeboardOpen(null);
+      setOwnerChatOpen(false);
+      setInspectedWorldPeer(null);
+    };
+
     if (action.type === 'care_feed') {
+      closeOpenOverlays();
+      if (visitingHome) leaveFriendHome(true);
       if (activeStageDest !== 'home') handleReturnHome(true);
       await handleCareAction('feed', 'eat', 'Mmm, delicious! Thank you!', `${petName} walked over to grab a snack`);
       return;
     }
     if (action.type === 'care_sleep') {
+      closeOpenOverlays();
+      if (visitingHome) leaveFriendHome(true);
       if (activeStageDest !== 'home') handleReturnHome(true);
       await handleCareAction('rest', 'nap', 'Zzz... cozy nap time!', `${petName} curled up for a cozy nap`);
       return;
     }
     if (action.type === 'care_play') {
+      closeOpenOverlays();
+      if (visitingHome) leaveFriendHome(true);
       if (activeStageDest !== 'home') handleReturnHome(true);
       await handleCareAction('play', 'play', 'Woohoo! That was so fun!', `Played with ${petName}`);
       return;
     }
     if (action.type === 'care_clean') {
+      closeOpenOverlays();
+      if (visitingHome) leaveFriendHome(true);
       if (activeStageDest !== 'home') handleReturnHome(true);
       await handleCareAction('comfort', 'comfort', 'Sparkly fresh and happy!', `Freshened up ${petName}`);
       return;
     }
     if (action.type === 'travel' && action.target) {
+      closeOpenOverlays();
+      if (visitingHome) leaveFriendHome(action.target === 'home');
       if (action.target === 'home') {
+        setStageFullscreen(false);
         handleReturnHome(true);
         showNotice(`${petName} returned home to the sanctuary.`);
       } else {
@@ -2066,6 +2084,8 @@ export function App() {
       return;
     }
     if (action.type === 'read_diary') {
+      closeOpenOverlays();
+      setStageFullscreen(false);
       setTab('diary');
       const latest = diaries[0];
       if (latest?.body) {
@@ -2076,6 +2096,7 @@ export function App() {
       return;
     }
     if (action.type === 'take_photo') {
+      closeOpenOverlays();
       handleUseKitTool({
         id: 'kit_field_camera',
         name: 'Retro Field Camera',
@@ -2088,12 +2109,17 @@ export function App() {
       return;
     }
     if (action.type === 'check_friends') {
+      closeOpenOverlays();
+      setStageFullscreen(false);
       setTab('friends');
       return;
     }
     if (action.type === 'open_tab' && action.target) {
+      closeOpenOverlays();
+      setStageFullscreen(false);
       const nextTab = action.target as Tab;
       if (nextTab === 'home') {
+        if (visitingHome) leaveFriendHome(true);
         handleReturnHome(true);
       } else {
         setTab(nextTab);
@@ -4716,7 +4742,10 @@ export function App() {
                       body: payload,
                     });
                     pikuSfx.sparkle();
-                    showNotice(`🏷️ Listed ${res?.itemName ?? 'item'} on the Player Bazaar for ${res?.priceCoins ?? payload.priceCoins} 🪙!`);
+                    const listedQty = Number(res?.quantity ?? payload.quantity ?? 1);
+                    showNotice(
+                      `Listed ${listedQty > 1 ? `${listedQty}x ` : ''}${res?.itemName ?? 'item'} on the Player Bazaar for ${res?.priceCoins ?? payload.priceCoins} Star Coins!`,
+                    );
                   },
                   undefined,
                   'Listing item on Player Bazaar...',

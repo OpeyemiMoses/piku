@@ -193,18 +193,30 @@ export interface ParsedVoiceCommand {
 }
 
 const DEST_VOICE_MATCHERS: Array<{ id: string; name: string; pattern: RegExp }> = [
-  { id: 'home', name: 'Home Sanctuary', pattern: /\b(home|house|sanctuary|cottage|room|back home|casa|maison)\b/i },
-  { id: 'park', name: 'Sunbeam Park', pattern: /\b(park|sunbeam|picnic|parque|parc)\b/i },
-  { id: 'forest', name: 'Mosslight Forest', pattern: /\b(forest|mosslight|woods|trees|bosque|for[eê]t)\b/i },
-  { id: 'marketplace', name: 'Bramble Market', pattern: /\b(market|bramble|bazaar|post office|mercado|march[eé])\b/i },
-  { id: 'arcade', name: 'Starlight Arcade', pattern: /\b(arcade|starlight|radio|games|juego)\b/i },
+  {
+    id: 'home',
+    name: 'Home Sanctuary',
+    pattern: /\b(home|house|sanctuary|cottage|my room|back home|go back|casa|maison|zuhause)\b/i,
+  },
+  { id: 'park', name: 'Sunbeam Park', pattern: /\b(park|sunbeam|sun beam|picnic|parque|parc)\b/i },
+  { id: 'forest', name: 'Mosslight Forest', pattern: /\b(forest|mosslight|moss light|woods|trees|bosque|for[eê]t)\b/i },
+  {
+    id: 'marketplace',
+    name: 'Bramble Market',
+    pattern: /\b(bramble|market|marketplace|post office|mercado|march[eé])\b/i,
+  },
+  { id: 'arcade', name: 'Starlight Arcade', pattern: /\b(arcade|starlight arcade|star light|radio|games|juego)\b/i },
   { id: 'city', name: 'Lantern Plaza', pattern: /\b(city|plaza|lantern|town|ciudad|ville)\b/i },
-  { id: 'beach', name: 'Tideglass Beach', pattern: /\b(beach|ocean|sea|tideglass|shore|playa|plage)\b/i },
+  { id: 'beach', name: 'Tideglass Beach', pattern: /\b(beach|ocean|sea|tideglass|tide glass|shore|playa|plage)\b/i },
   { id: 'cafe', name: 'Whisker Cafe', pattern: /\b(cafe|caf[eé]|coffee|whisker|tea)\b/i },
   { id: 'garden', name: 'Starlight Garden', pattern: /\b(garden|flowers|pond|jard[ií]n|jardin)\b/i },
   { id: 'bakery', name: 'Warm Bakery', pattern: /\b(bakery|bread|pastry|cake|panader[ií]a|boulangerie)\b/i },
-  { id: 'observatory', name: 'Stargazer Observatory', pattern: /\b(observatory|stars|telescope|skyport|observatorio)\b/i },
-  { id: 'workshop', name: 'Craft Workshop', pattern: /\b(workshop|craft|bench|taller|atelier)\b/i },
+  {
+    id: 'observatory',
+    name: 'Stargazer Observatory',
+    pattern: /\b(observatory|stargazer|star gazer|stars|telescope|skyport|observatorio)\b/i,
+  },
+  { id: 'workshop', name: 'Craft Workshop', pattern: /\b(workshop|craft bench|crafting|taller|atelier)\b/i },
 ];
 
 export function parseVoiceCommandIntent(
@@ -213,11 +225,15 @@ export function parseVoiceCommandIntent(
   detectedLanguage = 'en',
 ): ParsedVoiceCommand {
   const clean = transcript.trim();
-  const lower = clean.toLowerCase();
+  const normalized = clean
+    .toLowerCase()
+    .replace(/[.,!?;:'"()[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const lang = detectedLanguage.slice(0, 2).toLowerCase();
 
   // 1. Read diary aloud
-  if (/\b(read|listen|hear)\b.*\b(diary|journal|entry|page)\b|\b(leer|lire).*(diario|journal)\b/i.test(lower)) {
+  if (/\b(read|listen|hear)\b.*\b(diary|journal|entry|page)\b|\b(leer|lire).*(diario|journal)\b/i.test(normalized)) {
     return {
       type: 'read_diary',
       target: 'diary',
@@ -232,7 +248,7 @@ export function parseVoiceCommandIntent(
   }
 
   // 2. Take a photo
-  if (/\b(take|snap|capture)\b.*\b(photo|picture|pic|selfie|snapshot)\b|\b(foto|camera|c[aá]mara)\b/i.test(lower)) {
+  if (/\b(take|snap|capture)\b.*\b(photo|picture|pic|selfie|snapshot)\b|\b(foto|camera|c[aá]mara)\b/i.test(normalized)) {
     return {
       type: 'take_photo',
       target: 'camera',
@@ -246,8 +262,30 @@ export function parseVoiceCommandIntent(
     };
   }
 
-  // 3. Care: Feed / Eat
-  if (/\b(feed|eat|snack|berry|berries|hungry|food|breakfast|lunch|dinner|comer|comida|manger|essen)\b/i.test(lower)) {
+  // 3. Explicit Return Home commands (checked early so "go back home", "back home", "take me home", "home" ALWAYS work!)
+  if (
+    /^(home|go home|go back home|back home|return home|take me home|come home|head home|go back|leave|exit|my house|my room|casa|maison)$/i.test(
+      normalized,
+    ) ||
+    /\b(go back home|back home|return home|go home|take me home|head home|back to my house|back to my room|back to home|back to sanctuary|go back to sanctuary)\b/i.test(
+      normalized,
+    )
+  ) {
+    return {
+      type: 'travel',
+      target: 'home',
+      label: 'Return to Home Sanctuary',
+      spokenAck:
+        lang === 'es'
+          ? `Volviendo a casita ahora mismo!`
+          : lang === 'fr'
+            ? `On rentre a la maison tout de suite!`
+            : `Heading right back home to our cozy sanctuary!`,
+    };
+  }
+
+  // 4. Care: Feed / Eat
+  if (/\b(feed|eat|snack|berry|berries|hungry|food|breakfast|lunch|dinner|comer|comida|manger|essen)\b/i.test(normalized)) {
     return {
       type: 'care_feed',
       target: 'feed',
@@ -261,8 +299,8 @@ export function parseVoiceCommandIntent(
     };
   }
 
-  // 4. Care: Sleep / Nap / Bed
-  if (/\b(sleep|nap|bed|rest|tired|bedtime|dormir|siesta|cama|dodo|schlafen)\b/i.test(lower)) {
+  // 5. Care: Sleep / Nap / Bed
+  if (/\b(sleep|nap|bed|rest|tired|bedtime|dormir|siesta|cama|dodo|schlafen)\b/i.test(normalized)) {
     return {
       type: 'care_sleep',
       target: 'rest',
@@ -276,8 +314,8 @@ export function parseVoiceCommandIntent(
     };
   }
 
-  // 5. Care: Play / Ball / Pet / Cuddle / Comfort
-  if (/\b(play|ball|toy|cuddle|pet|hug|cheer|comfort|jugar|jouer|spielen)\b/i.test(lower)) {
+  // 6. Care: Play / Ball / Pet / Cuddle / Comfort
+  if (/\b(play|ball|toy|cuddle|pet|hug|cheer|comfort|jugar|jouer|spielen)\b/i.test(normalized)) {
     return {
       type: 'care_play',
       target: 'play',
@@ -291,8 +329,8 @@ export function parseVoiceCommandIntent(
     };
   }
 
-  // 6. Care: Clean / Wash / Bath
-  if (/\b(bath|wash|clean|shower|groom|ba[nñ]o|limpiar|laver)\b/i.test(lower)) {
+  // 7. Care: Clean / Wash / Bath
+  if (/\b(bath|wash|clean|shower|groom|ba[nñ]o|limpiar|laver)\b/i.test(normalized)) {
     return {
       type: 'care_clean',
       target: 'clean',
@@ -301,10 +339,9 @@ export function parseVoiceCommandIntent(
     };
   }
 
-  // 7. Travel to any 3D world or return home
-  const wantsTravel = /\b(go|travel|explore|visit|walk|head|fly|return|back|ir|explorar|aller|visiter)\b/i.test(lower);
+  // 8. Travel to any 3D world or return home
   for (const dest of DEST_VOICE_MATCHERS) {
-    if (dest.pattern.test(lower) && (wantsTravel || dest.id !== 'home' || /\b(return home|go home|back home)\b/i.test(lower))) {
+    if (dest.pattern.test(normalized)) {
       return {
         type: 'travel',
         target: dest.id,
@@ -317,8 +354,8 @@ export function parseVoiceCommandIntent(
     }
   }
 
-  // 8. Friends / Check who is online
-  if (/\b(friend|friends|visit|online|amigos|amis|freunde)\b/i.test(lower)) {
+  // 9. Friends / Check who is online
+  if (/\b(friend|friends|visit|online|amigos|amis|freunde)\b/i.test(normalized)) {
     return {
       type: 'check_friends',
       target: 'friends',
@@ -327,8 +364,8 @@ export function parseVoiceCommandIntent(
     };
   }
 
-  // 9. Navigation tabs (diary, closet/shop, explore, settings)
-  if (/\b(diary|journal|book|diario)\b/i.test(lower)) {
+  // 10. Navigation tabs (diary, closet/shop/bazaar, explore, settings)
+  if (/\b(diary|journal|book|diario)\b/i.test(normalized)) {
     return {
       type: 'open_tab',
       target: 'diary',
@@ -336,15 +373,15 @@ export function parseVoiceCommandIntent(
       spokenAck: `Opening my fantasy diary book for you!`,
     };
   }
-  if (/\b(closet|shop|store|buy|clothes|outfit|furniture|inventory|collection|tienda|boutique)\b/i.test(lower)) {
+  if (/\b(closet|shop|store|buy|sell|bazaar|clothes|outfit|wardrobe|furniture|inventory|collection|pantry|tienda|boutique)\b/i.test(normalized)) {
     return {
       type: 'open_tab',
       target: 'closet',
-      label: 'Open Shop & Collection',
-      spokenAck: `Opening our closet, shop, and collection right now!`,
+      label: 'Open Shop, Bazaar & Collection',
+      spokenAck: `Opening our closet, shop, and bazaar right now!`,
     };
   }
-  if (/\b(explore|map|world|worlds|explorar)\b/i.test(lower)) {
+  if (/\b(explore|map|world|worlds|explorar)\b/i.test(normalized)) {
     return {
       type: 'open_tab',
       target: 'explore',
@@ -352,7 +389,7 @@ export function parseVoiceCommandIntent(
       spokenAck: `Pulling up the world map! Where should we explore next?`,
     };
   }
-  if (/\b(settings|preferences|volume|audio|captions|subtitles|ajustes|param[eè]tres)\b/i.test(lower)) {
+  if (/\b(settings|preferences|volume|audio|captions|subtitles|ajustes|param[eè]tres)\b/i.test(normalized)) {
     return {
       type: 'open_tab',
       target: 'settings',

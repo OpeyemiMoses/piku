@@ -145,13 +145,13 @@ export async function createBazaarListing(
     priceCoins: number;
     note?: string;
   },
-): Promise<{ ok: true; listingId: string; itemName: string; priceCoins: number }> {
+): Promise<{ ok: true; listingId: string; itemName: string; quantity: number; priceCoins: number }> {
   const defId = String(params.itemDefinitionId ?? '').trim();
   const def = ITEM_CATALOGUE[defId];
   if (!def || defId === 'currency_star_coin' || defId === 'item_wall_clock') {
     throw new Error('INVALID_LISTING_ITEM: That item cannot be listed on the Player Bazaar.');
   }
-  const qty = Math.max(1, Math.min(20, Math.floor(Number(params.quantity) || 1)));
+  const qty = Math.max(1, Math.min(99, Math.floor(Number(params.quantity) || 1)));
   const bounds = getBazaarPriceBounds(defId);
   const priceCoins = Math.round(Number(params.priceCoins));
   if (!Number.isFinite(priceCoins) || priceCoins < bounds.minPrice || priceCoins > bounds.maxPrice * qty) {
@@ -212,7 +212,7 @@ export async function createBazaarListing(
     );
   });
 
-  return { ok: true, listingId, itemName: def.name, priceCoins };
+  return { ok: true, listingId, itemName: def.name, quantity: qty, priceCoins };
 }
 
 export async function buyBazaarListing(
@@ -351,7 +351,7 @@ export async function buyBazaarListing(
         sellerUserId,
         sellerCompId,
         `Bazaar Sale: +${priceCoins} Star Coins!`,
-        `${buyerName} bought your ${itemName} for ${priceCoins} Star Coins!`,
+        `${buyerName} bought your ${qty > 1 ? `${qty}x ` : ''}${itemName} for ${priceCoins} Star Coins!`,
       ],
     );
   });

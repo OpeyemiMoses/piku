@@ -478,7 +478,12 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(listSingle.status).toBe(400);
     expect(listSingle.json.error).toBe('NO_SPARE_COPIES');
 
-    // Give seller a 2nd diamond (now 1 true spare) & buyer coins/item
+    // Give seller a 2nd & 3rd diamond (now 2 true spares) & buyer coins/item
+    await req('/api/world/collect', {
+      method: 'POST',
+      token: seller.token,
+      body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
+    });
     await req('/api/world/collect', {
       method: 'POST',
       token: seller.token,
@@ -490,26 +495,27 @@ describe('@piku/api end-to-end & reliability tests', () => {
       body: { itemId: 'diamond', itemName: 'Brilliant Diamond', destinationId: 'forest' },
     });
 
-    // 1. Seller lists spare diamond on Player Bazaar for 18 coins -> escrowed cleanly
+    // 1. Seller lists 2 spare diamonds on Player Bazaar for 24 coins -> escrowed cleanly (keeping 1 copy for self!)
     const listRes = await req('/api/bazaar/listings', {
       method: 'POST',
       token: seller.token,
-      body: { itemDefinitionId: 'world_diamond', priceCoins: 18, note: 'Sparkly bargain!' },
+      body: { itemDefinitionId: 'world_diamond', quantity: 2, priceCoins: 24, note: 'Sparkly 2-pack bargain!' },
     });
     expect(listRes.status).toBe(201);
+    expect(listRes.json.quantity).toBe(2);
     const listingId = listRes.json.listingId as string;
 
-    // 2. Buyer sees it in Bazaar & buys it atomically -> buyer gets item, seller gets coins + sale notification
+    // 2. Buyer sees it in Bazaar & buys it atomically -> buyer gets both diamonds, seller gets coins + sale notification
     const bzrView = await req('/api/bazaar', { token: buyer.token });
     expect(bzrView.status).toBe(200);
-    expect(bzrView.json.listings.some((l: any) => l.id === listingId)).toBe(true);
+    expect(bzrView.json.listings.some((l: any) => l.id === listingId && l.quantity === 2)).toBe(true);
 
     const buyRes = await req(`/api/bazaar/listings/${listingId}/buy`, {
       method: 'POST',
       token: buyer.token,
     });
     expect(buyRes.status).toBe(200);
-    expect(buyRes.json.priceCoins).toBe(18);
+    expect(buyRes.json.priceCoins).toBe(24);
 
     const sellerNotifs = await req('/api/notifications', { token: seller.token });
     expect(sellerNotifs.json.notifications.some((n: any) => String(n.title).includes('Bazaar Sale'))).toBe(true);
@@ -882,6 +888,16 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(voiceExplore.json.ok).toBe(true);
     expect(voiceExplore.json.action.type).toBe('travel');
     expect(voiceExplore.json.action.target).toBe('forest');
+
+    const voiceGoHome = await req('/api/voice/command', {
+      method: 'POST',
+      token: tokA,
+      body: { transcript: 'Go back home.', language: 'en' },
+    });
+    expect(voiceGoHome.status).toBe(200);
+    expect(voiceGoHome.json.ok).toBe(true);
+    expect(voiceGoHome.json.action.type).toBe('travel');
+    expect(voiceGoHome.json.action.target).toBe('home');
 
     const voiceSpanishFeed = await req('/api/voice/command', {
       method: 'POST',

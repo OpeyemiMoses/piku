@@ -50,7 +50,12 @@ export interface ClosetPanelProps {
   onCraftRecipe: (recipeId: string) => void;
   onSelectPedestalItem: (itemDefinitionId: string | null) => void;
   bazaar?: BazaarDataView | null;
-  onCreateBazaarListing?: (payload: { itemDefinitionId: string; priceCoins: number; note?: string }) => Promise<void>;
+  onCreateBazaarListing?: (payload: {
+    itemDefinitionId: string;
+    quantity: number;
+    priceCoins: number;
+    note?: string;
+  }) => Promise<void>;
   onBuyBazaarListing?: (listingId: string) => Promise<void>;
   onCancelBazaarListing?: (listingId: string) => Promise<void>;
 }
