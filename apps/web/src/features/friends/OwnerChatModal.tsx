@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../../shared/lib/api-client.ts';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
+import { ChatBubbleIcon, CoinValue, SwapIcon } from '../../shared/components/UiIcons.tsx';
+import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 import { DEST_THEME } from '../stage/models.constants.ts';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
+import { TradeOfferModal, type TradeTargetOption } from './TradeOfferModal.tsx';
 
 export interface OwnerChatThread {
   otherUserId: string;
@@ -41,28 +44,65 @@ export interface WorldChatMessage {
 
 export interface OwnerChatContact {
   userId: string;
+  companionId?: string | null;
   ownerName: string;
   petName: string;
   petHandle: string;
   isOnline?: boolean;
 }
 
+export interface ChatTradeOffer {
+  id: string;
+  fromCompanionId: string;
+  fromCompanionName?: string;
+  toCompanionId: string;
+  toCompanionName?: string;
+  offerItemDefId: string | null;
+  offerCoins: number;
+  requestItemDefId: string;
+  note: string | null;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
+  createdAt: string;
+}
+
 export interface OwnerChatModalProps {
   token: string;
+  myCompanionId?: string | null;
   initialOtherUser?: OwnerChatContact | null;
   initialMode?: 'dm' | 'world';
   currentDestination: string;
   contacts: OwnerChatContact[];
+  starCoins?: number;
+  inventoryItems?: any[];
+  inventoryCatalogue?: Record<string, any>;
+  trades?: ChatTradeOffer[];
+  busy?: boolean;
+  onCreateTrade?: (payload: {
+    targetCompanionId: string;
+    offerItemDefId: string | null;
+    offerCoins: number;
+    requestItemDefId: string;
+    note?: string;
+  }) => Promise<boolean>;
+  onRespondTrade?: (tradeId: string, action: 'accept' | 'decline' | 'cancel') => Promise<void>;
   onClose: () => void;
   onUnreadChange?: (unread: number) => void;
 }
 
 export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
   token,
+  myCompanionId,
   initialOtherUser,
   initialMode = 'dm',
   currentDestination,
   contacts,
+  starCoins = 0,
+  inventoryItems = [],
+  inventoryCatalogue = {},
+  trades: externalTrades = [],
+  busy = false,
+  onCreateTrade,
+  onRespondTrade,
   onClose,
   onUnreadChange,
 }) => {
@@ -74,10 +114,22 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
     currentDestination && currentDestination !== 'home' ? currentDestination : 'park',
   );
   const [worldMessages, setWorldMessages] = useState<WorldChatMessage[]>([]);
+  const [liveTrades, setLiveTrades] = useState<ChatTradeOffer[]>(externalTrades);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [respondingTradeId, setRespondingTradeId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [chatTradeModal, setChatTradeModal] = useState<{
+    target: { companionId: string; companionName: string; ownerUserId?: string } | null;
+    candidates?: TradeTargetOption[];
+    initialNote?: string;
+  } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setLiveTrades(externalTrades);
+  }, [externalTrades]);
 
   const loadThreads = useCallback(async () => {
     try {
@@ -90,17 +142,29 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
     }
   }, [token, onUnreadChange]);
 
+  const loadTrades = useCallback(async () => {
+    try {
+      const res: any = await apiFetch('/api/social/trades', { token });
+      if (Array.isArray(res?.trades)) {
+        setLiveTrades(res.trades);
+      }
+    } catch {
+      // silent poll
+    }
+  }, [token]);
+
   const loadDm = useCallback(
     async (otherUserId: string) => {
       try {
         const res: any = await apiFetch(`/api/owners/chat/${encodeURIComponent(otherUserId)}`, { token });
         setDmMessages(Array.isArray(res?.messages) ? res.messages : []);
         void loadThreads();
+        void loadTrades();
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : 'Could not load chat');
       }
     },
-    [token, loadThreads],
+    [token, loadThreads, loadTrades],
   );
 
   const loadWorldChat = useCallback(
@@ -117,7 +181,8 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
 
   useEffect(() => {
     void loadThreads();
-  }, [loadThreads]);
+    void loadTrades();
+  }, [loadThreads, loadTrades]);
 
   useEffect(() => {
     if (mode === 'dm' && activeUser) {
@@ -142,11 +207,11 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !chatTradeModal) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, chatTradeModal]);
 
   const worldOptions = useMemo(
     () =>
@@ -161,16 +226,182 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
     [],
   );
 
+  const mergedContacts = useMemo(() => {
+    const map = new Map<string, OwnerChatContact & { lastBody?: string; unreadCount?: number }>();
+    for (const t of threads) {
+      map.set(t.otherUserId, {
+        userId: t.otherUserId,
+        companionId: t.otherCompanionId ?? null,
+        ownerName: t.otherOwnerName,
+        petName: t.otherPetName,
+        petHandle: t.otherPetHandle,
+        lastBody: t.lastBody,
+        unreadCount: t.unreadCount,
+      });
+    }
+    for (const c of contacts) {
+      const existing = map.get(c.userId);
+      if (existing) {
+        existing.isOnline = c.isOnline;
+        if (!existing.companionId && c.companionId) existing.companionId = c.companionId;
+      } else {
+        map.set(c.userId, { ...c });
+      }
+    }
+    return [...map.values()];
+  }, [threads, contacts]);
+
+  const resolvedActiveUser = useMemo(() => {
+    if (!activeUser) return null;
+    const match = mergedContacts.find((c) => c.userId === activeUser.userId);
+    if (!match) return activeUser;
+    return {
+      ...activeUser,
+      companionId: activeUser.companionId ?? match.companionId ?? null,
+      isOnline: activeUser.isOnline ?? match.isOnline,
+    };
+  }, [activeUser, mergedContacts]);
+
+  const worldTradeCandidates = useMemo<TradeTargetOption[]>(() => {
+    const map = new Map<string, TradeTargetOption>();
+    for (const m of worldMessages) {
+      if (m.isMine || !m.senderCompanionId || m.senderCompanionId === myCompanionId) continue;
+      map.set(m.senderCompanionId, {
+        companionId: m.senderCompanionId,
+        companionName: m.senderPetName,
+        ownerName: m.senderOwnerName,
+        petHandle: m.senderPetName,
+        isOnline: true,
+      });
+    }
+    for (const c of mergedContacts) {
+      if (!c.companionId || c.companionId === myCompanionId) continue;
+      if (!map.has(c.companionId)) {
+        map.set(c.companionId, {
+          companionId: c.companionId,
+          companionName: c.petName,
+          ownerName: c.ownerName,
+          petHandle: c.petHandle,
+          isOnline: c.isOnline,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [worldMessages, mergedContacts, myCompanionId]);
+
+  const activeThreadPendingTrades = useMemo(() => {
+    const peerCompId = resolvedActiveUser?.companionId;
+    if (!peerCompId) return [];
+    return liveTrades.filter(
+      (t) =>
+        t.status === 'PENDING' &&
+        (t.fromCompanionId === peerCompId || t.toCompanionId === peerCompId),
+    );
+  }, [liveTrades, resolvedActiveUser?.companionId]);
+
+  const openTradeFromChat = useCallback(
+    (argText = '') => {
+      if (!onCreateTrade) {
+        setErrorMsg('Trading is currently unavailable.');
+        return;
+      }
+      setErrorMsg(null);
+      const trimmedArg = argText.trim();
+
+      if (mode === 'dm') {
+        if (!resolvedActiveUser) {
+          setErrorMsg('Select a conversation first, then type /trade.');
+          return;
+        }
+        if (!resolvedActiveUser.companionId) {
+          setErrorMsg(`${resolvedActiveUser.ownerName} has not hatched a companion to trade with yet.`);
+          return;
+        }
+        pikuSfx.tap();
+        setDraft('');
+        setChatTradeModal({
+          target: {
+            companionId: resolvedActiveUser.companionId,
+            companionName: resolvedActiveUser.petName,
+            ownerUserId: resolvedActiveUser.userId,
+          },
+          initialNote: trimmedArg.slice(0, 140),
+        });
+        return;
+      }
+
+      // World Chat mode: match optional /trade <player> argument or show player picker
+      if (worldTradeCandidates.length === 0) {
+        setErrorMsg('No other players found to trade with yet. Add a friend or wait for someone to join this channel.');
+        return;
+      }
+      if (trimmedArg) {
+        const needle = trimmedArg.replace(/^@/, '').toLowerCase();
+        const exact = worldTradeCandidates.find(
+          (c) =>
+            c.companionName.toLowerCase() === needle ||
+            (c.ownerName && c.ownerName.toLowerCase() === needle) ||
+            (c.petHandle && c.petHandle.replace(/^@/, '').toLowerCase() === needle),
+        );
+        const partial =
+          exact ??
+          worldTradeCandidates.find(
+            (c) =>
+              c.companionName.toLowerCase().includes(needle) ||
+              (c.ownerName && c.ownerName.toLowerCase().includes(needle)) ||
+              (c.petHandle && c.petHandle.toLowerCase().includes(needle)),
+          );
+        if (partial) {
+          pikuSfx.tap();
+          setDraft('');
+          setChatTradeModal({
+            target: { companionId: partial.companionId, companionName: partial.companionName },
+          });
+          return;
+        }
+      }
+      pikuSfx.tap();
+      setDraft('');
+      setChatTradeModal({
+        target: null,
+        candidates: worldTradeCandidates,
+      });
+    },
+    [mode, resolvedActiveUser, worldTradeCandidates, onCreateTrade],
+  );
+
+  const slashQuery = draft.trimStart().startsWith('/') ? draft.trimStart().toLowerCase() : null;
+  const showSlashSuggestions =
+    Boolean(onCreateTrade) &&
+    slashQuery !== null &&
+    ('/trade'.startsWith(slashQuery.split(/\s+/)[0] || '/') || slashQuery.startsWith('/trade'));
+
+  const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Tab' && showSlashSuggestions) {
+      e.preventDefault();
+      setDraft('/trade ');
+      pikuSfx.tap();
+    }
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
     if (!text || sending) return;
+
+    // Intercept /trade slash command right inside chat
+    const tradeMatch = text.match(/^\/trade(?:\s+(.*))?$/i);
+    if (tradeMatch) {
+      openTradeFromChat(tradeMatch[1] ?? '');
+      return;
+    }
+
     setSending(true);
     setErrorMsg(null);
     try {
       if (mode === 'dm') {
-        if (!activeUser) return;
-        const res: any = await apiFetch(`/api/owners/chat/${encodeURIComponent(activeUser.userId)}`, {
+        if (!resolvedActiveUser) return;
+        const res: any = await apiFetch(`/api/owners/chat/${encodeURIComponent(resolvedActiveUser.userId)}`, {
           method: 'POST',
           token,
           body: { body: text },
@@ -200,28 +431,164 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
     }
   };
 
-  const mergedContacts = useMemo(() => {
-    const map = new Map<string, OwnerChatContact & { lastBody?: string; unreadCount?: number }>();
-    for (const t of threads) {
-      map.set(t.otherUserId, {
-        userId: t.otherUserId,
-        ownerName: t.otherOwnerName,
-        petName: t.otherPetName,
-        petHandle: t.otherPetHandle,
-        lastBody: t.lastBody,
-        unreadCount: t.unreadCount,
-      });
-    }
-    for (const c of contacts) {
-      const existing = map.get(c.userId);
-      if (existing) {
-        existing.isOnline = c.isOnline;
-      } else {
-        map.set(c.userId, { ...c });
+  const handleChatTradeSubmit = async (payload: {
+    targetCompanionId: string;
+    offerItemDefId: string | null;
+    offerCoins: number;
+    requestItemDefId: string;
+    note?: string;
+  }) => {
+    if (!onCreateTrade) return;
+    const ok = await onCreateTrade(payload);
+    if (!ok) return;
+
+    const targetOwnerUserId =
+      chatTradeModal?.target?.ownerUserId ??
+      mergedContacts.find((c) => c.companionId === payload.targetCompanionId)?.userId ??
+      worldMessages.find((m) => m.senderCompanionId === payload.targetCompanionId)?.senderUserId;
+
+    setChatTradeModal(null);
+    void loadTrades();
+
+    // Post a clean trade notice into the DM thread so both owners see the offer in chat history
+    if (targetOwnerUserId) {
+      const offerParts: string[] = [];
+      if (payload.offerItemDefId) {
+        offerParts.push(inventoryCatalogue[payload.offerItemDefId]?.name ?? payload.offerItemDefId);
+      }
+      if (payload.offerCoins > 0) {
+        offerParts.push(`${payload.offerCoins} Star Coins`);
+      }
+      const reqName = inventoryCatalogue[payload.requestItemDefId]?.name ?? payload.requestItemDefId;
+      const summary = `[Trade Offer] Offering ${offerParts.join(' + ')} for ${reqName}${
+        payload.note ? ` ("${payload.note}")` : ''
+      }. Use the trade card in chat to accept or decline!`;
+      try {
+        const res: any = await apiFetch(`/api/owners/chat/${encodeURIComponent(targetOwnerUserId)}`, {
+          method: 'POST',
+          token,
+          body: { body: summary },
+        });
+        if (mode === 'dm' && resolvedActiveUser?.userId === targetOwnerUserId && res?.message) {
+          setDmMessages((prev) => [...prev, res.message]);
+        }
+        void loadThreads();
+      } catch {
+        // Trade already created cleanly; ignore optional chat echo error
       }
     }
-    return [...map.values()];
-  }, [threads, contacts]);
+  };
+
+  const handleChatTradeRespond = async (trade: ChatTradeOffer, action: 'accept' | 'decline' | 'cancel') => {
+    if (!onRespondTrade || respondingTradeId) return;
+    setRespondingTradeId(trade.id);
+    try {
+      await onRespondTrade(trade.id, action);
+      await loadTrades();
+      if (mode === 'dm' && resolvedActiveUser) {
+        const reqName = inventoryCatalogue[trade.requestItemDefId]?.name ?? trade.requestItemDefId;
+        const statusMsg =
+          action === 'accept'
+            ? `[Trade Accepted] Completed trade for ${reqName}!`
+            : action === 'decline'
+              ? `[Trade Declined] Passed on the trade offer for ${reqName}.`
+              : `[Trade Cancelled] Withdrew the trade offer for ${reqName}.`;
+        try {
+          const res: any = await apiFetch(`/api/owners/chat/${encodeURIComponent(resolvedActiveUser.userId)}`, {
+            method: 'POST',
+            token,
+            body: { body: statusMsg },
+          });
+          if (res?.message) {
+            setDmMessages((prev) => [...prev, res.message]);
+          }
+          void loadThreads();
+        } catch {
+          // ignore echo errors
+        }
+      }
+    } finally {
+      setRespondingTradeId(null);
+    }
+  };
+
+  const renderSlashPopover = (contextLabel: string) =>
+    showSlashSuggestions ? (
+      <div
+        style={{
+          marginBottom: 6,
+          padding: 6,
+          borderRadius: 14,
+          background: '#f8fafc',
+          border: '1px solid rgba(17,17,20,0.1)',
+          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
+        }}
+      >
+        <div
+          style={{
+            fontSize: 10,
+            fontWeight: 800,
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em',
+            color: '#64748b',
+            padding: '2px 8px 4px',
+          }}
+        >
+          Chat Commands
+        </div>
+        <button
+          type="button"
+          onClick={() => openTradeFromChat(draft.replace(/^\/trade\s*/i, ''))}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '8px 10px',
+            borderRadius: 10,
+            border: 'none',
+            background: '#ffffff',
+            cursor: 'pointer',
+            textAlign: 'left',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+          }}
+        >
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 9,
+                background: '#111114',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <SwapIcon size={14} />
+            </span>
+            <span>
+              <div style={{ fontSize: 12.5, fontWeight: 900, color: '#111114' }}>/trade</div>
+              <div style={{ fontSize: 11, color: '#4b5563', fontWeight: 600 }}>{contextLabel}</div>
+            </span>
+          </span>
+          <span
+            style={{
+              fontSize: 10.5,
+              fontWeight: 800,
+              color: '#111114',
+              background: '#eef2f6',
+              padding: '3px 8px',
+              borderRadius: 999,
+            }}
+          >
+            Enter
+          </span>
+        </button>
+      </div>
+    ) : null;
 
   const modalNode = (
     <div
@@ -245,7 +612,7 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
         style={{
           width: '100%',
           maxWidth: 680,
-          height: 'min(82vh, 640px)',
+          height: 'min(82vh, 650px)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -259,8 +626,9 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 12 }}>
           <div>
             <div className="section-kicker">Real Player Messaging</div>
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              💬 Owner Chat
+            <h2 className="section-heading" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
+              <ChatBubbleIcon size={19} />
+              <span>Owner Chat</span>
             </h2>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -331,10 +699,10 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
             {/* Thread / Contact List */}
             <div
               style={{
-                width: activeUser ? 205 : '100%',
-                maxWidth: activeUser ? 205 : '100%',
-                borderRight: activeUser ? '1px solid rgba(17,17,20,0.08)' : 'none',
-                paddingRight: activeUser ? 10 : 0,
+                width: resolvedActiveUser ? 205 : '100%',
+                maxWidth: resolvedActiveUser ? 205 : '100%',
+                borderRight: resolvedActiveUser ? '1px solid rgba(17,17,20,0.08)' : 'none',
+                paddingRight: resolvedActiveUser ? 10 : 0,
                 overflowY: 'auto',
                 display: 'flex',
                 flexDirection: 'column',
@@ -351,13 +719,14 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
                 </div>
               ) : (
                 mergedContacts.map((c) => {
-                  const selected = activeUser?.userId === c.userId;
+                  const selected = resolvedActiveUser?.userId === c.userId;
                   return (
                     <button
                       key={c.userId}
                       type="button"
                       onClick={() => {
                         pikuSfx.tap();
+                        setErrorMsg(null);
                         setActiveUser(c);
                       }}
                       style={{
@@ -407,7 +776,7 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
                           </span>
                         ) : null}
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>🐾 {c.petHandle}</div>
+                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.petName} ({c.petHandle})</div>
                       {c.lastBody && (
                         <div
                           style={{
@@ -428,33 +797,174 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
             </div>
 
             {/* Active DM Thread */}
-            {activeUser && (
+            {resolvedActiveUser && (
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 8,
                     paddingBottom: 8,
                     marginBottom: 8,
                     borderBottom: '1px solid rgba(17,17,20,0.08)',
                   }}
                 >
-                  <div>
-                    <div style={{ fontSize: 14, fontWeight: 900 }}>{activeUser.ownerName}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 900 }}>{resolvedActiveUser.ownerName}</div>
                     <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                      Caretaker of {activeUser.petHandle} {activeUser.isOnline ? '· Online now' : ''}
+                      Caretaker of {resolvedActiveUser.petHandle} {resolvedActiveUser.isOnline ? '· Online now' : ''}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ padding: '5px 10px', fontSize: 11.5 }}
-                    onClick={() => setActiveUser(null)}
-                  >
-                    All Chats
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                    {onCreateTrade && resolvedActiveUser.companionId && (
+                      <button
+                        type="button"
+                        className="btn-black"
+                        style={{
+                          padding: '6px 11px',
+                          fontSize: 11.5,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 5,
+                        }}
+                        title="Open Trade Modal (or type /trade in chat)"
+                        onClick={() => openTradeFromChat()}
+                      >
+                        <SwapIcon size={13} />
+                        <span>Trade</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-mist"
+                      style={{ padding: '6px 10px', fontSize: 11.5 }}
+                      onClick={() => setActiveUser(null)}
+                    >
+                      All Chats
+                    </button>
+                  </div>
                 </div>
+
+                {/* Live Pending Trade Cards right inside the DM thread */}
+                {activeThreadPendingTrades.length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      marginBottom: 8,
+                      maxHeight: 150,
+                      overflowY: 'auto',
+                    }}
+                  >
+                    {activeThreadPendingTrades.map((tr) => {
+                      const isIncoming = myCompanionId ? tr.toCompanionId === myCompanionId : tr.fromCompanionId === resolvedActiveUser.companionId;
+                      const offerItemName = tr.offerItemDefId
+                        ? inventoryCatalogue[tr.offerItemDefId]?.name ?? tr.offerItemDefId
+                        : null;
+                      const reqItemName = inventoryCatalogue[tr.requestItemDefId]?.name ?? tr.requestItemDefId;
+                      const isUpdating = respondingTradeId === tr.id || busy;
+                      return (
+                        <div
+                          key={tr.id}
+                          style={{
+                            padding: '9px 11px',
+                            borderRadius: 14,
+                            background: isIncoming ? '#f0fdf4' : '#f8fafc',
+                            border: isIncoming ? '1px solid #bbf7d0' : '1px solid rgba(17,17,20,0.1)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 900, color: '#111114' }}>
+                              <SwapIcon size={13} />
+                              <span>{isIncoming ? `Incoming Trade from ${resolvedActiveUser.petName}` : `Pending Trade to ${resolvedActiveUser.petName}`}</span>
+                            </div>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 800,
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                background: isIncoming ? '#dcfce7' : '#e2e8f0',
+                                color: isIncoming ? '#166534' : '#334155',
+                              }}
+                            >
+                              Pending
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 12, color: '#1f2937' }}>
+                            <span style={{ fontWeight: 700, color: '#64748b' }}>Offers:</span>
+                            {tr.offerItemDefId && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800 }}>
+                                <img
+                                  src={getItemThumbnailUrl(tr.offerItemDefId)}
+                                  alt=""
+                                  style={{ width: 18, height: 18, borderRadius: 5, objectFit: 'cover' }}
+                                />
+                                {offerItemName}
+                              </span>
+                            )}
+                            {tr.offerCoins > 0 && <CoinValue amount={tr.offerCoins} size={12} />}
+                            <span style={{ color: '#94a3b8', fontWeight: 800 }}>for</span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 800 }}>
+                              <img
+                                src={getItemThumbnailUrl(tr.requestItemDefId)}
+                                alt=""
+                                style={{ width: 18, height: 18, borderRadius: 5, objectFit: 'cover' }}
+                              />
+                              {reqItemName}
+                            </span>
+                          </div>
+                          {tr.note && (
+                            <div style={{ fontSize: 11.5, color: '#4b5563', fontStyle: 'italic' }}>
+                              "{tr.note}"
+                            </div>
+                          )}
+                          {onRespondTrade && (
+                            <div style={{ display: 'flex', gap: 6 }}>
+                              {isIncoming ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-black"
+                                    style={{ padding: '5px 10px', fontSize: 11.5 }}
+                                    disabled={isUpdating}
+                                    onClick={() => void handleChatTradeRespond(tr, 'accept')}
+                                  >
+                                    Accept Trade
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-mist"
+                                    style={{ padding: '5px 10px', fontSize: 11.5 }}
+                                    disabled={isUpdating}
+                                    onClick={() => void handleChatTradeRespond(tr, 'decline')}
+                                  >
+                                    Decline
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn-mist"
+                                  style={{ padding: '5px 10px', fontSize: 11.5 }}
+                                  disabled={isUpdating}
+                                  onClick={() => void handleChatTradeRespond(tr, 'cancel')}
+                                >
+                                  Cancel Offer
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div
                   ref={scrollRef}
@@ -465,42 +975,56 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
                     flexDirection: 'column',
                     gap: 8,
                     paddingRight: 4,
-                    marginBottom: 10,
+                    marginBottom: 8,
                   }}
                 >
                   {dmMessages.length === 0 ? (
-                    <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Say hello to {activeUser.ownerName}! Plan a meetup, trade keepsakes, or share a story about your Pikus.
+                    <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12.5, color: 'var(--muted)', maxWidth: 320, lineHeight: 1.5 }}>
+                      Say hello to {resolvedActiveUser.ownerName}! Type <strong>/trade</strong> anytime to open the trade modal together.
                     </div>
                   ) : (
-                    dmMessages.map((m) => (
-                      <div
-                        key={m.id}
-                        style={{
-                          alignSelf: m.isMine ? 'flex-end' : 'flex-start',
-                          maxWidth: '82%',
-                          padding: '9px 12px',
-                          borderRadius: 16,
-                          background: m.isMine ? '#111114' : '#f3f4f6',
-                          color: m.isMine ? '#ffffff' : '#111114',
-                          fontSize: 13,
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        <div style={{ fontSize: 10, fontWeight: 800, opacity: 0.65, marginBottom: 2 }}>
-                          {m.isMine ? 'You' : m.senderName}
+                    dmMessages.map((m) => {
+                      const isTradeNotice = m.body.startsWith('[Trade ');
+                      return (
+                        <div
+                          key={m.id}
+                          style={{
+                            alignSelf: m.isMine ? 'flex-end' : 'flex-start',
+                            maxWidth: '82%',
+                            padding: '9px 12px',
+                            borderRadius: 16,
+                            background: isTradeNotice
+                              ? m.isMine
+                                ? '#1e293b'
+                                : '#eff6ff'
+                              : m.isMine
+                                ? '#111114'
+                                : '#f3f4f6',
+                            color: m.isMine ? '#ffffff' : '#111114',
+                            border: isTradeNotice && !m.isMine ? '1px solid #bfdbfe' : 'none',
+                            fontSize: 13,
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          <div style={{ fontSize: 10, fontWeight: 800, opacity: 0.65, marginBottom: 2 }}>
+                            {m.isMine ? 'You' : m.senderName}
+                          </div>
+                          <div>{m.body}</div>
                         </div>
-                        <div>{m.body}</div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
 
+                {renderSlashPopover(`Propose a trade with ${resolvedActiveUser.ownerName} (${resolvedActiveUser.petName})`)}
+
                 <form onSubmit={handleSend} className="chat-composer" style={{ marginTop: 0 }}>
                   <input
+                    ref={inputRef}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder={`Message ${activeUser.ownerName}...`}
+                    onKeyDown={handleComposerKeyDown}
+                    placeholder={`Message ${resolvedActiveUser.ownerName}... or type /trade`}
                     maxLength={600}
                     disabled={sending}
                   />
@@ -524,6 +1048,25 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
                   options={worldOptions}
                 />
               </div>
+              {onCreateTrade && (
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{
+                    padding: '9px 12px',
+                    fontSize: 12,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    whiteSpace: 'nowrap',
+                  }}
+                  title="Open Trade Modal (or type /trade)"
+                  onClick={() => openTradeFromChat()}
+                >
+                  <SwapIcon size={14} />
+                  <span>/trade</span>
+                </button>
+              )}
             </div>
 
             <div
@@ -535,12 +1078,12 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
                 flexDirection: 'column',
                 gap: 8,
                 paddingRight: 4,
-                marginBottom: 10,
+                marginBottom: 8,
               }}
             >
               {worldMessages.length === 0 ? (
-                <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12.5, color: 'var(--muted)' }}>
-                  No messages in {DEST_THEME[worldDest]?.label ?? worldDest} yet. Say hi to other owners exploring here!
+                <div style={{ margin: 'auto', textAlign: 'center', fontSize: 12.5, color: 'var(--muted)', maxWidth: 340, lineHeight: 1.5 }}>
+                  No messages in {DEST_THEME[worldDest]?.label ?? worldDest} yet. Say hi to other owners exploring here, or type <strong>/trade</strong> to swap items!
                 </div>
               ) : (
                 worldMessages.map((m) => (
@@ -557,8 +1100,50 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
                       lineHeight: 1.4,
                     }}
                   >
-                    <div style={{ fontSize: 10.5, fontWeight: 800, opacity: 0.7, marginBottom: 2 }}>
-                      {m.senderOwnerName} (🐾 {m.senderPetName})
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        marginBottom: 2,
+                      }}
+                    >
+                      <span style={{ fontSize: 10.5, fontWeight: 800, opacity: 0.72 }}>
+                        {m.senderOwnerName} ({m.senderPetName})
+                      </span>
+                      {!m.isMine && onCreateTrade && m.senderCompanionId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pikuSfx.tap();
+                            setChatTradeModal({
+                              target: {
+                                companionId: m.senderCompanionId,
+                                companionName: m.senderPetName,
+                                ownerUserId: m.senderUserId,
+                              },
+                            });
+                          }}
+                          style={{
+                            border: 'none',
+                            borderRadius: 999,
+                            padding: '2px 7px',
+                            background: '#ffffff',
+                            color: '#111114',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
+                          }}
+                        >
+                          <SwapIcon size={10} />
+                          <span>Trade</span>
+                        </button>
+                      )}
                     </div>
                     <div>{m.body}</div>
                   </div>
@@ -566,11 +1151,14 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
               )}
             </div>
 
+            {renderSlashPopover('Open Trade Modal (type /trade Name or pick a player)')}
+
             <form onSubmit={handleSend} className="chat-composer" style={{ marginTop: 0 }}>
               <input
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder={`Chat with owners in ${DEST_THEME[worldDest]?.label ?? worldDest}...`}
+                onKeyDown={handleComposerKeyDown}
+                placeholder={`Chat in ${DEST_THEME[worldDest]?.label ?? worldDest}... or type /trade`}
                 maxLength={320}
                 disabled={sending}
               />
@@ -584,5 +1172,32 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
     </div>
   );
 
-  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
+  const tradeOverlayNode =
+    chatTradeModal && onCreateTrade ? (
+      <TradeOfferModal
+        target={
+          chatTradeModal.target
+            ? {
+                companionId: chatTradeModal.target.companionId,
+                companionName: chatTradeModal.target.companionName,
+              }
+            : null
+        }
+        availableTargets={chatTradeModal.candidates}
+        initialNote={chatTradeModal.initialNote}
+        starCoins={starCoins}
+        inventoryItems={inventoryItems}
+        inventoryCatalogue={inventoryCatalogue}
+        busy={busy}
+        onClose={() => setChatTradeModal(null)}
+        onSubmitTrade={(payload) => void handleChatTradeSubmit(payload)}
+      />
+    ) : null;
+
+  return (
+    <>
+      {typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode}
+      {tradeOverlayNode}
+    </>
+  );
 };

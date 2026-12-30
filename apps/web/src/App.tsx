@@ -1143,7 +1143,7 @@ export function App() {
       offerCoins: number;
       requestItemDefId: string;
       note?: string;
-    }) => {
+    }): Promise<boolean> => {
       setBusy(true);
       try {
         await apiFetch('/api/social/trades', {
@@ -1152,10 +1152,12 @@ export function App() {
         });
         setTradeTarget(null);
         pikuSfx.sparkle();
-        showNotice('🤝 Trade offer sent! Your friend can accept or decline anytime.');
+        showNotice('Trade offer sent! Your friend can accept or decline anytime.');
         await loadAll();
+        return true;
       } catch (err) {
         showNotice(err instanceof Error ? err.message : 'Could not send trade offer', true);
+        return false;
       } finally {
         setBusy(false);
       }
@@ -2332,14 +2334,23 @@ export function App() {
       {ownerChatOpen && token && (
         <OwnerChatModal
           token={token}
+          myCompanionId={companion?.profile?.id ?? null}
           initialOtherUser={ownerChatTarget}
           initialMode={ownerChatInitialMode}
           currentDestination={activeStageDest}
+          starCoins={starCoins}
+          inventoryItems={inventory.items}
+          inventoryCatalogue={inventory.catalogue ?? {}}
+          trades={trades}
+          busy={busy}
+          onCreateTrade={handleCreateTrade}
+          onRespondTrade={handleRespondTrade}
           contacts={[
             ...relationships
               .filter((r) => r.otherOwnerUserId)
               .map((r) => ({
                 userId: String(r.otherOwnerUserId),
+                companionId: r.otherCompanionId ? String(r.otherCompanionId) : null,
                 ownerName: String(r.otherOwnerName ?? 'Owner'),
                 petName: String(r.otherCompanionName),
                 petHandle: String(r.otherPetHandle ?? r.otherCompanionName),
@@ -2349,6 +2360,7 @@ export function App() {
               .filter((p) => p.ownerUserId)
               .map((p) => ({
                 userId: String(p.ownerUserId),
+                companionId: p.companionId ? String(p.companionId) : null,
                 ownerName: String(p.ownerName ?? 'Owner'),
                 petName: String(p.companionName),
                 petHandle: String(p.petHandle ?? p.companionName),
@@ -2454,6 +2466,7 @@ export function App() {
                     onClick={() => {
                       setOwnerChatTarget({
                         userId: inspectedWorldPeer.ownerUserId!,
+                        companionId: inspectedWorldPeer.companionId ?? null,
                         ownerName: inspectedWorldPeer.ownerName ?? 'Owner',
                         petName: inspectedWorldPeer.name,
                         petHandle: inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name,

@@ -119,7 +119,7 @@ export interface FriendsPanelProps {
   onRespondFriendRequest: (requestId: string, action: 'accept' | 'decline' | 'cancel') => void;
   onRemoveFriend: (targetCompanionId: string, targetName: string) => void;
   onJoinWorld: (destinationId: string, friendName: string) => void;
-  onOpenOwnerChat: (target: { userId: string; ownerName: string; petName: string; petHandle: string; isOnline?: boolean }) => void;
+  onOpenOwnerChat: (target: { userId: string; companionId?: string | null; ownerName: string; petName: string; petHandle: string; isOnline?: boolean }) => void;
   onCreateMeetup: (destinationId: string, title: string) => void;
   onJoinMeetup: (meetupId: string) => void;
   onCloseMeetup: (meetupId: string) => void;
@@ -435,6 +435,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       onClick={() =>
                         onOpenOwnerChat({
                           userId: hit.ownerUserId,
+                          companionId: hit.companionId,
                           ownerName: hit.ownerName,
                           petName: hit.companionName,
                           petHandle: hit.petHandle,
@@ -687,6 +688,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                     onClick={() =>
                       onOpenOwnerChat({
                         userId: p.ownerUserId,
+                        companionId: p.companionId,
                         ownerName: p.ownerName ?? 'Owner',
                         petName: p.companionName,
                         petHandle: p.petHandle ?? p.companionName,
@@ -890,6 +892,7 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                       onClick={() =>
                         onOpenOwnerChat({
                           userId: r.otherOwnerUserId,
+                          companionId: r.otherCompanionId,
                           ownerName: r.otherOwnerName ?? 'Owner',
                           petName: r.otherCompanionName,
                           petHandle: r.otherPetHandle ?? r.otherCompanionName,
