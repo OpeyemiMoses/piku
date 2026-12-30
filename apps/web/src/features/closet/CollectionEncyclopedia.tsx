@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { attachPixarStudioEnvironment } from '../stage/character-look.ts';
+import { applyTactileObjectRealism, createSoftContactShadow } from '../stage/object-realism.ts';
 import { ADVENTURE_KIT_LOADOUTS, REAL_WORLD_ITEMS } from '../stage/models.constants.ts';
 import { PARTNER_PLACES } from '../partners/partner-worlds.constants.ts';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
@@ -335,25 +337,43 @@ export const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ model
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight('#FFF8EC', '#D6C7B2', 1.3);
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.62);
+
+    const hemi = new THREE.HemisphereLight('#FFF8EC', '#D6C7B2', 1.15);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight('#FFF6E3', 2.0);
+    const key = new THREE.DirectionalLight('#FFF6E3', 1.85);
     key.position.set(3.5, 5.5, 4.0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(512, 512);
     scene.add(key);
-    const rim = new THREE.DirectionalLight('#CCE8FF', 0.9);
+    const rim = new THREE.DirectionalLight('#CCE8FF', 0.95);
     rim.position.set(-4.0, 2.5, -3.5);
     scene.add(rim);
 
-    // Warm studio pedestal disc
+    // Warm satin studio pedestal disc + soft ambient occlusion contact shadow
     const ped = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.95, 1.04, 0.1, 32),
-      new THREE.MeshStandardMaterial({ color: '#EBDDC6', roughness: 0.78 }),
+      new THREE.CylinderGeometry(0.95, 1.04, 0.1, 36),
+      new THREE.MeshPhysicalMaterial({
+        color: '#EBDDC6',
+        roughness: 0.56,
+        sheen: 0.25,
+        sheenRoughness: 0.65,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.42,
+      }),
     );
+    ped.receiveShadow = true;
     ped.position.y = -0.05;
     scene.add(ped);
+
+    const contactShadow = createSoftContactShadow(0.68, 0.3);
+    contactShadow.position.y = 0.004;
+    scene.add(contactShadow);
 
     const pivot = new THREE.Group();
     scene.add(pivot);
@@ -372,6 +392,7 @@ export const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ model
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
+        applyTactileObjectRealism(model, modelUrl);
         const box = new THREE.Box3().setFromObject(model);
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
@@ -439,6 +460,7 @@ export const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ model
       renderer.domElement.removeEventListener('pointerup', onUp);
       renderer.domElement.removeEventListener('pointercancel', onUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      disposeStudioEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) host.removeChild(renderer.domElement);
     };

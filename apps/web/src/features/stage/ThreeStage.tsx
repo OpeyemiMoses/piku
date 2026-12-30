@@ -29,6 +29,7 @@ import {
   updateCharacterBlinkRig,
   type CharacterBlinkRig,
 } from './character-look.ts';
+import { applyTactileObjectRealism } from './object-realism.ts';
 import {
   getVehiclesForDestination,
   type VehicleKind,
@@ -2471,6 +2472,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (disposed) return;
       const mug = gltf.scene;
       mug.scale.setScalar(1.35);
+      applyTactileObjectRealism(mug, 'ceramic_mug');
       mug.traverse((n) => {
         if ((n as THREE.Mesh).isMesh) {
           n.castShadow = true;
@@ -6601,12 +6603,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           new GLTFLoader().load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
             if (!ballGroupRef.current) return;
             const obj = gltf.scene;
-            obj.traverse((n) => {
-              if ((n as THREE.Mesh).isMesh) {
-                n.castShadow = true;
-                n.receiveShadow = true;
-              }
-            });
+            applyTactileObjectRealism(obj, 'bouncy_ball_toy');
             // Center the ball mesh around local (0,0,0) so rolling rotation NEVER plunges it into the floor!
             const unitR = centerRollingMesh(obj);
             ballRadiusRef.current = Math.max(0.24, unitR * 1.55 + 0.018);
@@ -6673,12 +6670,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           if (cancelled) return;
           const obj = gltf.scene;
           if (interactTag) obj.userData.homeInteract = interactTag;
-          obj.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
-          });
+          applyTactileObjectRealism(obj, `${url} ${interactTag ?? ''}`);
           obj.position.set(...pos);
           obj.rotation.y = rotY;
           if (scale !== 1.0) obj.scale.setScalar(scale);
@@ -6766,12 +6758,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         (gltf) => {
           if (cancelled) return;
           const obj = gltf.scene;
-          obj.traverse((n) => {
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
-          });
+          applyTactileObjectRealism(obj, targetUrl);
           obj.position.set(0, 0, 0);
           envGroup.add(obj);
           // Live Calendar Holiday World Props in outdoor open worlds (Festive Tree during Christmas, Golden Wishing Bell during New Year!)
@@ -6784,6 +6771,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               loader.load('/models/PIKU_SEASON_WINTER_V01.glb', (sGltf) => {
                 if (cancelled) return;
                 const sObj = sGltf.scene;
+                applyTactileObjectRealism(sObj, 'holiday_winter_tree');
                 sObj.position.set(6.2, 0, -4.8);
                 sObj.scale.setScalar(0.95);
                 groundObjectToY(sObj, 0.0, false);
@@ -6794,6 +6782,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               loader.load('/models/PIKU_FEST_NEW_YEAR_BELL_V01.glb', (nyGltf) => {
                 if (cancelled) return;
                 const nyObj = nyGltf.scene;
+                applyTactileObjectRealism(nyObj, 'holiday_new_year_gold_bell');
                 nyObj.position.set(-6.0, 0, -4.8);
                 nyObj.scale.setScalar(0.85);
                 groundObjectToY(nyObj, 0.0, false);
@@ -6870,6 +6859,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
             let oarLeft: THREE.Object3D | undefined;
             let oarRight: THREE.Object3D | undefined;
             let burnerFlame: THREE.Object3D | undefined;
+            applyTactileObjectRealism(model, `${vSpec.kind} ${vSpec.modelUrl}`);
             model.traverse((n) => {
               if ((n as THREE.Mesh).isMesh) {
                 n.castShadow = true;
@@ -6964,11 +6954,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               const model = gltf.scene;
               let flameOuter: THREE.Object3D | undefined;
               let flameInner: THREE.Object3D | undefined;
+              applyTactileObjectRealism(model, `${spSpec.kind} ${spSpec.modelUrl}`);
               model.traverse((n) => {
-                if ((n as THREE.Mesh).isMesh) {
-                  n.castShadow = true;
-                  n.receiveShadow = true;
-                }
                 if (n.name === 'Campfire_Flame_Outer') flameOuter = n;
                 else if (n.name === 'Campfire_Flame_Inner') flameInner = n;
               });
@@ -7031,11 +7018,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               root.userData = { partnerPlaceId: ppSpec.id };
               const model = gltf.scene;
               let floatingNode: THREE.Object3D | undefined;
+              applyTactileObjectRealism(model, `${ppSpec.id} ${ppSpec.buildingModelUrl}`);
               model.traverse((n) => {
-                if ((n as THREE.Mesh).isMesh) {
-                  n.castShadow = true;
-                  n.receiveShadow = true;
-                }
                 if (n.name === 'SkyportBalloon_Root') {
                   floatingNode = n;
                   n.userData.baseY = n.position.y;
@@ -7150,12 +7134,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           (gltf) => {
             if (cancelled) return;
             const obj = gltf.scene;
-            obj.traverse((n) => {
-              if ((n as THREE.Mesh).isMesh) {
-                n.castShadow = true;
-                n.receiveShadow = true;
-              }
-            });
+            applyTactileObjectRealism(obj, `${pSpec.itemId} ${pSpec.modelUrl}`);
             obj.scale.setScalar(isRarePickup ? 1.28 : 1.65);
             groundObjectToY(obj, 0.04, false);
             modelWrap.add(obj);
@@ -7589,12 +7568,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (cancelled) return;
         const ped = gltf.scene;
         ped.userData.homeInteract = 'pedestal';
+        applyTactileObjectRealism(ped, 'wood_velvet_pedestal');
         ped.traverse((n) => {
           n.userData.homeInteract = 'pedestal';
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
         });
         ped.position.set(...pedPos);
         ped.scale.setScalar(1.05);
@@ -7609,12 +7585,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           const wrap = new THREE.Group();
           wrap.userData.homeInteract = 'pedestal';
           const showcase = gltf.scene;
+          applyTactileObjectRealism(showcase, `${displayPedestalItemId} ${itemUrl}`);
           showcase.traverse((n) => {
             n.userData.homeInteract = 'pedestal';
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
           });
           const box = new THREE.Box3().setFromObject(showcase);
           const sz = new THREE.Vector3();
@@ -7663,12 +7636,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (cancelled) return;
         const obj = gltf.scene;
         obj.userData.homeInteract = spec.interact;
+        applyTactileObjectRealism(obj, `${itemId} ${spec.url}`);
         obj.traverse((n) => {
           n.userData.homeInteract = spec.interact;
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
         });
         obj.position.set(...spec.pos);
         obj.rotation.y = spec.rotY;
@@ -7752,16 +7722,13 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           };
 
           const meshRoot = gltf.scene;
+          applyTactileObjectRealism(meshRoot, `food ${food.itemDefinitionId} ${food.assetUrl}`);
           meshRoot.traverse((n) => {
             n.userData.homeInteract = 'dining_food';
             n.userData.foodInstanceId = food.instanceId;
             n.userData.foodItemId = food.itemDefinitionId;
             n.userData.foodName = food.name;
             n.userData.foodAssetUrl = food.assetUrl;
-            if ((n as THREE.Mesh).isMesh) {
-              n.castShadow = true;
-              n.receiveShadow = true;
-            }
           });
 
           // Normalize every food GLB cleanly and rest its lowest point flush on the tabletop surface!
@@ -7853,12 +7820,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           mainBlinkRigRef.current = createCharacterBlinkRig(model);
         } else {
           mainBlinkRigRef.current = null;
-          model.traverse((obj) => {
-            if ((obj as THREE.Mesh).isMesh) {
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-            }
-          });
+          applyTactileObjectRealism(model, `egg_ceramic ${modelUrl}`);
         }
         model.traverse((obj) => {
           if ((obj as THREE.Bone).isBone) {
@@ -8042,12 +8004,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       loader.load('/models/PIKU_EGG_INCUBATION_NEST_V01.glb', (gltf) => {
         if (cancelled || !eggNestGroupRef.current) return;
         const nest = gltf.scene;
-        nest.traverse((o) => {
-          if ((o as THREE.Mesh).isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
+        applyTactileObjectRealism(nest, 'woven_nest_fabric');
         eggNestGroupRef.current.add(nest);
       });
     }
@@ -8229,12 +8186,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (cancelled || shelfGroup.getObjectByName('trophy_shelf_mesh')) return;
         const obj = gltf.scene;
         obj.name = 'trophy_shelf_mesh';
-        obj.traverse((n) => {
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
-        });
+        applyTactileObjectRealism(obj, 'oak_wood_trophy_shelf');
         const shelfBox = new THREE.Box3().setFromObject(obj);
         const yLift = Number.isFinite(shelfBox.min.y) && shelfBox.min.y < -0.005 ? -shelfBox.min.y : 0;
         if (yLift > 0) {
@@ -8291,12 +8243,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
               const wrap = new THREE.Group();
               wrap.position.set(slot[0], slot[1], slot[2]);
               const item = gltf.scene;
-              item.traverse((n) => {
-                if ((n as THREE.Mesh).isMesh) {
-                  n.castShadow = true;
-                  n.receiveShadow = true;
-                }
-              });
+              applyTactileObjectRealism(item, `${rawId} ${url}`);
               const box = new THREE.Box3().setFromObject(item);
               const sz = new THREE.Vector3();
               const ctr = new THREE.Vector3();
@@ -8337,12 +8284,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       loader.load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
         if (!ballGroupRef.current) return;
         const obj = gltf.scene;
-        obj.traverse((n) => {
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
-        });
+        applyTactileObjectRealism(obj, 'bouncy_ball_toy');
         const unitR = centerRollingMesh(obj);
         ballRadiusRef.current = Math.max(0.24, unitR * 1.55 + 0.018);
         BALL_HOME_REST_POS.y = getHomeFloorY(BALL_HOME_REST_POS.x, BALL_HOME_REST_POS.z) + ballRadiusRef.current;
@@ -8385,12 +8327,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (cancelled || !bowlFoodGroupRef.current) return;
       while (group.children.length > 0) group.remove(group.children[0]);
       const food = gltf.scene;
-      food.traverse((n) => {
-        if ((n as THREE.Mesh).isMesh) {
-          n.castShadow = true;
-          n.receiveShadow = true;
-        }
-      });
+      applyTactileObjectRealism(food, `food ${targetUrl}`);
       const box = new THREE.Box3().setFromObject(food);
       const sz = new THREE.Vector3();
       const ctr = new THREE.Vector3();
@@ -8598,12 +8535,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         prop.position.set(placeX, placeY, placeZ);
         prop.rotation.y = propYaw;
         prop.scale.setScalar(0.05);
+        applyTactileObjectRealism(prop, `${toolId} ${modelUrl}`);
         prop.traverse((n) => {
           n.userData.deployedToolId = toolId;
-          if ((n as THREE.Mesh).isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
         });
         grp.add(prop);
         deployedPopAnimsRef.current.push({ obj: prop, age: 0, targetScale: 1.0 });

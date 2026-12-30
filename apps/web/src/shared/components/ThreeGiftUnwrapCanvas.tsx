@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { pikuSfx } from '../lib/audio-engine.ts';
+import { attachPixarStudioEnvironment } from '../../features/stage/character-look.ts';
+import { applyTactileObjectRealism, createSoftContactShadow } from '../../features/stage/object-realism.ts';
 
 export interface ThreeGiftUnwrapCanvasProps {
   /** The 3D .glb model hidden inside the gift box */
@@ -66,13 +68,19 @@ export const ThreeGiftUnwrapCanvas: React.FC<ThreeGiftUnwrapCanvasProps> = ({
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight('#FFF9EE', '#D8C9B4', 1.35);
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.62);
+
+    const hemi = new THREE.HemisphereLight('#FFF9EE', '#D8C9B4', 1.15);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight('#FFF6E3', 2.05);
+    const key = new THREE.DirectionalLight('#FFF6E3', 1.9);
     key.position.set(3.4, 5.4, 4.0);
+    key.castShadow = true;
+    key.shadow.mapSize.set(512, 512);
     scene.add(key);
     const rim = new THREE.DirectionalLight('#D3EAFF', 0.95);
     rim.position.set(-4.0, 2.4, -3.4);
@@ -82,13 +90,25 @@ export const ThreeGiftUnwrapCanvas: React.FC<ThreeGiftUnwrapCanvasProps> = ({
     burstLight.position.set(0, 0.85, 0.5);
     scene.add(burstLight);
 
-    // Warm golden pedestal disc
+    // Warm satin studio pedestal disc + soft ambient occlusion contact shadow
     const ped = new THREE.Mesh(
       new THREE.CylinderGeometry(0.95, 1.04, 0.11, 36),
-      new THREE.MeshStandardMaterial({ color: '#EEDFC5', roughness: 0.72 }),
+      new THREE.MeshPhysicalMaterial({
+        color: '#EEDFC5',
+        roughness: 0.52,
+        sheen: 0.24,
+        sheenRoughness: 0.62,
+        clearcoat: 0.2,
+        clearcoatRoughness: 0.38,
+      }),
     );
+    ped.receiveShadow = true;
     ped.position.y = -0.055;
     scene.add(ped);
+
+    const contactShadow = createSoftContactShadow(0.7, 0.3);
+    contactShadow.position.y = 0.004;
+    scene.add(contactShadow);
 
     const glowRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.88, 0.025, 12, 48),
@@ -203,6 +223,7 @@ export const ThreeGiftUnwrapCanvas: React.FC<ThreeGiftUnwrapCanvasProps> = ({
       boxModelUrl,
       (gltf) => {
         if (disposed) return;
+        applyTactileObjectRealism(gltf.scene, `gift_box_ribbon ${boxModelUrl}`);
         normalizeIntoGroup(gltf.scene, boxPivot, 1.12);
         markLoaded();
       },
@@ -224,6 +245,7 @@ export const ThreeGiftUnwrapCanvas: React.FC<ThreeGiftUnwrapCanvasProps> = ({
       rewardModelUrl,
       (gltf) => {
         if (disposed) return;
+        applyTactileObjectRealism(gltf.scene, rewardModelUrl);
         normalizeIntoGroup(gltf.scene, rewardPivot, 1.24);
         markLoaded();
       },
@@ -440,6 +462,7 @@ export const ThreeGiftUnwrapCanvas: React.FC<ThreeGiftUnwrapCanvasProps> = ({
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       dom.removeEventListener('wheel', onWheel);
+      disposeStudioEnv();
       renderer.dispose();
       if (dom.parentNode) dom.parentNode.removeChild(dom);
     };
