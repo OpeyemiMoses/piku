@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from '../closet/CollectionEncyclopedia.tsx';
+import { MASTER_COLLECTION } from '../closet/CollectionEncyclopedia.tsx';
+import { ThreeGiftUnwrapCanvas } from '../../shared/components/ThreeGiftUnwrapCanvas.tsx';
 
 export interface ReceivedGiftDelivery {
   id: string;
@@ -34,6 +35,8 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
   onPlaceOnPedestal,
   onClose,
 }) => {
+  const [revealed, setRevealed] = useState(false);
+
   const matchedCol = gift.itemDefinitionId
     ? MASTER_COLLECTION.find(
         (m) => m.id === gift.itemDefinitionId || m.inventoryIds.includes(gift.itemDefinitionId!),
@@ -53,7 +56,7 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
     <div className="modal-backdrop" style={{ zIndex: 10040 }} onClick={onClose}>
       <div
         className="fs-interactive-modal"
-        style={{ width: 'min(460px, 94%)', display: 'flex', flexDirection: 'column', gap: 12 }}
+        style={{ width: 'min(480px, 94%)', display: 'flex', flexDirection: 'column', gap: 12 }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -62,7 +65,7 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
               {gift.isFriendshipMilestone ? '💖 Friendship Solidified Gift!' : '🎁 Gift From a Friend'}
             </div>
             <h2 className="section-heading">
-              {gift.senderName} sent {gift.giftLabel}!
+              {revealed ? `${gift.senderName} sent ${gift.giftLabel}!` : `A Wrapped Gift From ${gift.senderName}!`}
             </h2>
           </div>
           <button type="button" className="icon-circle" onClick={onClose} aria-label="Close">
@@ -70,7 +73,7 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
           </button>
         </div>
 
-        {gift.isFriendshipMilestone && (
+        {revealed && gift.isFriendshipMilestone && (
           <div
             style={{
               padding: '10px 13px',
@@ -86,7 +89,12 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
           </div>
         )}
 
-        <ThreeItemInspectorCanvas modelUrl={modelUrl} />
+        <ThreeGiftUnwrapCanvas
+          rewardModelUrl={modelUrl}
+          unwrapLabel={`Unwrap ${gift.senderName}'s Gift in 3D`}
+          accentHex={gift.isFriendshipMilestone ? '#EC4899' : '#F59E0B'}
+          onRevealed={() => setRevealed(true)}
+        />
 
         <div style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.5 }}>
           From <b>{gift.senderName}</b> ({gift.senderOwnerName})
@@ -104,24 +112,26 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
             </div>
           ) : null}
           <div style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }}>
-            Already tucked safely into {companionName}&apos;s inventory! Drag above to explore it in 3D.
+            {revealed
+              ? `Unwrapped! Tucked safely into ${companionName}'s inventory. Drag above to inspect it in 360° 3D.`
+              : `Tap the 3D Gift Box above to pop it open and reveal what ${gift.senderName} sent you!`}
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
-            disabled={busy}
-            className="btn-black"
+            disabled={busy || !revealed}
+            className={revealed ? 'btn-black' : 'btn-mist'}
             style={{ flex: 1 }}
             onClick={async () => {
               await onConfirmUnwrap(gift.id);
               onClose();
             }}
           >
-            ✨ Keep &amp; Thank {gift.senderName}
+            {revealed ? `✨ Keep & Thank ${gift.senderName}` : 'Unwrap Box Above First'}
           </button>
-          {canDisplayOnPedestal && gift.itemDefinitionId && onPlaceOnPedestal && (
+          {revealed && canDisplayOnPedestal && gift.itemDefinitionId && onPlaceOnPedestal && (
             <button
               type="button"
               disabled={busy}

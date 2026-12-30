@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ModalSelect, type ModalSelectOption } from '../../shared/components/ModalSelect.tsx';
+import { ThreeGiftUnwrapCanvas } from '../../shared/components/ThreeGiftUnwrapCanvas.tsx';
 import { CoinValue, GiftIcon, LockIcon, SparkleIcon } from '../../shared/components/UiIcons.tsx';
 import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
+import { MASTER_COLLECTION } from '../closet/CollectionEncyclopedia.tsx';
 import {
   formatFestivalCountdown,
   type FestivalEventId,
@@ -56,6 +58,12 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
   const [toastFriendId, setToastFriendId] = useState<string>(friends[0]?.companionId ?? '');
   const [toastMsg, setToastMsg] = useState('Happy 2027! Wishing you cozy adventures all year!');
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [unwrappingGift, setUnwrappingGift] = useState<{
+    title: string;
+    subtitle: string;
+    modelUrl: string;
+    accentHex: string;
+  } | null>(null);
 
   useEffect(() => {
     setElapsedSec(0);
@@ -197,6 +205,48 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
           })}
         </div>
 
+        {/* 3D Holiday Stocking / Daily Gift Unwrap Stage Overlay */}
+        {unwrappingGift && (
+          <div
+            style={{
+              marginTop: 14,
+              padding: 16,
+              borderRadius: 20,
+              background: 'linear-gradient(135deg, #FFFDF7, #FFF3E0)',
+              border: `2px solid ${unwrappingGift.accentHex}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <div className="section-kicker" style={{ color: unwrappingGift.accentHex }}>
+                  3D Holiday Gift Unwrap
+                </div>
+                <div style={{ fontSize: 15.5, fontWeight: 900 }}>{unwrappingGift.title}</div>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
+                  {unwrappingGift.subtitle}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn-mist"
+                style={{ padding: '6px 12px', fontSize: 12 }}
+                onClick={() => setUnwrappingGift(null)}
+              >
+                Done ✓
+              </button>
+            </div>
+            <ThreeGiftUnwrapCanvas
+              rewardModelUrl={unwrappingGift.modelUrl}
+              unwrapLabel="Pop Open Holiday Gift!"
+              accentHex={unwrappingGift.accentHex}
+              autoStart
+            />
+          </div>
+        )}
+
         {/* Status Countdown & Grand Trophy Banner */}
         <div
           style={{
@@ -272,7 +322,25 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
               className={ev.canClaimCheckInToday ? 'btn-black' : 'btn-mist'}
               disabled={busy || !ev.canClaimCheckInToday}
               style={{ padding: '9px 15px', fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              onClick={() => void onClaimCheckIn(ev.id)}
+              onClick={async () => {
+                const nextReward = ev.checkIns.find((c) => c.day === ev.nextCheckInDay);
+                await onClaimCheckIn(ev.id);
+                if (nextReward) {
+                  const matched = nextReward.itemId
+                    ? MASTER_COLLECTION.find(
+                        (m) => m.id === nextReward.itemId || m.inventoryIds.includes(nextReward.itemId!),
+                      )
+                    : null;
+                  setUnwrappingGift({
+                    title: `${ev.name} · ${nextReward.label}`,
+                    subtitle: nextReward.itemName
+                      ? `+${nextReward.coins} Star Coins & ${nextReward.itemQty ?? 1}× ${nextReward.itemName}!`
+                      : `+${nextReward.coins} Star Coins & +${nextReward.xp} XP!`,
+                    modelUrl: matched?.modelUrl ?? '/models/PIKU_ITEM_GOLD_COIN_V01.glb',
+                    accentHex: ev.accentColor,
+                  });
+                }
+              }}
             >
               {ev.canClaimCheckInToday ? (
                 <>
