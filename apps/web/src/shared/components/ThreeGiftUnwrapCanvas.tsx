@@ -68,21 +68,22 @@ export const ThreeGiftUnwrapCanvas: React.FC<ThreeGiftUnwrapCanvasProps> = ({
     renderer.setSize(w, h);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.94;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
 
-    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.62);
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.34);
 
-    const hemi = new THREE.HemisphereLight('#FFF9EE', '#D8C9B4', 1.15);
+    const hemi = new THREE.HemisphereLight('#FFF6E8', '#BCA992', 0.62);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight('#FFF6E3', 1.9);
+    const key = new THREE.DirectionalLight('#FFF2DA', 1.58);
     key.position.set(3.4, 5.4, 4.0);
     key.castShadow = true;
-    key.shadow.mapSize.set(512, 512);
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.normalBias = 0.02;
     scene.add(key);
-    const rim = new THREE.DirectionalLight('#D3EAFF', 0.95);
+    const rim = new THREE.DirectionalLight('#C8E2FF', 0.54);
     rim.position.set(-4.0, 2.4, -3.4);
     scene.add(rim);
 

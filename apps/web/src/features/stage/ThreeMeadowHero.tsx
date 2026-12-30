@@ -243,20 +243,20 @@ export const ThreeMeadowHero: React.FC<ThreeMeadowHeroProps> = ({ onPetTap }) =>
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.94;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.52);
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.24);
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
 
-    // Blender-matched warm 2.5D studio lighting
-    const hemi = new THREE.HemisphereLight('#FFFDF8', '#BEE0A6', 1.15);
+    // Balanced warm 2.5D studio lighting with rich shadow depth
+    const hemi = new THREE.HemisphereLight('#FFF8EC', '#9EC286', 0.66);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight('#FFF7E8', 1.45);
+    const key = new THREE.DirectionalLight('#FFF3DC', 1.42);
     key.position.set(3.2, 6.2, 4.6);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);

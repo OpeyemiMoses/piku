@@ -5,7 +5,7 @@ let cachedPlushBumpTex: THREE.CanvasTexture | null = null;
 
 /**
  * Generates a subtle tileable plush micro-grain bump texture in memory (zero network payload)
- * so character fur/skin feels softly tactile under Pixar studio lighting.
+ * so character fur/skin keeps tactile softness without looking overexposed.
  */
 function getPlushMicroBumpTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
@@ -20,7 +20,6 @@ function getPlushMicroBumpTexture(): THREE.CanvasTexture | null {
 
   const img = ctx.createImageData(size, size);
   const data = img.data;
-  // Deterministic soft woven/plush fiber grain
   let seed = 48271;
   const nextRand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -31,9 +30,9 @@ function getPlushMicroBumpTexture(): THREE.CanvasTexture | null {
     for (let x = 0; x < size; x++) {
       const idx = (y * size + x) * 4;
       const fiberWave =
-        Math.sin((x / size) * Math.PI * 32 + Math.sin((y / size) * Math.PI * 16) * 1.4) * 10 +
-        Math.cos((y / size) * Math.PI * 28) * 8;
-      const grain = (nextRand() - 0.5) * 28;
+        Math.sin((x / size) * Math.PI * 34 + Math.sin((y / size) * Math.PI * 16) * 1.4) * 12 +
+        Math.cos((y / size) * Math.PI * 30) * 9;
+      const grain = (nextRand() - 0.5) * 32;
       const v = Math.max(0, Math.min(255, Math.round(128 + fiberWave + grain)));
       data[idx] = v;
       data[idx + 1] = v;
@@ -53,13 +52,13 @@ function getPlushMicroBumpTexture(): THREE.CanvasTexture | null {
 }
 
 /**
- * Attaches a soft, wrap-around Pixar studio PMREM environment to a Three.js scene so
- * plush sheen, rosy cheeks, and glossy eyes reflect soft studio light naturally.
+ * Attaches a controlled, studio PMREM environment to a Three.js scene so metals, glass,
+ * ceramics, and character eyes catch crisp reflections without bleaching diffuse shadows.
  */
 export function attachPixarStudioEnvironment(
   renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
-  intensity = 0.52,
+  intensity = 0.24,
 ): () => void {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
@@ -81,9 +80,9 @@ export function attachPixarStudioEnvironment(
 }
 
 /**
- * Upgrades all materials on a companion character GLB (and outfit variants) to velvety
- * Pixar-toy MeshPhysicalMaterial matching the Yeti launch video look, and configures
- * eyelid meshes so they blend smoothly without casting harsh shadows on eyeballs.
+ * Upgrades companion character materials to balanced, naturally shaded plush MeshPhysicalMaterial
+ * (rich color depth, restrained color-matched velvet sheen, zero washed-out white haze) and
+ * configures eyelid meshes so they blend smoothly without harsh shadows.
  */
 export function applyPixarCharacterLook(model: THREE.Object3D): void {
   const microBump = getPlushMicroBumpTexture();
@@ -94,6 +93,9 @@ export function applyPixarCharacterLook(model: THREE.Object3D): void {
     if (cached) return cached;
 
     if (src instanceof THREE.MeshStandardMaterial) {
+      // Keep sheen softly color-matched to the fur/material itself instead of bleaching white
+      const softSheenColor = src.color.clone().lerp(new THREE.Color('#E8DDD0'), 0.22);
+
       const phys = new THREE.MeshPhysicalMaterial({
         name: src.name,
         color: src.color.clone(),
@@ -115,21 +117,19 @@ export function applyPixarCharacterLook(model: THREE.Object3D): void {
         vertexColors: src.vertexColors,
         flatShading: src.flatShading,
         depthWrite: isEyelid && src.transparent ? false : src.depthWrite,
-        // Velvety plush sheen matching the Blender Pixar-lit Yeti video
-        roughness: isEyelid ? 0.66 : Math.max(0.56, Math.min(0.76, src.roughness * 0.88)),
-        metalness: src.metalnessMap ? Math.min(src.metalness, 0.35) : Math.min(src.metalness, 0.06),
-        sheen: 0.82,
-        sheenRoughness: 0.48,
-        sheenColor: new THREE.Color('#FFFBF5'),
-        clearcoat: isEyelid ? 0.04 : 0.1,
-        clearcoatRoughness: 0.46,
-        envMapIntensity: 0.72,
+        // Natural rich plush balance: sculpted shadows, zero overexposure
+        roughness: isEyelid ? 0.78 : Math.max(0.68, Math.min(0.84, src.roughness)),
+        metalness: src.metalnessMap ? Math.min(src.metalness, 0.28) : Math.min(src.metalness, 0.04),
+        sheen: isEyelid ? 0.14 : 0.2,
+        sheenRoughness: 0.72,
+        sheenColor: softSheenColor,
+        clearcoat: 0.0,
+        envMapIntensity: 0.26,
       });
 
-      // Add ultra-subtle plush micro-bump when mesh does not already carry a baked normal map
       if (!src.normalMap && !isEyelid && microBump) {
         phys.bumpMap = microBump;
-        phys.bumpScale = 0.0026;
+        phys.bumpScale = 0.004;
       }
 
       phys.needsUpdate = true;
@@ -209,14 +209,12 @@ export function createCharacterBlinkRig(model: THREE.Object3D): CharacterBlinkRi
     currentClosed: 0,
   };
 
-  // Start with crisp open eyes immediately
   applyBlinkAmount(rig, 0);
   return rig;
 }
 
 function applyBlinkAmount(rig: CharacterBlinkRig, closedAmount: number): void {
   const c = THREE.MathUtils.clamp(closedAmount, 0, 1);
-  // Smooth ease so eyelids glide shut/open organically instead of snapping
   const s = c <= 0.001 ? 0.001 : THREE.MathUtils.lerp(0.001, 1.0, Math.pow(c, 0.72));
   const openFactor = 1 - c;
 
@@ -264,7 +262,6 @@ export function updateCharacterBlinkRig(
   if (rig.blinking) {
     rig.blinkElapsed += dt;
     const u = Math.min(1, rig.blinkElapsed / rig.blinkDuration);
-    // Fast close (0..0.35), brief soft hold (0.35..0.55), smooth open (0.55..1.0)
     if (u < 0.35) {
       targetClosed = u / 0.35;
     } else if (u < 0.55) {
@@ -294,7 +291,6 @@ export function updateCharacterBlinkRig(
     }
   }
 
-  // Smoothly recover from sleep -> awake if waking up
   if (rig.currentClosed > targetClosed && !rig.blinking) {
     rig.currentClosed = Math.max(0, rig.currentClosed - dt * 8.0);
   } else {

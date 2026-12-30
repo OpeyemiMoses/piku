@@ -1986,40 +1986,41 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.94;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
-    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.52);
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.24);
 
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 620);
     cameraRef.current = camera;
 
-    const hemi = new THREE.HemisphereLight('#FFFDF8', roomCfg.hemiGround, 1.32);
+    const hemi = new THREE.HemisphereLight('#FFF8EC', roomCfg.hemiGround, 0.64);
     hemiRef.current = hemi;
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight('#FFF1CE', 1.62);
+    const key = new THREE.DirectionalLight('#FFF0D4', 1.48);
     key.position.set(4.5, 8.2, 5.5);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 36;
     key.shadow.camera.left = -9;
     key.shadow.camera.right = 9;
     key.shadow.camera.top = 9;
     key.shadow.camera.bottom = -9;
-    key.shadow.bias = -0.0005;
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
     keyLightRef.current = key;
     scene.add(key);
     scene.add(key.target);
 
-    const fill = new THREE.DirectionalLight('#DCEBFF', 0.54);
+    const fill = new THREE.DirectionalLight('#D6E6FF', 0.26);
     fill.position.set(-4.4, 3.8, 3.8);
     scene.add(fill);
 
-    const rim = new THREE.DirectionalLight('#FFE4B0', 0.62);
+    const rim = new THREE.DirectionalLight('#FFE2B0', 0.44);
     rim.position.set(0.4, 4.2, -5.8);
     scene.add(rim);
 

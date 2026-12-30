@@ -337,21 +337,22 @@ export const ThreeItemInspectorCanvas: React.FC<{ modelUrl: string }> = ({ model
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 0.94;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
 
-    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.62);
+    const disposeStudioEnv = attachPixarStudioEnvironment(renderer, scene, 0.34);
 
-    const hemi = new THREE.HemisphereLight('#FFF8EC', '#D6C7B2', 1.15);
+    const hemi = new THREE.HemisphereLight('#FFF6E8', '#B8A68E', 0.62);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight('#FFF6E3', 1.85);
+    const key = new THREE.DirectionalLight('#FFF2DA', 1.55);
     key.position.set(3.5, 5.5, 4.0);
     key.castShadow = true;
-    key.shadow.mapSize.set(512, 512);
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.normalBias = 0.02;
     scene.add(key);
-    const rim = new THREE.DirectionalLight('#CCE8FF', 0.95);
+    const rim = new THREE.DirectionalLight('#C8E2FF', 0.52);
     rim.position.set(-4.0, 2.5, -3.5);
     scene.add(rim);
 
