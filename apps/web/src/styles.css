@@ -311,6 +311,609 @@ select {
   text-underline-offset: 3px;
 }
 
+/* ==================== PIKU CINEMATIC LAUNCH PAGE (MOBILE + DESKTOP) ==================== */
+.piku-launch-root {
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 22%, #f4f8fd 0%, #e4edf7 52%, #d4e2f2 100%);
+  padding: 0;
+}
+
+.piku-launch-ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 20% 18%, rgba(125, 190, 255, 0.24), transparent 45%),
+    radial-gradient(circle at 82% 78%, rgba(16, 62, 118, 0.16), transparent 48%);
+}
+
+.piku-launch-stage {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: #e8edf2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  isolation: isolate;
+}
+
+@media (min-width: 768px) {
+  .piku-launch-root {
+    padding: clamp(18px, 3.2vh, 34px) 24px;
+  }
+
+  .piku-launch-stage {
+    width: min(468px, 90vw);
+    height: min(91dvh, 830px);
+    min-height: 620px;
+    border-radius: 40px;
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    box-shadow:
+      0 34px 90px -18px rgba(10, 35, 68, 0.26),
+      0 12px 30px -10px rgba(10, 35, 68, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+}
+
+.piku-launch-doodles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  animation: pikuFadeSoft 0.8s ease-out 0.25s forwards;
+}
+
+.piku-launch-brandbar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  justify-content: center;
+  padding-top: max(18px, env(safe-area-inset-top, 18px));
+  opacity: 0;
+  animation: pikuBrandDrop 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.25s forwards;
+}
+
+.piku-launch-brandpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 6px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 6px 20px rgba(15, 45, 82, 0.08);
+  color: #111114;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+}
+
+.piku-launch-video-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: #e8edf2;
+}
+
+.piku-launch-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+  display: block;
+  transform: scale(1.02);
+}
+
+.piku-launch-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 42, 82, 0) 0%,
+    rgba(10, 42, 82, 0) 38%,
+    rgba(12, 50, 96, 0.52) 55%,
+    rgba(10, 40, 78, 0.92) 69%,
+    #082447 84%,
+    #061a34 100%
+  );
+  opacity: 0;
+  transform: translateY(18%);
+  animation: pikuCurtainRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards;
+}
+
+.piku-launch-content {
+  position: relative;
+  z-index: 6;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 26px max(30px, calc(env(safe-area-inset-bottom, 0px) + 26px));
+  gap: 24px;
+}
+
+.piku-launch-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(20px);
+  animation: pikuRevealUp 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.78s forwards;
+}
+
+.piku-launch-headline {
+  margin: 0;
+  color: #ffffff;
+  font-size: clamp(32px, 8.2vw, 40px);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  text-shadow: 0 6px 24px rgba(5, 18, 38, 0.35);
+}
+
+.piku-launch-subcopy {
+  margin: 0;
+  max-width: 300px;
+  color: rgba(236, 245, 255, 0.86);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.piku-launch-actions {
+  width: 100%;
+  max-width: 356px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  opacity: 0;
+  transform: translateY(18px);
+  animation: pikuRevealUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 1.02s forwards;
+}
+
+.piku-launch-cta {
+  width: 100%;
+  height: 54px;
+  border-radius: 999px;
+  border: none;
+  background: #ffffff;
+  color: #092447;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow:
+    0 14px 32px rgba(4, 18, 38, 0.32),
+    0 2px 6px rgba(4, 18, 38, 0.16);
+  transition:
+    transform 0.18s cubic-bezier(0.22, 1.4, 0.36, 1),
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.piku-launch-cta:hover {
+  transform: translateY(-1px) scale(1.012);
+  background: #f8fbff;
+  box-shadow:
+    0 18px 36px rgba(4, 18, 38, 0.38),
+    0 2px 8px rgba(4, 18, 38, 0.18);
+}
+
+.piku-launch-cta:active,
+.piku-launch-cta.is-pressed {
+  transform: scale(0.955);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 6px 16px rgba(4, 18, 38, 0.28);
+}
+
+.piku-launch-secondary {
+  background: none;
+  border: none;
+  color: rgba(236, 245, 255, 0.88);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 999px;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.piku-launch-secondary:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@keyframes pikuCurtainRise {
+  0% {
+    opacity: 0;
+    transform: translateY(18%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pikuRevealUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pikuBrandDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pikuFadeSoft {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ==================== PROFESSIONAL AUTH MODAL (MOBILE SHEET + DESKTOP DIALOG) ==================== */
+.piku-auth-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  background: rgba(7, 22, 42, 0.56);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  animation: pikuFadeSoft 0.22s ease-out forwards;
+}
+
+.piku-auth-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 30px 30px 0 0;
+  padding: 14px 24px max(28px, calc(env(safe-area-inset-bottom, 0px) + 22px));
+  box-shadow: 0 -16px 60px rgba(6, 22, 44, 0.28);
+  animation: pikuSheetSlideUp 0.34s cubic-bezier(0.22, 1.08, 0.36, 1) forwards;
+}
+
+.piku-auth-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: #dce3ec;
+  margin: 0 auto 14px;
+}
+
+@media (min-width: 640px) {
+  .piku-auth-backdrop {
+    align-items: center;
+    padding: 20px;
+  }
+
+  .piku-auth-dialog {
+    border-radius: 30px;
+    padding: 28px 28px 26px;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow:
+      0 32px 84px rgba(6, 22, 44, 0.34),
+      0 8px 24px rgba(6, 22, 44, 0.14);
+    animation: pikuDialogPop 0.28s cubic-bezier(0.22, 1.08, 0.36, 1) forwards;
+  }
+
+  .piku-auth-handle {
+    display: none;
+  }
+}
+
+.piku-auth-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: none;
+  background: #f1f4f8;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.piku-auth-close:hover {
+  background: #e2e8f0;
+  transform: scale(1.04);
+}
+
+.piku-auth-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.piku-auth-logo-wrap {
+  margin-bottom: 12px;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(17, 17, 20, 0.15);
+}
+
+.piku-auth-title {
+  margin: 0 0 6px;
+  font-size: 23px;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  color: #0f172a;
+}
+
+.piku-auth-desc {
+  margin: 0;
+  max-width: 320px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.piku-auth-segment {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 14px;
+  background: #f1f5f9;
+  margin-bottom: 18px;
+}
+
+.piku-auth-segment-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.piku-auth-segment-btn {
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.piku-auth-segment-btn.active {
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.piku-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.piku-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.piku-auth-field > span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  padding-left: 2px;
+}
+
+.piku-auth-field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 14.5px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.piku-auth-field input::placeholder {
+  color: #94a3b8;
+}
+
+.piku-auth-field input:focus {
+  background: #ffffff;
+  border-color: #0f3a6c;
+  box-shadow: 0 0 0 4px rgba(15, 58, 108, 0.12);
+}
+
+.piku-auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.piku-auth-password-wrap input {
+  padding-right: 44px;
+}
+
+.piku-auth-eye {
+  position: absolute;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.piku-auth-eye:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.piku-auth-submit {
+  margin-top: 6px;
+  width: 100%;
+  height: 50px;
+  border-radius: 999px;
+  border: none;
+  background: #111114;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(17, 17, 20, 0.22);
+  transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1), background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.piku-auth-submit:hover:not(:disabled) {
+  background: #1e293b;
+  transform: translateY(-1px);
+}
+
+.piku-auth-submit:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.piku-auth-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.piku-auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 14px;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.piku-auth-divider::before,
+.piku-auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
+.piku-auth-sso {
+  width: 100%;
+  height: 46px;
+  border-radius: 999px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
+}
+
+.piku-auth-sso img {
+  height: 18px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.piku-auth-sso:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.piku-auth-sso:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@keyframes pikuSheetSlideUp {
+  0% {
+    opacity: 0.4;
+    transform: translateY(48px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pikuDialogPop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 /* ==================== AUTH MODAL OVER LIVE MEADOW ==================== */
 .modal-backdrop {
   position: fixed;
