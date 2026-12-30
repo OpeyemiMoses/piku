@@ -10,7 +10,7 @@
 
 | Track / Partner | Requirement | Status | Verified Evidence & Code |
 | --- | --- | --- | --- |
-| **Main Track: Fly.io Sprites** | Companion agent runs inside an isolated Fly.io Sprite with zero raw keys in the VM. | **VERIFIED LIVE** | Sprite `piku-dev` provisioned in org `opeyemi-moses` (Node `v24.22.1`); self-contained `apps/sprite-runtime/dist/bundle.mjs` (`387.7 KB`) deployed to `/home/sprite/piku-runtime`; lifecycle managed by [`sprites.client.ts`](apps/api/src/infrastructure/sprites.client.ts#L161). |
+| **Main Track: Fly.io Sprites** | Companion agent runs inside an isolated Fly.io Sprite with zero raw keys in the VM. | **VERIFIED LIVE** | Sprite `piku-dev` provisioned in org `opeyemi-moses` (Node `v24.22.1`); self-contained `apps/sprite-runtime/dist/bundle.mjs` (`418.9 KB`) deployed to `/home/sprite/piku-runtime`; lifecycle managed by [`sprites.client.ts`](apps/api/src/infrastructure/sprites.client.ts#L161). |
 | **Sprites Connectors (OpenRouter)** | At least one Sprites Connector invoked from inside a Sprite with zero raw API keys. | **VERIFIED LIVE** | OpenRouter Connector `YoCAhuABdLD-hGLCLZnEMQ` scoped to `{"name_prefix":"piku-"}`. Live call generation ID `gen-1798283004-RDZjpiVyYFcy5q4N6aS8` (`nvidia/nemotron-3.5-lightning:free`, `cost: 0`). |
 | **Partner Track: Box** | Active read-reason-write content layer using Box OAuth Sprites Connector. | **VERIFIED LIVE** | Box OAuth Connector `QuHBLTSAC8MFR-Lz3wuJzg` archiving `/Diaries/*.md` & `/Photos/*.png`, reading `/Reading/` notes, writing solo Field Reports (`/Chronicles/`) and multiplayer Shared Friendship Almanacs (`/Shared/`). Code: [`box.adapter.ts`](apps/sprite-runtime/src/adapters/box.adapter.ts#L70), [`box-vault.service.ts`](apps/api/src/services/box-vault.service.ts#L483). |
 | **Partner Track: Pinecone** | Dual-layer semantic memory + `2026-10` hybrid search + real-player matchmaking. | **VERIFIED LIVE** | Pinecone Connector `GHKqAignZSpvDZGqz3pxDg` on index `piku-memories` (`llama-text-embed-v2`, `X-Pinecone-Api-Version: 2026-10`) isolating private `comp_<id>` slices alongside shared `world_collective` traces and Kindred Spirits matchmaking. Code: [`pinecone.adapter.ts`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L49), [`memory-brain.service.ts`](apps/api/src/services/memory-brain.service.ts#L343). |
@@ -80,12 +80,13 @@ Observed full monorepo verification results:
 
 - **Build (`npm run build`):** All 6 workspaces compile cleanly (`@piku/shared`, `@piku/db`, `@piku/engine`, `@piku/sprite-runtime` including `dist/bundle.mjs`, `@piku/api`, `@piku/web` Vite chunked build).
 - **Typecheck (`npm run typecheck`):** Zero TypeScript errors across all 6 workspaces.
-- **Tests (`npm test`):** `34/34` Vitest tests passing:
-  - `@piku/db`: `2/2` (idempotent migrations, 1-companion DB constraint, scrypt & HMAC Sprite tokens)
+- **Tests (`npm test`):** `35/35` Vitest tests passing:
+  - `@piku/db`: `2/2` (idempotent migrations across all 16 SQL files, 1-companion DB constraint, scrypt & HMAC Sprite tokens)
   - `@piku/engine`: `9/9` (seeded personality, bounded offline decay, memory formation, grounded diary validator, social encounter symmetry, multi-world wanderlust anti-camping)
   - `@piku/sprite-runtime`: `7/7` (zero-key connector URLs, bounded cycle, conversation safety, Pinecone namespace/ranking, 12 species voices, Box multipart builder)
-  - `@piku/api`: `16/16` (end-to-end lifecycle, tenant isolation, rate limits, lease recovery, Section 4 expansions, multiplayer presence/visits/kick-out, Bazaar spares, coin-gated photos, anti-farming cooldown, Deepgram voice commands, Pinecone hybrid swarm + Kindred Spirits, Box Reading Satchel + Shared Almanac, and Partner Emblem Vault progression)
-- **Live Sprite Check Script:** `./scripts/verify-live-sprite.sh piku-dev`
+  - `@piku/api`: `17/17` (end-to-end lifecycle, tenant isolation, rate limits, lease recovery, Section 4 expansions, multiplayer presence/visits/kick-out, Bazaar spares, coin-gated photos, anti-farming cooldown, Deepgram voice commands, Pinecone hybrid swarm + Kindred Spirits, Box Reading Satchel + Shared Almanac, Partner Emblem Vault progression, live Christmas & New Year 2027 holiday festivals, founder-only Admin & Ops panel wiring `user_reports`/`moderation_actions`/`feature_flags`/`audit_logs`, mandatory unique `@username` onboarding, and server-confirmed account deletion)
+- **Live Sprite Check Script:** `./scripts/verify-live-sprite.sh piku-dev` (verified Node `v24.22.1` + `418.9 KB` `bundle.mjs` deployed to `/home/sprite/piku-runtime`)
+- **Ready-to-Paste Judges Copy:** See [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md) for all core & per-partner track submission texts, 2-minute judge walkthrough, and 3-minute demo narration script.
 
 ---
 

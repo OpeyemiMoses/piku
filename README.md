@@ -14,18 +14,18 @@ When you adopt and hatch a random companion egg, PIKU provisions a companion-sco
 
 App & Demo Video: **Official live URLs held until final Fly.io production deployment** (full local run takes under 60 seconds with embedded PGlite and zero external keys; live Fly.io Sprite `piku-dev` and all 4 Sprites Connectors are already verified active).
 
-- **Isolated Autonomous Runtime:** Per-companion Fly.io Sprites (`piku-*` prefix, Node 24) executing self-contained `apps/sprite-runtime/dist/bundle.mjs` (`387.7 KB`) with HMAC-signed scoped job tokens.
+- **Isolated Autonomous Runtime:** Per-companion Fly.io Sprites (`piku-*` prefix, Node 24) executing self-contained `apps/sprite-runtime/dist/bundle.mjs` (`418.9 KB`) with HMAC-signed scoped job tokens.
 - **Four Zero-Key Fly.io Sprites Connectors:** OpenRouter (`openrouter/free`), Pinecone (`X-Pinecone-Api-Version: 2026-10`, `llama-text-embed-v2`), Deepgram (`nova-3` multilingual STT + `aura-2` TTS), and Box OAuth (`/PIKU/<Pet>/` active read-reason-write vault).
 - **Enterprise Identity & Agent Audit:** WorkOS AuthKit caretaker login plus scoped Sprite delegation audit logging in [`workos.service.ts`](apps/api/src/services/workos.service.ts#L110).
-- **Interactive 3D World & Audio:** React 19 + Three.js 2.5D world with `240` exported `.glb` models (`12` species, `48/48` rigged wardrobe pieces, `12` open-world biomes, `5` interactive Partner Pavilions), `68` real-world `.m4a` foley/biome recordings, and `15` PostgreSQL SQL migrations.
-- **Real-Player Multiplayer Economy:** Live presence-only world peers, online-only mutual home visits with Host Kick-Out, multi-quantity Player-to-Player Bazaar, Owner DM & World Chat, Gift Unwrapping, and Owner Meetups.
+- **Interactive 3D World & Audio:** React 19 + Three.js 2.5D world with `246` exported `.glb` models (`12` species with unified procedural eyelid blinking & plush shading, `48/48` rigged wardrobe pieces, paired Normal + Roughness PBR object realism, `12` open-world biomes, `5` interactive Partner Pavilions, live Holiday Festivals, and 3D Gift Box Unwrapping), `68` real-world `.m4a` foley/biome recordings, and `16` PostgreSQL SQL migrations.
+- **Real-Player Multiplayer Economy:** Mandatory unique `@username` onboarding, live presence-only world peers, online-only mutual home visits with Host Kick-Out, multi-quantity Player-to-Player Bazaar, Owner DM & World Chat with `/trade` slash commands & inline trade cards, 3D Gift Unwrapping, Owner Meetups, and a founder-only Admin & Ops panel.
 
 What PIKU makes live and verifiable:
 
 1. **Zero raw API keys inside any companion Sprite:** Every external gateway URL is built through Fly.io's connector proxy in [`openrouter.adapter.ts`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L46), [`pinecone.adapter.ts`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L49), [`deepgram.adapter.ts`](apps/sprite-runtime/src/adapters/deepgram.adapter.ts#L242), and [`box.adapter.ts`](apps/sprite-runtime/src/adapters/box.adapter.ts#L70).
 2. **Real Fly.io Sprite execution proven live:** Sprite `piku-dev` in org `opeyemi-moses` executed an authenticated OpenRouter Connector call (`gen-1798283004-RDZjpiVyYFcy5q4N6aS8`, `cost: 0`) verified by [`scripts/verify-live-sprite.sh`](scripts/verify-live-sprite.sh).
 3. **All five partner tracks wired into gameplay, not developer widgets:** Box active Reading Satchel & Shared Friendship Almanacs, Pinecone dual-layer Swarm Memory (`comp_<id>` + `world_collective`) & Kindred Spirits matchmaking, Deepgram hands-free voice commands & Live Closed Captions, WorkOS AuthKit & security seal verification, plus 5 playable Partner House mini-games and 40 progressive partner-specific riddles/ciphers.
-4. **34 automated tests passing across 4 packages:** `npm run check` builds all 6 workspaces, passes `tsc --noEmit` across every package, and passes `34/34` Vitest tests (`@piku/db`: 2, `@piku/engine`: 9, `@piku/sprite-runtime`: 7, `@piku/api`: 16).
+4. **35 automated tests passing across 4 packages:** `npm run check` builds all 6 workspaces, passes `tsc --noEmit` across every package, and passes `35/35` Vitest tests (`@piku/db`: 2, `@piku/engine`: 9, `@piku/sprite-runtime`: 7, `@piku/api`: 17).
 
 ---
 
@@ -121,7 +121,7 @@ To verify the live Fly.io Sprite (`piku-dev`) calling the OpenRouter Sprites Con
 - **Player-to-Player Bazaar (`Closet -> Bazaar`):** Players who own `>= 2` copies of a furniture piece, crafted item, keepsake, or hard-won Partner Emblem can list exact quantities (`1` up to `owned - 1`) at bargain Star Coin prices with 3D item inspection before buying. Purchases settle atomically inside a DB transaction in [`buyBazaarListing`](apps/api/src/services/bazaar.service.ts#L218) and notify the seller.
 - **Real-Player World Presence & Mutual Home Visits:** Open worlds display only online real players currently at that destination with floating 3D nameplates (`PetName` + `@username`) and soft peer separation. Tapping a friend opens Message Owner, Send Gift, or Visit Home (enforced online-only, with host visibility and instant Kick-Out).
 - **Two-Treasure Partner Collectibles:** First visit to any Partner House awards its souvenir keepsake. The sculpted 3D Partner Emblem can only be earned by cracking randomized partner riddles/ciphers in the Emblem Vault (with "Did You Know?" facts and escalating tiers for sellable Bazaar spares) or buying a spare from another player.
-- **Owner Communication & Meetups:** Persistent Owner-to-Owner DMs, per-biome World Chat, Community Noticeboards, Unwrappable 3D Friend Gifts (including crafted Friendship Bracelets), and scheduled Owner Meetups (`+20` Star Coin attendance bonus).
+- **Owner Communication, In-Chat `/trade` & Meetups:** Persistent Owner-to-Owner DMs and per-biome World Chat supporting `/trade` slash commands with autocomplete and live inline Accept/Decline trade cards, Community Noticeboards, interactive 3D Gift Box Unwrapping (including crafted Friendship Bracelets), live Holiday Festivals (Christmas Finale & Starlight New Year 2027), and scheduled Owner Meetups (`+20` Star Coin attendance bonus).
 
 ---
 
@@ -162,13 +162,13 @@ All production gateway credentials live strictly inside Fly.io's Sprites control
 | --- | --- |
 | **Shared Domain Types, Catalogues & Asset Manifest** | [`packages/shared/src/`](packages/shared/src/index.ts) (`domain.ts`, `content.ts`, `gameMechanics.ts`, `assets.ts`, `api.ts`) |
 | **Deterministic Simulation Engine & Diary Guard** | [`packages/engine/src/`](packages/engine/src/index.ts) (`needs.ts`, `personality.ts`, `emotion.ts`, `memory.ts`, `decision.ts`, `diaryValidator.ts`, `social.ts`) |
-| **Database Client, Auth Hashing & 15 SQL Migrations** | [`packages/db/src/`](packages/db/src/index.ts) (`client.ts`, `auth.ts`, `migrate.ts`, `migrations/001`..`015`) |
+| **Database Client, Auth Hashing & 16 SQL Migrations** | [`packages/db/src/`](packages/db/src/index.ts) (`client.ts`, `auth.ts`, `migrate.ts`, `migrations/001`..`016`) |
 | **Isolated Fly.io Sprite Runtime & Partner Adapters** | [`apps/sprite-runtime/src/`](apps/sprite-runtime/src/index.ts) (`cli.ts`, `cycle.ts`, `adapters/{openrouter,pinecone,deepgram,box}.adapter.ts`) |
 | **HTTP API Routes, Services, Middleware & Infra** | [`apps/api/src/`](apps/api/src/app.ts) (`config/env.ts`, `infrastructure/sprites.client.ts`, `middleware/*.middleware.ts`, `routes/*.routes.ts`, `services/*.service.ts`, `services/partner-vault.catalog.ts`) |
 | **Web App Shell & Shared Primitives** | [`apps/web/src/App.tsx`](apps/web/src/App.tsx), [`apps/web/src/app/app.constants.ts`](apps/web/src/app/app.constants.ts), [`apps/web/src/shared/`](apps/web/src/shared/lib/api-client.ts) (`components/`, `lib/`) |
-| **Web Domain Features (16 Feature Folders)** | [`apps/web/src/features/`](apps/web/src/features/partners/index.ts) (`auth`, `chat`, `closet`, `diary`, `egg`, `explore`, `friends`, `home`, `lab`, `navigation`, `notifications`, `partners/games/*`, `settings`, `stage/landmarks/*.json`, `voice`, `workshop`) |
-| **3D Assets & Real-World Audio** | `assets/blender/exports/` (`240` `.glb` files), `apps/web/public/audio/` (`68` `.m4a` files) |
-| **Deeper Architecture, Compliance & Operations Docs** | [`HACKATHON_COMPLIANCE.md`](HACKATHON_COMPLIANCE.md), [`docs/ENGINEERING_STANDARD.md`](docs/ENGINEERING_STANDARD.md), [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [`docs/architecture/partner-integrations.md`](docs/architecture/partner-integrations.md), [`docs/api/API.md`](docs/api/API.md), [`docs/security/SECURITY.md`](docs/security/SECURITY.md), [`docs/operations/OPERATIONS.md`](docs/operations/OPERATIONS.md), [`CHANGELOG.md`](CHANGELOG.md) |
+| **Web Domain Features (18 Feature Folders)** | [`apps/web/src/features/`](apps/web/src/features/partners/index.ts) (`admin`, `auth`, `chat`, `closet`, `diary`, `egg`, `explore`, `festivals`, `friends`, `home`, `lab`, `navigation`, `notifications`, `partners/games/*`, `settings`, `stage/landmarks/*.json`, `voice`, `workshop`) |
+| **3D Assets & Real-World Audio** | `apps/web/public/models/` (`246` `.glb` files), `apps/web/public/audio/` (`68` `.m4a` files), `apps/web/public/brand/` (SVG/PNG logo suite + Yeti launch video) |
+| **Deeper Architecture, Judges Pack & Operations Docs** | [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md), [`HACKATHON_COMPLIANCE.md`](HACKATHON_COMPLIANCE.md), [`docs/ENGINEERING_STANDARD.md`](docs/ENGINEERING_STANDARD.md), [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [`docs/architecture/partner-integrations.md`](docs/architecture/partner-integrations.md), [`docs/api/API.md`](docs/api/API.md), [`docs/security/SECURITY.md`](docs/security/SECURITY.md), [`docs/operations/OPERATIONS.md`](docs/operations/OPERATIONS.md), [`CHANGELOG.md`](CHANGELOG.md) |
 
 ---
 
@@ -189,8 +189,8 @@ npm run build
 # 4. Typecheck every workspace (tsc --noEmit)
 npm run typecheck
 
-# 5. Run all 34 automated tests across 4 workspaces
-#    @piku/db (2), @piku/engine (9), @piku/sprite-runtime (7), @piku/api (16)
+# 5. Run all 35 automated tests across 4 workspaces
+#    @piku/db (2), @piku/engine (9), @piku/sprite-runtime (7), @piku/api (17)
 npm test
 
 # Or run build + typecheck + test together
@@ -201,7 +201,7 @@ npm run dev:api
 npm run dev:web
 ```
 
-**Notes:** Requires **Node 24+** (`package.json` `engines.node >= 24.0.0`) and npm workspaces. When `DATABASE_URL` is blank, `@piku/db` boots embedded PostgreSQL (PGlite) at `.piku-data/pg` and runs all 15 SQL migrations automatically. When `SPRITES_TOKEN` or partner connector IDs are omitted locally, PIKU degrades gracefully to deterministic local simulation, local semantic fallback search, and browser voice fallback so contributors and judges can run the entire product with zero paid accounts. Production deployment configs for Fly.io are queued next; security details and threat boundaries are documented in [`docs/security/SECURITY.md`](docs/security/SECURITY.md).
+**Notes:** Requires **Node 24+** (`package.json` `engines.node >= 24.0.0`) and npm workspaces. When `DATABASE_URL` is blank, `@piku/db` boots embedded PostgreSQL (PGlite) at `.piku-data/pg` and runs all 16 SQL migrations automatically. When `SPRITES_TOKEN` or partner connector IDs are omitted locally, PIKU degrades gracefully to deterministic local simulation, local semantic fallback search, and browser voice fallback so contributors and judges can run the entire product with zero paid accounts. Production deployment configs for Fly.io are queued next; security details and threat boundaries are documented in [`docs/security/SECURITY.md`](docs/security/SECURITY.md).
 
 ---
 
