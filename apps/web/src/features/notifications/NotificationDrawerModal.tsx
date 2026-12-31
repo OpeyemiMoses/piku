@@ -23,6 +23,7 @@ export interface NotificationDrawerModalProps {
   onMarkAllRead: () => void;
   onClearRead?: () => void;
   onNavigateTab: (tab: 'diary' | 'friends') => void;
+  onOpenOwnerChat?: () => void;
 }
 
 export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = ({
@@ -34,6 +35,7 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
   onMarkAllRead,
   onClearRead,
   onNavigateTab,
+  onOpenOwnerChat,
 }) => {
   const hasReadItems = notifications.some((n) => n.status === 'read' || Boolean(n.read_at));
   return createPortal(
@@ -96,14 +98,24 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
               const isUnread = n.status !== 'read' && !n.read_at;
               const kind = n.type ?? n.category ?? '';
               const isDiaryNotif = kind === 'diary_entry' || kind === 'new_diary';
+              const isOwnerMsgNotif = kind === 'owner_message';
+              const isFriendsNotif =
+                kind === 'social_encounter' ||
+                kind === 'friend_request' ||
+                kind === 'friend_accepted' ||
+                kind === 'friend_visit' ||
+                kind === 'trade_offer' ||
+                kind === 'meetup';
               const icon =
                 isDiaryNotif
                   ? '📖'
-                  : kind === 'bazaar_sale'
-                    ? '🪙'
-                    : kind === 'social_encounter' || kind === 'friend_request' || kind === 'friend_visit'
-                      ? '🐾'
-                      : '✨';
+                  : isOwnerMsgNotif
+                    ? '💬'
+                    : kind === 'bazaar_sale'
+                      ? '🪙'
+                      : isFriendsNotif
+                        ? '🐾'
+                        : '✨';
               return (
                 <button
                   key={n.id}
@@ -112,8 +124,9 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
                     pikuSfx.tap();
                     if (isUnread) onMarkRead(n.id);
                     onClose();
-                    if (isDiaryNotif) onNavigateTab('diary');
-                    else if (kind === 'social_encounter' || kind === 'friend_request' || kind === 'friend_visit') onNavigateTab('friends');
+                    if (isOwnerMsgNotif && onOpenOwnerChat) onOpenOwnerChat();
+                    else if (isDiaryNotif) onNavigateTab('diary');
+                    else if (isFriendsNotif) onNavigateTab('friends');
                   }}
                   style={{
                     textAlign: 'left',

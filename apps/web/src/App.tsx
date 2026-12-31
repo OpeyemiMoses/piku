@@ -506,6 +506,85 @@ export function App() {
   const [ownerChatTarget, setOwnerChatTarget] = useState<OwnerChatContact | null>(null);
   const [ownerChatInitialMode, setOwnerChatInitialMode] = useState<'dm' | 'world'>('dm');
   const [ownerUnreadCount, setOwnerUnreadCount] = useState(0);
+
+  // Live 15-second background inbox poll for incoming Owner DMs, Friend Requests & Notifications
+  const inboxPollRef = useRef<{ init: boolean; unreadDm: number; incomingReq: number }>({
+    init: false,
+    unreadDm: 0,
+    incomingReq: 0,
+  });
+  useEffect(() => {
+    if (!token || !companion || !isOnline) return;
+    let cancelled = false;
+    const pollSocialInbox = async () => {
+      if (cancelled || document.visibilityState !== 'visible') return;
+      const epoch = notifReadEpochRef.current;
+      const [notifRes, reqRes, threadRes] = await Promise.all([
+        apiFetch('/api/notifications', { token }).catch(() => null),
+        apiFetch('/api/friends/requests', { token }).catch(() => null),
+        apiFetch('/api/owners/chat/threads', { token }).catch(() => null),
+      ]);
+      if (cancelled) return;
+
+      if (notifRes && notifReadEpochRef.current === epoch) {
+        setNotifications(notifRes.notifications ?? []);
+        setUnreadNotifs(notifRes.unreadCount ?? 0);
+      }
+
+      const nextIncoming: FriendRequestItem[] = reqRes?.incoming ?? [];
+      const nextOutgoing: FriendRequestItem[] = reqRes?.outgoing ?? [];
+      if (reqRes) {
+        setFriendRequests({ incoming: nextIncoming, outgoing: nextOutgoing });
+      }
+
+      const nextUnreadDm = Number(threadRes?.totalUnread ?? 0);
+      if (threadRes) {
+        setOwnerUnreadCount(nextUnreadDm);
+      }
+
+      const prev = inboxPollRef.current;
+      if (!prev.init) {
+        inboxPollRef.current = {
+          init: true,
+          unreadDm: nextUnreadDm,
+          incomingReq: nextIncoming.length,
+        };
+        return;
+      }
+
+      if (threadRes && nextUnreadDm > prev.unreadDm && !ownerChatOpen) {
+        const latestThread = (threadRes.threads ?? []).find((t: any) => Number(t.unreadCount) > 0);
+        pikuSfx.sparkle();
+        showNotice(
+          latestThread?.otherOwnerName
+            ? `💬 New message from ${latestThread.otherOwnerName}! Tap the Bell or Friends to reply.`
+            : '💬 You received a new Owner Chat message!',
+        );
+      } else if (reqRes && nextIncoming.length > prev.incomingReq) {
+        const newestReq = nextIncoming[0];
+        pikuSfx.sparkle();
+        showNotice(
+          newestReq
+            ? `🐾 Friend request from ${newestReq.senderPetHandle}! Open Friends to accept.`
+            : '🐾 You have a new friend request! Open Friends to accept.',
+        );
+      }
+
+      inboxPollRef.current = {
+        init: true,
+        unreadDm: threadRes ? nextUnreadDm : prev.unreadDm,
+        incomingReq: reqRes ? nextIncoming.length : prev.incomingReq,
+      };
+    };
+
+    const timer = window.setInterval(() => {
+      void pollSocialInbox();
+    }, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [token, companion?.profile?.id, isOnline, ownerChatOpen]);
   const [livePeers, setLivePeers] = useState<
     Array<{
       companionId: string;
@@ -2746,6 +2825,11 @@ export function App() {
           onMarkAllRead={() => void markAllNotificationsRead()}
           onClearRead={() => void clearReadNotifications()}
           onNavigateTab={(nextTab) => setTab(nextTab)}
+          onOpenOwnerChat={() => {
+            setOwnerChatTarget(null);
+            setOwnerChatInitialMode('dm');
+            setOwnerChatOpen(true);
+          }}
         />
       )}
 
@@ -5341,6 +5425,7 @@ export function App() {
       <BottomDock
         activeTab={tab}
         unreadDiaries={unreadDiaries}
+        friendsBadgeCount={friendRequests.incoming.length + ownerUnreadCount}
         dockRef={dockRef}
         dockBtnRefs={dockBtnRefs}
         dockPill={dockPill}
