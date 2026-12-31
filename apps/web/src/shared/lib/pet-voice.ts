@@ -41,7 +41,6 @@ export interface SpeakResponsePayload {
 
 let voiceCtx: AudioContext | null = null;
 let activeSource: AudioBufferSourceNode | null = null;
-let activeLfo: OscillatorNode | null = null;
 
 export interface VoiceCaptionState {
   speaker: string;
@@ -88,15 +87,6 @@ function getVoiceAudioContext(): AudioContext | null {
 
 export function stopCompanionSpeech(): void {
   clearVoiceCaption();
-  if (activeLfo) {
-    try {
-      activeLfo.stop();
-      activeLfo.disconnect();
-    } catch {
-      // ignore
-    }
-    activeLfo = null;
-  }
   if (activeSource) {
     try {
       activeSource.stop();
@@ -214,31 +204,17 @@ export async function playModeledCompanionSpeech(
   emitVoiceCaption(speakerLabel, fallbackText, emotionKey, emotionLabel);
 
   const finishPlayback = () => {
-    if (activeLfo) {
-      try {
-        activeLfo.stop();
-        activeLfo.disconnect();
-      } catch {
-        // ignore
-      }
-      activeLfo = null;
-    }
     clearVoiceCaption();
     onEnded?.();
   };
 
-  const pitchDelta = tone?.pitchDelta ?? payload.emotionPitchDelta ?? 0;
-  const rateScale = Math.max(0.82, Math.min(1.14, tone?.rateScale ?? payload.emotionRateScale ?? 1.0));
-  const warmthDeltaDb = tone?.warmthDeltaDb ?? 0;
-  const brightnessDeltaDb = tone?.brightnessDeltaDb ?? 0;
-  const lowpassHz = tone?.lowpassHz ?? null;
-  const volumeScale = Math.max(0.78, Math.min(1.04, tone?.volumeScale ?? 0.96));
-  const contourMode = tone?.contourMode ?? 'steady';
-  const inflectionCents = tone?.inflectionCents ?? 0;
+  const pitchDelta = Math.max(-0.18, Math.min(0.18, tone?.pitchDelta ?? payload.emotionPitchDelta ?? 0));
+  const rateScale = Math.max(0.92, Math.min(1.05, tone?.rateScale ?? payload.emotionRateScale ?? 1.0));
+  const volumeScale = Math.max(0.88, Math.min(1.02, tone?.volumeScale ?? 0.96));
 
-  // Authentic expressive companion varispeed engine with live emotional prosody:
-  // Shifts both pitch & formants per species, then layers emotion-driven tempo, pitch contour,
-  // warmth/brightness EQ, and pillowy softness for sleepy/cozy/tender moments.
+  // Keep ONE unchanging character voice identity per species:
+  // species pitch/formants and studio EQ stay locked so the voice never morphs or switches,
+  // while subtle human pacing, gentle volume dynamics, and Aura-2 expressive phrasing carry real emotion.
   if (payload.ok && payload.audioBase64) {
     const ctx = getVoiceAudioContext();
     if (ctx) {
@@ -247,15 +223,15 @@ export async function playModeledCompanionSpeech(
         const decoded = await ctx.decodeAudioData(rawBuf.slice(0));
 
         const totalSemi = Math.max(
-          2.2,
-          Math.min(6.0, (profile.pitchSemitones ?? 4.2) + pitchDelta),
+          2.6,
+          Math.min(5.5, (profile.pitchSemitones ?? 4.2) + pitchDelta),
         );
         const chipmunkRate = Math.pow(2, totalSemi / 12);
 
-        // Apply emotional tempo scaling around the calm base word pace
+        // Gentle human tempo variation around the calm base word pace
         const emotionalWordPace = Math.max(
-          0.72,
-          Math.min(0.98, (profile.speakingRate ?? 0.96) * 0.86 * rateScale),
+          0.77,
+          Math.min(0.91, (profile.speakingRate ?? 0.96) * 0.85 * rateScale),
         );
         const stretchRatio = payload.preSlowedForChipmunk ? 1.1 / rateScale : chipmunkRate / emotionalWordPace;
         const finalBuf = wsolaTimeStretchBuffer(ctx, decoded, Math.max(1.0, stretchRatio));
@@ -265,50 +241,18 @@ export async function playModeledCompanionSpeech(
         src.playbackRate.value = chipmunkRate;
 
         const now = ctx.currentTime + 0.02;
-        const playDur = Math.max(0.4, finalBuf.duration / chipmunkRate);
 
-        // Expressive emotional pitch contour automation via AudioParam detune
-        if (contourMode === 'rise' && inflectionCents !== 0) {
-          // Curious upward lilt toward the end of the phrase
-          src.detune.setValueAtTime(0, now);
-          src.detune.linearRampToValueAtTime(inflectionCents * 0.3, now + playDur * 0.65);
-          src.detune.linearRampToValueAtTime(inflectionCents, now + playDur * 0.94);
-        } else if (contourMode === 'fall' && inflectionCents !== 0) {
-          // Sleepy / tender gentle downward sigh contour
-          src.detune.setValueAtTime(Math.abs(inflectionCents) * 0.25, now);
-          src.detune.linearRampToValueAtTime(0, now + playDur * 0.45);
-          src.detune.linearRampToValueAtTime(inflectionCents, now + playDur * 0.95);
-        } else if (contourMode === 'swell' && inflectionCents !== 0) {
-          // Excited / proud warm energetic crest
-          src.detune.setValueAtTime(0, now);
-          src.detune.linearRampToValueAtTime(inflectionCents, now + Math.min(0.55, playDur * 0.3));
-          src.detune.linearRampToValueAtTime(inflectionCents * 0.45, now + playDur * 0.88);
-        } else if (contourMode === 'bounce' && inflectionCents !== 0) {
-          // Playful / festive subtle joyful lilt using a smooth low-frequency oscillator
-          const lfo = ctx.createOscillator();
-          const lfoGain = ctx.createGain();
-          lfo.type = 'sine';
-          lfo.frequency.value = 3.0;
-          lfoGain.gain.value = Math.min(26, Math.abs(inflectionCents));
-          lfo.connect(lfoGain);
-          lfoGain.connect(src.detune);
-          lfo.start(now);
-          lfo.stop(now + playDur + 0.15);
-          activeLfo = lfo;
-        }
-
-        // Plush cozy warmth tuned by emotion
+        // Consistent warm species EQ across every emotion so the character always sounds like ONE voice
         const warmShelf = ctx.createBiquadFilter();
         warmShelf.type = 'lowshelf';
         warmShelf.frequency.value = 285;
-        warmShelf.gain.value = Math.max(1.0, Math.min(7.0, (profile.warmthGainDb ?? 3.6) + warmthDeltaDb));
+        warmShelf.gain.value = Math.min(5.0, profile.warmthGainDb ?? 3.6);
 
-        // Emotion-shaped presence sparkle
         const presence = ctx.createBiquadFilter();
         presence.type = 'peaking';
         presence.frequency.value = profile.formantBrightHz ?? 2550;
         presence.Q.value = 1.1;
-        presence.gain.value = Math.max(-2.0, Math.min(4.2, 1.4 + brightnessDeltaDb));
+        presence.gain.value = 1.4;
 
         // Smooth de-esser cut so 's'/'t' consonants stay silky and relaxed
         const deEss = ctx.createBiquadFilter();
@@ -327,16 +271,7 @@ export async function playModeledCompanionSpeech(
         src.connect(warmShelf);
         warmShelf.connect(presence);
         presence.connect(deEss);
-        if (lowpassHz) {
-          const softLp = ctx.createBiquadFilter();
-          softLp.type = 'lowpass';
-          softLp.frequency.value = lowpassHz;
-          softLp.Q.value = 0.7;
-          deEss.connect(softLp);
-          softLp.connect(comp);
-        } else {
-          deEss.connect(comp);
-        }
+        deEss.connect(comp);
         comp.connect(outGain);
         outGain.connect(ctx.destination);
 
@@ -353,12 +288,12 @@ export async function playModeledCompanionSpeech(
     }
   }
 
-  // Fallback on environments without Deepgram or local WAV TTS: emotion-tuned browser speech
+  // Fallback on environments without Deepgram or local WAV TTS: single consistent voice with gentle pacing
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     const utter = new SpeechSynthesisUtterance(fallbackText.replace(/[*_~`#]/g, '').slice(0, 900));
-    utter.pitch = Math.max(0.95, Math.min(1.9, 1.48 + pitchDelta * 0.16));
-    utter.rate = Math.max(0.74, Math.min(1.12, 0.88 * rateScale));
-    utter.volume = Math.max(0.72, Math.min(1.0, 0.94 * volumeScale));
+    utter.pitch = Math.max(1.42, Math.min(1.58, 1.50 + pitchDelta * 0.15));
+    utter.rate = Math.max(0.82, Math.min(0.95, 0.88 * rateScale));
+    utter.volume = Math.max(0.86, Math.min(1.0, 0.94 * volumeScale));
     utter.onend = () => finishPlayback();
     utter.onerror = () => finishPlayback();
     window.speechSynthesis.speak(utter);

@@ -275,9 +275,11 @@ describe('@piku/sprite-runtime tests', () => {
     const sleepyTone = resolveVoiceEmotionTone('auto', 'Time for a sleepy bedtime lullaby.');
     const excitedTone = resolveVoiceEmotionTone('excited', 'Found a shiny treasure!');
     expect(sleepyTone.pitchDelta).toBeLessThan(0);
-    expect(sleepyTone.rateScale).toBeLessThan(0.9);
-    expect(excitedTone.pitchDelta).toBeGreaterThan(0.5);
-    expect(excitedTone.rateScale).toBeGreaterThan(1.05);
+    expect(sleepyTone.pitchDelta).toBeGreaterThan(-0.25);
+    expect(sleepyTone.rateScale).toBeLessThan(0.96);
+    expect(excitedTone.pitchDelta).toBeGreaterThan(0);
+    expect(excitedTone.pitchDelta).toBeLessThan(0.25);
+    expect(excitedTone.rateScale).toBeGreaterThan(1.02);
     expect(shapeTextForEmotion('Time for bed! Sweet dreams!', 'sleepy')).toContain('...');
   });
 
