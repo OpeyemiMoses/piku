@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { DbClient } from '@piku/db';
@@ -17,15 +20,63 @@ import { registerAdminRoutes } from './routes/admin.routes.js';
 
 export type { AppConfig };
 
+const STATIC_MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
+  '.bin': 'application/octet-stream',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function cacheControlForPath(reqPath: string, ext: string): string {
+  if (ext === '.html') return 'no-cache';
+  if (reqPath.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
+  if (
+    reqPath.startsWith('/models/') ||
+    reqPath.startsWith('/brand/') ||
+    reqPath.startsWith('/item-icons/') ||
+    reqPath.startsWith('/kit-icons/') ||
+    reqPath.startsWith('/partner-logos/') ||
+    reqPath.startsWith('/icons/')
+  ) {
+    return 'public, max-age=86400';
+  }
+  return 'public, max-age=3600';
+}
+
 export function createApp(db: DbClient, config: AppConfig) {
   const app = new Hono<{ Variables: AppVars }>();
 
   app.use('*', requestContext());
 
+  const allowedOrigins = config.webOrigin
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   app.use(
     '*',
     cors({
-      origin: config.webOrigin,
+      origin: (origin) => {
+        if (!origin) return allowedOrigins[0] ?? '*';
+        if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) return origin;
+        return allowedOrigins[0] ?? '';
+      },
       allowHeaders: ['Content-Type', 'Authorization', 'X-Admin-Key', 'X-Request-Id'],
       allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
@@ -89,6 +140,93 @@ export function createApp(db: DbClient, config: AppConfig) {
   registerMultiplayerRoutes(app, deps);
   registerFestivalRoutes(app, deps);
   registerAdminRoutes(app, deps);
+
+  // Optional single-origin static SPA + streaming media server (used on Fly.io Sprite production hosting)
+  if (config.staticDir) {
+    const staticRoot = path.resolve(config.staticDir);
+    const indexHtmlPath = path.join(staticRoot, 'index.html');
+    if (fs.existsSync(indexHtmlPath)) {
+      app.get('*', async (c, next) => {
+        const reqPath = c.req.path;
+        if (reqPath === '/health' || reqPath.startsWith('/api/')) {
+          return next();
+        }
+
+        let decodedPath: string;
+        try {
+          decodedPath = decodeURIComponent(reqPath);
+        } catch {
+          return c.text('Bad Request', 400);
+        }
+
+        const relPath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
+        let targetPath = path.resolve(staticRoot, relPath);
+        if (targetPath !== staticRoot && !targetPath.startsWith(`${staticRoot}${path.sep}`)) {
+          return c.text('Forbidden', 403);
+        }
+
+        let stat: fs.Stats | null = null;
+        try {
+          const candidate = fs.statSync(targetPath);
+          if (candidate.isFile()) {
+            stat = candidate;
+          }
+        } catch {
+          stat = null;
+        }
+
+        // SPA fallback for client routes (keep 404 for missing asset extensions like .glb/.png/.js)
+        if (!stat) {
+          if (path.extname(relPath)) {
+            return c.text('Not Found', 404);
+          }
+          targetPath = indexHtmlPath;
+          stat = fs.statSync(indexHtmlPath);
+        }
+
+        const ext = path.extname(targetPath).toLowerCase();
+        const contentType = STATIC_MIME_TYPES[ext] ?? 'application/octet-stream';
+        const cacheControl = cacheControlForPath(reqPath, ext);
+        const totalSize = stat.size;
+        const rangeHeader = c.req.header('range');
+
+        if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+          const [startRaw, endRaw] = rangeHeader.replace(/^bytes=/, '').split('-');
+          const start = startRaw ? Number.parseInt(startRaw, 10) : 0;
+          const end = endRaw ? Math.min(Number.parseInt(endRaw, 10), totalSize - 1) : totalSize - 1;
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= totalSize) {
+            return new Response(null, {
+              status: 416,
+              headers: { 'Content-Range': `bytes */${totalSize}` },
+            });
+          }
+          const chunkSize = end - start + 1;
+          const stream = Readable.toWeb(fs.createReadStream(targetPath, { start, end })) as ReadableStream;
+          return new Response(stream, {
+            status: 206,
+            headers: {
+              'Content-Type': contentType,
+              'Content-Length': String(chunkSize),
+              'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+              'Accept-Ranges': 'bytes',
+              'Cache-Control': cacheControl,
+            },
+          });
+        }
+
+        const stream = Readable.toWeb(fs.createReadStream(targetPath)) as ReadableStream;
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            'Content-Type': contentType,
+            'Content-Length': String(totalSize),
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': cacheControl,
+          },
+        });
+      });
+    }
+  }
 
   return app;
 }

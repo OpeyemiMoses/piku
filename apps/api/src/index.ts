@@ -19,6 +19,7 @@ async function main() {
     apiBaseUrl: cfg.apiBaseUrl,
     webOrigin: cfg.webOrigin,
     adminApiKey: cfg.adminApiKey,
+    staticDir: cfg.staticDir,
   });
 
   startAutonomousScheduler(db, {
@@ -26,8 +27,10 @@ async function main() {
     apiBaseUrl: cfg.apiBaseUrl,
   });
 
-  console.log(`[piku-api] Listening on http://localhost:${cfg.port} (db: ${db.driver}, env: ${cfg.nodeEnv})`);
-  serve({ fetch: app.fetch, port: cfg.port });
+  console.log(
+    `[piku-api] Listening on http://0.0.0.0:${cfg.port} (db: ${db.driver}, env: ${cfg.nodeEnv}, static: ${cfg.staticDir ? 'enabled' : 'disabled'})`,
+  );
+  serve({ fetch: app.fetch, port: cfg.port, hostname: '0.0.0.0' });
 }
 
 main().catch((err) => {

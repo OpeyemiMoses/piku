@@ -7,6 +7,7 @@ export interface AppConfig {
   apiBaseUrl: string;
   webOrigin: string;
   adminApiKey: string;
+  staticDir?: string;
 }
 
 export type AppVars = {

@@ -27,6 +27,7 @@ const ApiEnvSchema = z.object({
   PIKU_DIARY_COOLDOWN_MINUTES: z.coerce.number().int().min(1).default(10),
   PIKU_SCHEDULER_POLL_MS: z.coerce.number().int().min(5000).default(90_000),
   PIKU_DISABLE_RATE_LIMIT: z.string().optional(),
+  PIKU_STATIC_DIR: z.string().optional(),
 });
 
 export interface ApiRuntimeConfig {
@@ -39,6 +40,7 @@ export interface ApiRuntimeConfig {
   autonomousIdleMinutes: number;
   diaryCooldownMinutes: number;
   schedulerPollMs: number;
+  staticDir?: string;
 }
 
 export function loadDotEnvFiles(): void {
@@ -87,6 +89,7 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiRuntimeC
     PIKU_DIARY_COOLDOWN_MINUTES: env.PIKU_DIARY_COOLDOWN_MINUTES || 10,
     PIKU_SCHEDULER_POLL_MS: env.PIKU_SCHEDULER_POLL_MS || 90_000,
     PIKU_DISABLE_RATE_LIMIT: env.PIKU_DISABLE_RATE_LIMIT || undefined,
+    PIKU_STATIC_DIR: env.PIKU_STATIC_DIR || undefined,
   });
 
   if (!parsed.success) {
@@ -114,5 +117,6 @@ export function loadApiConfig(env: NodeJS.ProcessEnv = process.env): ApiRuntimeC
     autonomousIdleMinutes: data.PIKU_AUTONOMOUS_IDLE_MINUTES,
     diaryCooldownMinutes: data.PIKU_DIARY_COOLDOWN_MINUTES,
     schedulerPollMs: data.PIKU_SCHEDULER_POLL_MS,
+    staticDir: data.PIKU_STATIC_DIR || undefined,
   };
 }

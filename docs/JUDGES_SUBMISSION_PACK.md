@@ -1,11 +1,10 @@
 # PIKU: Fly.io Hack-mas 2026 Judges Submission Pack
 
-Ready-to-paste copy, partner track summaries, live verification commands, and recording script for the official **Fly.io Hack-mas 2026** submission.
+Ready-to-paste copy, partner track summaries, and live verification steps for the official **Fly.io Hack-mas 2026** submission.
 
 **Repository:** `https://github.com/OpeyemiMoses/piku`
-**Hosted Live URL:** `TBD (add immediately after Fly.io production deploy)`
-**Demo Video URL:** `TBD (add immediately after recording)`
-**Fly.io Org & Dev Sprite:** `opeyemi-moses` / `piku-dev` (`https://api.sprites.dev`)
+**Hosted Live URL:** `https://piku-b64xe.sprites.app` (Fly.io Sprite `piku` running PostgreSQL 18 + Node 24 API + 3D Web SPA)
+**Fly.io Org & Sprites:** `opeyemi-moses` / `piku` (production host) & `piku-dev` (companion runtime)
 
 ---
 
@@ -65,6 +64,13 @@ PIKU integrates **WorkOS AuthKit** and **Delegated Sprite Agent Audit Logging** 
 
 ## 4. What Judges Can Verify in Under 2 Minutes
 
+### Live Hosted Verification (Zero Setup Required)
+Open **https://piku-b64xe.sprites.app** directly in any desktop or mobile browser, or verify live endpoints via CLI:
+```bash
+curl -sS https://piku-b64xe.sprites.app/health
+curl -sS https://piku-b64xe.sprites.app/api/auth/workos/config
+```
+
 ### Fast Local Boot (Zero External Keys Needed)
 ```bash
 git clone https://github.com/OpeyemiMoses/piku.git
@@ -83,14 +89,3 @@ npm run dev:web    # http://localhost:5173
 4. **Live Holiday Festivals & 3D Gift Unwrapping:** Open the active **Cozy Christmas Finale** / **Starlight New Year 2027** hub, claim your festive check-in, and unwrap a 3D gift box with confetti burst and 360-degree reward inspection.
 5. **Autonomous Offline Life & Hardcover Diary:** Trigger a simulation cycle (`POST /api/ops/simulate`) or leave idle >= 10 minutes, open the **Catch-Up** inbox for a 1-tap spoken recap, and flip through the wide 2-page Diary with pinned Polaroids.
 6. **Real-Player Multiplayer & `/trade` in Chat:** Sign in with a second account in an incognito tab, add by `@username`, open **Owner Chat**, type `/trade` to launch the in-chat trade modal and live inline accept/decline trade card, visit each other's online Home (test Host Kick-Out), and trade spare copies on the **Player Bazaar**.
-
----
-
-## 5. Demo Video Narration Script (3 Minutes)
-
-- **0:00 - 0:25 (Hook & Launch):** *"Meet PIKU: a 3D companion with a little life of its own, running on its own isolated Fly.io Sprite with zero raw provider keys inside the VM. Watch our Yeti welcome you in, pick a unique `@username`, incubate a mystery egg, and hatch a living 3D companion."*
-- **0:25 - 0:55 (3D Home & Deepgram Voice):** *"At home, every piece of furniture, food, and toy is physical and interactive. Tap the Deepgram mic and just say 'Go explore Mosslight Forest' - Nova-3 streams straight through the Fly.io Sprite Connector, captions appear live, and Aura-2 replies in your pet's own species voice."*
-- **0:55 - 1:25 (Pinecone & Box Pavilions):** *"Every partner powers real gameplay, not developer widgets. At the Pinecone Wishing Library, hybrid 2026-10 vector search drives our Semantic Memory Jar and Kindred Spirits player matchmaking. Over at the Box Keepsake Post Office, your pet reads your notes from `/Reading/` and presses live solo Field Reports and multiplayer Shared Friendship Almanacs back into Box."*
-- **1:25 - 1:55 (Deepgram Radio, Fly.io Skyport, WorkOS Gatehouse & Emblem Vaults):** *"Across the worlds, players broadcast DJ Mad-Libs at Deepgram Radio, race global edge balloons at Fly.io Skyport, and stamp their WorkOS Golden Security Seal at the Guardian Gatehouse. To earn each sculpted 3D Partner Emblem, players crack escalating partner-specific riddles and ciphers in the Emblem Vault."*
-- **1:55 - 2:25 (Autonomous Offline Sprite Life & Diary):** *"When you close the app, PIKU's scheduler wakes your companion's Fly.io Sprite. Using zero raw keys, it cares for itself, explores, and writes a validated entry in your wide hardcover diary with pinned Polaroids and a 1-tap spoken Catch-Up recap."*
-- **2:25 - 3:00 (Real-Player Multiplayer, `/trade`, Holidays & Close):** *"Open worlds only show real online players. Meet friends, visit their homes with real Host Kick-Out safety, type `/trade` right inside Owner Chat to swap keepsakes inline, unwrap 3D holiday gifts, or list spare treasures on the Player Bazaar. That's PIKU: a little life of its own on Fly.io Sprites."*

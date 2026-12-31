@@ -85,17 +85,6 @@ Observed full monorepo verification results:
   - `@piku/engine`: `9/9` (seeded personality, bounded offline decay, memory formation, grounded diary validator, social encounter symmetry, multi-world wanderlust anti-camping)
   - `@piku/sprite-runtime`: `7/7` (zero-key connector URLs, bounded cycle, conversation safety, Pinecone namespace/ranking, 12 species voices, Box multipart builder)
   - `@piku/api`: `17/17` (end-to-end lifecycle, tenant isolation, rate limits, lease recovery, Section 4 expansions, multiplayer presence/visits/kick-out, Bazaar spares, coin-gated photos, anti-farming cooldown, Deepgram voice commands, Pinecone hybrid swarm + Kindred Spirits, Box Reading Satchel + Shared Almanac, Partner Emblem Vault progression, live Christmas & New Year 2027 holiday festivals, founder-only Admin & Ops panel wiring `user_reports`/`moderation_actions`/`feature_flags`/`audit_logs`, mandatory unique `@username` onboarding, and server-confirmed account deletion)
+- **Live Hosted Production Sprite:** `https://piku-b64xe.sprites.app` (Sprite `piku` running PostgreSQL 18 + Node 24 API + built 3D Web SPA, verified `{"ok":true,"service":"piku-api","dbDriver":"pg"}`)
 - **Live Sprite Check Script:** `./scripts/verify-live-sprite.sh piku-dev` (verified Node `v24.22.1` + `418.9 KB` `bundle.mjs` deployed to `/home/sprite/piku-runtime`)
-- **Ready-to-Paste Judges Copy:** See [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md) for all core & per-partner track submission texts, 2-minute judge walkthrough, and 3-minute demo narration script.
-
----
-
-## 6. Demo Video Recording Shot List (For Final Submission)
-
-1. **Hook & Adoption (0:00 - 0:25):** Register account, incubate random egg, hatch 3D companion, show per-companion Fly.io Sprite assignment.
-2. **Living 3D Home & Hands-Free Deepgram Voice Control (0:25 - 0:55):** Feed/play/rest, speak `"Go explore Mosslight Forest"` into the Voice Mic, show Live Closed Captions + Aura-2 pet reply + instant travel.
-3. **Pinecone Wishing Library & Hybrid Swarm (0:55 - 1:20):** Play the *Semantic Memory Jar*, show Kindred Spirits real-player matchmaking, and crack a Tier 1 Pinecone Emblem Vault riddle to unlock the 3D Pinecone Emblem + "Did You Know?" reveal.
-4. **Box Keepsake Post Office & Active Context Layer (1:20 - 1:45):** Play *Express Parcel Sorter*, drop a note into `/Reading/`, and synthesize a solo Field Report (`/Chronicles/`) or Shared Friendship Almanac (`/Shared/`).
-5. **Deepgram Radio, Fly.io Skyport & WorkOS Gatehouse Montage (1:45 - 2:10):** Quick cuts of DJ Mad-Libs broadcast, Global Edge Balloon Dispatch, and WorkOS Passport Check + Golden Security Seal.
-6. **Autonomous Fly.io Sprite Cycle & Storybook Diary (2:10 - 2:40):** Show Sprite `piku-dev` executing with zero raw keys via Sprites Connectors, return to Catch-Up Modal (1-tap spoken recap), and flip the wide 2-page hardcover Diary with pinned Polaroids.
-7. **Real-Player Multiplayer & Player Bazaar (2:40 - 3:05):** Meet a live friend in an Open World (3D nameplate), visit their Home (show Host Kick-Out safety), and buy/sell a spare Emblem on the Player Bazaar.
+- **Ready-to-Paste Judges Copy:** See [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md) for all core & per-partner track submission texts and the 2-minute judge walkthrough.
