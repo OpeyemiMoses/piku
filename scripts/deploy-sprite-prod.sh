@@ -72,9 +72,15 @@ cd /home/sprite/piku-app
 npm ci --omit=dev --ignore-scripts --workspace=@piku/shared --workspace=@piku/db --workspace=@piku/engine --workspace=@piku/sprite-runtime --workspace=@piku/api
 '
 
-echo "[deploy] 5/6 Streaming built 3D web SPA (apps/web/dist) to Sprite '$SPRITE_NAME'..."
-COPYFILE_DISABLE=1 tar -cf - -C apps/web dist \
-  | sprite exec -s "$SPRITE_NAME" -- bash -lc "rm -rf /home/sprite/piku-app/apps/web/dist && tar -xf - -C /home/sprite/piku-app/apps/web"
+if [ "$SKIP_BUILD" = "--fast" ]; then
+  echo "[deploy] 5/6 Fast-syncing index.html, assets, and brand media to Sprite '$SPRITE_NAME'..."
+  COPYFILE_DISABLE=1 tar -czf - -C apps/web dist/index.html dist/assets dist/brand \
+    | sprite exec -s "$SPRITE_NAME" -- bash -lc "rm -rf /home/sprite/piku-app/apps/web/dist/assets && tar -xzf - -C /home/sprite/piku-app/apps/web"
+else
+  echo "[deploy] 5/6 Streaming built 3D web SPA (apps/web/dist) to Sprite '$SPRITE_NAME'..."
+  COPYFILE_DISABLE=1 tar -cf - -C apps/web dist \
+    | sprite exec -s "$SPRITE_NAME" -- bash -lc "rm -rf /home/sprite/piku-app/apps/web/dist && tar -xf - -C /home/sprite/piku-app/apps/web"
+fi
 
 echo "[deploy] 6/6 Configuring production .env and restarting piku-server service..."
 # Build clean env override payload without echoing secrets

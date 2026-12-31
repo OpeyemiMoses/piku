@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { gzipSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { DbClient } from '@piku/db';
@@ -43,6 +44,9 @@ const STATIC_MIME_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.webmanifest', '.txt']);
+const gzipAssetCache = new Map<string, { mtimeMs: number; buf: Buffer }>();
+
 function cacheControlForPath(reqPath: string, ext: string): string {
   if (ext === '.html') return 'no-cache';
   if (reqPath.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
@@ -54,7 +58,7 @@ function cacheControlForPath(reqPath: string, ext: string): string {
     reqPath.startsWith('/partner-logos/') ||
     reqPath.startsWith('/icons/')
   ) {
-    return 'public, max-age=86400';
+    return 'public, max-age=604800';
   }
   return 'public, max-age=3600';
 }
@@ -209,6 +213,27 @@ export function createApp(db: DbClient, config: AppConfig) {
               'Content-Length': String(chunkSize),
               'Content-Range': `bytes ${start}-${end}/${totalSize}`,
               'Accept-Ranges': 'bytes',
+              'Cache-Control': cacheControl,
+            },
+          });
+        }
+
+        const acceptEncoding = c.req.header('accept-encoding') || '';
+        if (COMPRESSIBLE_EXTS.has(ext) && acceptEncoding.includes('gzip') && totalSize > 512 && totalSize < 5_000_000) {
+          let cached = gzipAssetCache.get(targetPath);
+          if (!cached || cached.mtimeMs !== stat.mtimeMs) {
+            const gz = gzipSync(fs.readFileSync(targetPath), { level: 6 });
+            cached = { mtimeMs: stat.mtimeMs, buf: gz };
+            if (gzipAssetCache.size > 200) gzipAssetCache.clear();
+            gzipAssetCache.set(targetPath, cached);
+          }
+          return new Response(new Uint8Array(cached.buf), {
+            status: 200,
+            headers: {
+              'Content-Type': contentType,
+              'Content-Length': String(cached.buf.byteLength),
+              'Content-Encoding': 'gzip',
+              Vary: 'Accept-Encoding',
               'Cache-Control': cacheControl,
             },
           });
