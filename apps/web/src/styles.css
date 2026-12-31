@@ -5239,11 +5239,11 @@ select {
     border-radius: 22px;
     max-height: 92dvh;
   }
-  /* Prevent Safari iOS auto-zoom on form inputs */
-  .piku-input,
-  .piku-select,
-  .chat-composer input {
-    font-size: 16px;
+  /* Prevent Safari iOS auto-zoom on form inputs (overrides inline fontSize < 16px too) */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
   }
   .settings-row {
     flex-wrap: wrap;
@@ -5405,5 +5405,14 @@ select {
   }
   .stage-card:not(.fullscreen) .three-stage-wrap {
     height: clamp(220px, 56dvh, 280px) !important;
+  }
+}
+
+/* iOS Safari & Touch Devices (portrait + landscape): strictly prevent input focus auto-zoom */
+@supports (-webkit-touch-callout: none) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }
