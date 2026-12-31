@@ -6,11 +6,11 @@ Every hatched companion receives a dedicated Fly.io Sprite recorded in `companio
 
 ## Self-Contained Bundle (`dist/bundle.mjs`)
 
-`apps/sprite-runtime/package.json` compiles TypeScript and bundles `src/cli.ts` with `esbuild` into a single standalone ESM file (`apps/sprite-runtime/dist/bundle.mjs`, ~341 KB) targeting Node 20+.
+`apps/sprite-runtime/package.json` compiles TypeScript and bundles `src/cli.ts` with `esbuild` into a single standalone ESM file (`apps/sprite-runtime/dist/bundle.mjs`, `418.9 KB`) targeting Node 20+.
 
 Why a single bundle:
 - Zero runtime `npm install` inside a freshly provisioned Fly.io Sprite VM.
-- Fast chunked base64 upload via `bootstrapFlySpriteRuntime()` in `apps/api/src/spritesClient.ts` directly to `/home/sprite/piku-runtime/bundle.mjs`.
+- Fast chunked base64 upload via `bootstrapFlySpriteRuntime()` in `apps/api/src/infrastructure/sprites.client.ts` directly to `/home/sprite/piku-runtime/bundle.mjs`.
 
 ## End-to-End Sprite Lifecycle
 

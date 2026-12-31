@@ -2,7 +2,7 @@
 
 ## Zero Raw API Keys Inside Sprites
 
-PIKU routes all LLM requests (diary writing and companion chat) through the **Fly.io Sprites Connector Gateway** (`apps/sprite-runtime/src/connector.ts`):
+PIKU routes all external partner calls (OpenRouter LLM, Pinecone memory, Deepgram voice, and Box OAuth) through the **Fly.io Sprites Connector Gateway** (`apps/sprite-runtime/src/adapters/{openrouter,pinecone,deepgram,box}.adapter.ts`):
 
 ```text
 {gatewayBaseUrl}/{provider}/{connectionId}/v1/chat/completions
@@ -14,11 +14,11 @@ PIKU routes all LLM requests (diary writing and companion chat) through the **Fl
 
 ## Deterministic Verified Fallback
 
-When `SPRITES_CONNECTOR_CONNECTION_ID` is unset or the external gateway times out, `connector.ts` seamlessly falls back to deterministic, memory-grounded local generation so the companion remains responsive and tests remain 100% deterministic offline.
+When `SPRITES_CONNECTOR_CONNECTION_ID` is unset or the external gateway times out, `openrouter.adapter.ts` seamlessly falls back to deterministic, memory-grounded local generation so the companion remains responsive and tests remain 100% deterministic offline.
 
 ## Conversation Emotional-Safety & Prompt-Injection Validator
 
-Every companion chat reply (both OpenRouter responses and local fallbacks) passes through `validateConversationReply(rawReply)` in `apps/sprite-runtime/src/connector.ts`:
+Every companion chat reply (both OpenRouter responses and local fallbacks) passes through `validateConversationReply(rawReply)` in `apps/sprite-runtime/src/adapters/openrouter.adapter.ts`:
 
 1. **Emotional Safety:** Blocks guilt-tripping, abandonment accusations, suffering claims, or self-harm language.
 2. **Prompt-Injection & Secret Leak Protection:** Rejects outputs attempting to expose system prompts, internal instructions, bearer tokens, or `sk-` API key prefixes.

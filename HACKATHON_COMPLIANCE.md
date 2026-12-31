@@ -2,7 +2,9 @@
 
 **Hackathon:** Fly.io Hack-mas 2026 (Dec 26, 2026 to Jan 1, 2027, midnight PST)
 **Fly.io Organization:** `opeyemi-moses` (`https://api.sprites.dev`, backend `sprites_1`)
-**Official Hosted URL & Demo Video:** Held cleanly until final Fly.io production deployment and recording.
+**Official Hosted URL:** `https://piku-b64xe.sprites.app` (Live Fly.io Sprite `piku`, PostgreSQL 18 + Node 24)
+**Public Repository:** `https://github.com/OpeyemiMoses/piku`
+**Demo Videos Ready:** 2m 55s Motion Launch Film + 7m 31s Edited Live Walkthrough (1080p, `-14.0 LUFS`)
 
 ---
 
@@ -15,7 +17,7 @@
 | **Partner Track: Box** | Active read-reason-write content layer using Box OAuth Sprites Connector. | **VERIFIED LIVE** | Box OAuth Connector `QuHBLTSAC8MFR-Lz3wuJzg` archiving `/Diaries/*.md` & `/Photos/*.png`, reading `/Reading/` notes, writing solo Field Reports (`/Chronicles/`) and multiplayer Shared Friendship Almanacs (`/Shared/`). Code: [`box.adapter.ts`](apps/sprite-runtime/src/adapters/box.adapter.ts#L70), [`box-vault.service.ts`](apps/api/src/services/box-vault.service.ts#L483). |
 | **Partner Track: Pinecone** | Dual-layer semantic memory + `2026-10` hybrid search + real-player matchmaking. | **VERIFIED LIVE** | Pinecone Connector `GHKqAignZSpvDZGqz3pxDg` on index `piku-memories` (`llama-text-embed-v2`, `X-Pinecone-Api-Version: 2026-10`) isolating private `comp_<id>` slices alongside shared `world_collective` traces and Kindred Spirits matchmaking. Code: [`pinecone.adapter.ts`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L49), [`memory-brain.service.ts`](apps/api/src/services/memory-brain.service.ts#L343). |
 | **Partner Track: Deepgram** | Multilingual voice commands (`nova-3`), expressive TTS (`aura-2`), and accessible captions. | **VERIFIED LIVE** | Deepgram Connector `ddISNitvg57U-ICa8Hkm2g` streaming binary audio over `sprite exec --stdin` for hands-free 3D pet/world control (`POST /api/voice/command`), 12 species voice profiles, 1-tap spoken Catch-Up recaps, and Live Closed Captions. Code: [`deepgram.adapter.ts`](apps/sprite-runtime/src/adapters/deepgram.adapter.ts#L242), [`voice.service.ts`](apps/api/src/services/voice.service.ts#L222). |
-| **Partner Track: WorkOS** | Enterprise caretaker sign-in (AuthKit) and delegated agent security audit trail. | **VERIFIED READY** | WorkOS AuthKit OAuth endpoints (`GET /api/auth/workos/config`, `/callback`) plus scoped Sprite delegation audit trail synced to the configured WorkOS Organization. Code: [`workos.service.ts`](apps/api/src/services/workos.service.ts#L15). |
+| **Partner Track: WorkOS** | Enterprise caretaker sign-in (AuthKit) and delegated agent security audit trail. | **VERIFIED LIVE** | WorkOS AuthKit OAuth endpoints live at `https://piku-b64xe.sprites.app/api/auth/workos/config` and `/callback` (`configured: true`) plus scoped Sprite delegation audit trail synced to the configured WorkOS Organization. Code: [`workos.service.ts`](apps/api/src/services/workos.service.ts#L15). |
 
 ---
 
@@ -80,11 +82,11 @@ Observed full monorepo verification results:
 
 - **Build (`npm run build`):** All 6 workspaces compile cleanly (`@piku/shared`, `@piku/db`, `@piku/engine`, `@piku/sprite-runtime` including `dist/bundle.mjs`, `@piku/api`, `@piku/web` Vite chunked build).
 - **Typecheck (`npm run typecheck`):** Zero TypeScript errors across all 6 workspaces.
-- **Tests (`npm test`):** `35/35` Vitest tests passing:
+- **Tests (`npm test`):** `37/37` Vitest tests passing:
   - `@piku/db`: `2/2` (idempotent migrations across all 16 SQL files, 1-companion DB constraint, scrypt & HMAC Sprite tokens)
   - `@piku/engine`: `9/9` (seeded personality, bounded offline decay, memory formation, grounded diary validator, social encounter symmetry, multi-world wanderlust anti-camping)
   - `@piku/sprite-runtime`: `7/7` (zero-key connector URLs, bounded cycle, conversation safety, Pinecone namespace/ranking, 12 species voices, Box multipart builder)
-  - `@piku/api`: `17/17` (end-to-end lifecycle, tenant isolation, rate limits, lease recovery, Section 4 expansions, multiplayer presence/visits/kick-out, Bazaar spares, coin-gated photos, anti-farming cooldown, Deepgram voice commands, Pinecone hybrid swarm + Kindred Spirits, Box Reading Satchel + Shared Almanac, Partner Emblem Vault progression, live Christmas & New Year 2027 holiday festivals, founder-only Admin & Ops panel wiring `user_reports`/`moderation_actions`/`feature_flags`/`audit_logs`, mandatory unique `@username` onboarding, and server-confirmed account deletion)
+  - `@piku/api`: `19/19` (end-to-end lifecycle, tenant isolation, rate limits, lease recovery, Section 4 expansions, multiplayer presence/visits/kick-out, Bazaar spares, coin-gated photos, anti-farming cooldown, Deepgram voice commands, Pinecone hybrid swarm + Kindred Spirits, Box Reading Satchel + Shared Almanac, Partner Emblem Vault progression, live Christmas & New Year 2027 holiday festivals, founder-only Admin & Ops panel wiring `user_reports`/`moderation_actions`/`feature_flags`/`audit_logs`, mandatory unique `@username` onboarding, server-confirmed account deletion, Picture Book wall pin toggling, and uniform `1/12` starter egg species randomization)
 - **Live Hosted Production Sprite:** `https://piku-b64xe.sprites.app` (Sprite `piku` running PostgreSQL 18 + Node 24 API + built 3D Web SPA, verified `{"ok":true,"service":"piku-api","dbDriver":"pg"}`)
 - **Live Sprite Check Script:** `./scripts/verify-live-sprite.sh piku-dev` (verified Node `v24.22.1` + `418.9 KB` `bundle.mjs` deployed to `/home/sprite/piku-runtime`)
 - **Ready-to-Paste Judges Copy:** See [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md) for all core & per-partner track submission texts and the 2-minute judge walkthrough.

@@ -77,7 +77,7 @@ git clone https://github.com/OpeyemiMoses/piku.git
 cd piku
 npm install
 cp .env.example .env
-npm run check      # builds all 6 workspaces, typechecks all 6, runs 35/35 Vitest tests
+npm run check      # builds all 6 workspaces, typechecks all 6, runs 37/37 Vitest tests
 npm run dev:api    # http://localhost:4000 (embedded PGlite + 16 SQL migrations)
 npm run dev:web    # http://localhost:5173
 ```
