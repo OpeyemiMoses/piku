@@ -86,8 +86,9 @@ export interface OwnerChatModalProps {
     note?: string;
   }) => Promise<boolean>;
   onRespondTrade?: (tradeId: string, action: 'accept' | 'decline' | 'cancel') => Promise<void>;
-  onClose: () => void;
+  onClose?: () => void;
   onUnreadChange?: (unread: number) => void;
+  embedded?: boolean;
 }
 
 export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
@@ -106,6 +107,7 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
   onRespondTrade,
   onClose,
   onUnreadChange,
+  embedded = false,
 }) => {
   const [mode, setMode] = useState<'dm' | 'world'>(initialMode);
   const [threads, setThreads] = useState<OwnerChatThread[]>([]);
@@ -118,6 +120,16 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
   const [liveTrades, setLiveTrades] = useState<ChatTradeOffer[]>(externalTrades);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    if (initialOtherUser) {
+      setActiveUser(initialOtherUser);
+    }
+  }, [initialOtherUser?.userId]);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [respondingTradeId, setRespondingTradeId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [chatTradeModal, setChatTradeModal] = useState<{
@@ -208,7 +220,7 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !chatTradeModal) onClose();
+      if (e.key === 'Escape' && !chatTradeModal && !embedded) onClose?.();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -591,81 +603,81 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
       </div>
     ) : null;
 
-  const modalNode = (
+  const chatCardContent = (
     <div
-      className="modal-backdrop"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 10035,
-        background: 'rgba(17, 20, 24, 0.55)',
-        backdropFilter: 'blur(8px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 16,
-      }}
-      onClick={onClose}
+      className={`modal-card owner-chat-card ${embedded ? 'embedded-page' : ''}`}
+      onClick={embedded ? undefined : (e) => e.stopPropagation()}
+      style={
+        embedded
+          ? {
+              width: '100%',
+              maxWidth: '100%',
+              height: 'min(74dvh, 720px)',
+              minHeight: 480,
+              maxHeight: 'none',
+              boxShadow: '0 2px 14px rgba(17, 17, 20, 0.05)',
+              border: '1px solid var(--line)',
+            }
+          : undefined
+      }
     >
-      <div
-        className="modal-card owner-chat-card"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="owner-chat-header">
-          <div>
-            <div className="section-kicker">Real Player Messaging</div>
-            <h2 className="section-heading" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
-              <ChatBubbleIcon size={19} />
-              <span>Owner Chat</span>
-            </h2>
-          </div>
-          <div className="owner-chat-header-controls">
-            <div style={{ display: 'flex', background: '#f2f3f5', borderRadius: 999, padding: 3 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  pikuSfx.tap();
-                  setMode('dm');
-                }}
-                style={{
-                  border: 'none',
-                  borderRadius: 999,
-                  padding: '6px 12px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  background: mode === 'dm' ? '#111114' : 'transparent',
-                  color: mode === 'dm' ? '#ffffff' : '#4b5563',
-                }}
-              >
-                Direct Messages
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  pikuSfx.tap();
-                  setMode('world');
-                }}
-                style={{
-                  border: 'none',
-                  borderRadius: 999,
-                  padding: '6px 12px',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  cursor: 'pointer',
-                  background: mode === 'world' ? '#111114' : 'transparent',
-                  color: mode === 'world' ? '#ffffff' : '#4b5563',
-                }}
-              >
-                World Chat
-              </button>
-            </div>
-            <button type="button" className="icon-circle" onClick={onClose} aria-label="Close owner chat">
-              ✕
+      {/* Header */}
+      <div className="owner-chat-header">
+        <div>
+          <div className="section-kicker">Friends &amp; People</div>
+          <h2 className="section-heading" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 7 }}>
+            <ChatBubbleIcon size={19} />
+            <span>Chat</span>
+          </h2>
+        </div>
+        <div className="owner-chat-header-controls">
+          <div style={{ display: 'flex', background: '#f2f3f5', borderRadius: 999, padding: 3 }}>
+            <button
+              type="button"
+              onClick={() => {
+                pikuSfx.tap();
+                setMode('dm');
+              }}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '6px 12px',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: mode === 'dm' ? '#111114' : 'transparent',
+                color: mode === 'dm' ? '#ffffff' : '#4b5563',
+              }}
+            >
+              Direct Messages
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                pikuSfx.tap();
+                setMode('world');
+              }}
+              style={{
+                border: 'none',
+                borderRadius: 999,
+                padding: '6px 12px',
+                fontSize: 12,
+                fontWeight: 800,
+                cursor: 'pointer',
+                background: mode === 'world' ? '#111114' : 'transparent',
+                color: mode === 'world' ? '#ffffff' : '#4b5563',
+              }}
+            >
+              World Chat
             </button>
           </div>
+          {!embedded && onClose && (
+            <button type="button" className="icon-circle" onClick={onClose} aria-label="Close chat">
+              ✕
+            </button>
+          )}
         </div>
+      </div>
 
         {errorMsg && (
           <div
@@ -1146,7 +1158,28 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
             </form>
           </div>
         )}
-      </div>
+    </div>
+  );
+
+  const modalNode = embedded ? (
+    chatCardContent
+  ) : (
+    <div
+      className="modal-backdrop"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 10035,
+        background: 'rgba(17, 20, 24, 0.55)',
+        backdropFilter: 'blur(8px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 16,
+      }}
+      onClick={onClose}
+    >
+      {chatCardContent}
     </div>
   );
 
@@ -1174,7 +1207,13 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
 
   return (
     <>
-      {typeof document !== 'undefined' ? createPortal(modalNode, getModalPortalRoot()) : modalNode}
+      {embedded ? (
+        chatCardContent
+      ) : typeof document !== 'undefined' ? (
+        createPortal(modalNode, getModalPortalRoot())
+      ) : (
+        modalNode
+      )}
       {tradeOverlayNode}
     </>
   );

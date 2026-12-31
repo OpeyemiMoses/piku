@@ -37,6 +37,7 @@ const BIOME_GRADIENTS: Record<string, [string, string, string]> = {
   city: ['#7066B8', '#E597B4', '#F4C67A'],
   arcade: ['#3C2E7C', '#8948B8', '#52B4E8'],
   marketplace: ['#8BC8F5', '#F7DCA1', '#D69963'],
+  observatory: ['#1F2958', '#4F4B9B', '#2E3A6E'],
   home: ['#F7E4C3', '#EAD1AA', '#C79662'],
 };
 

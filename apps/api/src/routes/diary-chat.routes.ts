@@ -769,6 +769,27 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({ photos: res.rows });
   });
 
+  app.patch('/api/photos/:id', requireAuth, async (c) => {
+    const compId = await getOwnedCompanionId(c.get('userId'));
+    if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
+    const photoId = c.req.param('id');
+    const body = (await c.req.json().catch(() => ({}))) as { hungOnWall?: boolean };
+    if (typeof body.hungOnWall !== 'boolean') {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'hungOnWall boolean is required.' }, 400);
+    }
+    const updated = await db.query(
+      `UPDATE companion_photos
+       SET hung_on_wall = $1
+       WHERE id = $2 AND companion_id = $3
+       RETURNING *`,
+      [body.hungOnWall, photoId, compId],
+    );
+    if (updated.rows.length === 0) {
+      return c.json({ error: 'PHOTO_NOT_FOUND' }, 404);
+    }
+    return c.json({ photo: updated.rows[0] });
+  });
+
   app.post('/api/photos', requireAuth, async (c) => {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);

@@ -59,6 +59,7 @@ function DockSvgIcon({ kind, active }: { kind: DockTabKey; active: boolean }) {
 export interface BottomDockProps {
   activeTab: DockTabKey | 'settings';
   unreadDiaries: number;
+  chatBadgeCount?: number;
   friendsBadgeCount?: number;
   dockRef: React.RefObject<HTMLDivElement | null>;
   dockBtnRefs: React.MutableRefObject<Partial<Record<DockTabKey, HTMLButtonElement | null>>>;
@@ -78,6 +79,7 @@ const DOCK_ITEMS: ReadonlyArray<readonly [DockTabKey, string]> = [
 export const BottomDock: React.FC<BottomDockProps> = ({
   activeTab,
   unreadDiaries,
+  chatBadgeCount = 0,
   friendsBadgeCount = 0,
   dockRef,
   dockBtnRefs,
@@ -336,11 +338,15 @@ export const BottomDock: React.FC<BottomDockProps> = ({
               <span className="dock-label">
                 {key === 'diary' && unreadDiaries > 0
                   ? `${label} (${unreadDiaries})`
-                  : key === 'friends' && friendsBadgeCount > 0
-                    ? `${label} (${friendsBadgeCount})`
-                    : label}
+                  : key === 'chat' && chatBadgeCount > 0
+                    ? `${label} (${chatBadgeCount})`
+                    : key === 'friends' && friendsBadgeCount > 0
+                      ? `${label} (${friendsBadgeCount})`
+                      : label}
               </span>
-              {((key === 'diary' && unreadDiaries > 0) || (key === 'friends' && friendsBadgeCount > 0)) && (
+              {((key === 'diary' && unreadDiaries > 0) ||
+                (key === 'chat' && chatBadgeCount > 0) ||
+                (key === 'friends' && friendsBadgeCount > 0)) && (
                 <span className="dock-dot" aria-hidden="true" />
               )}
             </button>

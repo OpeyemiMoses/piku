@@ -2812,6 +2812,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     let dragging = false;
     let moved = false;
+    let touchStartedInLeftHalf = false;
     let lastX = 0;
     let lastY = 0;
     const activePointers = new Map<number, { x: number; y: number }>();
@@ -2823,9 +2824,18 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         const pts = Array.from(activePointers.values());
         lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         moved = true;
+        touchStartedInLeftHalf = false;
       } else {
         dragging = true;
         moved = false;
+        if (e.pointerType === 'touch') {
+          const rect = renderer.domElement.getBoundingClientRect();
+          const localX = rotatedRef.current ? e.clientY - rect.top : e.clientX - rect.left;
+          const localWidth = Math.max(1, rotatedRef.current ? rect.height : rect.width);
+          touchStartedInLeftHalf = localX <= localWidth * 0.5;
+        } else {
+          touchStartedInLeftHalf = false;
+        }
         lastX = rotatedRef.current ? e.clientY : e.clientX;
         lastY = rotatedRef.current ? -e.clientX : e.clientY;
       }
@@ -2854,8 +2864,14 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
       lastX = cx;
       lastY = cy;
-      // On mobile touch devices with the free floating joystick, 1-finger touch drag steers the character instead of orbiting the camera
-      if (disableTouchOrbitRef.current && e.pointerType === 'touch' && modeRef.current === 'companion') {
+      // On mobile touch devices, the LEFT half drives the floating movement joystick
+      // while the RIGHT half orbits & tilts the 3D camera cleanly!
+      if (
+        disableTouchOrbitRef.current &&
+        e.pointerType === 'touch' &&
+        touchStartedInLeftHalf &&
+        modeRef.current === 'companion'
+      ) {
         return;
       }
       if (modeRef.current === 'companion' && destRef.current !== 'home') {
@@ -8681,13 +8697,12 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     velRef.current.set(0, 0);
   }, [teleportSpot?.key]);
 
-  // 14. 3D Framed Home Photo Wall: ONLY hangs REAL photos captured in Photo Booth / Field Camera (zero empty frames if none taken yet!)
-  const realWallPhotos = wallPhotos.filter(
-    (p) => p.hung_on_wall !== false && Boolean(p.image_data_url && p.image_data_url.startsWith('data:image/')),
-  );
+  // 14. 3D Framed Home Photo Wall: hangs BOTH player-captured photos AND autonomous pet outing photos pinned to the wall!
+  // Up to 6 pinned frames hang in the house; every single photo ever taken stays browsable in the Picture Book.
+  const realWallPhotos = wallPhotos.filter((p) => p.hung_on_wall !== false);
   const wallPhotosKey = realWallPhotos
     .slice(0, 6)
-    .map((p) => `${p.id}:${p.caption}`)
+    .map((p) => `${p.id}:${p.caption}:${p.hung_on_wall !== false ? '1' : '0'}`)
     .join('|');
 
   useEffect(() => {

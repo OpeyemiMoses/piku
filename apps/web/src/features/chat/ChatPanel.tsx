@@ -36,6 +36,8 @@ export interface ChatPanelProps {
   onVoiceError?: (message: string) => void;
   onChangeInput: (value: string) => void;
   onSendMessage: (message: string) => void;
+  fullscreen?: boolean;
+  onClose?: () => void;
 }
 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
@@ -59,6 +61,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onVoiceError,
   onChangeInput,
   onSendMessage,
+  fullscreen = false,
+  onClose,
 }) => {
   const streamRef = useRef<HTMLDivElement | null>(null);
   const recorderRef = useRef<ActiveVoiceRecorder | null>(null);
@@ -144,7 +148,23 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   return (
-    <div className="clean-card">
+    <div
+      className={fullscreen ? 'pet-chat-fullscreen-card' : 'clean-card'}
+      style={
+        fullscreen
+          ? {
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#fbfbfb',
+              padding: 'max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
+            }
+          : undefined
+      }
+    >
       <div
         style={{
           display: 'flex',
@@ -155,9 +175,24 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           marginBottom: 12,
           gap: 10,
           flexWrap: 'wrap',
+          flexShrink: 0,
+          maxWidth: fullscreen ? 860 : undefined,
+          width: '100%',
+          marginInline: fullscreen ? 'auto' : undefined,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {fullscreen && onClose && (
+            <button
+              type="button"
+              className="icon-circle"
+              onClick={onClose}
+              aria-label={`Back to ${companionName}`}
+              title={`Back to ${companionName}`}
+            >
+              ←
+            </button>
+          )}
           <div className="chat-avatar header" style={{ background: avatarBg }}>
             <img src={avatarSrc} alt={companionName} />
           </div>
@@ -189,10 +224,36 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             </button>
           )}
           <span style={{ fontSize: 11.5, fontWeight: 800, color: '#1A9859', flexShrink: 0 }}>● Awake</span>
+          {fullscreen && onClose && (
+            <button
+              type="button"
+              className="icon-circle"
+              onClick={onClose}
+              aria-label="Close pet chat"
+            >
+              ✕
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="chat-stream" ref={streamRef}>
+      <div
+        className="chat-stream"
+        ref={streamRef}
+        style={
+          fullscreen
+            ? {
+                flex: 1,
+                minHeight: 0,
+                maxHeight: 'none',
+                maxWidth: 860,
+                width: '100%',
+                marginInline: 'auto',
+                paddingRight: 4,
+              }
+            : undefined
+        }
+      >
         {messages.length === 0 && (
           <div className="chat-row companion">
             <div className="chat-avatar" style={{ background: avatarBg }}>
@@ -321,6 +382,17 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       <form
         className="chat-composer"
+        style={
+          fullscreen
+            ? {
+                maxWidth: 860,
+                width: '100%',
+                marginInline: 'auto',
+                marginTop: 10,
+                flexShrink: 0,
+              }
+            : undefined
+        }
         onSubmit={(e) => {
           e.preventDefault();
           const msg = chatInput.trim();

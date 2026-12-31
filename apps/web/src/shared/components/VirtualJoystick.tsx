@@ -139,9 +139,10 @@ interface FloatingTouchJoystickProps {
 
 /**
  * Mobile dynamic free-floating analog joystick:
- * Hidden at rest, materializes right under the user's thumb wherever they drag
- * on the 3D viewport, steers smoothly in 360deg, and disappears on release.
- * Quick taps (< 9px) and 2-finger pinch-zoom pass through untouched.
+ * Active ONLY on the left half of the 3D viewport (right half stays completely free
+ * for 3D camera orbit & angle rotation). Hidden at rest, materializes right under
+ * the user's thumb wherever they drag on the left half, steers smoothly in 360deg,
+ * and disappears on release. Quick taps (< 9px) and 2-finger pinch-zoom pass through untouched.
  */
 export const FloatingTouchJoystick: React.FC<FloatingTouchJoystickProps> = ({
   containerRef,
@@ -181,11 +182,13 @@ export const FloatingTouchJoystick: React.FC<FloatingTouchJoystickProps> = ({
         return {
           x: clientY - rect.top,
           y: rect.right - clientX,
+          width: rect.height,
         };
       }
       return {
         x: clientX - rect.left,
         y: clientY - rect.top,
+        width: rect.width,
       };
     };
 
@@ -211,6 +214,12 @@ export const FloatingTouchJoystick: React.FC<FloatingTouchJoystickProps> = ({
       }
       const t = e.touches[0];
       const pt = clientToLocal(t.clientX, t.clientY);
+      // Restrict floating joystick strictly to the LEFT half of the 3D viewport
+      // so the RIGHT half remains dedicated to smooth 3D camera orbit & viewing angles.
+      if (pt.x > pt.width * 0.5) {
+        reset();
+        return;
+      }
       activeTouchId = t.identifier;
       originLocalX = pt.x;
       originLocalY = pt.y;

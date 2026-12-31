@@ -93,6 +93,7 @@ import {
   type OutingBagItem,
 } from './features/explore/AdventureKitOverlay.tsx';
 import { FantasyDiaryBook } from './features/diary/FantasyDiaryBook.tsx';
+import { PictureBookModal } from './features/diary/PictureBookModal.tsx';
 import { CollectionEncyclopedia, MASTER_COLLECTION } from './features/closet/CollectionEncyclopedia.tsx';
 import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './shared/lib/photo-renderer.ts';
 import {
@@ -480,6 +481,7 @@ export function App() {
   const [activeSeason, setActiveSeason] = useState<string>('auto');
   const [wallPhotos, setWallPhotos] = useState<CompanionPhotoRecord[]>([]);
   const [viewedWallPhoto, setViewedWallPhoto] = useState<CompanionPhotoRecord | null>(null);
+  const [pictureBookOpen, setPictureBookOpen] = useState(false);
   const [activeVehicle, setActiveVehicle] = useState<ActiveVehicleUiState | null>(null);
   const [vehicleAltDelta, setVehicleAltDelta] = useState(0);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('auto');
@@ -1284,6 +1286,29 @@ export function App() {
       }
     },
     [showNotice],
+  );
+
+  const handleTogglePhotoWallPin = useCallback(
+    async (photoId: string, nextPinned: boolean) => {
+      try {
+        const res: any = await apiFetch(`/api/photos/${encodeURIComponent(photoId)}`, {
+          method: 'PATCH',
+          token,
+          body: { hungOnWall: nextPinned },
+        });
+        const updated = res?.photo as CompanionPhotoRecord | undefined;
+        setWallPhotos((prev) =>
+          prev.map((p) => (p.id === photoId ? { ...p, ...(updated ?? {}), hung_on_wall: nextPinned } : p)),
+        );
+        setViewedWallPhoto((prev) =>
+          prev && prev.id === photoId ? { ...prev, ...(updated ?? {}), hung_on_wall: nextPinned } : prev,
+        );
+        showNotice(nextPinned ? '📌 Pinned photo to your house wall!' : 'Unpinned from wall (still saved in Picture Book).');
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not update wall pin', true);
+      }
+    },
+    [token, showNotice],
   );
 
   const handleCreateTrade = useCallback(
@@ -2870,7 +2895,11 @@ export function App() {
           onOpenOwnerChat={() => {
             setOwnerChatTarget(null);
             setOwnerChatInitialMode('dm');
-            setOwnerChatOpen(true);
+            if (stageFullscreen) {
+              setOwnerChatOpen(true);
+            } else {
+              setTab('chat');
+            }
           }}
         />
       )}
@@ -2936,13 +2965,13 @@ export function App() {
         onOpenNotifications={() => setNotifOpen(true)}
       />
 
-      {/* Main Responsive Two-Column Sanctuary (Diary & Settings use full page without the sticky pet stage) */}
+      {/* Main Responsive Two-Column Sanctuary (Diary, People Chat & Settings use full page without the sticky pet stage) */}
       <div
         ref={elasticContentRef}
-        className={`sanctuary-grid ${(tab === 'diary' || tab === 'settings') && !stageFullscreen ? 'diary-only-page' : ''}`}
+        className={`sanctuary-grid ${(tab === 'diary' || tab === 'settings' || tab === 'chat') && !stageFullscreen ? 'diary-only-page' : ''}`}
       >
-        {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (Hidden on full-page Diary & Settings screens) */}
-        {!((tab === 'diary' || tab === 'settings') && !stageFullscreen) && (
+        {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (Hidden on full-page Diary, People Chat & Settings screens) */}
+        {!((tab === 'diary' || tab === 'settings' || tab === 'chat') && !stageFullscreen) && (
         <div
           className={`stage-sticky-col ${stageFullscreen ? 'is-fullscreen' : ''} ${
             !stageFullscreen &&
@@ -3072,6 +3101,14 @@ export function App() {
                         </button>
                         <button
                           className="stage-glass-btn"
+                          title="Open Picture Book Photo Album"
+                          onClick={() => setPictureBookOpen(true)}
+                        >
+                          <span>🖼️</span>
+                          <span>Album</span>
+                        </button>
+                        <button
+                          className="stage-glass-btn"
                           title="Explore Open Worlds"
                           onClick={() => setExploreModalOpen(true)}
                         >
@@ -3082,11 +3119,11 @@ export function App() {
                     )}
                     <button
                       className="stage-glass-btn"
-                      title={`Talk with ${companion.profile.name}`}
+                      title={`Chat with ${companion.profile.name}`}
                       onClick={() => setChatModalOpen(true)}
                     >
                       <span>💬</span>
-                      <span>Chat</span>
+                      <span>Pet Chat</span>
                     </button>
                   </>
                 )}
@@ -3110,6 +3147,32 @@ export function App() {
                   <span>⛶</span>
                   <span>Fullscreen</span>
                 </button>
+                {!visitingHome && (
+                  <button
+                    className="stage-glass-btn"
+                    title={`Open fullscreen chat with ${companion.profile.name}`}
+                    onClick={() => {
+                      pikuSfx.tap();
+                      setChatModalOpen(true);
+                    }}
+                  >
+                    <span>💬</span>
+                    <span>Chat</span>
+                  </button>
+                )}
+                {!visitingHome && activeStageDest === 'home' && (
+                  <button
+                    className="stage-glass-btn"
+                    title={`Open ${companion.profile.name}'s Picture Book (${wallPhotos.length} photos)`}
+                    onClick={() => {
+                      pikuSfx.tap();
+                      setPictureBookOpen(true);
+                    }}
+                  >
+                    <span>🖼️</span>
+                    <span>Photos{wallPhotos.length > 0 ? ` (${wallPhotos.length})` : ''}</span>
+                  </button>
+                )}
                 {activeStageDest !== 'home' && worldTotalPickups > 0 && (
                   <span className="stage-glass-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <span>✦ {worldFoundPickups.length}/{worldTotalPickups} Found ·</span>
@@ -4257,72 +4320,65 @@ export function App() {
             </div>
           )}
 
-          {chatModalOpen && (
-            <div className="modal-backdrop" onClick={() => setChatModalOpen(false)}>
-              <div className="fs-interactive-modal" onClick={(e) => e.stopPropagation()}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <div>
-                    <div className="section-kicker">Direct Companion Chat</div>
-                    <h2 className="section-heading">Talk with {companion.profile.name}</h2>
-                  </div>
-                  <button type="button" className="icon-circle" onClick={() => setChatModalOpen(false)} aria-label="Close chat">
-                    ✕
-                  </button>
-                </div>
-                <div className="chat-feed" style={{ maxHeight: 260, minHeight: 140, marginBottom: 10 }}>
-                  {messages.length === 0 && (
-                    <div className="chat-row companion">
-                      <div className="chat-avatar" style={{ background: speciesInfo.accentBg }}>
-                        <img src={`/pet-avatars/${speciesInfo.slug}.png`} alt={companion.profile.name} />
-                      </div>
-                      <div className="chat-bubble companion">
-                        Hi!! Say hello or ask me about my day, my outfit, or where I want to explore next!
-                      </div>
-                    </div>
-                  )}
-                  {messages.slice(-8).map((m) => {
-                    const isComp = m.role === 'companion';
-                    return (
-                      <div key={m.id} className={`chat-row ${isComp ? 'companion' : 'player'}`}>
-                        {isComp && (
-                          <div className="chat-avatar" style={{ background: speciesInfo.accentBg }}>
-                            <img src={`/pet-avatars/${speciesInfo.slug}.png`} alt={companion.profile.name} />
-                          </div>
-                        )}
-                        <div className={`chat-bubble ${isComp ? 'companion' : 'player'}`}>
-                          <div>{m.content}</div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <form
-                  className="chat-composer"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!chatInput.trim()) return;
-                    const msg = chatInput.trim();
-                    setChatInput('');
+          {chatModalOpen &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  zIndex: 10045,
+                  background: '#fbfbfb',
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                <ChatPanel
+                  fullscreen
+                  onClose={() => setChatModalOpen(false)}
+                  companionName={companion.profile.name}
+                  speciesSlug={speciesInfo.slug}
+                  avatarBg={speciesInfo.accentBg}
+                  messages={messages}
+                  chatInput={chatInput}
+                  busy={busy}
+                  pineconeConfigured={Boolean(memoryBrainStatus?.configured)}
+                  deepgramConfigured={Boolean(voiceStatus?.configured)}
+                  voicePersonaName={voiceStatus?.activeVoice.personaName ?? 'Cute Companion Voice'}
+                  autoSpeak={autoSpeakChat}
+                  speakingKey={speakingKey}
+                  lastSemanticHits={lastSemanticHits}
+                  lastRecallSource={lastRecallSource}
+                  onToggleAutoSpeak={() => setAutoSpeakChat((v) => !v)}
+                  onSpeakMessage={(key, text) => void handleSpeakCompanionText(key, text)}
+                  onStopSpeaking={handleStopCompanionVoice}
+                  onTranscribeAudio={handleTranscribeVoiceClip}
+                  onVoiceError={(msg) => showNotice(msg, true)}
+                  onChangeInput={setChatInput}
+                  onSendMessage={(msg) => {
                     triggerChoreo('wave');
                     runAction(
-                      () => apiFetch('/api/conversation', { method: 'POST', body: { message: msg } }),
+                      async () => {
+                        const res: any = await apiFetch('/api/conversation', {
+                          method: 'POST',
+                          body: { message: msg },
+                        });
+                        if (Array.isArray(res?.semanticHits)) {
+                          setLastSemanticHits(res.semanticHits);
+                          setLastRecallSource(res.memoryRecallSource ?? 'local_semantic');
+                        }
+                        if (autoSpeakChat && typeof res?.reply === 'string' && res.reply.trim()) {
+                          void handleSpeakCompanionText(`chat_auto_${Date.now()}`, res.reply);
+                        }
+                      },
                       undefined,
                       `${companion.profile.name} is thinking...`,
                     );
                   }}
-                >
-                  <input
-                    placeholder={`Message ${companion.profile.name}...`}
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                  />
-                  <button className="chat-send-btn" disabled={busy} type="submit" aria-label="Send">
-                    ↑
-                  </button>
-                </form>
-              </div>
-            </div>
-          )}
+                />
+              </div>,
+              getModalPortalRoot(),
+            )}
 
           {closetModalOpen && (
             <div className="modal-backdrop" onClick={() => setClosetModalOpen(false)}>
@@ -4572,9 +4628,32 @@ export function App() {
                     </span>
                   </div>
                 </div>
-                <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setViewedWallPhoto(null)}>
-                  Back to {homeRoomCfg.roomName}
-                </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ flex: '1 1 130px' }}
+                    onClick={() => {
+                      void handleTogglePhotoWallPin(viewedWallPhoto.id, viewedWallPhoto.hung_on_wall === false);
+                    }}
+                  >
+                    {viewedWallPhoto.hung_on_wall === false ? '📌 Pin to Wall' : 'Unpin from Wall'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-mist"
+                    style={{ flex: '1 1 140px' }}
+                    onClick={() => {
+                      setViewedWallPhoto(null);
+                      setPictureBookOpen(true);
+                    }}
+                  >
+                    📖 Picture Book ({wallPhotos.length})
+                  </button>
+                  <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setViewedWallPhoto(null)}>
+                    Back to {homeRoomCfg.roomName}
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -4880,6 +4959,17 @@ export function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
+                    className="btn-black"
+                    style={{ fontSize: 11.5, padding: '6px 12px', borderRadius: 999, fontWeight: 800 }}
+                    onClick={() => {
+                      pikuSfx.tap();
+                      setPictureBookOpen(true);
+                    }}
+                  >
+                    🖼️ Picture Book ({wallPhotos.length})
+                  </button>
+                  <button
+                    type="button"
                     className="btn-mist"
                     style={{ fontSize: 11.5, padding: '5px 11px', borderRadius: 999, fontWeight: 800 }}
                     disabled={busy}
@@ -4943,48 +5033,45 @@ export function App() {
             </div>
           )}
 
-          {/* ---------------- CHAT (TALK) TAB ---------------- */}
-          {tab === 'chat' && (
-            <ChatPanel
-              companionName={companion.profile.name}
-              speciesSlug={speciesInfo.slug}
-              avatarBg={speciesInfo.accentBg}
-              messages={messages}
-              chatInput={chatInput}
+          {/* ---------------- CHAT (REAL PEOPLE & FRIENDS) TAB ---------------- */}
+          {tab === 'chat' && token && (
+            <OwnerChatModal
+              embedded
+              token={token}
+              myCompanionId={companion?.profile?.id ?? null}
+              initialOtherUser={ownerChatTarget}
+              initialMode={ownerChatInitialMode}
+              currentDestination={activeStageDest}
+              starCoins={starCoins}
+              inventoryItems={inventory.items}
+              inventoryCatalogue={inventory.catalogue ?? {}}
+              trades={trades}
               busy={busy}
-              pineconeConfigured={Boolean(memoryBrainStatus?.configured)}
-              deepgramConfigured={Boolean(voiceStatus?.configured)}
-              voicePersonaName={voiceStatus?.activeVoice.personaName ?? 'Cute Companion Voice'}
-              autoSpeak={autoSpeakChat}
-              speakingKey={speakingKey}
-              lastSemanticHits={lastSemanticHits}
-              lastRecallSource={lastRecallSource}
-              onToggleAutoSpeak={() => setAutoSpeakChat((v) => !v)}
-              onSpeakMessage={(key, text) => void handleSpeakCompanionText(key, text)}
-              onStopSpeaking={handleStopCompanionVoice}
-              onTranscribeAudio={handleTranscribeVoiceClip}
-              onVoiceError={(msg) => showNotice(msg, true)}
-              onChangeInput={setChatInput}
-              onSendMessage={(msg) => {
-                triggerChoreo('wave');
-                runAction(
-                  async () => {
-                    const res: any = await apiFetch('/api/conversation', {
-                      method: 'POST',
-                      body: { message: msg },
-                    });
-                    if (Array.isArray(res?.semanticHits)) {
-                      setLastSemanticHits(res.semanticHits);
-                      setLastRecallSource(res.memoryRecallSource ?? 'local_semantic');
-                    }
-                    if (autoSpeakChat && typeof res?.reply === 'string' && res.reply.trim()) {
-                      void handleSpeakCompanionText(`chat_auto_${Date.now()}`, res.reply);
-                    }
-                  },
-                  undefined,
-                  `${companion.profile.name} is thinking...`,
-                );
-              }}
+              onCreateTrade={handleCreateTrade}
+              onRespondTrade={handleRespondTrade}
+              contacts={[
+                ...relationships
+                  .filter((r) => r.otherOwnerUserId)
+                  .map((r) => ({
+                    userId: String(r.otherOwnerUserId),
+                    companionId: r.otherCompanionId ? String(r.otherCompanionId) : null,
+                    ownerName: String(r.otherOwnerName ?? 'Owner'),
+                    petName: String(r.otherCompanionName),
+                    petHandle: String(r.otherPetHandle ?? r.otherCompanionName),
+                    isOnline: Boolean(r.otherIsOnline),
+                  })),
+                ...presence
+                  .filter((p) => p.ownerUserId)
+                  .map((p) => ({
+                    userId: String(p.ownerUserId),
+                    companionId: p.companionId ? String(p.companionId) : null,
+                    ownerName: String(p.ownerName ?? 'Owner'),
+                    petName: String(p.companionName),
+                    petHandle: String(p.petHandle ?? p.companionName),
+                    isOnline: Boolean(p.isOnline),
+                  })),
+              ]}
+              onUnreadChange={setOwnerUnreadCount}
             />
           )}
 
@@ -5059,7 +5146,11 @@ export function App() {
               onOpenOwnerChat={(target) => {
                 setOwnerChatTarget(target);
                 setOwnerChatInitialMode('dm');
-                setOwnerChatOpen(true);
+                if (stageFullscreen) {
+                  setOwnerChatOpen(true);
+                } else {
+                  setTab('chat');
+                }
               }}
               onCreateMeetup={(destinationId, title) =>
                 runAction(
@@ -5210,7 +5301,7 @@ export function App() {
                 pikuSfx.tap();
                 setOwnerChatTarget(null);
                 setOwnerChatInitialMode(activeStageDest !== 'home' ? 'world' : 'dm');
-                setOwnerChatOpen(true);
+                setTab('chat');
               }}
               onToggleSfx={(next) => {
                 setSfxEnabled(next);
@@ -5463,11 +5554,25 @@ export function App() {
         />
       )}
 
+      {/* COMPLETE PICTURE BOOK ALBUM (ALL PHOTOS FOREVER + WALL PIN TOGGLE) */}
+      {pictureBookOpen && companion && (
+        <PictureBookModal
+          companionName={companion.profile.name}
+          speciesSlug={selectedSpecies}
+          homeRoomName={homeRoomCfg.roomName}
+          photos={wallPhotos}
+          busy={busy}
+          onToggleWallPin={handleTogglePhotoWallPin}
+          onClose={() => setPictureBookOpen(false)}
+        />
+      )}
+
       {/* iOS FLOATING LIQUID-GLASS SLIDING-PILL BOTTOM DOCK */}
       <BottomDock
         activeTab={tab}
         unreadDiaries={unreadDiaries}
-        friendsBadgeCount={friendRequests.incoming.length + ownerUnreadCount}
+        chatBadgeCount={ownerUnreadCount}
+        friendsBadgeCount={friendRequests.incoming.length}
         dockRef={dockRef}
         dockBtnRefs={dockBtnRefs}
         dockPill={dockPill}

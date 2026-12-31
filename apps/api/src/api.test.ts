@@ -1285,4 +1285,69 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(pwLogin.status).toBe(401);
     expect(pwLogin.json.error).toBe('USE_WORKOS_LOGIN');
   }, 15_000);
+
+  it('assigns uniform random starter eggs, snaps autonomous outing photos pinned to wall, and toggles Picture Book wall pins', async () => {
+    // 1. Register multiple fresh users and confirm eggs draw from all 12 playable species (not stuck on one species)
+    const seenSpecies = new Set<string>();
+    let sampleToken = '';
+    for (let i = 0; i < 6; i++) {
+      const r = await req('/api/auth/register', {
+        method: 'POST',
+        body: {
+          email: `rand_egg_${i}_${Date.now()}@example.com`,
+          password: 'password123',
+          displayName: `Egg Tester ${i}`,
+          acceptedPrivacyTerms: true,
+        },
+      });
+      expect(r.status).toBe(201);
+      expect(typeof r.json.egg?.speciesId).toBe('string');
+      seenSpecies.add(String(r.json.egg.speciesId));
+      if (i === 0) sampleToken = r.json.token as string;
+    }
+    expect(seenSpecies.size).toBeGreaterThanOrEqual(2);
+
+    // 2. Hatch sample companion, send on autonomous cycle, and verify autonomous outing photo is pinned on wall
+    for (const action of ['warm', 'talk', 'music'] as const) {
+      await req('/api/egg/interact', { method: 'POST', token: sampleToken, body: { action } });
+    }
+    const hatch = await req('/api/egg/hatch', {
+      method: 'POST',
+      token: sampleToken,
+      body: { companionName: 'Pippin' },
+    });
+    expect(hatch.status).toBe(201);
+
+    const sim = await req('/api/ops/simulate', {
+      method: 'POST',
+      token: sampleToken,
+      body: { simulatedElapsedMinutes: 90, forceDiary: true },
+    });
+    expect(sim.status).toBe(200);
+
+    const photosRes = await req('/api/photos', { token: sampleToken });
+    expect(photosRes.status).toBe(200);
+    const autoPhoto = (photosRes.json.photos as any[]).find(
+      (p) => p.source === 'autonomous_solo' || p.source === 'autonomous_friend',
+    );
+    expect(autoPhoto).toBeTruthy();
+    expect(autoPhoto.hung_on_wall).toBe(true);
+
+    // 3. Toggle wall pin off & back on via PATCH /api/photos/:id (Picture Book wall pin control)
+    const unpinRes = await req(`/api/photos/${encodeURIComponent(autoPhoto.id)}`, {
+      method: 'PATCH',
+      token: sampleToken,
+      body: { hungOnWall: false },
+    });
+    expect(unpinRes.status).toBe(200);
+    expect(unpinRes.json.photo.hung_on_wall).toBe(false);
+
+    const repinRes = await req(`/api/photos/${encodeURIComponent(autoPhoto.id)}`, {
+      method: 'PATCH',
+      token: sampleToken,
+      body: { hungOnWall: true },
+    });
+    expect(repinRes.status).toBe(200);
+    expect(repinRes.json.photo.hung_on_wall).toBe(true);
+  }, 20_000);
 });

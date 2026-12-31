@@ -672,39 +672,66 @@ export async function commitSimulationJob(
         );
       }
 
-      // 7d. Autonomous Diary Photo: pin a friend memory card if they met someone, or a solo outing card if no real/discovery photo was pinned
+      // 7d. Autonomous Diary / Outing Photo is handled right below (both with and without a diary page)
+    }
+
+    // 7e. Autonomous Pet Photography: whenever the pet goes out adventuring alone/idle or meets a friend,
+    // snap a candid Polaroid memory and pin it on their 3D Sanctuary wall (hung_on_wall = TRUE) & Picture Book!
+    {
       const encEvent = output.newEvents.find(
         (ev) => ev.type === 'SOCIAL_ENCOUNTER' || (ev.facts && typeof ev.facts === 'object' && 'otherCompanionName' in ev.facts),
       );
-      const lastEvent = output.newEvents[output.newEvents.length - 1];
-      const photoDest = String(encEvent?.destinationId ?? lastEvent?.destinationId ?? output.currentDestination ?? 'home');
+      const outingEvent = [...output.newEvents]
+        .reverse()
+        .find((ev) => ev.destinationId && ev.destinationId !== 'home');
+      const photoDest = String(
+        encEvent?.destinationId ?? outingEvent?.destinationId ?? output.currentDestination ?? 'home',
+      );
       const friendName =
-        encEvent && encEvent.facts && typeof encEvent.facts === 'object' && typeof (encEvent.facts as Record<string, unknown>).otherCompanionName === 'string'
+        encEvent &&
+        encEvent.facts &&
+        typeof encEvent.facts === 'object' &&
+        typeof (encEvent.facts as Record<string, unknown>).otherCompanionName === 'string'
           ? String((encEvent.facts as Record<string, unknown>).otherCompanionName)
           : null;
       const friendSpecies =
-        encEvent && encEvent.facts && typeof encEvent.facts === 'object' && typeof (encEvent.facts as Record<string, unknown>).otherSpeciesSlug === 'string'
+        encEvent &&
+        encEvent.facts &&
+        typeof encEvent.facts === 'object' &&
+        typeof (encEvent.facts as Record<string, unknown>).otherSpeciesSlug === 'string'
           ? String((encEvent.facts as Record<string, unknown>).otherSpeciesSlug)
           : null;
-      if (friendName || (photoDest !== 'home' && pinnedRealCount === 0 && discoveredEntries.length === 0)) {
+
+      if (friendName || photoDest !== 'home') {
         const destTitle = DESTINATIONS[photoDest as DestinationId]?.name ?? photoDest;
+        const captionPool = [
+          `Explored ${destTitle} on a solo adventure!`,
+          `Snapped a candid view while wandering ${destTitle}.`,
+          `Caught a cozy moment out at ${destTitle}!`,
+          `Little postcard from my solo trip to ${destTitle}.`,
+        ];
+        const hashSeed = (output.nextSimulationTime + photoDest + companionId)
+          .split('')
+          .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
         const photoCaption = friendName
           ? `Snapped a memory with ${friendName} at ${destTitle}!`
-          : `${d.title} (${destTitle})`;
+          : output.diaryEntry?.title
+            ? `${output.diaryEntry.title} (${destTitle})`
+            : captionPool[hashSeed % captionPool.length];
         await tx.query(
           `INSERT INTO companion_photos
             (id, companion_id, source, destination_id, caption, friend_name, friend_species, image_data_url, diary_entry_id, hung_on_wall, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, FALSE, $9)`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, TRUE, $9)`,
           [
             generateId('pic'),
             companionId,
             friendName ? 'autonomous_friend' : 'autonomous_solo',
             photoDest,
-            photoCaption,
+            photoCaption.slice(0, 180),
             friendName,
             friendSpecies,
-            d.id,
-            d.createdAt,
+            output.diaryEntry?.id ?? null,
+            output.diaryEntry?.createdAt ?? output.nextSimulationTime,
           ],
         );
       }

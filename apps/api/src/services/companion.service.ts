@@ -197,7 +197,8 @@ export async function hatchEggForUser(
     const hasAssignedSpecies = PLAYABLE_SPECIES_SLUGS.includes(
       egg.speciesId as (typeof PLAYABLE_SPECIES_SLUGS)[number],
     );
-    const chosenSpeciesId = hasAssignedSpecies ? egg.speciesId : speciesIdOverride?.trim() || pickRandomSpeciesSlug();
+    // Always honor the uniformly randomized egg species (equal 1/12 probability across all species)
+    const chosenSpeciesId = hasAssignedSpecies ? egg.speciesId : pickRandomSpeciesSlug();
     await tx.query(
       `INSERT INTO companions (id, owner_user_id, egg_id, name, pet_tag, species_id, rig_id, asset_id, personality_seed, hatched_at, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'creature.piku_sprout.v1', $8, $9, $9)`,
