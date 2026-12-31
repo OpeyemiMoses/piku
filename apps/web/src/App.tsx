@@ -79,7 +79,7 @@ import {
   type OwnedDiningFood,
   type SanctuaryChoreography,
 } from './features/stage/ThreeStage.tsx';
-import { VirtualJoystick } from './shared/components/VirtualJoystick.tsx';
+import { FloatingTouchJoystick, VirtualJoystick } from './shared/components/VirtualJoystick.tsx';
 import { WorldMiniGameModal, isInteractiveActivity } from './features/explore/WorldMiniGameModal.tsx';
 import { PartnerPlaceModal } from './features/partners/PartnerPlaceModal.tsx';
 import type { PartnerPlaceSpec } from './features/partners/partner-worlds.constants.ts';
@@ -233,6 +233,20 @@ export function App() {
   const [tab, setTab] = useState<Tab>('home');
   const dockRef = useRef<HTMLDivElement | null>(null);
   const elasticContentRef = useRef<HTMLDivElement | null>(null);
+  const stageViewportRef = useRef<HTMLDivElement | null>(null);
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || navigator.maxTouchPoints > 0)
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const sync = () => setIsTouchDevice(Boolean(mq.matches || navigator.maxTouchPoints > 0));
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
   const dockBtnRefs = useRef<Partial<Record<DockTabKey, HTMLButtonElement | null>>>({});
   const [dockPill, setDockPill] = useState<{ left: number; width: number; ready: boolean }>({
     left: 0,
@@ -3098,7 +3112,7 @@ export function App() {
             </button>
           )}
 
-          <div className="stage-viewport-wrap">
+          <div ref={stageViewportRef} className="stage-viewport-wrap">
           <ThreeStage
             mode="companion"
             speciesSlug={selectedSpecies}
@@ -3125,6 +3139,7 @@ export function App() {
             cameraPresetKey={cameraPresetKey}
             kitToolTrigger={kitToolTrigger}
             rotatedLandscape={mobileLandscapeFallback}
+            disableTouchOrbit={isTouchDevice}
             height={stageFullscreen ? '100%' : 440}
             onKitToolResult={(res) => {
               if (typeof res.lanternActive === 'boolean') {
@@ -3763,21 +3778,38 @@ export function App() {
             />
           )}
 
-          {/* Smooth 360° Round Analog Joystick in BOTH Grand 3D Home Sanctuary & Explore Open Worlds! */}
-          <div className="explore-joystick-slot">
-            <VirtualJoystick
-              size={stageFullscreen ? 116 : 96}
-              knobSize={stageFullscreen ? 48 : 38}
-              rotatedLandscape={mobileLandscapeFallback}
-              ariaLabel="Move companion"
-              onChange={(v) => {
-                if (activeStageDest !== 'home' && (Math.abs(v.x) > 0.05 || Math.abs(v.y) > 0.05)) {
-                  setAutoExplore(false);
-                }
-                setDpadVec(v);
-              }}
-            />
-          </div>
+          {/* Mobile Free-Floating Dynamic Joystick (appears wherever your hand drags, disappears on release!) */}
+          <FloatingTouchJoystick
+            containerRef={stageViewportRef}
+            size={stageFullscreen ? 96 : 86}
+            knobSize={stageFullscreen ? 40 : 34}
+            rotatedLandscape={mobileLandscapeFallback}
+            enabled={isTouchDevice}
+            onChange={(v) => {
+              if (activeStageDest !== 'home' && (Math.abs(v.x) > 0.05 || Math.abs(v.y) > 0.05)) {
+                setAutoExplore(false);
+              }
+              setDpadVec(v);
+            }}
+          />
+
+          {/* Desktop Positioned Round Analog Joystick (placed cleanly in the lower-left sanctuary area) */}
+          {!isTouchDevice && (
+            <div className="explore-joystick-slot">
+              <VirtualJoystick
+                size={stageFullscreen ? 112 : 92}
+                knobSize={stageFullscreen ? 46 : 36}
+                rotatedLandscape={mobileLandscapeFallback}
+                ariaLabel="Move companion"
+                onChange={(v) => {
+                  if (activeStageDest !== 'home' && (Math.abs(v.x) > 0.05 || Math.abs(v.y) > 0.05)) {
+                    setAutoExplore(false);
+                  }
+                  setDpadVec(v);
+                }}
+              />
+            </div>
+          )}
 
           {/* Camera Shutter Flash FX */}
           {cameraFlashKey > 0 && <div key={cameraFlashKey} className="camera-shutter-flash" aria-hidden="true" />}

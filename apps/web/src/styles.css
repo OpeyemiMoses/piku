@@ -2493,14 +2493,27 @@ select {
 
 .explore-joystick-slot {
   position: absolute;
-  left: 14px;
-  bottom: 14px;
+  left: 24px;
+  bottom: 24px;
   z-index: 14;
 }
 
 .stage-card.fullscreen .explore-joystick-slot {
-  left: 24px;
-  bottom: 24px;
+  left: 92px;
+  bottom: 54px;
+}
+
+.floating-touch-joystick {
+  animation: floatingStickPop 0.14s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+@keyframes floatingStickPop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .virtual-joystick {
@@ -5709,7 +5722,7 @@ select {
 
 .stage-card.fullscreen.mobile-landscape .voice-cmd-floating.in-fullscreen.in-explore {
   bottom: 10px !important;
-  left: 96px !important;
+  left: 12px !important;
   right: auto !important;
 }
 
@@ -5871,7 +5884,7 @@ select {
   }
   .voice-cmd-floating.in-fullscreen.in-explore {
     bottom: 10px !important;
-    left: 96px !important;
+    left: 12px !important;
     right: auto !important;
   }
   .voice-cmd-floating .voice-cmd-btn {

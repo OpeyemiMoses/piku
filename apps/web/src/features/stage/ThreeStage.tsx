@@ -156,6 +156,7 @@ interface ThreeStageProps {
   cameraPresetKey?: number;
   kitToolTrigger?: { key: number; toolId: string; toolName: string; modelUrl?: string; actionType: string } | null;
   rotatedLandscape?: boolean;
+  disableTouchOrbit?: boolean;
   height?: number | string;
   onTapModel?: () => void;
   onHomeObjectTap?: (
@@ -1468,6 +1469,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   cameraPresetKey = 0,
   kitToolTrigger = null,
   rotatedLandscape = false,
+  disableTouchOrbit = false,
   height = 360,
   onTapModel,
   onHomeObjectTap,
@@ -1733,6 +1735,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   autoExploreRef.current = autoExplore;
   const rotatedRef = useRef(rotatedLandscape);
   rotatedRef.current = rotatedLandscape;
+  const disableTouchOrbitRef = useRef(disableTouchOrbit);
+  disableTouchOrbitRef.current = disableTouchOrbit;
   const obstaclesRef = useRef<ObstacleBox[]>([]);
   const steerBiasRef = useRef<number>(1);
 
@@ -2850,6 +2854,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
       lastX = cx;
       lastY = cy;
+      // On mobile touch devices with the free floating joystick, 1-finger touch drag steers the character instead of orbiting the camera
+      if (disableTouchOrbitRef.current && e.pointerType === 'touch' && modeRef.current === 'companion') {
+        return;
+      }
       if (modeRef.current === 'companion' && destRef.current !== 'home') {
         targetCamOrbitYawRef.current -= dx * 0.0082;
         targetCamPitchRef.current = THREE.MathUtils.clamp(targetCamPitchRef.current + dy * 0.0046, 0.18, 0.88);
@@ -8149,17 +8157,20 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       hatchClockRef.current = 0;
       hatchCompleteFiredRef.current = false;
       hatchPetClipStartedRef.current = '';
+    } else if (hatchSequence === 'revealed') {
+      // Ensure the hatched baby companion is immediately visible if jumping directly into revealed state
+      if (hatchClockRef.current < 1.6) {
+        hatchClockRef.current = 1.6;
+      }
     }
   }, [mode, hatchSequence]);
 
   useEffect(() => {
     if (mode !== 'egg' || !hatchCompanionModelUrl || !eggHatchPetGroupRef.current) return;
-    if (eggProgress < 65 && hatchSequence === 'idle') return;
-    if (hatchPetLoadedUrlRef.current === hatchCompanionModelUrl) return;
-    hatchPetLoadedUrlRef.current = hatchCompanionModelUrl;
+    const holderPet = eggHatchPetGroupRef.current;
+    if (hatchPetLoadedUrlRef.current === hatchCompanionModelUrl && holderPet.children.length > 0) return;
 
     let cancelled = false;
-    const holderPet = eggHatchPetGroupRef.current;
     while (holderPet.children.length > 0) holderPet.remove(holderPet.children[0]);
     if (hatchPetMixerRef.current) {
       hatchPetMixerRef.current.stopAllAction();
@@ -8167,6 +8178,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
     hatchBlinkRigRef.current = null;
     hatchPetActionsRef.current = {};
+    hatchPetClipStartedRef.current = '';
 
     const loader = createCachedGltfLoader();
     loader.load(hatchCompanionModelUrl, (gltf) => {
@@ -8184,6 +8196,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       pet.scale.setScalar(s);
       pet.position.set(-center.x * s, -box.min.y * s, -center.z * s);
       holderPet.add(pet);
+      hatchPetLoadedUrlRef.current = hatchCompanionModelUrl;
 
       if (gltf.animations.length > 0) {
         const mx = new THREE.AnimationMixer(pet);
@@ -8201,8 +8214,11 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     return () => {
       cancelled = true;
+      if (holderPet.children.length === 0) {
+        hatchPetLoadedUrlRef.current = '';
+      }
     };
-  }, [mode, hatchCompanionModelUrl, eggProgress, hatchSequence]);
+  }, [mode, hatchCompanionModelUrl]);
 
   // 9. Home Collectible Trophy Shelf - physically displays up to 10 real 3D open-world treasures!
   useEffect(() => {
