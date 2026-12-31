@@ -382,7 +382,30 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     return c.json({ ok: true });
   });
 
-  const RESERVED_USERNAMES = new Set(['admin', 'support', 'system', 'piku', 'moderator', 'staff', 'official']);
+  const RESERVED_USERNAMES = new Set([
+    'piku',
+    'pikuapp',
+    'piku_app',
+    'pikuhq',
+    'piku_hq',
+    'pikuofficial',
+    'piku_official',
+    'pikuteam',
+    'piku_team',
+    'pikusupport',
+    'piku_support',
+    'admin',
+    'support',
+    'system',
+    'moderator',
+    'mod',
+    'staff',
+    'official',
+    'founder',
+    'owner',
+    'help',
+    'team',
+  ]);
 
   app.get('/api/account/username/check', requireAuth, async (c) => {
     const userId = c.get('userId');

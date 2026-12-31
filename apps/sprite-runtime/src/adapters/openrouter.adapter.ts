@@ -104,6 +104,7 @@ async function callSpritesConnectorChat(params: {
     model: params.config.model,
     temperature: params.temperature ?? 0.78,
     max_tokens: params.maxTokens ?? 420,
+    reasoning: { effort: 'none' },
     messages,
   });
 

@@ -1134,6 +1134,20 @@ describe('@piku/api end-to-end & reliability tests', () => {
     expect(regAcct.json.user.username).toBeNull();
     expect(regAcct.json.needsUsername).toBe(true);
 
+    // Reserved brand/system handles (like @piku, case-insensitive) are strictly blocked
+    const reservedCheck = await req('/api/account/username/check?username=PIKU', { token: regToken });
+    expect(reservedCheck.status).toBe(200);
+    expect(reservedCheck.json.valid).toBe(false);
+    expect(reservedCheck.json.available).toBe(false);
+
+    const reservedClaim = await req('/api/account/username', {
+      method: 'PATCH',
+      token: regToken,
+      body: { username: '@piku' },
+    });
+    expect(reservedClaim.status).toBe(400);
+    expect(reservedClaim.json.error).toBe('USERNAME_RESERVED');
+
     // Live uniqueness check & mandatory unique username claiming (case-insensitive)
     const availCheck = await req('/api/account/username/check?username=Unique_Sky_26', { token: regToken });
     expect(availCheck.status).toBe(200);
