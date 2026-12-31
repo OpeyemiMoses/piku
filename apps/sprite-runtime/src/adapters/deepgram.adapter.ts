@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { CompanionVoiceProfile, ConnectorCallRecord } from '@piku/shared';
+import type { CompanionVoiceProfile, ConnectorCallRecord, VoiceEmotion, VoiceEmotionTone } from '@piku/shared';
 
 const execFileAsync = promisify(execFile);
 
@@ -254,6 +254,232 @@ export function sanitizeTextForSpeech(text: string): string {
     .slice(0, 1200);
 }
 
+export const VOICE_EMOTION_PRESETS: Record<VoiceEmotion, VoiceEmotionTone> = {
+  excited: {
+    emotion: 'excited',
+    label: 'Excited',
+    pitchDelta: 0.95,
+    rateScale: 1.09,
+    warmthDeltaDb: 0.2,
+    brightnessDeltaDb: 2.2,
+    lowpassHz: null,
+    volumeScale: 1.0,
+    contourMode: 'swell',
+    inflectionCents: 32,
+  },
+  festive: {
+    emotion: 'festive',
+    label: 'Festive',
+    pitchDelta: 0.85,
+    rateScale: 1.07,
+    warmthDeltaDb: 0.4,
+    brightnessDeltaDb: 2.4,
+    lowpassHz: null,
+    volumeScale: 1.0,
+    contourMode: 'bounce',
+    inflectionCents: 24,
+  },
+  playful: {
+    emotion: 'playful',
+    label: 'Playful',
+    pitchDelta: 0.72,
+    rateScale: 1.06,
+    warmthDeltaDb: 0.3,
+    brightnessDeltaDb: 1.8,
+    lowpassHz: null,
+    volumeScale: 0.99,
+    contourMode: 'bounce',
+    inflectionCents: 22,
+  },
+  proud: {
+    emotion: 'proud',
+    label: 'Proud',
+    pitchDelta: 0.55,
+    rateScale: 0.98,
+    warmthDeltaDb: 1.2,
+    brightnessDeltaDb: 1.5,
+    lowpassHz: null,
+    volumeScale: 1.0,
+    contourMode: 'swell',
+    inflectionCents: 24,
+  },
+  happy: {
+    emotion: 'happy',
+    label: 'Happy',
+    pitchDelta: 0.38,
+    rateScale: 1.02,
+    warmthDeltaDb: 0.6,
+    brightnessDeltaDb: 1.2,
+    lowpassHz: null,
+    volumeScale: 0.98,
+    contourMode: 'steady',
+    inflectionCents: 14,
+  },
+  curious: {
+    emotion: 'curious',
+    label: 'Curious',
+    pitchDelta: 0.42,
+    rateScale: 0.99,
+    warmthDeltaDb: 0.0,
+    brightnessDeltaDb: 1.4,
+    lowpassHz: null,
+    volumeScale: 0.96,
+    contourMode: 'rise',
+    inflectionCents: 38,
+  },
+  warm: {
+    emotion: 'warm',
+    label: 'Warm',
+    pitchDelta: -0.18,
+    rateScale: 0.94,
+    warmthDeltaDb: 1.8,
+    brightnessDeltaDb: -0.4,
+    lowpassHz: 6200,
+    volumeScale: 0.95,
+    contourMode: 'steady',
+    inflectionCents: 10,
+  },
+  cozy: {
+    emotion: 'cozy',
+    label: 'Cozy',
+    pitchDelta: -0.35,
+    rateScale: 0.91,
+    warmthDeltaDb: 2.1,
+    brightnessDeltaDb: -0.8,
+    lowpassHz: 5200,
+    volumeScale: 0.93,
+    contourMode: 'steady',
+    inflectionCents: 8,
+  },
+  tender: {
+    emotion: 'tender',
+    label: 'Tender',
+    pitchDelta: -0.62,
+    rateScale: 0.88,
+    warmthDeltaDb: 1.9,
+    brightnessDeltaDb: -1.1,
+    lowpassHz: 4600,
+    volumeScale: 0.89,
+    contourMode: 'fall',
+    inflectionCents: -30,
+  },
+  sleepy: {
+    emotion: 'sleepy',
+    label: 'Sleepy',
+    pitchDelta: -0.88,
+    rateScale: 0.84,
+    warmthDeltaDb: 2.4,
+    brightnessDeltaDb: -1.8,
+    lowpassHz: 3600,
+    volumeScale: 0.85,
+    contourMode: 'fall',
+    inflectionCents: -42,
+  },
+};
+
+export function detectVoiceEmotion(text: string, hint?: string | null): VoiceEmotion {
+  const lowerHint = String(hint ?? '').toLowerCase().trim();
+  const explicitMap: Record<string, VoiceEmotion> = {
+    excited: 'excited',
+    thrilled: 'excited',
+    energized: 'excited',
+    festive: 'festive',
+    celebratory: 'festive',
+    playful: 'playful',
+    bouncy: 'playful',
+    proud: 'proud',
+    accomplished: 'proud',
+    curious: 'curious',
+    inquisitive: 'curious',
+    warm: 'warm',
+    affectionate: 'warm',
+    grateful: 'warm',
+    cozy: 'cozy',
+    relaxed: 'cozy',
+    calm: 'cozy',
+    peaceful: 'cozy',
+    content: 'cozy',
+    sleepy: 'sleepy',
+    tired: 'sleepy',
+    drowsy: 'sleepy',
+    tender: 'tender',
+    sad: 'tender',
+    shy: 'tender',
+    lonely: 'tender',
+    reflective: 'tender',
+    happy: 'happy',
+    joyful: 'happy',
+  };
+
+  const t = text.toLowerCase();
+  const exclamations = (text.match(/!/g) || []).length;
+
+  // Strong semantic cues in the actual spoken sentence override a generic 'happy' default
+  if (/\b(zzz|sleepy|nap time|bedtime|lullaby|yawn|curled up|dozed|dreaming|pillow|tucked in)\b/.test(t)) {
+    return 'sleepy';
+  }
+  if (/\b(christmas|new year|festive|holiday|confetti|unwrap|party|toast|firework|countdown)\b/.test(t)) {
+    return 'festive';
+  }
+  if (/\b(woohoo|yay|hooray|boing|fetch|bounce|dj |on air|broadcast|teehee|giggle|tag|race)\b/.test(t)) {
+    return 'playful';
+  }
+  if (/\b(unlocked|emblem|crafted|grew|milestone|victory|champion|cracked|solved|mastered|proud)\b/.test(t)) {
+    return 'proud';
+  }
+  if (/\b(miss you|missed you|quiet|gentle|softly|heart|hug|cherish|comfort|shy|bittersweet)\b/.test(t)) {
+    return 'tender';
+  }
+  if (/\b(wonder|curious|secret|riddle|cipher|mystery|clue|hmm|what if)\b/.test(t) || (text.includes('?') && exclamations === 0)) {
+    return 'curious';
+  }
+  if (/\b(thank you|friend|welcome back|gifted|shared|together|home sweet|glad you)\b/.test(t)) {
+    return 'warm';
+  }
+  if (/\b(cozy|tea|bakery|warm apple|meadow|peaceful|relaxed|fireplace|sunset|starlit)\b/.test(t)) {
+    return 'cozy';
+  }
+  if (exclamations >= 2 || /\b(amazing|incredible|treasure|adventure|explore|discover|sparkle|popped out|hatched)\b/.test(t)) {
+    return 'excited';
+  }
+
+  if (lowerHint && explicitMap[lowerHint]) {
+    return explicitMap[lowerHint];
+  }
+  return 'happy';
+}
+
+export function resolveVoiceEmotionTone(emotionHint?: string | null, text = ''): VoiceEmotionTone {
+  const lower = String(emotionHint ?? '').toLowerCase().trim();
+  // If caller explicitly passed a specific non-generic emotion (anything other than blank/'auto'/'happy'), honor it;
+  // otherwise let text-aware detection pick the richest fitting emotion.
+  if (lower && lower !== 'auto' && lower !== 'happy') {
+    const mapped = detectVoiceEmotion('', lower);
+    if (mapped !== 'happy') {
+      return VOICE_EMOTION_PRESETS[mapped];
+    }
+  }
+  const detected = detectVoiceEmotion(text, lower || null);
+  return VOICE_EMOTION_PRESETS[detected];
+}
+
+export function shapeTextForEmotion(text: string, emotion: VoiceEmotion): string {
+  const base = sanitizeTextForSpeech(text);
+  if (!base) return '';
+  if (emotion === 'sleepy' || emotion === 'tender') {
+    // Gentle unhurried breathing pauses between sentences for Aura-2 natural softness
+    return base.replace(/([.!?])\s+/g, '... ').replace(/!/g, '.').slice(0, 1200);
+  }
+  if (emotion === 'cozy' || emotion === 'warm') {
+    return base.replace(/\s*-\s*/g, ', ').slice(0, 1200);
+  }
+  if (emotion === 'excited' || emotion === 'festive' || emotion === 'playful') {
+    // Keep crisp upbeat energy on final sentence if it ended flatly
+    return /[.]$/.test(base) ? `${base.slice(0, -1)}!` : base;
+  }
+  return base;
+}
+
 export async function synthesizeCompanionSpeech(params: {
   companionId: string;
   spriteId: string;
@@ -267,21 +493,23 @@ export async function synthesizeCompanionSpeech(params: {
   audioBase64: string | null;
   mimeType: string;
   voiceProfile: CompanionVoiceProfile;
+  emotion: VoiceEmotion;
+  emotionLabel: string;
+  emotionTone: VoiceEmotionTone;
   emotionPitchDelta: number;
   emotionRateScale: number;
   record: ConnectorCallRecord;
 }> {
   const started = Date.now();
   const voiceProfile = resolveSpeciesVoiceProfile(params.speciesSlug);
-  const cleanText = sanitizeTextForSpeech(params.text);
+  const rawClean = sanitizeTextForSpeech(params.text);
+  const emotionTone = resolveVoiceEmotionTone(params.emotion, rawClean);
+  const cleanText = shapeTextForEmotion(rawClean, emotionTone.emotion);
   const speakPath = `v1/speak?model=${encodeURIComponent(voiceProfile.deepgramModel)}&encoding=mp3`;
   const gatewayUrl = buildDeepgramGatewayUrl(params.config, speakPath);
 
-  const em = String(params.emotion ?? 'happy').toLowerCase();
-  const emotionPitchDelta =
-    em === 'excited' || em === 'proud' ? 0.45 : em === 'tired' || em === 'sad' ? -0.45 : 0;
-  const emotionRateScale =
-    em === 'excited' ? 1.05 : em === 'tired' || em === 'relaxed' ? 0.94 : 1.0;
+  const emotionPitchDelta = emotionTone.pitchDelta;
+  const emotionRateScale = emotionTone.rateScale;
 
   const recordBase = {
     id: `conn_${crypto.randomUUID().replace(/-/g, '')}`,
@@ -302,6 +530,9 @@ export async function synthesizeCompanionSpeech(params: {
       audioBase64: null,
       mimeType: 'audio/mpeg',
       voiceProfile,
+      emotion: emotionTone.emotion,
+      emotionLabel: emotionTone.label,
+      emotionTone,
       emotionPitchDelta,
       emotionRateScale,
       record: {
@@ -345,6 +576,9 @@ export async function synthesizeCompanionSpeech(params: {
         audioBase64,
         mimeType: 'audio/mpeg',
         voiceProfile,
+        emotion: emotionTone.emotion,
+        emotionLabel: emotionTone.label,
+        emotionTone,
         emotionPitchDelta,
         emotionRateScale,
         record: {
@@ -362,6 +596,9 @@ export async function synthesizeCompanionSpeech(params: {
         audioBase64: null,
         mimeType: 'audio/mpeg',
         voiceProfile,
+        emotion: emotionTone.emotion,
+        emotionLabel: emotionTone.label,
+        emotionTone,
         emotionPitchDelta,
         emotionRateScale,
         record: {
@@ -393,6 +630,9 @@ export async function synthesizeCompanionSpeech(params: {
         audioBase64: null,
         mimeType: 'audio/mpeg',
         voiceProfile,
+        emotion: emotionTone.emotion,
+        emotionLabel: emotionTone.label,
+        emotionTone,
         emotionPitchDelta,
         emotionRateScale,
         record: {
@@ -411,6 +651,9 @@ export async function synthesizeCompanionSpeech(params: {
       audioBase64: buf.toString('base64'),
       mimeType: res.headers.get('content-type') || 'audio/mpeg',
       voiceProfile,
+      emotion: emotionTone.emotion,
+      emotionLabel: emotionTone.label,
+      emotionTone,
       emotionPitchDelta,
       emotionRateScale,
       record: {
@@ -428,6 +671,9 @@ export async function synthesizeCompanionSpeech(params: {
       audioBase64: null,
       mimeType: 'audio/mpeg',
       voiceProfile,
+      emotion: emotionTone.emotion,
+      emotionLabel: emotionTone.label,
+      emotionTone,
       emotionPitchDelta,
       emotionRateScale,
       record: {

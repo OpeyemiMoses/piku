@@ -39,7 +39,7 @@ const LOCAL_MAC_BASE_VOICE: Record<string, { voice: string; slowWpm: number }> =
 const localWavCache = new Map<string, string>();
 const MAX_LOCAL_WAV_CACHE = 40;
 
-async function synthesizeLocalPreSlowedWav(speciesSlug: string, text: string): Promise<string | null> {
+async function synthesizeLocalPreSlowedWav(speciesSlug: string, text: string, rateScale = 1.0): Promise<string | null> {
   // Never shell out to macOS `say` inside automated test runners or non-macOS containers
   if (process.platform !== 'darwin' || process.env.VITEST || process.env.NODE_ENV === 'test') {
     return null;
@@ -48,7 +48,8 @@ async function synthesizeLocalPreSlowedWav(speciesSlug: string, text: string): P
   if (!clean) return null;
 
   const cfg = LOCAL_MAC_BASE_VOICE[speciesSlug] ?? LOCAL_MAC_BASE_VOICE.easter_bunny;
-  const cacheKey = `${cfg.voice}:${cfg.slowWpm}:${clean}`;
+  const wpm = Math.max(92, Math.min(142, Math.round(cfg.slowWpm * rateScale)));
+  const cacheKey = `${cfg.voice}:${wpm}:${clean}`;
   const cached = localWavCache.get(cacheKey);
   if (cached) return cached;
 
@@ -56,7 +57,7 @@ async function synthesizeLocalPreSlowedWav(speciesSlug: string, text: string): P
   try {
     await execFileAsync(
       '/usr/bin/say',
-      ['-v', cfg.voice, '-r', String(cfg.slowWpm), '--file-format=WAVE', '--data-format=LEI16@22050', '-o', tmpPath, clean],
+      ['-v', cfg.voice, '-r', String(wpm), '--file-format=WAVE', '--data-format=LEI16@22050', '-o', tmpPath, clean],
       { timeout: 14_000 },
     );
     const wavBytes = await fs.readFile(tmpPath);
@@ -132,7 +133,11 @@ export async function speakAsCompanion(
 
   // Local dev studio Chipmunk fallback: synthesize clear pre-slowed spoken English WAV
   // so Web Audio varispeed shifts BOTH pitch & formants into authentic Alvin & the Chipmunks voices!
-  const localWavB64 = await synthesizeLocalPreSlowedWav(res.voiceProfile.speciesSlug, params.text);
+  const localWavB64 = await synthesizeLocalPreSlowedWav(
+    res.voiceProfile.speciesSlug,
+    params.text,
+    res.emotionRateScale,
+  );
   if (localWavB64) {
     return {
       ...res,

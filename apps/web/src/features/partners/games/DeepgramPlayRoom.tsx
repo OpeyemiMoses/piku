@@ -47,7 +47,7 @@ export const DeepgramPlayRoom: React.FC<{
     try {
       const res = await apiFetch<SpeakResponsePayload>('/api/voice/speak', {
         method: 'POST',
-        body: { text: madLibsScript, speciesSlug, emotion: 'excited' },
+        body: { text: madLibsScript, speciesSlug, emotion: 'playful' },
       });
       onStatus(`ON AIR: DJ ${companionName} is broadcasting live!`);
       await playModeledCompanionSpeech(res, madLibsScript, () => setOnAir(false), `DJ ${companionName}`);

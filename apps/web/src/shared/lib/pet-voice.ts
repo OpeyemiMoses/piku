@@ -12,6 +12,19 @@ export interface ClientVoiceProfile {
   chirpWave: 'sine' | 'triangle';
 }
 
+export interface ClientVoiceEmotionTone {
+  emotion: string;
+  label: string;
+  pitchDelta: number;
+  rateScale: number;
+  warmthDeltaDb: number;
+  brightnessDeltaDb: number;
+  lowpassHz: number | null;
+  volumeScale: number;
+  contourMode: 'rise' | 'bounce' | 'fall' | 'steady' | 'swell';
+  inflectionCents: number;
+}
+
 export interface SpeakResponsePayload {
   ok: boolean;
   source: 'deepgram' | 'local_chipmunk_tts' | 'browser_cute_voice';
@@ -19,16 +32,22 @@ export interface SpeakResponsePayload {
   mimeType: string;
   preSlowedForChipmunk?: boolean;
   voiceProfile: ClientVoiceProfile;
+  emotion?: string;
+  emotionLabel?: string;
+  emotionTone?: ClientVoiceEmotionTone;
   emotionPitchDelta?: number;
   emotionRateScale?: number;
 }
 
 let voiceCtx: AudioContext | null = null;
 let activeSource: AudioBufferSourceNode | null = null;
+let activeLfo: OscillatorNode | null = null;
 
 export interface VoiceCaptionState {
   speaker: string;
   text: string;
+  emotion?: string;
+  emotionLabel?: string;
   active: boolean;
 }
 
@@ -44,9 +63,9 @@ export function subscribeVoiceCaptions(listener: CaptionListener): () => void {
   };
 }
 
-export function emitVoiceCaption(speaker: string, text: string): void {
+export function emitVoiceCaption(speaker: string, text: string, emotion?: string, emotionLabel?: string): void {
   const clean = text.replace(/[*_~`#]/g, '').replace(/\s+/g, ' ').trim();
-  currentCaption = clean ? { speaker, text: clean, active: true } : null;
+  currentCaption = clean ? { speaker, text: clean, emotion, emotionLabel, active: true } : null;
   captionListeners.forEach((fn) => fn(currentCaption));
 }
 
@@ -69,6 +88,15 @@ function getVoiceAudioContext(): AudioContext | null {
 
 export function stopCompanionSpeech(): void {
   clearVoiceCaption();
+  if (activeLfo) {
+    try {
+      activeLfo.stop();
+      activeLfo.disconnect();
+    } catch {
+      // ignore
+    }
+    activeLfo = null;
+  }
   if (activeSource) {
     try {
       activeSource.stop();
@@ -180,16 +208,37 @@ export async function playModeledCompanionSpeech(
 ): Promise<void> {
   stopCompanionSpeech();
   const profile = payload.voiceProfile;
-  emitVoiceCaption(speakerLabel, fallbackText);
+  const tone = payload.emotionTone;
+  const emotionKey = payload.emotion ?? tone?.emotion ?? 'happy';
+  const emotionLabel = payload.emotionLabel ?? tone?.label;
+  emitVoiceCaption(speakerLabel, fallbackText, emotionKey, emotionLabel);
 
   const finishPlayback = () => {
+    if (activeLfo) {
+      try {
+        activeLfo.stop();
+        activeLfo.disconnect();
+      } catch {
+        // ignore
+      }
+      activeLfo = null;
+    }
     clearVoiceCaption();
     onEnded?.();
   };
 
-  // Authentic Alvin & the Chipmunks / Chipettes Varispeed Engine!
-  // Shifts BOTH fundamental pitch AND vocal tract formants up +5.0 to +8.2 semitones (1.34x..1.62x)
-  // while keeping every spoken English word 100% crisp, lively, and easy to understand.
+  const pitchDelta = tone?.pitchDelta ?? payload.emotionPitchDelta ?? 0;
+  const rateScale = Math.max(0.82, Math.min(1.14, tone?.rateScale ?? payload.emotionRateScale ?? 1.0));
+  const warmthDeltaDb = tone?.warmthDeltaDb ?? 0;
+  const brightnessDeltaDb = tone?.brightnessDeltaDb ?? 0;
+  const lowpassHz = tone?.lowpassHz ?? null;
+  const volumeScale = Math.max(0.78, Math.min(1.04, tone?.volumeScale ?? 0.96));
+  const contourMode = tone?.contourMode ?? 'steady';
+  const inflectionCents = tone?.inflectionCents ?? 0;
+
+  // Authentic expressive companion varispeed engine with live emotional prosody:
+  // Shifts both pitch & formants per species, then layers emotion-driven tempo, pitch contour,
+  // warmth/brightness EQ, and pillowy softness for sleepy/cozy/tender moments.
   if (payload.ok && payload.audioBase64) {
     const ctx = getVoiceAudioContext();
     if (ctx) {
@@ -198,32 +247,68 @@ export async function playModeledCompanionSpeech(
         const decoded = await ctx.decodeAudioData(rawBuf.slice(0));
 
         const totalSemi = Math.max(
-          2.6,
-          Math.min(5.2, (profile.pitchSemitones ?? 4.2) + (payload.emotionPitchDelta ?? 0) * 0.25),
+          2.2,
+          Math.min(6.0, (profile.pitchSemitones ?? 4.2) + pitchDelta),
         );
-        const chipmunkRate = Math.pow(2, totalSemi / 12); // Natural warm companion voice pitch
+        const chipmunkRate = Math.pow(2, totalSemi / 12);
 
-        // Target a calm, relaxed, unhurried word pace (~0.83x) so speech never sounds rushed
-        const calmWordPace = Math.max(0.79, Math.min(0.87, (profile.speakingRate ?? 0.96) * 0.85));
-        const stretchRatio = payload.preSlowedForChipmunk ? 1.1 : chipmunkRate / calmWordPace;
-        const finalBuf = wsolaTimeStretchBuffer(ctx, decoded, stretchRatio);
+        // Apply emotional tempo scaling around the calm base word pace
+        const emotionalWordPace = Math.max(
+          0.72,
+          Math.min(0.98, (profile.speakingRate ?? 0.96) * 0.86 * rateScale),
+        );
+        const stretchRatio = payload.preSlowedForChipmunk ? 1.1 / rateScale : chipmunkRate / emotionalWordPace;
+        const finalBuf = wsolaTimeStretchBuffer(ctx, decoded, Math.max(1.0, stretchRatio));
 
         const src = ctx.createBufferSource();
         src.buffer = finalBuf;
         src.playbackRate.value = chipmunkRate;
 
-        // Plush cozy warmth so the voice stays natural, mellow, and never shrill or babyish
+        const now = ctx.currentTime + 0.02;
+        const playDur = Math.max(0.4, finalBuf.duration / chipmunkRate);
+
+        // Expressive emotional pitch contour automation via AudioParam detune
+        if (contourMode === 'rise' && inflectionCents !== 0) {
+          // Curious upward lilt toward the end of the phrase
+          src.detune.setValueAtTime(0, now);
+          src.detune.linearRampToValueAtTime(inflectionCents * 0.3, now + playDur * 0.65);
+          src.detune.linearRampToValueAtTime(inflectionCents, now + playDur * 0.94);
+        } else if (contourMode === 'fall' && inflectionCents !== 0) {
+          // Sleepy / tender gentle downward sigh contour
+          src.detune.setValueAtTime(Math.abs(inflectionCents) * 0.25, now);
+          src.detune.linearRampToValueAtTime(0, now + playDur * 0.45);
+          src.detune.linearRampToValueAtTime(inflectionCents, now + playDur * 0.95);
+        } else if (contourMode === 'swell' && inflectionCents !== 0) {
+          // Excited / proud warm energetic crest
+          src.detune.setValueAtTime(0, now);
+          src.detune.linearRampToValueAtTime(inflectionCents, now + Math.min(0.55, playDur * 0.3));
+          src.detune.linearRampToValueAtTime(inflectionCents * 0.45, now + playDur * 0.88);
+        } else if (contourMode === 'bounce' && inflectionCents !== 0) {
+          // Playful / festive subtle joyful lilt using a smooth low-frequency oscillator
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.type = 'sine';
+          lfo.frequency.value = 3.0;
+          lfoGain.gain.value = Math.min(26, Math.abs(inflectionCents));
+          lfo.connect(lfoGain);
+          lfoGain.connect(src.detune);
+          lfo.start(now);
+          lfo.stop(now + playDur + 0.15);
+          activeLfo = lfo;
+        }
+
+        // Plush cozy warmth tuned by emotion
         const warmShelf = ctx.createBiquadFilter();
         warmShelf.type = 'lowshelf';
         warmShelf.frequency.value = 285;
-        warmShelf.gain.value = Math.min(5.0, profile.warmthGainDb ?? 3.6);
+        warmShelf.gain.value = Math.max(1.0, Math.min(7.0, (profile.warmthGainDb ?? 3.6) + warmthDeltaDb));
 
-        // Gentle clarity presence
+        // Emotion-shaped presence sparkle
         const presence = ctx.createBiquadFilter();
         presence.type = 'peaking';
         presence.frequency.value = profile.formantBrightHz ?? 2550;
         presence.Q.value = 1.1;
-        presence.gain.value = 1.4;
+        presence.gain.value = Math.max(-2.0, Math.min(4.2, 1.4 + brightnessDeltaDb));
 
         // Smooth de-esser cut so 's'/'t' consonants stay silky and relaxed
         const deEss = ctx.createBiquadFilter();
@@ -237,12 +322,21 @@ export async function playModeledCompanionSpeech(
         comp.ratio.value = 3.0;
 
         const outGain = ctx.createGain();
-        outGain.gain.value = 0.96;
+        outGain.gain.value = 0.96 * volumeScale;
 
         src.connect(warmShelf);
         warmShelf.connect(presence);
         presence.connect(deEss);
-        deEss.connect(comp);
+        if (lowpassHz) {
+          const softLp = ctx.createBiquadFilter();
+          softLp.type = 'lowpass';
+          softLp.frequency.value = lowpassHz;
+          softLp.Q.value = 0.7;
+          deEss.connect(softLp);
+          softLp.connect(comp);
+        } else {
+          deEss.connect(comp);
+        }
         comp.connect(outGain);
         outGain.connect(ctx.destination);
 
@@ -251,7 +345,7 @@ export async function playModeledCompanionSpeech(
           if (activeSource === src) activeSource = null;
           finishPlayback();
         };
-        src.start(ctx.currentTime + 0.02);
+        src.start(now);
         return;
       } catch (err) {
         console.warn('Chipmunk audio playback failed, falling back to browser speech:', err);
@@ -259,12 +353,12 @@ export async function playModeledCompanionSpeech(
     }
   }
 
-  // Fallback only on environments without Deepgram or local WAV TTS: calm, warm spoken English
+  // Fallback on environments without Deepgram or local WAV TTS: emotion-tuned browser speech
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     const utter = new SpeechSynthesisUtterance(fallbackText.replace(/[*_~`#]/g, '').slice(0, 900));
-    utter.pitch = 1.52;
-    utter.rate = 0.88;
-    utter.volume = 0.94;
+    utter.pitch = Math.max(0.95, Math.min(1.9, 1.48 + pitchDelta * 0.16));
+    utter.rate = Math.max(0.74, Math.min(1.12, 0.88 * rateScale));
+    utter.volume = Math.max(0.72, Math.min(1.0, 0.94 * volumeScale));
     utter.onend = () => finishPlayback();
     utter.onerror = () => finishPlayback();
     window.speechSynthesis.speak(utter);

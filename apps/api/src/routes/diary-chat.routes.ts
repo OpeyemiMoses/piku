@@ -503,6 +503,9 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
       mimeType: res.mimeType,
       preSlowedForChipmunk: res.preSlowedForChipmunk,
       voiceProfile: res.voiceProfile,
+      emotion: res.emotion,
+      emotionLabel: res.emotionLabel,
+      emotionTone: res.emotionTone,
       emotionPitchDelta: res.emotionPitchDelta,
       emotionRateScale: res.emotionRateScale,
       connectorRecord: res.record,
@@ -601,6 +604,18 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     }
 
     const action = parseVoiceCommandIntent(transcript, snap.profile.name, detectedLanguage);
+    const commandEmotionMap: Record<string, string> = {
+      care_sleep: 'sleepy',
+      care_play: 'playful',
+      care_feed: 'happy',
+      care_clean: 'warm',
+      travel: 'excited',
+      take_photo: 'festive',
+      read_diary: 'cozy',
+      check_friends: 'warm',
+      open_tab: 'curious',
+      chat: snap.emotion.primary || 'auto',
+    };
     let speechPayload: Record<string, unknown> | null = null;
     if (action.spokenAck) {
       const tts = await speakAsCompanion(db, {
@@ -608,7 +623,7 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         spriteId,
         speciesSlug: snap.profile.speciesId,
         text: action.spokenAck,
-        emotion: snap.emotion.primary,
+        emotion: commandEmotionMap[action.type] ?? snap.emotion.primary,
       });
       speechPayload = {
         ok: tts.ok,
@@ -617,6 +632,9 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
         mimeType: tts.mimeType,
         preSlowedForChipmunk: tts.preSlowedForChipmunk,
         voiceProfile: tts.voiceProfile,
+        emotion: tts.emotion,
+        emotionLabel: tts.emotionLabel,
+        emotionTone: tts.emotionTone,
         emotionPitchDelta: tts.emotionPitchDelta,
         emotionRateScale: tts.emotionRateScale,
       };

@@ -10,11 +10,14 @@ import {
   buildPineconeNamespace,
   converseWithConnector,
   detectSemanticLifePatterns,
+  detectVoiceEmotion,
   executeSimulationCycle,
   formatDiaryMarkdownForBox,
   localSemanticSearchMemories,
   resolveSpeciesVoiceProfile,
+  resolveVoiceEmotionTone,
   sanitizeTextForSpeech,
+  shapeTextForEmotion,
   validateConversationReply,
 } from './index.js';
 
@@ -263,6 +266,19 @@ describe('@piku/sprite-runtime tests', () => {
     );
     expect(url).toBe('http://sprite.internal/v1/gateway/deepgram/conn_dg_01/v1/speak?model=aura-2-phoebe-en&encoding=mp3');
     expect(sanitizeTextForSpeech('**Hi!** Check https://example.com ~yay~')).toBe('Hi! Check yay');
+
+    // Emotional voice detection & acoustic tone presets
+    expect(detectVoiceEmotion('Zzz... cozy nap time in my bed!')).toBe('sleepy');
+    expect(detectVoiceEmotion('Woohoo! Toss the ball across the floor!')).toBe('playful');
+    expect(detectVoiceEmotion('Happy Starlight New Year! Let us unwrap this holiday gift!')).toBe('festive');
+    expect(detectVoiceEmotion('Hmm, I wonder what secret clue is hidden here?')).toBe('curious');
+    const sleepyTone = resolveVoiceEmotionTone('auto', 'Time for a sleepy bedtime lullaby.');
+    const excitedTone = resolveVoiceEmotionTone('excited', 'Found a shiny treasure!');
+    expect(sleepyTone.pitchDelta).toBeLessThan(0);
+    expect(sleepyTone.rateScale).toBeLessThan(0.9);
+    expect(excitedTone.pitchDelta).toBeGreaterThan(0.5);
+    expect(excitedTone.rateScale).toBeGreaterThan(1.05);
+    expect(shapeTextForEmotion('Time for bed! Sweet dreams!', 'sleepy')).toContain('...');
   });
 
   it('builds Box Sprites Connector upload URLs with attributes-before-file multipart ordering and clean diary markdown', () => {

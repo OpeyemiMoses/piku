@@ -226,7 +226,25 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
             <CaptionsIcon size={14} />
           </span>
           <div className="voice-caption-text" style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 1.32 }}>
-            <span style={{ fontWeight: 800, color: '#FDE68A', marginRight: 6 }}>{caption.speaker}:</span>
+            <span style={{ fontWeight: 800, color: '#FDE68A', marginRight: 6 }}>{caption.speaker}</span>
+            {caption.emotionLabel && (
+              <span
+                style={{
+                  display: 'inline-block',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  letterSpacing: '0.02em',
+                  padding: '1px 6px',
+                  marginRight: 6,
+                  borderRadius: 999,
+                  background: 'rgba(255, 255, 255, 0.14)',
+                  color: '#E0E7FF',
+                  verticalAlign: 'middle',
+                }}
+              >
+                {caption.emotionLabel}
+              </span>
+            )}
             <span>{caption.text}</span>
           </div>
           <button

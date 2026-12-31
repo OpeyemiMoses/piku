@@ -653,6 +653,31 @@ export interface PineconeMemoryStatus {
   patterns: MemoryPatternInsight[];
 }
 
+export type VoiceEmotion =
+  | 'excited'
+  | 'happy'
+  | 'playful'
+  | 'proud'
+  | 'curious'
+  | 'warm'
+  | 'cozy'
+  | 'sleepy'
+  | 'tender'
+  | 'festive';
+
+export interface VoiceEmotionTone {
+  emotion: VoiceEmotion;
+  label: string;
+  pitchDelta: number;
+  rateScale: number;
+  warmthDeltaDb: number;
+  brightnessDeltaDb: number;
+  lowpassHz: number | null;
+  volumeScale: number;
+  contourMode: 'rise' | 'bounce' | 'fall' | 'steady' | 'swell';
+  inflectionCents: number;
+}
+
 export interface CompanionVoiceProfile {
   speciesSlug: string;
   personaName: string;

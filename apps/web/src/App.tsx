@@ -2436,7 +2436,12 @@ export function App() {
     setSpeakingKey(null);
   };
 
-  const handleSpeakCompanionText = async (key: string, text: string, speciesSlugOverride?: string) => {
+  const handleSpeakCompanionText = async (
+    key: string,
+    text: string,
+    speciesSlugOverride?: string,
+    emotionOverride?: string,
+  ) => {
     const clean = text.trim();
     if (!clean) return;
     if (speakingKey === key) {
@@ -2452,7 +2457,7 @@ export function App() {
         body: {
           text: clean,
           speciesSlug: speciesSlugOverride || speciesInfo.slug,
-          emotion: companion?.emotion?.primary ?? 'happy',
+          emotion: emotionOverride ?? 'auto',
         },
       });
       await playModeledCompanionSpeech(
@@ -2689,7 +2694,7 @@ export function App() {
           accentText={speciesInfo.accentText}
           data={catchUpData}
           isListeningRecap={speakingKey === 'catchup_recap'}
-          onListenRecap={(summaryText) => void handleSpeakCompanionText('catchup_recap', summaryText)}
+          onListenRecap={(summaryText) => void handleSpeakCompanionText('catchup_recap', summaryText, undefined, 'warm')}
           onStopRecap={handleStopCompanionVoice}
           onDismiss={dismissCatchUp}
           onOpenDiary={() => {
@@ -5407,6 +5412,8 @@ export function App() {
                 void handleSpeakCompanionText(
                   'settings_voice_preview',
                   `Hi there! So happy to hang out with you today!`,
+                  undefined,
+                  'excited',
                 )
               }
               onSaveSettings={async (next) => {
