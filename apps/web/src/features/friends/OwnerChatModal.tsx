@@ -50,6 +50,7 @@ export interface OwnerChatContact {
   petName: string;
   petHandle: string;
   isOnline?: boolean;
+  isFriend?: boolean;
 }
 
 export interface ChatTradeOffer {
@@ -240,29 +241,54 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
   );
 
   const mergedContacts = useMemo(() => {
-    const map = new Map<string, OwnerChatContact & { lastBody?: string; unreadCount?: number }>();
-    for (const t of threads) {
-      map.set(t.otherUserId, {
-        userId: t.otherUserId,
-        companionId: t.otherCompanionId ?? null,
-        ownerName: t.otherOwnerName,
-        petName: t.otherPetName,
-        petHandle: t.otherPetHandle,
-        lastBody: t.lastBody,
-        unreadCount: t.unreadCount,
-      });
-    }
+    const map = new Map<string, OwnerChatContact & { lastBody?: string; lastAt?: string; unreadCount?: number }>();
     for (const c of contacts) {
-      const existing = map.get(c.userId);
+      map.set(c.userId, { ...c });
+    }
+    if (initialOtherUser) {
+      const existing = map.get(initialOtherUser.userId);
       if (existing) {
-        existing.isOnline = c.isOnline;
-        if (!existing.companionId && c.companionId) existing.companionId = c.companionId;
+        if (!existing.companionId && initialOtherUser.companionId) existing.companionId = initialOtherUser.companionId;
+        if (initialOtherUser.isOnline !== undefined) existing.isOnline = initialOtherUser.isOnline;
       } else {
-        map.set(c.userId, { ...c });
+        map.set(initialOtherUser.userId, { ...initialOtherUser, isFriend: Boolean(initialOtherUser.isFriend) });
       }
     }
-    return [...map.values()];
-  }, [threads, contacts]);
+    for (const t of threads) {
+      const existing = map.get(t.otherUserId);
+      if (existing) {
+        existing.lastBody = t.lastBody;
+        existing.lastAt = t.lastAt;
+        existing.unreadCount = t.unreadCount;
+        if (!existing.companionId && t.otherCompanionId) existing.companionId = t.otherCompanionId;
+      } else {
+        map.set(t.otherUserId, {
+          userId: t.otherUserId,
+          companionId: t.otherCompanionId ?? null,
+          ownerName: t.otherOwnerName,
+          petName: t.otherPetName,
+          petHandle: t.otherPetHandle,
+          lastBody: t.lastBody,
+          lastAt: t.lastAt,
+          unreadCount: t.unreadCount,
+          isFriend: false,
+        });
+      }
+    }
+    const list = [...map.values()];
+    list.sort((a, b) => {
+      const uDiff = (b.unreadCount ?? 0) - (a.unreadCount ?? 0);
+      if (uDiff !== 0) return uDiff;
+      const tA = a.lastAt ? new Date(a.lastAt).getTime() : 0;
+      const tB = b.lastAt ? new Date(b.lastAt).getTime() : 0;
+      if (tA !== tB) return tB - tA;
+      return Number(Boolean(b.isOnline)) - Number(Boolean(a.isOnline));
+    });
+    return list;
+  }, [threads, contacts, initialOtherUser]);
+
+  const friendContacts = useMemo(() => mergedContacts.filter((c) => c.isFriend), [mergedContacts]);
+  const otherChatContacts = useMemo(() => mergedContacts.filter((c) => !c.isFriend), [mergedContacts]);
 
   const resolvedActiveUser = useMemo(() => {
     if (!activeUser) return null;
@@ -699,89 +725,199 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
           <div className="owner-chat-body">
             {/* Thread / Contact List */}
             <div className={`owner-chat-sidebar ${resolvedActiveUser ? 'has-active' : ''}`}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 2 }}>
-                Owners &amp; Friends ({mergedContacts.length})
-              </div>
               {mergedContacts.length === 0 ? (
                 <div style={{ fontSize: 12.5, color: 'var(--muted)', padding: '14px 4px', lineHeight: 1.5 }}>
-                  No owner conversations yet. Add a friend in the Friends tab or tap a player in Explore to message their owner directly from anywhere!
+                  No conversations yet. Add a friend or open a chat with someone from the Friends tab to message them directly here!
                 </div>
               ) : (
-                mergedContacts.map((c) => {
-                  const selected = resolvedActiveUser?.userId === c.userId;
-                  return (
-                    <button
-                      key={c.userId}
-                      type="button"
-                      onClick={() => {
-                        pikuSfx.tap();
-                        setErrorMsg(null);
-                        setActiveUser(c);
-                      }}
-                      style={{
-                        textAlign: 'left',
-                        padding: '10px 11px',
-                        borderRadius: 14,
-                        border: selected ? '2px solid #111114' : '1px solid rgba(17,17,20,0.08)',
-                        background: selected ? '#f4f7f5' : '#ffffff',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 2,
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                        <span style={{ fontSize: 13, fontWeight: 800, color: '#111114', display: 'flex', alignItems: 'center', gap: 5 }}>
-                          {c.isOnline && (
-                            <span
-                              style={{
-                                width: 8,
-                                height: 8,
-                                borderRadius: '50%',
-                                background: '#16a34a',
-                                display: 'inline-block',
-                              }}
-                            />
-                          )}
-                          {c.ownerName}
-                        </span>
-                        {c.unreadCount && c.unreadCount > 0 ? (
-                          <span
+                <>
+                  {friendContacts.length > 0 && (
+                    <>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: 'var(--muted)',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em',
+                          marginBottom: 2,
+                        }}
+                      >
+                        Friends ({friendContacts.length})
+                      </div>
+                      {friendContacts.map((c) => {
+                        const selected = resolvedActiveUser?.userId === c.userId;
+                        return (
+                          <button
+                            key={c.userId}
+                            type="button"
+                            onClick={() => {
+                              pikuSfx.tap();
+                              setErrorMsg(null);
+                              setActiveUser(c);
+                            }}
                             style={{
-                              minWidth: 18,
-                              height: 18,
-                              padding: '0 5px',
-                              borderRadius: 999,
-                              background: '#e53935',
-                              color: '#ffffff',
-                              fontSize: 10,
-                              fontWeight: 900,
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
+                              textAlign: 'left',
+                              padding: '10px 11px',
+                              borderRadius: 14,
+                              border: selected ? '2px solid #111114' : '1px solid rgba(17,17,20,0.08)',
+                              background: selected ? '#f4f7f5' : '#ffffff',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 2,
                             }}
                           >
-                            {c.unreadCount}
-                          </span>
-                        ) : null}
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 800, color: '#111114', display: 'flex', alignItems: 'center', gap: 5 }}>
+                                {c.isOnline && (
+                                  <span
+                                    style={{
+                                      width: 8,
+                                      height: 8,
+                                      borderRadius: '50%',
+                                      background: '#16a34a',
+                                      display: 'inline-block',
+                                    }}
+                                  />
+                                )}
+                                {c.ownerName}
+                              </span>
+                              {c.unreadCount && c.unreadCount > 0 ? (
+                                <span
+                                  style={{
+                                    minWidth: 18,
+                                    height: 18,
+                                    padding: '0 5px',
+                                    borderRadius: 999,
+                                    background: '#e53935',
+                                    color: '#ffffff',
+                                    fontSize: 10,
+                                    fontWeight: 900,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  {c.unreadCount}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.petName} ({c.petHandle})</div>
+                            {c.lastBody && (
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  color: '#4b5563',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {c.lastBody}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {otherChatContacts.length > 0 && (
+                    <>
+                      <div
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: 'var(--muted)',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.05em',
+                          marginTop: friendContacts.length > 0 ? 10 : 0,
+                          paddingTop: friendContacts.length > 0 ? 10 : 0,
+                          borderTop: friendContacts.length > 0 ? '1px solid rgba(17,17,20,0.08)' : 'none',
+                          marginBottom: 2,
+                        }}
+                      >
+                        Other Chats ({otherChatContacts.length})
                       </div>
-                      <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.petName} ({c.petHandle})</div>
-                      {c.lastBody && (
-                        <div
-                          style={{
-                            fontSize: 11.5,
-                            color: '#4b5563',
-                            whiteSpace: 'nowrap',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {c.lastBody}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })
+                      {otherChatContacts.map((c) => {
+                        const selected = resolvedActiveUser?.userId === c.userId;
+                        return (
+                          <button
+                            key={c.userId}
+                            type="button"
+                            onClick={() => {
+                              pikuSfx.tap();
+                              setErrorMsg(null);
+                              setActiveUser(c);
+                            }}
+                            style={{
+                              textAlign: 'left',
+                              padding: '10px 11px',
+                              borderRadius: 14,
+                              border: selected ? '2px solid #111114' : '1px solid rgba(17,17,20,0.08)',
+                              background: selected ? '#f4f7f5' : '#ffffff',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 2,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                              <span style={{ fontSize: 13, fontWeight: 800, color: '#111114', display: 'flex', alignItems: 'center', gap: 5 }}>
+                                {c.isOnline && (
+                                  <span
+                                    style={{
+                                      width: 8,
+                                      height: 8,
+                                      borderRadius: '50%',
+                                      background: '#16a34a',
+                                      display: 'inline-block',
+                                    }}
+                                  />
+                                )}
+                                {c.ownerName}
+                              </span>
+                              {c.unreadCount && c.unreadCount > 0 ? (
+                                <span
+                                  style={{
+                                    minWidth: 18,
+                                    height: 18,
+                                    padding: '0 5px',
+                                    borderRadius: 999,
+                                    background: '#e53935',
+                                    color: '#ffffff',
+                                    fontSize: 10,
+                                    fontWeight: 900,
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
+                                >
+                                  {c.unreadCount}
+                                </span>
+                              ) : null}
+                            </div>
+                            <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{c.petName} ({c.petHandle})</div>
+                            {c.lastBody && (
+                              <div
+                                style={{
+                                  fontSize: 11.5,
+                                  color: '#4b5563',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {c.lastBody}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                </>
               )}
             </div>
 

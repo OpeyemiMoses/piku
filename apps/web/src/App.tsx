@@ -517,8 +517,62 @@ export function App() {
   const [meetups, setMeetups] = useState<WorldMeetupItem[]>([]);
   const [ownerChatOpen, setOwnerChatOpen] = useState(false);
   const [ownerChatTarget, setOwnerChatTarget] = useState<OwnerChatContact | null>(null);
+  const [openedChatContacts, setOpenedChatContacts] = useState<OwnerChatContact[]>([]);
   const [ownerChatInitialMode, setOwnerChatInitialMode] = useState<'dm' | 'world'>('dm');
   const [ownerUnreadCount, setOwnerUnreadCount] = useState(0);
+
+  const openDirectChatWith = useCallback(
+    (target: OwnerChatContact, forceModal = false) => {
+      setOpenedChatContacts((prev) => {
+        const exists = prev.some((c) => c.userId === target.userId);
+        if (exists) {
+          return prev.map((c) => (c.userId === target.userId ? { ...c, ...target } : c));
+        }
+        return [target, ...prev];
+      });
+      setOwnerChatTarget(target);
+      setOwnerChatInitialMode('dm');
+      if (forceModal || stageFullscreen) {
+        setOwnerChatOpen(true);
+      } else {
+        setTab('chat');
+      }
+    },
+    [stageFullscreen],
+  );
+
+  // Only include actual accepted friends (isFriend: true) + people you explicitly opened a chat with (isFriend: false)
+  const ownerChatContacts = useMemo<OwnerChatContact[]>(() => {
+    const onlineByUserId = new Map<string, boolean>();
+    for (const p of presence) {
+      if (p.ownerUserId) onlineByUserId.set(String(p.ownerUserId), Boolean(p.isOnline));
+    }
+    const map = new Map<string, OwnerChatContact>();
+    for (const r of relationships) {
+      if (!r.otherOwnerUserId) continue;
+      if (!['friend', 'close_friend'].includes(String(r.stage)) || r.muted) continue;
+      const uid = String(r.otherOwnerUserId);
+      map.set(uid, {
+        userId: uid,
+        companionId: r.otherCompanionId ? String(r.otherCompanionId) : null,
+        ownerName: String(r.otherOwnerName ?? 'Owner'),
+        petName: String(r.otherCompanionName),
+        petHandle: String(r.otherPetHandle ?? r.otherCompanionName),
+        isOnline: Boolean(r.otherIsOnline || onlineByUserId.get(uid)),
+        isFriend: true,
+      });
+    }
+    for (const c of openedChatContacts) {
+      if (!map.has(c.userId)) {
+        map.set(c.userId, {
+          ...c,
+          isOnline: Boolean(c.isOnline || onlineByUserId.get(c.userId)),
+          isFriend: false,
+        });
+      }
+    }
+    return [...map.values()];
+  }, [relationships, presence, openedChatContacts]);
 
   // Live 15-second background inbox poll for incoming Owner DMs, Friend Requests & Notifications
   const inboxPollRef = useRef<{ init: boolean; unreadDm: number; incomingReq: number }>({
@@ -2668,28 +2722,7 @@ export function App() {
           busy={busy}
           onCreateTrade={handleCreateTrade}
           onRespondTrade={handleRespondTrade}
-          contacts={[
-            ...relationships
-              .filter((r) => r.otherOwnerUserId)
-              .map((r) => ({
-                userId: String(r.otherOwnerUserId),
-                companionId: r.otherCompanionId ? String(r.otherCompanionId) : null,
-                ownerName: String(r.otherOwnerName ?? 'Owner'),
-                petName: String(r.otherCompanionName),
-                petHandle: String(r.otherPetHandle ?? r.otherCompanionName),
-                isOnline: Boolean(r.otherIsOnline),
-              })),
-            ...presence
-              .filter((p) => p.ownerUserId)
-              .map((p) => ({
-                userId: String(p.ownerUserId),
-                companionId: p.companionId ? String(p.companionId) : null,
-                ownerName: String(p.ownerName ?? 'Owner'),
-                petName: String(p.companionName),
-                petHandle: String(p.petHandle ?? p.companionName),
-                isOnline: Boolean(p.isOnline),
-              })),
-          ]}
+          contacts={ownerChatContacts}
           onUnreadChange={setOwnerUnreadCount}
           onClose={() => {
             setOwnerChatOpen(false);
@@ -2802,17 +2835,18 @@ export function App() {
                     className="btn-mist"
                     style={{ flex: '1 1 130px', padding: '10px 12px', fontSize: 12.5 }}
                     onClick={() => {
-                      setOwnerChatTarget({
-                        userId: inspectedWorldPeer.ownerUserId!,
-                        companionId: inspectedWorldPeer.companionId ?? null,
-                        ownerName: inspectedWorldPeer.ownerName ?? 'Owner',
-                        petName: inspectedWorldPeer.name,
-                        petHandle: inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name,
-                        isOnline: Boolean(inspectedWorldPeer.isOnline),
-                      });
-                      setOwnerChatInitialMode('dm');
                       setInspectedWorldPeer(null);
-                      setOwnerChatOpen(true);
+                      openDirectChatWith(
+                        {
+                          userId: inspectedWorldPeer.ownerUserId!,
+                          companionId: inspectedWorldPeer.companionId ?? null,
+                          ownerName: inspectedWorldPeer.ownerName ?? 'Owner',
+                          petName: inspectedWorldPeer.name,
+                          petHandle: inspectedWorldPeer.petHandle ?? inspectedWorldPeer.name,
+                          isOnline: Boolean(inspectedWorldPeer.isOnline),
+                        },
+                        true,
+                      );
                     }}
                   >
                     💬 Message Owner
@@ -5106,28 +5140,7 @@ export function App() {
               busy={busy}
               onCreateTrade={handleCreateTrade}
               onRespondTrade={handleRespondTrade}
-              contacts={[
-                ...relationships
-                  .filter((r) => r.otherOwnerUserId)
-                  .map((r) => ({
-                    userId: String(r.otherOwnerUserId),
-                    companionId: r.otherCompanionId ? String(r.otherCompanionId) : null,
-                    ownerName: String(r.otherOwnerName ?? 'Owner'),
-                    petName: String(r.otherCompanionName),
-                    petHandle: String(r.otherPetHandle ?? r.otherCompanionName),
-                    isOnline: Boolean(r.otherIsOnline),
-                  })),
-                ...presence
-                  .filter((p) => p.ownerUserId)
-                  .map((p) => ({
-                    userId: String(p.ownerUserId),
-                    companionId: p.companionId ? String(p.companionId) : null,
-                    ownerName: String(p.ownerName ?? 'Owner'),
-                    petName: String(p.companionName),
-                    petHandle: String(p.petHandle ?? p.companionName),
-                    isOnline: Boolean(p.isOnline),
-                  })),
-              ]}
+              contacts={ownerChatContacts}
               onUnreadChange={setOwnerUnreadCount}
             />
           )}
@@ -5201,13 +5214,7 @@ export function App() {
                 showNotice(`🧭 Joined ${friendName} in ${DEST_THEME[destinationId]?.label ?? destinationId}!`);
               }}
               onOpenOwnerChat={(target) => {
-                setOwnerChatTarget(target);
-                setOwnerChatInitialMode('dm');
-                if (stageFullscreen) {
-                  setOwnerChatOpen(true);
-                } else {
-                  setTab('chat');
-                }
+                openDirectChatWith(target);
               }}
               onCreateMeetup={(destinationId, title) =>
                 runAction(
