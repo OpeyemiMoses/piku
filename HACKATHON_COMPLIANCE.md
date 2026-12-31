@@ -4,7 +4,8 @@
 **Fly.io Organization:** `opeyemi-moses` (`https://api.sprites.dev`, backend `sprites_1`)
 **Official Hosted URL:** `https://piku-b64xe.sprites.app` (Live Fly.io Sprite `piku`, PostgreSQL 18 + Node 24)
 **Public Repository:** `https://github.com/OpeyemiMoses/piku`
-**Demo Videos Ready:** 2m 55s Motion Launch Film + 7m 31s Edited Live Walkthrough (1080p, `-14.0 LUFS`)
+**Public Demo Post (X):** `https://x.com/yemigraffix/status/2138646116103012607`
+**Demo Videos Ready:** 2m 19s Consumer Motion Launch Film + 7m 31s Edited Live Walkthrough (1080p, `-14.0 LUFS`)
 
 ---
 

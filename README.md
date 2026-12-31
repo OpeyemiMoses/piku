@@ -13,6 +13,7 @@
 Most virtual pets freeze the moment you close your phone. When you hatch a mystery egg in PIKU, [`provisionCompanionSprite`](apps/api/src/infrastructure/sprites.client.ts#L161) gives your companion its own private Fly.io Sprite. While you are at work or asleep, [`runAutonomousCycleIfEligible`](apps/api/src/services/autonomous-scheduler.service.ts#L213) wakes that Sprite so your pet can feed itself from the pantry, nap, wander open 3D worlds, snap a real 3D photo for its wall, and write a diary entry about what actually happened. If an AI model is offline or tries to invent a trip that never happened, [`validateDiaryAgainstEvents`](packages/engine/src/diaryValidator.ts#L26) and [`validateConversationReply`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L534) reject the drift and fall back to event-verified writing.
 
 App: **https://piku-b64xe.sprites.app** (works on mobile and desktop with email sign-in or WorkOS AuthKit; no local setup needed)
+Launch Demo Post (X): **https://x.com/yemigraffix/status/2138646116103012607**
 
 - **Live production host:** Single-origin Fly.io Sprite `piku` running PostgreSQL 18, the Hono API, and the 3D React/Three.js app.
 - **Per-companion Sprites:** Isolated Node 24 Sprites (`piku-*` prefix) running a self-contained runtime bundle (`dist/bundle.mjs`) with zero raw API keys inside the VM.

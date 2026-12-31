@@ -4,6 +4,7 @@ Ready-to-paste copy, partner track summaries, and live verification steps for th
 
 **Repository:** `https://github.com/OpeyemiMoses/piku`
 **Hosted Live URL:** `https://piku-b64xe.sprites.app` (Fly.io Sprite `piku` running PostgreSQL 18 + Node 24 API + 3D Web SPA)
+**Public Demo Post (X):** `https://x.com/yemigraffix/status/2138646116103012607`
 **Fly.io Org & Sprites:** `opeyemi-moses` / `piku` (production host) & `piku-dev` (companion runtime)
 
 ---
