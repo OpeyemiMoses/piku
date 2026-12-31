@@ -505,6 +505,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
   onBuyShopItem,
 }) => {
   const [cat, setCat] = useState<CollectionCategory>('all');
+  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'owned' | 'locked'>('all');
   const [inspectItem, setInspectItem] = useState<MasterCollectionItem | null>(null);
 
   const qtyByDef = new Map<string, number>();
@@ -527,7 +528,15 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
   }
 
   const ownedTotal = MASTER_COLLECTION.filter((it) => getOwnedQty(it) > 0).length;
-  const visibleItems = MASTER_COLLECTION.filter((it) => cat === 'all' || it.category === cat);
+  const lockedTotal = MASTER_COLLECTION.length - ownedTotal;
+  const visibleItems = MASTER_COLLECTION.filter((it) => {
+    const matchesCat = cat === 'all' || it.category === cat;
+    if (!matchesCat) return false;
+    const isOwned = getOwnedQty(it) > 0;
+    if (ownershipFilter === 'owned') return isOwned;
+    if (ownershipFilter === 'locked') return !isOwned;
+    return true;
+  });
 
   return (
     <div>
@@ -543,11 +552,32 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
         </span>
       </div>
 
+      {/* Ownership Filter Pills (All / Owned / Locked) */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+        {(
+          [
+            ['all', `All (${MASTER_COLLECTION.length})`],
+            ['owned', `✓ Owned (${ownedTotal})`],
+            ['locked', `🔒 Locked (${lockedTotal})`],
+          ] as Array<['all' | 'owned' | 'locked', string]>
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            className={ownershipFilter === k ? 'btn-black' : 'btn-mist'}
+            style={{ padding: '6px 11px', fontSize: 11.5, minHeight: 32 }}
+            onClick={() => setOwnershipFilter(k)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* Category Filter Pills */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
         {(
           [
-            ['all', 'All'],
+            ['all', 'All Types'],
             ['treasure', '💎 Treasures'],
             ['food', '🍽️ Meals'],
             ['furniture', '🛋️ Furniture'],
@@ -559,7 +589,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
             key={k}
             type="button"
             className={cat === k ? 'btn-black' : 'btn-mist'}
-            style={{ padding: '6px 11px', fontSize: 11.5 }}
+            style={{ padding: '6px 11px', fontSize: 11.5, minHeight: 32 }}
             onClick={() => setCat(k)}
           >
             {label}
@@ -568,6 +598,21 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
       </div>
 
       {/* Full Color (Owned) vs Grayscale (Locked) Grid - ALL items inspectable in 3D space! */}
+      {visibleItems.length === 0 ? (
+        <div
+          style={{
+            padding: '28px 16px',
+            textAlign: 'center',
+            borderRadius: 16,
+            background: 'var(--mist)',
+            color: 'var(--muted)',
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          No items match this filter yet.
+        </div>
+      ) : (
       <div className="collection-grid">
         {visibleItems.map((item) => {
           const qty = getOwnedQty(item);
@@ -598,6 +643,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
           );
         })}
       </div>
+      )}
 
       {/* Interactive 3D Space Model Inspector Modal (Works for BOTH Owned & Unowned Preview!) */}
       {inspectItem && (() => {

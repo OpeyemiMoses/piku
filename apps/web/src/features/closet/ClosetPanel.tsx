@@ -89,16 +89,26 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
   onBuyBazaarListing,
   onCancelBazaarListing,
 }) => {
-  const [shopFilter, setShopFilter] = useState<'All' | 'Furniture' | 'Treat' | 'Toy'>('All');
+  const [shopFilter, setShopFilter] = useState<'All' | 'Owned' | 'Furniture' | 'Treat' | 'Toy'>('All');
   const ownedFoods = inventory.items.filter(
     (it: any) => String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0,
+  );
+  const ownedAllIds = new Set(
+    inventory.items
+      .filter((it: any) => Number(it.quantity) > 0)
+      .map((it: any) => String(it.item_definition_id)),
   );
   const ownedNonConsumableIds = new Set(
     inventory.items
       .filter((it: any) => !String(it.item_definition_id || '').startsWith('food_') && Number(it.quantity) > 0)
       .map((it: any) => String(it.item_definition_id)),
   );
-  const filteredShopItems = shopItems.filter((entry: any) => shopFilter === 'All' || entry.tag === shopFilter);
+  const ownedShopCount = shopItems.filter((entry: any) => ownedAllIds.has(entry.itemDefinitionId)).length;
+  const filteredShopItems = shopItems.filter((entry: any) => {
+    if (shopFilter === 'All') return true;
+    if (shopFilter === 'Owned') return ownedAllIds.has(entry.itemDefinitionId);
+    return entry.tag === shopFilter;
+  });
 
   return (
     <>
@@ -449,6 +459,7 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
               {(
                 [
                   ['All', 'All'],
+                  ['Owned', `✓ Owned (${ownedShopCount})`],
                   ['Furniture', 'Furniture'],
                   ['Treat', 'Treats'],
                   ['Toy', 'Toys'],
@@ -458,7 +469,7 @@ export const ClosetPanel: React.FC<ClosetPanelProps> = ({
                   key={tag}
                   type="button"
                   className={shopFilter === tag ? 'btn-black' : 'btn-mist'}
-                  style={{ padding: '5px 11px', fontSize: 11.5 }}
+                  style={{ padding: '5px 11px', fontSize: 11.5, minHeight: 32 }}
                   onClick={() => setShopFilter(tag)}
                 >
                   {label}
