@@ -1,6 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import { CoinValue } from '../../shared/components/UiIcons.tsx';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
+import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 import { DEST_THEME, HOME_DECOR_THEMES } from '../stage/models.constants.ts';
 
 export interface FriendHomeVisitState {
@@ -175,6 +178,40 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
 
   const [meetupDest, setMeetupDest] = useState('park');
   const [meetupTitle, setMeetupTitle] = useState('');
+  const [incomingModalOpen, setIncomingModalOpen] = useState(false);
+  const [outgoingModalOpen, setOutgoingModalOpen] = useState(false);
+  const [nearbyModalOpen, setNearbyModalOpen] = useState(false);
+  const [activeFriendRelId, setActiveFriendRelId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!incomingModalOpen && !outgoingModalOpen && !nearbyModalOpen && !activeFriendRelId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIncomingModalOpen(false);
+        setOutgoingModalOpen(false);
+        setNearbyModalOpen(false);
+        setActiveFriendRelId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [incomingModalOpen, outgoingModalOpen, nearbyModalOpen, activeFriendRelId]);
+
+  const outgoingPendingIds = useMemo(
+    () => new Set(friendRequests.outgoing.map((r) => String(r.targetCompanionId))),
+    [friendRequests.outgoing],
+  );
+  const incomingPendingByCompId = useMemo(() => {
+    const map = new Map<string, FriendRequestItem>();
+    for (const r of friendRequests.incoming) {
+      map.set(String(r.senderCompanionId), r);
+    }
+    return map;
+  }, [friendRequests.incoming]);
+  const activeFriendRel = useMemo(
+    () => (activeFriendRelId ? relationships.find((r) => String(r.id) === activeFriendRelId) ?? null : null),
+    [activeFriendRelId, relationships],
+  );
 
   const visitThemeLabel = visitingHome
     ? (HOME_DECOR_THEMES.find((t) => t.id === visitingHome.homeDecorTheme)?.label ?? 'Meadow Sunbeam')
@@ -389,126 +426,195 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
                 No real players matched &ldquo;{searchQuery}&rdquo;. Ask your friend for their @username!
               </div>
             ) : (
-              searchResults.map((hit) => (
-                <div key={hit.companionId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-                  <div>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                      {hit.isOnline && (
-                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+              searchResults.map((hit) => {
+                const isFriend = hit.friendshipStatus === 'friends' || friendCompIds.has(hit.companionId);
+                const isOutgoingPending = outgoingPendingIds.has(hit.companionId);
+                const incomingReq = incomingPendingByCompId.get(hit.companionId);
+                return (
+                  <div key={hit.companionId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                    <div>
+                      <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        {hit.isOnline && (
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+                        )}
+                        <span>{hit.companionName}</span>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{hit.petHandle}</span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                        Owner: {hit.ownerName} · {hit.isOnline ? 'Online now' : `Offline · Last at ${DEST_THEME[hit.destinationId]?.label ?? hit.destinationId}`}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {isFriend ? (
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: '#157347', padding: '5px 10px', borderRadius: 999, background: '#ecfdf3' }}>
+                          ✓ Friends
+                        </span>
+                      ) : isOutgoingPending ? (
+                        <button
+                          type="button"
+                          className="btn-mist"
+                          style={{ padding: '6px 12px', fontSize: 12, opacity: 0.65, cursor: 'not-allowed' }}
+                          disabled
+                          title="Friend request pending. Cancel it in Sent Requests to send again."
+                        >
+                          Request Sent
+                        </button>
+                      ) : incomingReq ? (
+                        <button
+                          type="button"
+                          className="btn-black"
+                          style={{ padding: '6px 12px', fontSize: 12 }}
+                          disabled={busy}
+                          onClick={() => onRespondFriendRequest(incomingReq.id, 'accept')}
+                        >
+                          ✓ Accept Request
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-black"
+                          style={{ padding: '6px 12px', fontSize: 12 }}
+                          disabled={busy}
+                          onClick={() => {
+                            onSendFriendRequest(hit.companionId, hit.companionName);
+                          }}
+                        >
+                          + Add Friend
+                        </button>
                       )}
-                      <span>{hit.companionName}</span>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{hit.petHandle}</span>
-                    </div>
-                    <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
-                      Owner: {hit.ownerName} · {hit.isOnline ? 'Online now' : `Offline · Last at ${DEST_THEME[hit.destinationId]?.label ?? hit.destinationId}`}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {hit.friendshipStatus === 'friends' ? (
-                      <span style={{ fontSize: 11.5, fontWeight: 800, color: '#157347', padding: '5px 10px', borderRadius: 999, background: '#ecfdf3' }}>
-                        ✓ Friends
-                      </span>
-                    ) : hit.friendshipStatus === 'outgoing_pending' ? (
-                      <span style={{ fontSize: 11.5, fontWeight: 800, color: '#6b7280', padding: '5px 10px', borderRadius: 999, background: '#f3f4f6' }}>
-                        Request Sent
-                      </span>
-                    ) : (
                       <button
                         type="button"
-                        className="btn-black"
-                        style={{ padding: '6px 12px', fontSize: 12 }}
-                        disabled={busy}
-                        onClick={() => {
-                          onSendFriendRequest(hit.companionId, hit.companionName);
-                          setSearchResults((prev) =>
-                            prev ? prev.map((x) => (x.companionId === hit.companionId ? { ...x, friendshipStatus: 'outgoing_pending' } : x)) : prev,
-                          );
-                        }}
+                        className="btn-mist"
+                        style={{ padding: '6px 10px', fontSize: 12 }}
+                        onClick={() =>
+                          onOpenOwnerChat({
+                            userId: hit.ownerUserId,
+                            companionId: hit.companionId,
+                            ownerName: hit.ownerName,
+                            petName: hit.companionName,
+                            petHandle: hit.petHandle,
+                            isOnline: hit.isOnline,
+                          })
+                        }
                       >
-                        + Add Friend
+                        💬 Message
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      className="btn-mist"
-                      style={{ padding: '6px 10px', fontSize: 12 }}
-                      onClick={() =>
-                        onOpenOwnerChat({
-                          userId: hit.ownerUserId,
-                          companionId: hit.companionId,
-                          ownerName: hit.ownerName,
-                          petName: hit.companionName,
-                          petHandle: hit.petHandle,
-                          isOnline: hit.isOnline,
-                        })
-                      }
-                    >
-                      💬 Message
-                    </button>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
       </div>
 
-      {/* 2. INCOMING / OUTGOING FRIEND REQUESTS */}
-      {(friendRequests.incoming.length > 0 || friendRequests.outgoing.length > 0) && (
-        <div className="clean-card" style={{ border: '1.5px solid rgba(59, 130, 246, 0.25)', background: '#f8fbff' }}>
-          <div className="section-kicker" style={{ color: '#1d4ed8' }}>Friend Requests</div>
-          <h2 className="section-heading" style={{ marginBottom: 8 }}>
-            ✉️ Pending Requests ({friendRequests.incoming.length + friendRequests.outgoing.length})
-          </h2>
-          {friendRequests.incoming.map((req) => (
-            <div key={req.id} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <div>
-                <div style={{ fontSize: 13.5, fontWeight: 800 }}>{req.senderPetHandle}</div>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  Owner {req.senderOwnerName} wants to become friends
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  className="btn-black"
-                  style={{ padding: '6px 12px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onRespondFriendRequest(req.id, 'accept')}
-                >
-                  ✓ Accept
-                </button>
-                <button
-                  type="button"
-                  className="btn-mist danger"
-                  style={{ padding: '6px 10px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onRespondFriendRequest(req.id, 'decline')}
-                >
-                  Decline
-                </button>
-              </div>
-            </div>
-          ))}
-          {friendRequests.outgoing.map((req) => (
-            <div key={req.id} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 800 }}>Sent to {req.targetPetHandle}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>Waiting for {req.targetOwnerName} to accept</div>
-              </div>
-              <button
-                type="button"
-                className="btn-mist"
-                style={{ padding: '6px 10px', fontSize: 11.5 }}
-                disabled={busy}
-                onClick={() => onRespondFriendRequest(req.id, 'cancel')}
-              >
-                Cancel
-              </button>
-            </div>
-          ))}
+      {/* 2. COLLAPSED DROPDOWN MODALS FOR FRIEND REQUESTS (INCOMING vs SENT) */}
+      <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div>
+          <div className="section-kicker">Friend Requests</div>
+          <h2 className="section-heading">✉️ Pending Requests</h2>
         </div>
-      )}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(210px, 100%), 1fr))', gap: 8 }}>
+          {/* Separate Dropdown Modal Trigger: Requests People Sent You */}
+          <button
+            type="button"
+            onClick={() => {
+              pikuSfx.tap();
+              setIncomingModalOpen(true);
+            }}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '11px 14px',
+              borderRadius: 16,
+              border: friendRequests.incoming.length > 0 ? '1.5px solid rgba(59, 130, 246, 0.45)' : '1.5px solid rgba(17, 17, 20, 0.08)',
+              background: friendRequests.incoming.length > 0 ? '#f0f7ff' : 'var(--mist)',
+              color: '#111114',
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>Requests to Accept</span>
+                {friendRequests.incoming.length > 0 && (
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 900,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: '#2563eb',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {friendRequests.incoming.length}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                {friendRequests.incoming.length === 0
+                  ? 'No incoming requests'
+                  : `Tap to review & accept (${friendRequests.incoming.length})`}
+              </div>
+            </div>
+            <span style={{ fontSize: 13, color: 'var(--muted)', flexShrink: 0 }}>▾</span>
+          </button>
+
+          {/* Separate Dropdown Modal Trigger: Requests You Sent */}
+          <button
+            type="button"
+            onClick={() => {
+              pikuSfx.tap();
+              setOutgoingModalOpen(true);
+            }}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              padding: '11px 14px',
+              borderRadius: 16,
+              border: '1.5px solid rgba(17, 17, 20, 0.08)',
+              background: 'var(--mist)',
+              color: '#111114',
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>Sent Requests</span>
+                {friendRequests.outgoing.length > 0 && (
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 900,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: '#111114',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {friendRequests.outgoing.length}
+                  </span>
+                )}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                {friendRequests.outgoing.length === 0
+                  ? 'No outgoing requests'
+                  : `Tap to view or cancel (${friendRequests.outgoing.length})`}
+              </div>
+            </div>
+            <span style={{ fontSize: 13, color: 'var(--muted)', flexShrink: 0 }}>▾</span>
+          </button>
+        </div>
+      </div>
 
       {/* 3. OWNER MEETUPS (HOST + 1-CLICK TELEPORT JOIN + +20 STAR COIN BONUS) */}
       <div className="clean-card">
@@ -611,149 +717,72 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
         )}
       </div>
 
-      {/* 4. REAL PLAYERS NEARBY (ZERO FILLER BOTS) */}
-      <div className="clean-card">
-        <div className="section-kicker">Real Shared World</div>
-        <h2 className="section-heading" style={{ marginBottom: 8 }}>
-          Real Players Nearby ({presence.length})
-        </h2>
-        {presence.length === 0 && (
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-            No other real players are exploring right now. Share your handle ({myPetHandle ?? companionName}) or host a Meetup to explore together!
-          </p>
-        )}
-        {presence.map((p) => {
-          const isVisitingThis = visitingHome?.companionId === p.companionId;
-          const alreadyFriend = Boolean(p.isFriend) || friendCompIds.has(p.companionId);
-          return (
-            <div key={p.companionId} className="list-row" style={{ flexWrap: 'wrap', gap: 8 }}>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: p.isOnline ? '#16a34a' : '#9ca3af',
-                      display: 'inline-block',
-                    }}
-                  />
-                  <span>{p.companionName}</span>
-                  {p.petHandle && p.petHandle !== p.companionName && (
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{p.petHandle}</span>
-                  )}
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 800,
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                      background: p.isOnline ? '#ecfdf3' : '#f3f4f6',
-                      color: p.isOnline ? '#157347' : '#6b7280',
-                    }}
-                  >
-                    {p.isOnline ? 'Online now' : 'Offline'}
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  Owner: {p.ownerName ?? 'Player'} · At {DEST_THEME[p.destinationId]?.label ?? p.destinationId}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {!alreadyFriend && (
-                  <button
-                    className="btn-black"
-                    style={{ padding: '7px 11px', fontSize: 12 }}
-                    disabled={busy}
-                    onClick={() => onSendFriendRequest(p.companionId, p.companionName)}
-                  >
-                    + Add Friend
-                  </button>
-                )}
-                {p.destinationId && p.destinationId !== 'home' && (
-                  <button
-                    className="btn-mist"
-                    style={{ padding: '7px 11px', fontSize: 12 }}
-                    disabled={busy}
-                    onClick={() => onJoinWorld(p.destinationId, p.companionName)}
-                  >
-                    🧭 Join World
-                  </button>
-                )}
-                {p.ownerUserId && (
-                  <button
-                    className="btn-mist"
-                    style={{ padding: '7px 11px', fontSize: 12 }}
-                    disabled={busy}
-                    onClick={() =>
-                      onOpenOwnerChat({
-                        userId: p.ownerUserId,
-                        companionId: p.companionId,
-                        ownerName: p.ownerName ?? 'Owner',
-                        petName: p.companionName,
-                        petHandle: p.petHandle ?? p.companionName,
-                        isOnline: Boolean(p.isOnline),
-                      })
-                    }
-                  >
-                    💬 Chat Owner
-                  </button>
-                )}
-                <button
-                  className="btn-mist"
-                  style={{ padding: '7px 11px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onSayHello(p.companionId, p.companionName)}
-                >
-                  👋 Say Hello
-                </button>
-                <button
-                  className="btn-mist"
-                  style={{ padding: '7px 11px', fontSize: 12, opacity: !p.isOnline && !isVisitingThis ? 0.55 : 1 }}
-                  disabled={busy || (!p.isOnline && !isVisitingThis)}
-                  title={!p.isOnline && !isVisitingThis ? 'You can only visit a player while they are online' : 'Visit their home'}
-                  onClick={() =>
-                    isVisitingThis ? onLeaveFriendHome() : onVisitHome(p.companionId)
-                  }
-                >
-                  {isVisitingThis ? '↩ Leave Home' : p.isOnline ? '🏡 Visit Home' : '🌙 Offline'}
-                </button>
-                <button
-                  className="btn-mist"
-                  style={{ padding: '7px 11px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onOpenGift(p.companionId, p.companionName)}
-                >
-                  🎁 Gift
-                </button>
-                <button
-                  className="btn-mist"
-                  style={{ padding: '7px 11px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onOpenTrade(p.companionId, p.companionName)}
-                >
-                  🤝 Trade
-                </button>
-                <button
-                  className="btn-mist"
-                  style={{ padding: '7px 10px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onOpenReport(p.companionId, p.companionName)}
-                >
-                  Report
-                </button>
-                <button
-                  className="btn-mist danger"
-                  style={{ padding: '7px 10px', fontSize: 12 }}
-                  disabled={busy}
-                  onClick={() => onBlock(p.companionId, p.companionName)}
-                >
-                  Block
-                </button>
-              </div>
+      {/* 4. REAL PLAYERS NEARBY (COLLAPSED DROPDOWN MODAL FOR CLEAN UI) */}
+      <div className="clean-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div>
+          <div className="section-kicker">Real Shared World</div>
+          <h2 className="section-heading">Real Players Nearby</h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            pikuSfx.tap();
+            setNearbyModalOpen(true);
+          }}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '12px 14px',
+            borderRadius: 16,
+            border: presence.length > 0 ? '1.5px solid rgba(22, 163, 74, 0.35)' : '1.5px solid rgba(17, 17, 20, 0.08)',
+            background: presence.length > 0 ? '#f3fcf6' : 'var(--mist)',
+            color: '#111114',
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: presence.length > 0 ? '#16a34a' : '#9ca3af',
+                  display: 'inline-block',
+                  flexShrink: 0,
+                }}
+              />
+              <span>
+                {presence.length === 0
+                  ? 'No Real Players Nearby'
+                  : `${presence.length} Real ${presence.length === 1 ? 'Player' : 'Players'} Nearby`}
+              </span>
             </div>
-          );
-        })}
+            <div
+              style={{
+                fontSize: 11.5,
+                color: 'var(--muted)',
+                marginTop: 2,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {presence.length === 0
+                ? `Share ${myPetHandle ?? companionName} or host a Meetup to explore together`
+                : `Tap to open player actions · ${presence
+                    .slice(0, 3)
+                    .map((p) => p.companionName)
+                    .join(', ')}${presence.length > 3 ? ` +${presence.length - 3} more` : ''}`}
+            </div>
+          </div>
+          <span style={{ fontSize: 13, color: 'var(--muted)', flexShrink: 0 }}>▾</span>
+        </button>
       </div>
 
       {/* 5. TRADES */}
@@ -839,125 +868,599 @@ export const FriendsPanel: React.FC<FriendsPanelProps> = ({
             No friendships yet. Search a friend&apos;s @username above or meet a real player while exploring!
           </p>
         )}
-        {relationships.map((r) => {
-          const isVisitingThis = visitingHome?.companionId === r.otherCompanionId;
-          const isTrueFriend = ['friend', 'close_friend'].includes(r.stage);
-          return (
-            <div key={r.id} className="list-row" style={{ display: 'block' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <div>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: r.otherIsOnline ? '#16a34a' : '#d1d5db',
-                      display: 'inline-block',
-                      marginRight: 6,
-                    }}
-                  />
-                  <strong>{r.otherCompanionName}</strong>{' '}
-                  {r.otherPetHandle && r.otherPetHandle !== r.otherCompanionName && (
-                    <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280', marginLeft: 3 }}>
-                      {r.otherPetHandle}
-                    </span>
-                  )}
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#157347', marginLeft: 6 }}>
-                    {r.stage.replace('_', ' ')}
-                  </span>
-                  {r.otherOwnerName && (
-                    <span style={{ fontSize: 11.5, color: 'var(--muted)', marginLeft: 6 }}>
-                      ({r.otherOwnerName})
-                    </span>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {r.otherDestinationId && r.otherDestinationId !== 'home' && (
-                    <button
-                      type="button"
-                      className="btn-black"
-                      style={{ padding: '5px 10px', fontSize: 11.5 }}
-                      disabled={busy}
-                      onClick={() => onJoinWorld(r.otherDestinationId, r.otherCompanionName)}
-                    >
-                      🧭 Join {DEST_THEME[r.otherDestinationId]?.label ?? r.otherDestinationId}
-                    </button>
-                  )}
-                  {r.otherOwnerUserId && (
-                    <button
-                      type="button"
-                      className="btn-mist"
-                      style={{ padding: '5px 10px', fontSize: 11.5 }}
-                      disabled={busy}
-                      onClick={() =>
-                        onOpenOwnerChat({
-                          userId: r.otherOwnerUserId,
-                          companionId: r.otherCompanionId,
-                          ownerName: r.otherOwnerName ?? 'Owner',
-                          petName: r.otherCompanionName,
-                          petHandle: r.otherPetHandle ?? r.otherCompanionName,
-                          isOnline: Boolean(r.otherIsOnline),
-                        })
-                      }
-                    >
-                      💬 Chat
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ padding: '5px 10px', fontSize: 11.5, opacity: !r.otherIsOnline && !isVisitingThis ? 0.55 : 1 }}
-                    disabled={busy || (!r.otherIsOnline && !isVisitingThis)}
-                    title={!r.otherIsOnline && !isVisitingThis ? 'You can only visit a friend while they are online' : 'Visit their home'}
-                    onClick={() =>
-                      isVisitingThis ? onLeaveFriendHome() : onVisitHome(r.otherCompanionId)
-                    }
-                  >
-                    {isVisitingThis ? '↩ Leave' : r.otherIsOnline ? '🏡 Visit' : '🌙 Offline'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ padding: '5px 10px', fontSize: 11.5 }}
-                    disabled={busy}
-                    onClick={() => onOpenGift(r.otherCompanionId, r.otherCompanionName)}
-                  >
-                    🎁 Gift
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ padding: '5px 10px', fontSize: 11.5 }}
-                    disabled={busy}
-                    onClick={() => onOpenTrade(r.otherCompanionId, r.otherCompanionName)}
-                  >
-                    🤝 Trade
-                  </button>
-                  {isTrueFriend && (
-                    <button
-                      type="button"
-                      className="btn-mist danger"
-                      style={{ padding: '5px 9px', fontSize: 11.5 }}
-                      disabled={busy}
-                      onClick={() => onRemoveFriend(r.otherCompanionId, r.otherCompanionName)}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
+        {relationships.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="list-row"
+            onClick={() => {
+              pikuSfx.tap();
+              setActiveFriendRelId(String(r.id));
+            }}
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              borderBottom: '1px solid var(--line)',
+              textAlign: 'left',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: r.otherIsOnline ? '#16a34a' : '#d1d5db',
+                    display: 'inline-block',
+                    flexShrink: 0,
+                  }}
+                />
+                <strong style={{ fontSize: 14, color: '#111114' }}>{r.otherCompanionName}</strong>
+                {r.otherPetHandle && r.otherPetHandle !== r.otherCompanionName && (
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{r.otherPetHandle}</span>
+                )}
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#157347' }}>
+                  {r.stage.replace('_', ' ')}
+                </span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 3 }}>
-                Familiarity {r.familiarity} · Comfort {r.comfort} · {r.sharedExperienceCount} shared outings
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
+                Owner: {r.otherOwnerName ?? 'Player'} · Familiarity {r.familiarity} · Comfort {r.comfort}
               </div>
             </div>
-          );
-        })}
+            <span
+              className="btn-mist"
+              style={{ padding: '6px 11px', fontSize: 11.5, flexShrink: 0 }}
+            >
+              Actions ▾
+            </span>
+          </button>
+        ))}
         {encounters.slice(0, 4).map((e) => (
           <div key={e.id} className="list-row" style={{ display: 'block', fontSize: 12.5 }}>
             <b>{e.outcome}:</b> {e.summary}
           </div>
         ))}
       </div>
+
+      {/* MODAL 1: INCOMING FRIEND REQUESTS (REQUESTS PEOPLE SENT YOU) */}
+      {incomingModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-backdrop" style={{ zIndex: 10040 }} onClick={() => setIncomingModalOpen(false)}>
+            <div
+              className="modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 480, display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div className="section-kicker" style={{ color: '#1d4ed8' }}>Friend Requests</div>
+                  <h2 className="section-heading">Requests to Accept ({friendRequests.incoming.length})</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-circle"
+                  onClick={() => setIncomingModalOpen(false)}
+                  aria-label="Close incoming requests"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '62dvh' }}>
+                {friendRequests.incoming.length === 0 ? (
+                  <div style={{ padding: '20px 10px', textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+                    No pending friend requests right now.
+                  </div>
+                ) : (
+                  friendRequests.incoming.map((req) => (
+                    <div
+                      key={req.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 16,
+                        background: '#f8fbff',
+                        border: '1px solid rgba(59, 130, 246, 0.2)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 900, color: '#111114', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span>🐾 {req.senderCompanionName}</span>
+                          {req.senderPetHandle && req.senderPetHandle !== req.senderCompanionName && (
+                            <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{req.senderPetHandle}</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                          Owner: <b>{req.senderOwnerName}</b> wants to become friends
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn-black"
+                          style={{ flex: 1, padding: '8px 12px', fontSize: 12.5 }}
+                          disabled={busy}
+                          onClick={() => onRespondFriendRequest(req.id, 'accept')}
+                        >
+                          ✓ Accept Friend
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-mist danger"
+                          style={{ padding: '8px 14px', fontSize: 12.5 }}
+                          disabled={busy}
+                          onClick={() => onRespondFriendRequest(req.id, 'decline')}
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>,
+          getModalPortalRoot(),
+        )}
+
+      {/* MODAL 2: OUTGOING FRIEND REQUESTS (REQUESTS YOU SENT) */}
+      {outgoingModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-backdrop" style={{ zIndex: 10040 }} onClick={() => setOutgoingModalOpen(false)}>
+            <div
+              className="modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 480, display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div className="section-kicker">Friend Requests</div>
+                  <h2 className="section-heading">Sent Requests ({friendRequests.outgoing.length})</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-circle"
+                  onClick={() => setOutgoingModalOpen(false)}
+                  aria-label="Close sent requests"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '62dvh' }}>
+                {friendRequests.outgoing.length === 0 ? (
+                  <div style={{ padding: '20px 10px', textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+                    You have not sent any pending friend requests.
+                  </div>
+                ) : (
+                  friendRequests.outgoing.map((req) => (
+                    <div
+                      key={req.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 16,
+                        background: 'var(--mist)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: 14, fontWeight: 900, color: '#111114', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span>🐾 {req.targetCompanionName}</span>
+                          {req.targetPetHandle && req.targetPetHandle !== req.targetCompanionName && (
+                            <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{req.targetPetHandle}</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                          Owner: <b>{req.targetOwnerName}</b> · Waiting to accept
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-mist danger"
+                        style={{ padding: '7px 12px', fontSize: 12 }}
+                        disabled={busy}
+                        onClick={() => onRespondFriendRequest(req.id, 'cancel')}
+                      >
+                        Cancel Request
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>,
+          getModalPortalRoot(),
+        )}
+
+      {/* MODAL 3: REAL PLAYERS NEARBY (ALL ACTIONS + PET NAME + OWNER NAME + @USERNAME INSIDE MODAL) */}
+      {nearbyModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-backdrop" style={{ zIndex: 10040 }} onClick={() => setNearbyModalOpen(false)}>
+            <div
+              className="modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 540, display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div className="section-kicker">Real Shared World</div>
+                  <h2 className="section-heading">Real Players Nearby ({presence.length})</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-circle"
+                  onClick={() => setNearbyModalOpen(false)}
+                  aria-label="Close nearby players"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10, maxHeight: '68dvh' }}>
+                {presence.length === 0 ? (
+                  <div style={{ padding: '20px 10px', textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
+                    No other real players are exploring right now. Share your handle ({myPetHandle ?? companionName}) or host a Meetup!
+                  </div>
+                ) : (
+                  presence.map((p) => {
+                    const isVisitingThis = visitingHome?.companionId === p.companionId;
+                    const alreadyFriend = Boolean(p.isFriend) || friendCompIds.has(p.companionId);
+                    const isOutgoingPending = outgoingPendingIds.has(String(p.companionId));
+                    const incomingReq = incomingPendingByCompId.get(String(p.companionId));
+                    return (
+                      <div
+                        key={p.companionId}
+                        style={{
+                          padding: '13px 14px',
+                          borderRadius: 18,
+                          background: 'var(--mist)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 10,
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 14.5, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span
+                              style={{
+                                width: 8,
+                                height: 8,
+                                borderRadius: '50%',
+                                background: p.isOnline ? '#16a34a' : '#9ca3af',
+                                display: 'inline-block',
+                              }}
+                            />
+                            <span>🐾 {p.companionName}</span>
+                            {p.petHandle && p.petHandle !== p.companionName && (
+                              <span style={{ fontSize: 12, fontWeight: 700, color: '#6b7280' }}>{p.petHandle}</span>
+                            )}
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                fontWeight: 800,
+                                padding: '2px 7px',
+                                borderRadius: 999,
+                                background: p.isOnline ? '#ecfdf3' : '#e5e7eb',
+                                color: p.isOnline ? '#157347' : '#6b7280',
+                              }}
+                            >
+                              {p.isOnline ? 'Online now' : 'Offline'}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
+                            Owner: <b>{p.ownerName ?? 'Player'}</b> · At {DEST_THEME[p.destinationId]?.label ?? p.destinationId}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {alreadyFriend ? (
+                            <span style={{ fontSize: 11.5, fontWeight: 800, color: '#157347', padding: '6px 10px', borderRadius: 999, background: '#ecfdf3' }}>
+                              ✓ Friends
+                            </span>
+                          ) : isOutgoingPending ? (
+                            <button
+                              type="button"
+                              className="btn-mist"
+                              style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff', opacity: 0.65, cursor: 'not-allowed' }}
+                              disabled
+                              title="Friend request pending. Cancel it in Sent Requests to send again."
+                            >
+                              Request Sent
+                            </button>
+                          ) : incomingReq ? (
+                            <button
+                              type="button"
+                              className="btn-black"
+                              style={{ padding: '7px 11px', fontSize: 12 }}
+                              disabled={busy}
+                              onClick={() => onRespondFriendRequest(incomingReq.id, 'accept')}
+                            >
+                              ✓ Accept Request
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-black"
+                              style={{ padding: '7px 11px', fontSize: 12 }}
+                              disabled={busy}
+                              onClick={() => onSendFriendRequest(p.companionId, p.companionName)}
+                            >
+                              + Add Friend
+                            </button>
+                          )}
+
+                          {p.destinationId && p.destinationId !== 'home' && (
+                            <button
+                              type="button"
+                              className="btn-mist"
+                              style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff' }}
+                              disabled={busy}
+                              onClick={() => {
+                                setNearbyModalOpen(false);
+                                onJoinWorld(p.destinationId, p.companionName);
+                              }}
+                            >
+                              🧭 Join World
+                            </button>
+                          )}
+                          {p.ownerUserId && (
+                            <button
+                              type="button"
+                              className="btn-mist"
+                              style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff' }}
+                              disabled={busy}
+                              onClick={() => {
+                                setNearbyModalOpen(false);
+                                onOpenOwnerChat({
+                                  userId: p.ownerUserId,
+                                  companionId: p.companionId,
+                                  ownerName: p.ownerName ?? 'Owner',
+                                  petName: p.companionName,
+                                  petHandle: p.petHandle ?? p.companionName,
+                                  isOnline: Boolean(p.isOnline),
+                                });
+                              }}
+                            >
+                              💬 Chat Owner
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn-mist"
+                            style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff' }}
+                            disabled={busy}
+                            onClick={() => {
+                              setNearbyModalOpen(false);
+                              onSayHello(p.companionId, p.companionName);
+                            }}
+                          >
+                            👋 Say Hello
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-mist"
+                            style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff', opacity: !p.isOnline && !isVisitingThis ? 0.55 : 1 }}
+                            disabled={busy || (!p.isOnline && !isVisitingThis)}
+                            onClick={() => {
+                              setNearbyModalOpen(false);
+                              if (isVisitingThis) onLeaveFriendHome();
+                              else onVisitHome(p.companionId);
+                            }}
+                          >
+                            {isVisitingThis ? '↩ Leave Home' : p.isOnline ? '🏡 Visit Home' : '🌙 Offline'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-mist"
+                            style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff' }}
+                            disabled={busy}
+                            onClick={() => {
+                              setNearbyModalOpen(false);
+                              onOpenGift(p.companionId, p.companionName);
+                            }}
+                          >
+                            🎁 Gift
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-mist"
+                            style={{ padding: '7px 11px', fontSize: 12, background: '#ffffff' }}
+                            disabled={busy}
+                            onClick={() => {
+                              setNearbyModalOpen(false);
+                              onOpenTrade(p.companionId, p.companionName);
+                            }}
+                          >
+                            🤝 Trade
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-mist"
+                            style={{ padding: '7px 10px', fontSize: 12, background: '#ffffff' }}
+                            disabled={busy}
+                            onClick={() => {
+                              setNearbyModalOpen(false);
+                              onOpenReport(p.companionId, p.companionName);
+                            }}
+                          >
+                            Report
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-mist danger"
+                            style={{ padding: '7px 10px', fontSize: 12, background: '#ffffff' }}
+                            disabled={busy}
+                            onClick={() => {
+                              setNearbyModalOpen(false);
+                              onBlock(p.companionId, p.companionName);
+                            }}
+                          >
+                            Block
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>,
+          getModalPortalRoot(),
+        )}
+
+      {/* MODAL 4: FRIEND ACTIONS MODAL (CLEAN PER-FRIEND ACTION SHEET) */}
+      {activeFriendRel &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-backdrop" style={{ zIndex: 10040 }} onClick={() => setActiveFriendRelId(null)}>
+            <div
+              className="modal-card"
+              onClick={(e) => e.stopPropagation()}
+              style={{ maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                <div>
+                  <div className="section-kicker" style={{ color: activeFriendRel.otherIsOnline ? '#157347' : 'var(--muted)' }}>
+                    {activeFriendRel.otherIsOnline ? '● Online Friend' : 'Friend'} · {String(activeFriendRel.stage).replace('_', ' ')}
+                  </div>
+                  <h2 className="section-heading" style={{ margin: '2px 0 0' }}>
+                    🐾 {activeFriendRel.otherCompanionName}{' '}
+                    {activeFriendRel.otherPetHandle && activeFriendRel.otherPetHandle !== activeFriendRel.otherCompanionName && (
+                      <span style={{ fontSize: 14, fontWeight: 700, color: '#6b7280' }}>{activeFriendRel.otherPetHandle}</span>
+                    )}
+                  </h2>
+                  <div style={{ fontSize: 12.5, color: 'var(--muted)', marginTop: 3 }}>
+                    Owner: <b>{activeFriendRel.otherOwnerName ?? 'Player'}</b> · Familiarity {activeFriendRel.familiarity} · Comfort {activeFriendRel.comfort}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="icon-circle"
+                  onClick={() => setActiveFriendRelId(null)}
+                  aria-label="Close friend actions"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {activeFriendRel.otherDestinationId && activeFriendRel.otherDestinationId !== 'home' && (
+                  <button
+                    type="button"
+                    className="btn-black"
+                    style={{ flex: '1 1 150px', padding: '10px 12px', fontSize: 12.5 }}
+                    disabled={busy}
+                    onClick={() => {
+                      setActiveFriendRelId(null);
+                      onJoinWorld(activeFriendRel.otherDestinationId, activeFriendRel.otherCompanionName);
+                    }}
+                  >
+                    🧭 Join {DEST_THEME[activeFriendRel.otherDestinationId]?.label ?? activeFriendRel.otherDestinationId}
+                  </button>
+                )}
+                {activeFriendRel.otherOwnerUserId && (
+                  <button
+                    type="button"
+                    className="btn-black"
+                    style={{ flex: '1 1 140px', padding: '10px 12px', fontSize: 12.5 }}
+                    disabled={busy}
+                    onClick={() => {
+                      setActiveFriendRelId(null);
+                      onOpenOwnerChat({
+                        userId: activeFriendRel.otherOwnerUserId,
+                        companionId: activeFriendRel.otherCompanionId,
+                        ownerName: activeFriendRel.otherOwnerName ?? 'Owner',
+                        petName: activeFriendRel.otherCompanionName,
+                        petHandle: activeFriendRel.otherPetHandle ?? activeFriendRel.otherCompanionName,
+                        isOnline: Boolean(activeFriendRel.otherIsOnline),
+                      });
+                    }}
+                  >
+                    💬 Message Owner
+                  </button>
+                )}
+                {(() => {
+                  const isVisitingThis = visitingHome?.companionId === activeFriendRel.otherCompanionId;
+                  return (
+                    <button
+                      type="button"
+                      className="btn-mist"
+                      style={{
+                        flex: '1 1 140px',
+                        padding: '10px 12px',
+                        fontSize: 12.5,
+                        opacity: !activeFriendRel.otherIsOnline && !isVisitingThis ? 0.55 : 1,
+                      }}
+                      disabled={busy || (!activeFriendRel.otherIsOnline && !isVisitingThis)}
+                      onClick={() => {
+                        setActiveFriendRelId(null);
+                        if (isVisitingThis) onLeaveFriendHome();
+                        else onVisitHome(activeFriendRel.otherCompanionId);
+                      }}
+                    >
+                      {isVisitingThis ? '↩ Leave Home' : activeFriendRel.otherIsOnline ? '🏡 Visit Home' : '🌙 Host Offline'}
+                    </button>
+                  );
+                })()}
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ flex: '1 1 120px', padding: '10px 12px', fontSize: 12.5 }}
+                  disabled={busy}
+                  onClick={() => {
+                    setActiveFriendRelId(null);
+                    onOpenGift(activeFriendRel.otherCompanionId, activeFriendRel.otherCompanionName);
+                  }}
+                >
+                  🎁 Send Gift
+                </button>
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ flex: '1 1 120px', padding: '10px 12px', fontSize: 12.5 }}
+                  disabled={busy}
+                  onClick={() => {
+                    setActiveFriendRelId(null);
+                    onOpenTrade(activeFriendRel.otherCompanionId, activeFriendRel.otherCompanionName);
+                  }}
+                >
+                  🤝 Trade
+                </button>
+                {['friend', 'close_friend'].includes(activeFriendRel.stage) && (
+                  <button
+                    type="button"
+                    className="btn-mist danger"
+                    style={{ width: '100%', padding: '10px 12px', fontSize: 12.5, marginTop: 4 }}
+                    disabled={busy}
+                    onClick={() => {
+                      setActiveFriendRelId(null);
+                      onRemoveFriend(activeFriendRel.otherCompanionId, activeFriendRel.otherCompanionName);
+                    }}
+                  >
+                    Remove Friend
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>,
+          getModalPortalRoot(),
+        )}
     </>
   );
 };

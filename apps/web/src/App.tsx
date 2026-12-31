@@ -2651,30 +2651,45 @@ export function App() {
                 </button>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {inspectedWorldPeer.companionId && !inspectedWorldPeer.isFriend && (
-                  <button
-                    type="button"
-                    className="btn-black"
-                    style={{ flex: '1 1 130px', padding: '10px 12px', fontSize: 12.5 }}
-                    disabled={busy}
-                    onClick={() => {
-                      const targetId = inspectedWorldPeer.companionId!;
-                      const targetName = inspectedWorldPeer.name;
-                      setInspectedWorldPeer(null);
-                      void runAction(
-                        () =>
-                          apiFetch('/api/friends/requests', {
-                            method: 'POST',
-                            token,
-                            body: { targetCompanionId: targetId },
-                          }),
-                        `Sent a friend request to ${targetName}!`,
-                      );
-                    }}
-                  >
-                    + Add Friend
-                  </button>
-                )}
+                {inspectedWorldPeer.companionId && !inspectedWorldPeer.isFriend && (() => {
+                  const alreadySent = friendRequests.outgoing.some(
+                    (r) => String(r.targetCompanionId) === String(inspectedWorldPeer.companionId),
+                  );
+                  return alreadySent ? (
+                    <button
+                      type="button"
+                      className="btn-mist"
+                      style={{ flex: '1 1 130px', padding: '10px 12px', fontSize: 12.5, opacity: 0.65, cursor: 'not-allowed' }}
+                      disabled
+                      title="Friend request already sent. Cancel it in Sent Requests to send again."
+                    >
+                      Request Sent
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-black"
+                      style={{ flex: '1 1 130px', padding: '10px 12px', fontSize: 12.5 }}
+                      disabled={busy}
+                      onClick={() => {
+                        const targetId = inspectedWorldPeer.companionId!;
+                        const targetName = inspectedWorldPeer.name;
+                        setInspectedWorldPeer(null);
+                        void runAction(
+                          () =>
+                            apiFetch('/api/friends/requests', {
+                              method: 'POST',
+                              token,
+                              body: { targetCompanionId: targetId },
+                            }),
+                          `Sent a friend request to ${targetName}!`,
+                        );
+                      }}
+                    >
+                      + Add Friend
+                    </button>
+                  );
+                })()}
                 {inspectedWorldPeer.ownerUserId && (
                   <button
                     type="button"
