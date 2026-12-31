@@ -28,6 +28,22 @@ What PIKU makes live and verifiable:
 
 ---
 
+## Inside PIKU
+
+| Launch Screen | 3D Home Sanctuary & Care |
+| --- | --- |
+| ![PIKU Launch Screen](docs/screenshots/launch-screen.jpg) | ![PIKU 3D Home Sanctuary](docs/screenshots/home-sanctuary.jpg) |
+
+| Closet, Bazaar & Room Styles (with Wall Photo) | Fantasy Diary Book & Picture Book |
+| --- | --- |
+| ![PIKU Closet and Wardrobe UI](docs/screenshots/ui-closet-wardrobe.jpg) | ![PIKU Fantasy Diary UI](docs/screenshots/ui-fantasy-diary.jpg) |
+
+| Friends, Owner Meetups & Live Presence | Partner Play Room (Pinecone Memory Jar & Kindred Spirits) |
+| --- | --- |
+| ![PIKU Friends UI](docs/screenshots/ui-friends-social.jpg) | ![PIKU Partner Play Room UI](docs/screenshots/ui-partner-playroom.jpg) |
+
+---
+
 ## Core Modes
 
 | Mode | When it runs | How it behaves | Code |
@@ -93,6 +109,20 @@ Every partner shows up naturally for players rather than as developer panels:
 - **WorkOS:** Handles one-tap **Continue with WorkOS** sign-in (AuthKit), records a scoped cloud delegation audit log, and appears at **WorkOS Guardian Gatehouse**.
 
 On the social side, players connect by unique `@username`, chat in separate `Friends` and `Other Chats` sections, swap items inline using `/trade`, visit each other's online 3D homes, and trade spare furniture or rare Partner Emblems on the Player Bazaar.
+
+### Partner Houses Across the 3D Explore Worlds
+
+| Fly.io Skyport (Lantern Plaza) | Box Post Office (Bramble Market) |
+| --- | --- |
+| ![Fly.io Skyport Pavilion](docs/screenshots/partner-flyio-skyport.jpg) | ![Box Post Office Pavilion](docs/screenshots/partner-box-post-office.jpg) |
+
+| Pinecone Wishing Library (Mosslight Forest) | Deepgram Starlight Radio (Starlight Arcade) |
+| --- | --- |
+| ![Pinecone Wishing Library Pavilion](docs/screenshots/partner-pinecone-library.jpg) | ![Deepgram Starlight Radio Pavilion](docs/screenshots/partner-deepgram-radio.jpg) |
+
+| WorkOS Sanctuary Gatehouse (Sunbeam Park) | Progressive Partner Emblem Vault (Riddles & Ciphers) |
+| --- | --- |
+| ![WorkOS Sanctuary Gatehouse Pavilion](docs/screenshots/partner-workos-gatehouse.jpg) | ![Partner Emblem Vault UI](docs/screenshots/ui-partner-emblem-vault.jpg) |
 
 ---
 
