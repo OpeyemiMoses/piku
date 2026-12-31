@@ -16,9 +16,26 @@ import {
 import { generateId, signSpriteToken, type DbClient } from '@piku/db';
 import { getCompanionSnapshot } from './companion.service.js';
 import { autoArchiveDiaryInBackground } from './box-vault.service.js';
+import { recordCoinLedgerEntry } from './economy.service.js';
+import { advanceWishProgress, awardGrowthXpAndStreak } from './expansion.service.js';
 import { indexMemoriesInBackground, recallSemanticMemories } from './memory-brain.service.js';
 import { createSharedEncounter, getVisibleCompanions } from './social.service.js';
 import { provisionCompanionSprite, wakeFlySpriteForJob } from '../infrastructure/sprites.client.js';
+
+const AUTONOMOUS_TREASURE_BY_DEST: Record<string, string[]> = {
+  forest: ['item_pinecone_charm', 'item_glow_pebble', 'item_pressed_clover', 'item_striped_feather'],
+  park: ['item_pressed_clover', 'item_striped_feather', 'item_ribbon_spool', 'item_brass_button'],
+  beach: ['item_spiral_shell', 'item_sea_glass', 'item_star_token'],
+  cafe: ['item_cafe_coaster', 'item_berry_tart', 'item_ribbon_spool'],
+  marketplace: ['item_brass_button', 'item_ribbon_spool', 'item_star_token'],
+  arcade: ['item_star_token', 'item_brass_button', 'item_glow_pebble'],
+  city: ['item_cafe_coaster', 'item_brass_button', 'item_star_token'],
+  observatory: ['item_star_chart', 'item_sky_rune_shard', 'item_star_token'],
+  crystal_cave: ['item_amethyst_geode', 'item_glow_pebble'],
+  hotsprings: ['item_thermal_towel', 'item_spiral_shell'],
+  floating_ruins: ['item_sky_rune_shard', 'item_star_chart'],
+  sky_bakery: ['item_golden_croissant', 'item_berry_tart'],
+};
 
 const DISCOVERY_ICON_MAP: Record<string, string> = {
   item_pressed_clover: '/item-icons/book.png',
@@ -526,8 +543,41 @@ export async function commitSimulationJob(
       );
     }
 
-    // 5. Grant discovered collectibles (idempotently by stacking)
-    for (const itemDefId of output.discoveredItemIds) {
+    // 5. Grant discovered collectibles (idempotently by stacking) + Autonomous Open-World Treasure Foraging!
+    const allDiscoveredIds = [...output.discoveredItemIds];
+    const autonomousOutdoorDest =
+      output.currentDestination && output.currentDestination !== 'home'
+        ? output.currentDestination
+        : output.newEvents.find((ev) => ev.destinationId && ev.destinationId !== 'home')?.destinationId ?? null;
+    if (autonomousOutdoorDest && allDiscoveredIds.length === 0) {
+      const pool = AUTONOMOUS_TREASURE_BY_DEST[autonomousOutdoorDest] ?? AUTONOMOUS_TREASURE_BY_DEST.park;
+      const validPool = pool.filter((id) => Boolean(ITEM_CATALOGUE[id]));
+      if (validPool.length > 0) {
+        const pickSeed = (companionId + output.nextSimulationTime + autonomousOutdoorDest)
+          .split('')
+          .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+        const pickedId = validPool[pickSeed % validPool.length];
+        allDiscoveredIds.push(pickedId);
+        const pickedName = ITEM_CATALOGUE[pickedId]?.name ?? pickedId;
+        const destTitle = DESTINATIONS[autonomousOutdoorDest as DestinationId]?.name ?? autonomousOutdoorDest;
+        await tx.query(
+          `INSERT INTO companion_events
+            (id, companion_id, type, actor, destination_id, activity_id, summary, facts_json, emotion_impact, importance_hint, occurred_at, simulation_time, created_at)
+           VALUES ($1, $2, 'ITEM_DISCOVERED', 'companion', $3, 'autonomous_forage', $4, $5::jsonb, 'excited', 0.72, $6, $6, NOW())`,
+          [
+            generateId('evt'),
+            companionId,
+            autonomousOutdoorDest,
+            `Found a ${pickedName} while adventuring on its own at ${destTitle}!`,
+            JSON.stringify({ itemDefinitionId: pickedId, itemName: pickedName, autonomousForage: true }),
+            output.nextSimulationTime,
+          ],
+        );
+      }
+    }
+
+    let autonomousCoinsAwarded = 0;
+    for (const itemDefId of allDiscoveredIds) {
       const def = ITEM_CATALOGUE[itemDefId];
       if (!def) continue;
       const existing = await tx.query<{ instance_id: string }>(
@@ -545,6 +595,36 @@ export async function commitSimulationJob(
           [generateId('inv'), companionId, itemDefId],
         );
       }
+      autonomousCoinsAwarded += 8;
+    }
+
+    if (autonomousCoinsAwarded > 0) {
+      const coinRes = await tx.query<{ instance_id: string; quantity: number }>(
+        `SELECT instance_id, quantity FROM inventory_items
+         WHERE companion_id = $1 AND item_definition_id = 'currency_star_coin'`,
+        [companionId],
+      );
+      const nextCoins = Number(coinRes.rows[0]?.quantity ?? 0) + autonomousCoinsAwarded;
+      if (coinRes.rows.length > 0) {
+        await tx.query('UPDATE inventory_items SET quantity = $1, acquired_at = NOW() WHERE instance_id = $2', [
+          nextCoins,
+          coinRes.rows[0].instance_id,
+        ]);
+      } else {
+        await tx.query(
+          `INSERT INTO inventory_items (instance_id, companion_id, item_definition_id, quantity, acquired_source, acquired_at)
+           VALUES ($1, $2, 'currency_star_coin', $3, 'adventure_discovery', NOW())`,
+          [generateId('inv'), companionId, nextCoins],
+        );
+      }
+      await recordCoinLedgerEntry(
+        tx,
+        companionId,
+        autonomousCoinsAwarded,
+        nextCoins,
+        'autonomous_treasure',
+        `Found ${allDiscoveredIds.length} treasure(s) on a solo adventure`,
+      );
     }
 
     // 6. Update adventure if present
@@ -804,6 +884,33 @@ export async function commitSimulationJob(
       [companionId],
     );
   });
+
+  // Autonomous Daily Wishes progress & Growth XP so the pet genuinely checks off wishes while adventuring!
+  try {
+    const exploredOutdoors =
+      (output.currentDestination && output.currentDestination !== 'home') ||
+      output.newEvents.some((ev) => ev.destinationId && ev.destinationId !== 'home');
+    const hadSocial = output.newEvents.some((ev) => ev.type === 'SOCIAL_ENCOUNTER');
+    const hadCareOrRest = output.newEvents.some(
+      (ev) =>
+        ev.activityId === 'autonomous_self_care' ||
+        String(ev.activityId ?? '').includes('rest') ||
+        String(ev.activityId ?? '').includes('nap'),
+    );
+    if (exploredOutdoors) {
+      const exploreDelta = output.discoveredItemIds.length > 0 ? 2 : 1;
+      await advanceWishProgress(db, companionId, 'explore', exploreDelta);
+      await awardGrowthXpAndStreak(db, companionId, 14, false, 'explore');
+    }
+    if (hadSocial) {
+      await advanceWishProgress(db, companionId, 'social', 1);
+    }
+    if (hadCareOrRest) {
+      await advanceWishProgress(db, companionId, 'care', 1);
+    }
+  } catch {
+    // non-blocking wish progress sync
+  }
 
   // Auto-index newly formed offline Sprite memories into Pinecone long-term memory namespace
   // and archive any newly written diary page into the Box Keepsake Vault when configured

@@ -198,16 +198,15 @@ export async function playModeledCompanionSpeech(
         const decoded = await ctx.decodeAudioData(rawBuf.slice(0));
 
         const totalSemi = Math.max(
-          2.8,
-          Math.min(5.8, (profile.pitchSemitones ?? 4.5) + (payload.emotionPitchDelta ?? 0) * 0.35),
+          2.6,
+          Math.min(5.2, (profile.pitchSemitones ?? 4.2) + (payload.emotionPitchDelta ?? 0) * 0.25),
         );
-        const chipmunkRate = Math.pow(2, totalSemi / 12); // e.g. +4.5 st -> 1.30x natural easygoing Chipmunk!
+        const chipmunkRate = Math.pow(2, totalSemi / 12); // Natural warm companion voice pitch
 
-        // If audio came from normal-speed Deepgram Aura-2, pre-stretch tempo with WSOLA so varispeed
-        // lands at a relaxed, easygoing ~0.99x word speed while preserving authentic Chipmunk warmth!
-        const finalBuf = payload.preSlowedForChipmunk
-          ? decoded
-          : wsolaTimeStretchBuffer(ctx, decoded, chipmunkRate / (profile.speakingRate ?? 0.99));
+        // Target a calm, relaxed, unhurried word pace (~0.83x) so speech never sounds rushed
+        const calmWordPace = Math.max(0.79, Math.min(0.87, (profile.speakingRate ?? 0.96) * 0.85));
+        const stretchRatio = payload.preSlowedForChipmunk ? 1.1 : chipmunkRate / calmWordPace;
+        const finalBuf = wsolaTimeStretchBuffer(ctx, decoded, stretchRatio);
 
         const src = ctx.createBufferSource();
         src.buffer = finalBuf;
@@ -260,11 +259,11 @@ export async function playModeledCompanionSpeech(
     }
   }
 
-  // Fallback only on environments without Deepgram or local WAV TTS: clear high-pitched spoken English
+  // Fallback only on environments without Deepgram or local WAV TTS: calm, warm spoken English
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     const utter = new SpeechSynthesisUtterance(fallbackText.replace(/[*_~`#]/g, '').slice(0, 900));
-    utter.pitch = 1.85;
-    utter.rate = 1.06;
+    utter.pitch = 1.52;
+    utter.rate = 0.88;
     utter.volume = 0.94;
     utter.onend = () => finishPlayback();
     utter.onerror = () => finishPlayback();

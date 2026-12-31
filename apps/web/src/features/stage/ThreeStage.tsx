@@ -3186,10 +3186,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
           }
         } else if (modeRef.current === 'companion' && destRef.current === 'home') {
           // Exact Home Sanctuary 3D Click-to-Interact!
-          // ONLY waves when clicking the companion itself; clicking Home objects interacts with THEM!
+          // Supports BOTH normal portrait/desktop AND CSS-rotated mobile landscape fullscreen!
           const rect = renderer.domElement.getBoundingClientRect();
-          ndc.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-          ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+          if (rotatedRef.current) {
+            const u = (e.clientY - rect.top) / Math.max(1, rect.height);
+            const v = 1 - (e.clientX - rect.left) / Math.max(1, rect.width);
+            ndc.x = u * 2 - 1;
+            ndc.y = -(v * 2 - 1);
+          } else {
+            ndc.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+            ndc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+          }
           raycaster.setFromCamera(ndc, camera);
 
           const isGuestVisit = Boolean(visitingHostRef.current);

@@ -19,21 +19,21 @@ import { recordConnectorCalls } from './memory-brain.service.js';
 
 const execFileAsync = promisify(execFile);
 
-// Distinct, clear base voices for local macOS pre-slowed easygoing Chipmunk varispeed synthesis
-// Relaxed tempo (~126-138 wpm) x varispeed (1.20x-1.36x) -> ~160-174 wpm natural, easygoing speech!
+// Calm, unhurried base voices for local macOS pre-slowed varispeed synthesis
+// Calm tempo (~112-120 wpm) x varispeed -> natural, relaxed speech!
 const LOCAL_MAC_BASE_VOICE: Record<string, { voice: string; slowWpm: number }> = {
-  easter_bunny: { voice: 'Shelley (English (US))', slowWpm: 128 },
-  mythical_unicorn: { voice: 'Flo (English (UK))', slowWpm: 128 },
-  dragon_lava: { voice: 'Eddy (English (US))', slowWpm: 128 },
-  diamond_fox: { voice: 'Sandy (English (UK))', slowWpm: 130 },
-  galaxy_cat: { voice: 'Shelley (English (UK))', slowWpm: 130 },
-  cloud_pup: { voice: 'Flo (English (US))', slowWpm: 124 },
-  elf_fawn: { voice: 'Sandy (English (US))', slowWpm: 130 },
-  yeti_snow: { voice: 'Reed (English (US))', slowWpm: 136 },
-  moss_bear: { voice: 'Rocko (English (US))', slowWpm: 136 },
-  ocean_otter: { voice: 'Eddy (English (UK))', slowWpm: 128 },
-  honey_panda: { voice: 'Shelley (English (US))', slowWpm: 128 },
-  ancient_griffin: { voice: 'Reed (English (UK))', slowWpm: 134 },
+  easter_bunny: { voice: 'Shelley (English (US))', slowWpm: 114 },
+  mythical_unicorn: { voice: 'Flo (English (UK))', slowWpm: 114 },
+  dragon_lava: { voice: 'Eddy (English (US))', slowWpm: 114 },
+  diamond_fox: { voice: 'Sandy (English (UK))', slowWpm: 116 },
+  galaxy_cat: { voice: 'Shelley (English (UK))', slowWpm: 116 },
+  cloud_pup: { voice: 'Flo (English (US))', slowWpm: 112 },
+  elf_fawn: { voice: 'Sandy (English (US))', slowWpm: 116 },
+  yeti_snow: { voice: 'Reed (English (US))', slowWpm: 120 },
+  moss_bear: { voice: 'Rocko (English (US))', slowWpm: 120 },
+  ocean_otter: { voice: 'Eddy (English (UK))', slowWpm: 114 },
+  honey_panda: { voice: 'Shelley (English (US))', slowWpm: 114 },
+  ancient_griffin: { voice: 'Reed (English (UK))', slowWpm: 118 },
 };
 
 const localWavCache = new Map<string, string>();

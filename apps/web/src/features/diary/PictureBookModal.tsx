@@ -124,17 +124,7 @@ export const PictureBookModal: React.FC<PictureBookModalProps> = ({
   const modalNode = (
     <div
       className="modal-backdrop"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 10042,
-        background: 'rgba(17, 20, 24, 0.56)',
-        backdropFilter: 'blur(8px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 14,
-      }}
+      style={{ zIndex: 10042 }}
       onClick={onClose}
     >
       <div
@@ -142,7 +132,7 @@ export const PictureBookModal: React.FC<PictureBookModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: 'min(860px, 100%)',
-          maxHeight: '88dvh',
+          maxHeight: '90%',
           display: 'flex',
           flexDirection: 'column',
           gap: 12,

@@ -4655,62 +4655,65 @@ export function App() {
             </div>
           )}
 
-          {viewedWallPhoto && (
-            <div className="modal-backdrop" onClick={() => setViewedWallPhoto(null)}>
-              <div className="fs-interactive-modal" style={{ width: 'min(460px, 92%)' }} onClick={(e) => e.stopPropagation()}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <div>
-                    <div className="section-kicker">Framed Home Wall Memory</div>
-                    <h2 className="section-heading">
-                      🖼️ {viewedWallPhoto.friend_name ? `With ${viewedWallPhoto.friend_name}` : `${companion.profile.name}'s Snapshot`}
-                    </h2>
+          {viewedWallPhoto &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div className="modal-backdrop" style={{ zIndex: 10044 }} onClick={() => setViewedWallPhoto(null)}>
+                <div className="fs-interactive-modal" style={{ width: 'min(460px, 94%)' }} onClick={(e) => e.stopPropagation()}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <div>
+                      <div className="section-kicker">Framed Home Wall Memory</div>
+                      <h2 className="section-heading">
+                        🖼️ {viewedWallPhoto.friend_name ? `With ${viewedWallPhoto.friend_name}` : `${companion.profile.name}'s Snapshot`}
+                      </h2>
+                    </div>
+                    <button type="button" className="icon-circle" onClick={() => setViewedWallPhoto(null)} aria-label="Close framed photo">
+                      ✕
+                    </button>
                   </div>
-                  <button type="button" className="icon-circle" onClick={() => setViewedWallPhoto(null)} aria-label="Close framed photo">
-                    ✕
-                  </button>
-                </div>
-                <div className="postcard-frame" style={{ marginBottom: 12 }}>
-                  <img
-                    src={getStorybookPhotoUrl(viewedWallPhoto, companion.profile.name, selectedSpecies)}
-                    alt={viewedWallPhoto.caption}
-                    className="postcard-img"
-                  />
-                  <div className="postcard-caption">
-                    <span>{viewedWallPhoto.caption}</span>
-                    <span className="postcard-stamp">
-                      {new Date(viewedWallPhoto.created_at).toLocaleDateString()}
-                    </span>
+                  <div className="postcard-frame" style={{ marginBottom: 12 }}>
+                    <img
+                      src={getStorybookPhotoUrl(viewedWallPhoto, companion.profile.name, selectedSpecies)}
+                      alt={viewedWallPhoto.caption}
+                      className="postcard-img"
+                    />
+                    <div className="postcard-caption">
+                      <span>{viewedWallPhoto.caption}</span>
+                      <span className="postcard-stamp">
+                        {new Date(viewedWallPhoto.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn-mist"
+                      style={{ flex: '1 1 130px' }}
+                      onClick={() => {
+                        void handleTogglePhotoWallPin(viewedWallPhoto.id, viewedWallPhoto.hung_on_wall === false);
+                      }}
+                    >
+                      {viewedWallPhoto.hung_on_wall === false ? '📌 Pin to Wall' : 'Unpin from Wall'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-mist"
+                      style={{ flex: '1 1 140px' }}
+                      onClick={() => {
+                        setViewedWallPhoto(null);
+                        setPictureBookOpen(true);
+                      }}
+                    >
+                      📖 Picture Book ({wallPhotos.length})
+                    </button>
+                    <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setViewedWallPhoto(null)}>
+                      Back to {homeRoomCfg.roomName}
+                    </button>
                   </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ flex: '1 1 130px' }}
-                    onClick={() => {
-                      void handleTogglePhotoWallPin(viewedWallPhoto.id, viewedWallPhoto.hung_on_wall === false);
-                    }}
-                  >
-                    {viewedWallPhoto.hung_on_wall === false ? '📌 Pin to Wall' : 'Unpin from Wall'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-mist"
-                    style={{ flex: '1 1 140px' }}
-                    onClick={() => {
-                      setViewedWallPhoto(null);
-                      setPictureBookOpen(true);
-                    }}
-                  >
-                    📖 Picture Book ({wallPhotos.length})
-                  </button>
-                  <button type="button" className="btn-black" style={{ width: '100%' }} onClick={() => setViewedWallPhoto(null)}>
-                    Back to {homeRoomCfg.roomName}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+              </div>,
+              getModalPortalRoot(),
+            )}
 
           {shelfShowcaseOpen && (
             <div className="modal-backdrop" onClick={() => setShelfShowcaseOpen(false)}>

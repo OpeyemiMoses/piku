@@ -10,6 +10,7 @@ import {
 } from '@piku/shared';
 import { applyNeedEffects } from '@piku/engine';
 import { generateId, type DbClient } from '@piku/db';
+import { advanceWishProgress } from './expansion.service.js';
 import { enqueueAndRunSimulation, recoverExpiredLeasesAndProcessRetries } from './simulation.service.js';
 
 const ROAMABLE_DESTINATIONS: DestinationId[] = [
@@ -77,7 +78,15 @@ export async function performAutonomousSelfCare(
     ),
   ]);
   if (compRes.rows.length === 0 || snapRes.rows.length === 0) {
-    return { actions, ateMealName, tookNap };
+    if (actions.length > 0) {
+    try {
+      await advanceWishProgress(db, companionId, 'care', 1);
+    } catch {
+      // non-blocking wish update
+    }
+  }
+
+  return { actions, ateMealName, tookNap };
   }
 
   const comp = compRes.rows[0];
@@ -184,6 +193,14 @@ export async function performAutonomousSelfCare(
       );
     }
   });
+
+  if (actions.length > 0) {
+    try {
+      await advanceWishProgress(db, companionId, 'care', 1);
+    } catch {
+      // non-blocking wish update
+    }
+  }
 
   return { actions, ateMealName, tookNap };
 }

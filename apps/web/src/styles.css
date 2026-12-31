@@ -1007,10 +1007,10 @@ select {
 
 /* Fullscreen stage modals & toast stay inside stageCardRef Top Layer (desktop native fullscreen & mobile landscape) */
 .stage-card.fullscreen .modal-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 260;
-  padding: 14px;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 10045;
+  padding: 12px;
 }
 
 .stage-card.fullscreen .stage-fs-toast {
