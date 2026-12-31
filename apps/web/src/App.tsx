@@ -370,6 +370,21 @@ export function App() {
   const [stageDestOverride, setStageDestOverride] = useState<string | null>(null);
   const [stageFullscreen, setStageFullscreen] = useState(false);
   useElasticBottomOverscroll(elasticContentRef, Boolean(token && companion && !stageFullscreen));
+
+  // Keep mobile browser status-bar / safe-area chrome matched to PIKU's exact light surfaces regardless of OS dark mode
+  useEffect(() => {
+    const onLaunch = !token || showMeadowPreview;
+    const bgHex = onLaunch ? '#e7eaed' : '#fbfbfb';
+    document.documentElement.style.backgroundColor = bgHex;
+    document.body.style.backgroundColor = bgHex;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = bgHex;
+  }, [token, showMeadowPreview]);
   const [mobileLandscapeFallback, setMobileLandscapeFallback] = useState(false);
   const [worldSessions, setWorldSessions] = useState<
     Record<string, { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[]; digSpots: WorldDigSpotSpec[] }>
