@@ -1246,4 +1246,43 @@ describe('@piku/api end-to-end & reliability tests', () => {
     ]);
     expect(auditCheck.rows.length).toBe(1);
   }, 15_000);
+
+  it('unifies email/password and WorkOS accounts by email and guides WorkOS-only users cleanly', async () => {
+    // 1. Register with email/password, simulate linking WorkOS (local+workos), and verify email/password still loads same user
+    const reg = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email: 'SharedEmail@Example.com', password: 'password123', displayName: 'Shared User', acceptedPrivacyTerms: true },
+    });
+    expect(reg.status).toBe(201);
+    const uid = reg.json.user.id;
+    await db.query("UPDATE users SET workos_user_id = 'wk_usr_123', auth_provider = 'local+workos' WHERE id = $1", [uid]);
+
+    const loginMixedCase = await req('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'SHAREDEMAIL@example.com', password: 'password123' },
+    });
+    expect(loginMixedCase.status).toBe(200);
+    expect(loginMixedCase.json.user.id).toBe(uid);
+
+    // 2. Simulate WorkOS-only user and verify login/register both guide cleanly instead of creating duplicates
+    await db.query(
+      `INSERT INTO users (id, email, password_hash, display_name, workos_user_id, auth_provider, accepted_privacy_terms)
+       VALUES ('usr_workos_only', 'workosonly@example.com', 'not_a_local_pw', 'WorkOS Caretaker', 'wk_usr_999', 'workos_authkit', TRUE)`,
+    );
+
+    const dupReg = await req('/api/auth/register', {
+      method: 'POST',
+      body: { email: 'WorkOSOnly@Example.com', password: 'password123', displayName: 'Dup Attempt', acceptedPrivacyTerms: true },
+    });
+    expect(dupReg.status).toBe(409);
+    expect(dupReg.json.error).toBe('EMAIL_TAKEN');
+    expect(String(dupReg.json.message)).toContain('WorkOS');
+
+    const pwLogin = await req('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'workosonly@example.com', password: 'password123' },
+    });
+    expect(pwLogin.status).toBe(401);
+    expect(pwLogin.json.error).toBe('USE_WORKOS_LOGIN');
+  }, 15_000);
 });

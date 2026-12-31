@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { ThreeStage } from '../stage/ThreeStage.tsx';
 import { getHomeRoomConfig, type SpeciesEntry } from '../stage/models.constants.ts';
+import { useElasticBottomOverscroll } from '../../shared/hooks/useElasticBottomOverscroll.ts';
 
 export interface EggIncubatorScreenProps {
   egg: any;
@@ -46,6 +47,8 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
   const isHatching = hatchSequence === 'hatching';
   const isRevealed = hatchSequence === 'revealed';
   const revealRoomName = getHomeRoomConfig(selectedSpecies).roomName;
+  const elasticRef = useRef<HTMLDivElement | null>(null);
+  useElasticBottomOverscroll(elasticRef, true);
 
   return (
     <div className="app-shell">
@@ -73,7 +76,7 @@ export const EggIncubatorScreen: React.FC<EggIncubatorScreenProps> = ({
         </div>
       </div>
 
-      <div className="sanctuary-grid">
+      <div ref={elasticRef} className="sanctuary-grid">
         <div className={`stage-card ${isRevealed ? 'hatch-revealed-glow' : ''}`}>
           {isHatching && <div className="hatch-banner-float">✨ Cracking Open... ✨</div>}
           {isRevealed && (

@@ -19,10 +19,22 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     const parsed = RegisterSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
 
-    const email = parsed.data.email.toLowerCase();
-    const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
+    const email = parsed.data.email.trim().toLowerCase();
+    const existing = await db.query<{ id: string; auth_provider: string | null }>(
+      'SELECT id, auth_provider FROM users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL LIMIT 1',
+      [email],
+    );
     if (existing.rows.length > 0) {
-      return c.json({ error: 'EMAIL_TAKEN', message: 'An account with this email already exists.' }, 409);
+      const isWorkosOnly = existing.rows[0].auth_provider === 'workos_authkit';
+      return c.json(
+        {
+          error: 'EMAIL_TAKEN',
+          message: isWorkosOnly
+            ? 'An account with this email already exists via WorkOS. Use "Continue with WorkOS" to access your account.'
+            : 'An account with this email already exists.',
+        },
+        409,
+      );
     }
 
     const userId = generateId('usr');
@@ -67,12 +79,24 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     const parsed = LoginSchema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
 
-    const email = parsed.data.email.toLowerCase();
+    const email = parsed.data.email.trim().toLowerCase();
     const res = await db.query<Record<string, unknown>>(
-      'SELECT id, email, password_hash, display_name, username FROM users WHERE email = $1 AND deleted_at IS NULL',
+      'SELECT id, email, password_hash, display_name, username, auth_provider FROM users WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL LIMIT 1',
       [email],
     );
-    if (res.rows.length === 0 || !verifyPassword(parsed.data.password, String(res.rows[0].password_hash))) {
+    if (res.rows.length === 0) {
+      return c.json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401);
+    }
+    if (!verifyPassword(parsed.data.password, String(res.rows[0].password_hash))) {
+      if (String(res.rows[0].auth_provider || '') === 'workos_authkit') {
+        return c.json(
+          {
+            error: 'USE_WORKOS_LOGIN',
+            message: 'This email signed up with WorkOS. Tap "Continue with WorkOS" to open your account.',
+          },
+          401,
+        );
+      }
       return c.json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401);
     }
 
@@ -136,9 +160,10 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       return c.json({ error: 'WORKOS_AUTH_FAILED', message: authRes.errorMessage || 'WorkOS AuthKit login failed.' }, 401);
     }
 
-    const existing = await db.query<{ id: string; email: string; display_name: string }>(
-      'SELECT id, email, display_name FROM users WHERE workos_user_id = $1 OR email = $2 LIMIT 1',
-      [authRes.workosUserId, authRes.email],
+    const normalizedEmail = authRes.email.trim().toLowerCase();
+    const existing = await db.query<{ id: string; email: string; display_name: string; auth_provider: string | null }>(
+      'SELECT id, email, display_name, auth_provider FROM users WHERE (workos_user_id = $1 OR LOWER(email) = LOWER($2)) AND deleted_at IS NULL LIMIT 1',
+      [authRes.workosUserId, normalizedEmail],
     );
 
     let userId: string;
@@ -147,10 +172,16 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
 
     if (existing.rows.length > 0) {
       userId = String(existing.rows[0].id);
+      const prevProvider = String(existing.rows[0].auth_provider || 'local');
+      // Preserve password-based login if user originally registered with email + password
+      const nextProvider =
+        prevProvider === 'local' || prevProvider === 'local+workos' ? 'local+workos' : 'workos_authkit';
       await db.transaction(async (tx) => {
         await tx.query(
-          `UPDATE users SET workos_user_id = $1, auth_provider = 'workos_authkit', updated_at = NOW() WHERE id = $2`,
-          [authRes.workosUserId, userId],
+          `UPDATE users
+           SET workos_user_id = $1, auth_provider = $2, last_seen_at = NOW(), updated_at = NOW()
+           WHERE id = $3`,
+          [authRes.workosUserId, nextProvider, userId],
         );
         await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
           token,
@@ -162,9 +193,9 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       userId = generateId('usr');
       await db.transaction(async (tx) => {
         await tx.query(
-          `INSERT INTO users (id, email, password_hash, display_name, accepted_privacy_terms, workos_user_id, auth_provider)
-           VALUES ($1, $2, $3, $4, TRUE, $5, 'workos_authkit')`,
-          [userId, authRes.email, hashPassword(generateSessionToken()), authRes.displayName || 'Caretaker', authRes.workosUserId],
+          `INSERT INTO users (id, email, password_hash, display_name, username, last_seen_at, accepted_privacy_terms, workos_user_id, auth_provider)
+           VALUES ($1, $2, $3, $4, NULL, NOW(), TRUE, $5, 'workos_authkit')`,
+          [userId, normalizedEmail, hashPassword(generateSessionToken()), authRes.displayName || 'Caretaker', authRes.workosUserId],
         );
         await tx.query('INSERT INTO user_settings (user_id) VALUES ($1)', [userId]);
         await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [

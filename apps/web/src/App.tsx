@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch, getStoredToken, setStoredToken } from './shared/lib/api-client.ts';
+import { useElasticBottomOverscroll } from './shared/hooks/useElasticBottomOverscroll.ts';
 import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { UsernameSetupModal } from './features/auth/UsernameSetupModal.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
@@ -229,6 +230,7 @@ export function App() {
 
   const [tab, setTab] = useState<Tab>('home');
   const dockRef = useRef<HTMLDivElement | null>(null);
+  const elasticContentRef = useRef<HTMLDivElement | null>(null);
   const dockBtnRefs = useRef<Partial<Record<DockTabKey, HTMLButtonElement | null>>>({});
   const [dockPill, setDockPill] = useState<{ left: number; width: number; ready: boolean }>({
     left: 0,
@@ -367,6 +369,7 @@ export function App() {
   const [advDest, setAdvDest] = useState('forest');
   const [stageDestOverride, setStageDestOverride] = useState<string | null>(null);
   const [stageFullscreen, setStageFullscreen] = useState(false);
+  useElasticBottomOverscroll(elasticContentRef, Boolean(token && companion && !stageFullscreen));
   const [mobileLandscapeFallback, setMobileLandscapeFallback] = useState(false);
   const [worldSessions, setWorldSessions] = useState<
     Record<string, { npcs: WorldNpcSpec[]; pickups: WorldPickupSpec[]; digSpots: WorldDigSpotSpec[] }>
@@ -2699,7 +2702,10 @@ export function App() {
       />
 
       {/* Main Responsive Two-Column Sanctuary (Diary & Settings use full page without the sticky pet stage) */}
-      <div className={`sanctuary-grid ${(tab === 'diary' || tab === 'settings') && !stageFullscreen ? 'diary-only-page' : ''}`}>
+      <div
+        ref={elasticContentRef}
+        className={`sanctuary-grid ${(tab === 'diary' || tab === 'settings') && !stageFullscreen ? 'diary-only-page' : ''}`}
+      >
         {/* LEFT COLUMN: PERSISTENT LIVE 3D COMPANION STAGE (Hidden on full-page Diary & Settings screens) */}
         {!((tab === 'diary' || tab === 'settings') && !stageFullscreen) && (
         <div
