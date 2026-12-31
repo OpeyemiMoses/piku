@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { MASTER_COLLECTION } from '../closet/CollectionEncyclopedia.tsx';
 import { ThreeGiftUnwrapCanvas } from '../../shared/components/ThreeGiftUnwrapCanvas.tsx';
 
@@ -148,6 +149,6 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
         </div>
       </div>
     </div>,
-    document.body,
+    getModalPortalRoot(),
   );
 };

@@ -11,7 +11,7 @@ function getPlushMicroBumpTexture(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   if (cachedPlushBumpTex) return cachedPlushBumpTex;
 
-  const size = 256;
+  const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;

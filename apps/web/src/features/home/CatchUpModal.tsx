@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { StopCircleIcon, VolumeOnIcon } from '../../shared/components/UiIcons.tsx';
 
 export interface CatchUpPayload {
@@ -254,6 +255,6 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
         </div>
       </div>
     </div>,
-    document.body,
+    getModalPortalRoot(),
   );
 };

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { CoinIcon, CoinValue, GiftIcon } from '../../shared/components/UiIcons.tsx';
 import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
@@ -222,6 +223,6 @@ export const GiftExchangeModal: React.FC<GiftExchangeModalProps> = ({
         </div>
       </div>
     </div>,
-    document.body,
+    getModalPortalRoot(),
   );
 };

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { MASTER_COLLECTION, ThreeItemInspectorCanvas } from './CollectionEncyclopedia.tsx';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import { CoinIcon, CoinValue, SearchIcon, StoreIcon, TagIcon } from '../../shared/components/UiIcons.tsx';
@@ -461,7 +462,7 @@ export const PlayerBazaarPanel: React.FC<PlayerBazaarPanelProps> = ({
               </div>
             </div>
           </div>,
-          document.body,
+          getModalPortalRoot(),
         )}
     </div>
   );

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import type { PartnerPlaceSpec } from './partner-worlds.constants.ts';
 import { stopCompanionSpeech } from '../../shared/lib/pet-voice.ts';
 import { PartnerEmblemVaultTab } from './PartnerEmblemVault.tsx';
@@ -67,6 +68,7 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
 
   const modalContent = (
     <div
+      className="partner-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label={place.placeName}
@@ -561,5 +563,5 @@ export const PartnerPlaceModal: React.FC<PartnerPlaceModalProps> = ({
     </div>
   );
 
-  return createPortal(modalContent, document.body);
+  return createPortal(modalContent, getModalPortalRoot());
 };

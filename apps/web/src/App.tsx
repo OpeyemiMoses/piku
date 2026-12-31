@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch, getStoredToken, setStoredToken } from './shared/lib/api-client.ts';
+import { getModalPortalRoot } from './shared/lib/portal-root.ts';
 import { useElasticBottomOverscroll } from './shared/hooks/useElasticBottomOverscroll.ts';
 import { AuthScreen } from './features/auth/AuthScreen.tsx';
 import { UsernameSetupModal } from './features/auth/UsernameSetupModal.tsx';
@@ -2563,7 +2564,7 @@ export function App() {
               </div>
             </div>
           </div>,
-          document.body,
+          getModalPortalRoot(),
         )}
 
       {reportTarget && (
@@ -5217,6 +5218,8 @@ export function App() {
           captionsEnabled={captionsEnabled}
           voiceControlEnabled={voiceControlEnabled && isOnline}
           voiceLanguage={voiceLanguage}
+          inFullscreen={stageFullscreen}
+          isExploring={activeStageDest !== 'home'}
           apiFetch={(path, opts) => apiFetch(path, { ...opts, token })}
           onExecuteAction={handleExecuteVoiceCommand}
           onStatusToast={(msg) => showNotice(msg)}

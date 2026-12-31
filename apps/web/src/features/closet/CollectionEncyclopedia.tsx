@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { attachPixarStudioEnvironment } from '../stage/character-look.ts';
@@ -712,7 +713,7 @@ export const CollectionEncyclopedia: React.FC<CollectionEncyclopediaProps> = ({
             </div>
           </div>
         </div>,
-        document.body,
+        getModalPortalRoot(),
         );
       })()}
     </div>

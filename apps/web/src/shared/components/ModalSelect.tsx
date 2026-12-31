@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../lib/portal-root.ts';
 import { pikuSfx } from '../lib/audio-engine.ts';
 
 export interface ModalSelectOption {
@@ -312,7 +313,7 @@ export const ModalSelect: React.FC<ModalSelectProps> = ({
           ▾
         </span>
       </button>
-      {modalNode && typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode}
+      {modalNode && typeof document !== 'undefined' ? createPortal(modalNode, getModalPortalRoot()) : modalNode}
     </>
   );
 };

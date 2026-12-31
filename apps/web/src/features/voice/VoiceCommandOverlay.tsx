@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   playModeledCompanionSpeech,
   runBrowserSpeechRecognitionOnce,
@@ -10,6 +11,7 @@ import {
   type VoiceCaptionState,
 } from '../../shared/lib/pet-voice.ts';
 import { CaptionsIcon, MicIcon, StopCircleIcon } from '../../shared/components/UiIcons.tsx';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 
 export interface VoiceCommandAction {
   type:
@@ -33,6 +35,8 @@ interface VoiceCommandOverlayProps {
   captionsEnabled: boolean;
   voiceControlEnabled: boolean;
   voiceLanguage: string;
+  inFullscreen?: boolean;
+  isExploring?: boolean;
   apiFetch: <T = any>(path: string, options?: { method?: string; body?: unknown }) => Promise<T>;
   onExecuteAction: (action: VoiceCommandAction, transcript: string) => Promise<void> | void;
   onStatusToast?: (msg: string) => void;
@@ -43,6 +47,8 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
   captionsEnabled,
   voiceControlEnabled,
   voiceLanguage,
+  inFullscreen = false,
+  isExploring = false,
   apiFetch,
   onExecuteAction,
   onStatusToast,
@@ -176,30 +182,30 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
     }
   };
 
-  return (
+  const overlayContent = (
     <>
       {/* Accessible Live Closed Captions Bar */}
       {captionsEnabled && caption && caption.active && (
         <div
-          className="voice-captions-floating"
+          className={`voice-captions-floating ${inFullscreen ? 'in-fullscreen' : ''}`}
           role="status"
           aria-live="polite"
           style={{
-            position: 'fixed',
+            position: inFullscreen ? 'absolute' : 'fixed',
             left: '50%',
-            bottom: 'calc(var(--dock-height, 84px) + 18px)',
+            bottom: inFullscreen ? 54 : 'calc(var(--dock-height, 84px) + 18px)',
             transform: 'translateX(-50%)',
-            zIndex: 8200,
-            maxWidth: 'min(560px, calc(100vw - 28px))',
+            zIndex: inFullscreen ? 180 : 8200,
+            maxWidth: inFullscreen ? 'min(440px, calc(100% - 28px))' : 'min(520px, calc(100vw - 28px))',
             background: 'rgba(17, 17, 20, 0.92)',
             color: '#FFFFFF',
-            borderRadius: 18,
-            padding: '10px 14px',
-            boxShadow: '0 14px 36px rgba(15, 23, 42, 0.34)',
+            borderRadius: 14,
+            padding: '7px 12px',
+            boxShadow: '0 10px 26px rgba(15, 23, 42, 0.28)',
             border: '1px solid rgba(255, 255, 255, 0.16)',
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
+            gap: 8,
             backdropFilter: 'blur(14px)',
             WebkitBackdropFilter: 'blur(14px)',
           }}
@@ -209,17 +215,17 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              width: 28,
-              height: 28,
-              borderRadius: 10,
+              width: 24,
+              height: 24,
+              borderRadius: 8,
               background: 'rgba(255, 255, 255, 0.14)',
               flexShrink: 0,
             }}
             aria-hidden="true"
           >
-            <CaptionsIcon size={15} />
+            <CaptionsIcon size={14} />
           </span>
-          <div style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 1.4 }}>
+          <div className="voice-caption-text" style={{ flex: 1, minWidth: 0, fontSize: 12, lineHeight: 1.32 }}>
             <span style={{ fontWeight: 800, color: '#FDE68A', marginRight: 6 }}>{caption.speaker}:</span>
             <span>{caption.text}</span>
           </div>
@@ -233,8 +239,8 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
               background: 'rgba(255, 255, 255, 0.16)',
               color: '#FFFFFF',
               borderRadius: 999,
-              width: 28,
-              height: 28,
+              width: 24,
+              height: 24,
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -242,7 +248,7 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
               flexShrink: 0,
             }}
           >
-            <StopCircleIcon size={15} />
+            <StopCircleIcon size={14} />
           </button>
         </div>
       )}
@@ -250,43 +256,46 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
       {/* Hands-Free Voice Command Pill */}
       {voiceControlEnabled && (
         <div
-          className="voice-cmd-floating"
+          className={`voice-cmd-floating ${inFullscreen ? 'in-fullscreen' : ''} ${isExploring ? 'in-explore' : ''}`}
           style={{
-            position: 'fixed',
-            right: 16,
-            bottom: 'calc(var(--dock-height, 84px) + 18px)',
-            zIndex: 8100,
+            position: inFullscreen ? 'absolute' : 'fixed',
+            right: inFullscreen ? (isExploring ? undefined : 14) : 16,
+            left: inFullscreen && isExploring ? 124 : undefined,
+            bottom: inFullscreen ? 12 : 'calc(var(--dock-height, 84px) + 18px)',
+            zIndex: inFullscreen ? 175 : 8100,
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'flex-end',
-            gap: 8,
+            alignItems: inFullscreen && isExploring ? 'flex-start' : 'flex-end',
+            gap: 6,
             pointerEvents: 'none',
           }}
         >
           {(listening || lastHeard) && (
             <div
+              className="voice-cmd-heard"
               style={{
                 pointerEvents: 'auto',
-                maxWidth: 270,
-                padding: '8px 12px',
-                borderRadius: 14,
+                maxWidth: 250,
+                padding: '7px 11px',
+                borderRadius: 12,
                 background: listening ? 'rgba(17, 17, 20, 0.92)' : 'rgba(255, 255, 255, 0.96)',
                 color: listening ? '#FFFFFF' : '#111114',
                 border: listening ? '1px solid rgba(255,255,255,0.16)' : '1px solid rgba(17,17,20,0.1)',
-                boxShadow: '0 10px 26px rgba(15, 23, 42, 0.18)',
-                fontSize: 11.5,
+                boxShadow: '0 8px 22px rgba(15, 23, 42, 0.18)',
+                fontSize: 11,
                 fontWeight: 700,
-                lineHeight: 1.4,
+                lineHeight: 1.35,
               }}
             >
               {listening
-                ? `Listening... Try "Feed ${companionName}", "Take a nap", "Explore Forest", or "Read diary". Tap again to send.`
+                ? `Listening... Try "Feed ${companionName}", "Take a nap", "Explore Forest", or "Read diary".`
                 : lastHeard}
             </div>
           )}
 
           <button
             type="button"
+            className="voice-cmd-btn"
             onClick={() => void handleToggleVoiceCommand()}
             disabled={processing}
             aria-label={listening ? 'Stop listening and run voice command' : `Voice command ${companionName}`}
@@ -295,29 +304,34 @@ export const VoiceCommandOverlay: React.FC<VoiceCommandOverlayProps> = ({
               pointerEvents: 'auto',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 7,
-              height: 44,
-              padding: listening || processing ? '0 16px' : '0 14px',
+              gap: 6,
+              height: inFullscreen ? 34 : 42,
+              padding: inFullscreen ? '0 11px' : listening || processing ? '0 15px' : '0 13px',
               borderRadius: 999,
               border: listening ? '1.5px solid #F43F5E' : '1px solid rgba(17, 17, 20, 0.12)',
-              background: listening ? '#E11D48' : 'rgba(255, 255, 255, 0.92)',
+              background: listening ? '#E11D48' : 'rgba(255, 255, 255, 0.9)',
               color: listening ? '#FFFFFF' : '#111114',
               boxShadow: listening
-                ? '0 0 0 5px rgba(225, 29, 72, 0.22), 0 12px 26px rgba(15, 23, 42, 0.22)'
-                : '0 10px 26px rgba(15, 23, 42, 0.16)',
+                ? '0 0 0 4px rgba(225, 29, 72, 0.22), 0 8px 20px rgba(15, 23, 42, 0.22)'
+                : '0 8px 20px rgba(15, 23, 42, 0.16)',
               backdropFilter: 'blur(14px)',
               WebkitBackdropFilter: 'blur(14px)',
-              fontSize: 12.5,
+              fontSize: inFullscreen ? 11 : 12.5,
               fontWeight: 800,
               cursor: processing ? 'wait' : 'pointer',
               transition: 'transform 160ms ease, background 160ms ease, box-shadow 160ms ease',
             }}
           >
-            <MicIcon size={16} />
+            <MicIcon size={inFullscreen ? 14 : 16} />
             <span>{processing ? 'Hearing...' : listening ? 'Listening...' : 'Voice'}</span>
           </button>
         </div>
       )}
     </>
   );
+
+  if (inFullscreen && typeof document !== 'undefined') {
+    return createPortal(overlayContent, getModalPortalRoot());
+  }
+  return overlayContent;
 };

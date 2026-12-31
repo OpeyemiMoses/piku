@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import { CoinValue, SwapIcon } from '../../shared/components/UiIcons.tsx';
 import { getItemThumbnailUrl } from '../../shared/lib/item-icons.ts';
@@ -288,5 +289,5 @@ export const TradeOfferModal: React.FC<TradeOfferModalProps> = ({
     </div>
   );
 
-  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
+  return typeof document !== 'undefined' ? createPortal(modalContent, getModalPortalRoot()) : modalContent;
 };

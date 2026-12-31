@@ -1,5 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
 
 export interface NotificationItem {
@@ -158,6 +159,6 @@ export const NotificationDrawerModal: React.FC<NotificationDrawerModalProps> = (
         </div>
       </div>
     </div>,
-    document.body,
+    getModalPortalRoot(),
   );
 };

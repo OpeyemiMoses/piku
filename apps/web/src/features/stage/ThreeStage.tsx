@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { createCachedGltfLoader } from './gltf-cache.ts';
 import {
   DEST_THEME,
   HOME_DECOR_THEMES,
@@ -1981,9 +1981,16 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     domeMatRef.current = domeMat;
     scene.add(dome);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    const isMobileGpu =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 900);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isMobileGpu || window.devicePixelRatio <= 1.5,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
     rendererRef.current = renderer;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileGpu ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.94;
@@ -2003,7 +2010,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     const key = new THREE.DirectionalLight('#FFF0D4', 1.48);
     key.position.set(4.5, 8.2, 5.5);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    const shadowSize = isMobileGpu ? 1024 : 1536;
+    key.shadow.mapSize.set(shadowSize, shadowSize);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 36;
     key.shadow.camera.left = -9;
@@ -2469,7 +2477,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     heldMugGroup.visible = false;
     heldMugRef.current = heldMugGroup;
     scene.add(heldMugGroup);
-    new GLTFLoader().load('/models/PIKU_ITEM_MUG_V01.glb', (gltf) => {
+    createCachedGltfLoader().load('/models/PIKU_ITEM_MUG_V01.glb', (gltf) => {
       if (disposed) return;
       const mug = gltf.scene;
       mug.scale.setScalar(1.35);
@@ -6601,7 +6609,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         // Preload the visible 3D Bouncy Ball on the Play Mat right when entering Home!
         if (!ballLoadedRef.current && ballGroupRef.current) {
           ballLoadedRef.current = true;
-          new GLTFLoader().load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
+          createCachedGltfLoader().load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
             if (!ballGroupRef.current) return;
             const obj = gltf.scene;
             applyTactileObjectRealism(obj, 'bouncy_ball_toy');
@@ -6657,7 +6665,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         while (bowlGroup.children.length > 0) bowlGroup.remove(bowlGroup.children[0]);
       }
 
-      const loader = new GLTFLoader();
+      const loader = createCachedGltfLoader();
       const loadPiece = (
         target: THREE.Group,
         url: string,
@@ -6753,7 +6761,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       loadedEnvUrlRef.current = envKeyWithSeason;
       while (envGroup.children.length > 0) envGroup.remove(envGroup.children[0]);
 
-      const loader = new GLTFLoader();
+      const loader = createCachedGltfLoader();
       loader.load(
         targetUrl,
         (gltf) => {
@@ -6844,7 +6852,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       if (vSpecs.length === 0) {
         loadedVehiclesDestRef.current = destinationId;
       }
-      const vLoader = new GLTFLoader();
+      const vLoader = createCachedGltfLoader();
       let vLoadedCount = 0;
       for (const vSpec of vSpecs) {
         vLoader.load(
@@ -6943,7 +6951,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         if (spSpecs.length === 0) {
           loadedSocialDestRef.current = destinationId;
         }
-        const sLoader = new GLTFLoader();
+        const sLoader = createCachedGltfLoader();
         let sLoadedCount = 0;
         for (const spSpec of spSpecs) {
           sLoader.load(
@@ -7010,7 +7018,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         } else {
           const destColsP = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
           const destWaterP = WORLD_LANDMARKS[destinationId]?.waterZones ?? [];
-          const pLoader = new GLTFLoader();
+          const pLoader = createCachedGltfLoader();
           pLoader.load(
             ppSpec.buildingModelUrl,
             (gltf) => {
@@ -7077,7 +7085,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       npcsRuntimeRef.current = [];
       pickupNodesRef.current.clear();
 
-      const loader = new GLTFLoader();
+      const loader = createCachedGltfLoader();
 
       // Load real 3D Blender collectible items (.glb), nudging cleanly outside any OBB colliders & water so 100% are reachable!
       const destColsInit = WORLD_LANDMARKS[destinationId]?.colliders ?? [];
@@ -7296,7 +7304,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       while (baristaGroup.children.length > 0) baristaGroup.remove(baristaGroup.children[0]);
       baristasRuntimeRef.current = [];
       const barSpecs = WORLD_LANDMARKS[destinationId]?.baristas ?? [];
-      const barLoader = new GLTFLoader();
+      const barLoader = createCachedGltfLoader();
       for (const bSpec of barSpecs) {
         const sp = getSpecies(bSpec.speciesSlug);
         const fullOpt = sp.outfitStates.find((o) => o.id === 'full');
@@ -7462,7 +7470,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
 
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
     for (const item of specsToSpawn) {
       const { spec, x: npcX, z: npcZ } = item;
       loader.load(
@@ -7550,7 +7558,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (mode !== 'companion' || destinationId !== 'home') return;
 
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
     const roomCfg = getHomeRoomConfig(roomSpeciesSlug || speciesSlug);
 
     // Fresh-start rule: Display Pedestal renders once owned OR when displaying a chosen creation/treasure, and is 100% interactable!
@@ -7696,7 +7704,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     }
 
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
     const hitGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.36, 12);
     const hitMat = new THREE.MeshBasicMaterial({
       transparent: true,
@@ -7793,7 +7801,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     let cancelled = false;
     setLoading(true);
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
 
     loader.load(
       modelUrl,
@@ -7998,7 +8006,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   useEffect(() => {
     if (mode !== 'egg') return;
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
 
     if (!eggNestLoadedRef.current && eggNestGroupRef.current) {
       eggNestLoadedRef.current = true;
@@ -8130,7 +8138,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     hatchBlinkRigRef.current = null;
     hatchPetActionsRef.current = {};
 
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
     loader.load(hatchCompanionModelUrl, (gltf) => {
       if (cancelled) return;
       const pet = gltf.scene;
@@ -8179,7 +8187,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (!shouldShow) return;
 
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
 
     // Load the carved-oak Trophy Shelf mesh safely under React StrictMode and ground it flush to y = 0!
     if (!trophyShelfLoadedRef.current && !shelfGroup.getObjectByName('trophy_shelf_mesh')) {
@@ -8281,7 +8289,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
 
     if (!ballLoadedRef.current) {
       ballLoadedRef.current = true;
-      const loader = new GLTFLoader();
+      const loader = createCachedGltfLoader();
       loader.load('/models/PIKU_TOY_BOUNCY_BALL_V01.glb', (gltf) => {
         if (!ballGroupRef.current) return;
         const obj = gltf.scene;
@@ -8323,7 +8331,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     if (loadedBowlFoodUrlRef.current === targetUrl && group.children.length > 0) return;
 
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = createCachedGltfLoader();
     loader.load(targetUrl, (gltf) => {
       if (cancelled || !bowlFoodGroupRef.current) return;
       while (group.children.length > 0) group.remove(group.children[0]);
@@ -8529,7 +8537,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         radius: depKind === 'tent' ? 3.2 : 2.8,
       });
 
-      new GLTFLoader().load(modelUrl, (gltf) => {
+      createCachedGltfLoader().load(modelUrl, (gltf) => {
         const prop = gltf.scene;
         prop.name = `deployed_${toolId}`;
         prop.userData.deployedToolId = toolId;

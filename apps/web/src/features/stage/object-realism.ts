@@ -39,9 +39,9 @@ function tileNoise(x: number, y: number, period: number, seed: number): number {
 
 function fbmTile(nx: number, ny: number, baseFreq: number, seed: number): number {
   let sum = 0;
-  let amp = 0.55;
+  let amp = 0.58;
   let freq = baseFreq;
-  for (let o = 0; o < 4; o++) {
+  for (let o = 0; o < 3; o++) {
     sum += tileNoise(nx * freq, ny * freq, freq, seed + o * 19) * amp;
     freq *= 2;
     amp *= 0.48;
@@ -58,7 +58,7 @@ function getProceduralPbrPack(kind: TexturePackKind): ProceduralPbrPack | null {
   if (typeof document === 'undefined') return null;
   if (pbrPackCache[kind]) return pbrPackCache[kind]!;
 
-  const size = 256;
+  const size = 128;
   const height = new Float32Array(size * size);
   const rough = new Float32Array(size * size);
 

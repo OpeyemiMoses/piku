@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { apiFetch } from '../../shared/lib/api-client.ts';
 import { ModalSelect } from '../../shared/components/ModalSelect.tsx';
 import { ChatBubbleIcon, CoinValue, SwapIcon } from '../../shared/components/UiIcons.tsx';
@@ -1173,7 +1174,7 @@ export const OwnerChatModal: React.FC<OwnerChatModalProps> = ({
 
   return (
     <>
-      {typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode}
+      {typeof document !== 'undefined' ? createPortal(modalNode, getModalPortalRoot()) : modalNode}
       {tradeOverlayNode}
     </>
   );

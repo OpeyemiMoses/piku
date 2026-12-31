@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getModalPortalRoot } from '../../shared/lib/portal-root.ts';
 import { ModalSelect, type ModalSelectOption } from '../../shared/components/ModalSelect.tsx';
 import { ThreeGiftUnwrapCanvas } from '../../shared/components/ThreeGiftUnwrapCanvas.tsx';
 import { CoinValue, GiftIcon, LockIcon, SparkleIcon } from '../../shared/components/UiIcons.tsx';
@@ -640,5 +641,5 @@ export const FestivalHubModal: React.FC<FestivalHubModalProps> = ({
     </div>
   );
 
-  return createPortal(modal, document.body);
+  return createPortal(modal, getModalPortalRoot());
 };

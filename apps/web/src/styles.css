@@ -5423,3 +5423,442 @@ select {
     font-size: 16px !important;
   }
 }
+
+/* ==================== SLEEK COMPACT TOP TOAST / CHAT PILLS ON MOBILE ==================== */
+@media (max-width: 768px) {
+  .dynamic-toast {
+    top: max(10px, env(safe-area-inset-top, 10px));
+    padding: 6px 12px;
+    border-radius: 14px;
+    font-size: 11.5px;
+    line-height: 1.3;
+    gap: 7px;
+    max-width: min(330px, calc(100vw - 24px));
+  }
+  .dynamic-toast > span:last-child {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .speech-float {
+    max-width: min(195px, 54%);
+    padding: 6px 10px;
+    font-size: 11px;
+    line-height: 1.28;
+    border-radius: 14px 14px 14px 5px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .voice-captions-floating {
+    padding: 6px 10px !important;
+    border-radius: 13px !important;
+    max-width: min(350px, calc(100vw - 24px)) !important;
+  }
+  .voice-captions-floating .voice-caption-text {
+    font-size: 11.5px !important;
+    line-height: 1.3 !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* ==================== FULLSCREEN STAGE PORTAL CONTAINMENT (NATIVE + MOBILE LANDSCAPE) ==================== */
+.stage-card.fullscreen .modal-backdrop,
+.stage-card.fullscreen .modal-overlay,
+.stage-card.fullscreen .partner-modal-backdrop,
+.stage-card.fullscreen .minigame-backdrop {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 260 !important;
+  padding: 10px !important;
+  overflow: hidden !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.stage-card.fullscreen .stage-fs-toast {
+  top: 44px;
+  padding: 5px 11px;
+  border-radius: 13px;
+  font-size: 11px;
+  line-height: 1.28;
+  max-width: min(340px, calc(100% - 28px));
+}
+
+.stage-card.fullscreen .stage-fs-toast > span:last-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ==================== COMPACT NON-OVERLAPPING MOBILE FULLSCREEN & LANDSCAPE HUD ==================== */
+.stage-card.fullscreen.mobile-landscape .stage-fs-controls {
+  top: 8px;
+  left: 8px;
+  right: auto;
+  max-width: calc(100% - 76px);
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.stage-card.fullscreen.mobile-landscape .stage-fs-controls::-webkit-scrollbar {
+  display: none;
+}
+
+.stage-card.fullscreen.mobile-landscape .stage-fs-right {
+  top: 8px;
+  right: 8px;
+}
+
+.stage-card.fullscreen.mobile-landscape .stage-glass-btn,
+.stage-card.fullscreen.mobile-landscape .stage-glass-pill {
+  padding: 4px 8px;
+  font-size: 10px;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.stage-card.fullscreen.mobile-landscape .speech-float {
+  top: 40px;
+  right: 10px;
+  max-width: min(195px, 38%);
+  padding: 5px 9px;
+  font-size: 10.5px;
+  line-height: 1.26;
+  border-radius: 13px 13px 13px 4px;
+}
+
+.stage-card.fullscreen.mobile-landscape .explore-joystick-slot {
+  left: 10px;
+  bottom: 10px;
+  transform: scale(0.82);
+  transform-origin: bottom left;
+}
+
+.stage-card.fullscreen.mobile-landscape .explore-actions-right {
+  right: 10px;
+  bottom: 10px;
+  gap: 5px;
+}
+
+.stage-card.fullscreen.mobile-landscape .interact-action-btn {
+  padding: 6px 11px;
+  font-size: 10.5px;
+  gap: 5px;
+  max-width: 175px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-card.fullscreen.mobile-landscape .auto-explore-btn {
+  padding: 4px 9px;
+  font-size: 10px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.stage-card.fullscreen.mobile-landscape .adventure-kit-dock-wrap {
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 310px);
+}
+
+.stage-card.fullscreen.mobile-landscape .adventure-kit-dock {
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 12px;
+}
+
+.stage-card.fullscreen.mobile-landscape .kit-bag-slot,
+.stage-card.fullscreen.mobile-landscape .kit-tool-slot {
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+}
+
+.stage-card.fullscreen.mobile-landscape .kit-bag-slot {
+  width: 34px;
+}
+
+.stage-card.fullscreen.mobile-landscape .kit-slot-img {
+  width: 17px;
+  height: 17px;
+}
+
+.stage-card.fullscreen.mobile-landscape .kit-slot-img.bag-img {
+  width: 19px;
+  height: 19px;
+}
+
+.stage-card.fullscreen.mobile-landscape .kit-slot-label {
+  font-size: 6.5px;
+}
+
+.stage-card.fullscreen.mobile-landscape .kit-switch-btn {
+  width: 18px;
+  height: 26px;
+  font-size: 10px;
+}
+
+.stage-card.fullscreen.mobile-landscape .anim-bar {
+  bottom: 8px;
+  left: 10px;
+  transform: none;
+  max-width: calc(100% - 110px);
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 7px;
+  gap: 4px;
+}
+
+.stage-card.fullscreen.mobile-landscape .anim-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.stage-card.fullscreen.mobile-landscape .anim-chip {
+  padding: 4px 8px;
+  font-size: 10px;
+}
+
+.stage-card.fullscreen.mobile-landscape .inspect-cloud-wrap {
+  left: 10px;
+  top: 44%;
+  transform: translateY(-50%) scale(0.72);
+  transform-origin: left center;
+}
+
+.stage-card.fullscreen.mobile-landscape .voice-cmd-floating.in-fullscreen {
+  bottom: 10px !important;
+  right: 10px !important;
+  left: auto !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .voice-cmd-floating.in-fullscreen.in-explore {
+  bottom: 10px !important;
+  left: 96px !important;
+  right: auto !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .voice-cmd-floating .voice-cmd-btn {
+  height: 30px !important;
+  padding: 0 9px !important;
+  font-size: 10px !important;
+  gap: 4px !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .voice-captions-floating.in-fullscreen {
+  bottom: 46px !important;
+  max-width: min(380px, calc(100% - 36px)) !important;
+  padding: 5px 10px !important;
+}
+
+/* Landscape-aligned modals inside mobile-landscape fullscreen (Partner Houses, Festivals, Chat, Mini-Games, Gifts) */
+.stage-card.fullscreen.mobile-landscape .partner-modal-card {
+  width: min(96%, 720px) !important;
+  max-height: 94% !important;
+  height: 94% !important;
+  border-radius: 18px !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .partner-modal-header {
+  padding: 8px 12px !important;
+  gap: 8px !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .partner-modal-header img[alt] {
+  max-height: 36px !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .partner-modal-header h2 {
+  font-size: 15px !important;
+  margin-top: 2px !important;
+}
+
+.stage-card.fullscreen.mobile-landscape .festival-modal-card,
+.stage-card.fullscreen.mobile-landscape .owner-chat-card,
+.stage-card.fullscreen.mobile-landscape .modal-card,
+.stage-card.fullscreen.mobile-landscape .modal-sheet,
+.stage-card.fullscreen.mobile-landscape .fs-interactive-modal,
+.stage-card.fullscreen.mobile-landscape .minigame-sheet,
+.stage-card.fullscreen.mobile-landscape .unpack-modal-card,
+.stage-card.fullscreen.mobile-landscape .postcard-modal-card {
+  width: min(94%, 680px) !important;
+  max-height: 94% !important;
+  padding: 12px 14px !important;
+  border-radius: 18px !important;
+  overflow-y: auto;
+}
+
+.stage-card.fullscreen.mobile-landscape .owner-chat-card {
+  height: 94% !important;
+  overflow: hidden !important;
+}
+
+/* Same compact HUD + landscape modal polish for NATIVE phone landscape (real rotated phone!) */
+@media (max-height: 540px) and (max-width: 960px) {
+  .stage-card.fullscreen .stage-fs-controls {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 76px);
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 4px;
+  }
+  .stage-card.fullscreen .stage-fs-controls::-webkit-scrollbar {
+    display: none;
+  }
+  .stage-card.fullscreen .stage-fs-right {
+    top: 8px;
+    right: 8px;
+  }
+  .stage-card.fullscreen .stage-glass-btn,
+  .stage-card.fullscreen .stage-glass-pill {
+    padding: 4px 8px;
+    font-size: 10px;
+    gap: 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .stage-card.fullscreen .speech-float {
+    top: 40px;
+    right: 10px;
+    max-width: min(195px, 38%);
+    padding: 5px 9px;
+    font-size: 10.5px;
+    line-height: 1.26;
+  }
+  .stage-card.fullscreen .explore-joystick-slot {
+    left: 10px;
+    bottom: 10px;
+    transform: scale(0.82);
+    transform-origin: bottom left;
+  }
+  .stage-card.fullscreen .explore-actions-right {
+    right: 10px;
+    bottom: 10px;
+    gap: 5px;
+  }
+  .stage-card.fullscreen .interact-action-btn {
+    padding: 6px 11px;
+    font-size: 10.5px;
+    gap: 5px;
+    max-width: 175px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage-card.fullscreen .auto-explore-btn {
+    padding: 4px 9px;
+    font-size: 10px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .stage-card.fullscreen .adventure-kit-dock-wrap {
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 310px);
+  }
+  .stage-card.fullscreen .kit-bag-slot,
+  .stage-card.fullscreen .kit-tool-slot {
+    width: 31px;
+    height: 31px;
+    border-radius: 8px;
+  }
+  .stage-card.fullscreen .kit-bag-slot {
+    width: 34px;
+  }
+  .stage-card.fullscreen .kit-slot-img {
+    width: 17px;
+    height: 17px;
+  }
+  .stage-card.fullscreen .kit-slot-label {
+    font-size: 6.5px;
+  }
+  .stage-card.fullscreen .anim-bar {
+    bottom: 8px;
+    left: 10px;
+    transform: none;
+    max-width: calc(100% - 110px);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px 7px;
+    gap: 4px;
+  }
+  .stage-card.fullscreen .anim-chip {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .voice-cmd-floating {
+    bottom: 12px !important;
+    right: 12px !important;
+  }
+  .voice-cmd-floating.in-fullscreen.in-explore {
+    bottom: 10px !important;
+    left: 96px !important;
+    right: auto !important;
+  }
+  .voice-cmd-floating .voice-cmd-btn {
+    height: 32px !important;
+    padding: 0 10px !important;
+    font-size: 10.5px !important;
+    gap: 5px !important;
+  }
+  .voice-captions-floating {
+    bottom: 50px !important;
+    padding: 5px 10px !important;
+    max-width: min(400px, calc(100vw - 32px)) !important;
+  }
+  .partner-modal-backdrop,
+  .modal-backdrop,
+  .modal-overlay {
+    padding: 8px 10px !important;
+    align-items: center !important;
+  }
+  .partner-modal-card {
+    width: min(96%, 720px) !important;
+    max-height: 94dvh !important;
+    height: 94dvh !important;
+    border-radius: 18px !important;
+  }
+  .partner-modal-header {
+    padding: 8px 12px !important;
+    gap: 8px !important;
+  }
+  .partner-modal-header h2 {
+    font-size: 15px !important;
+  }
+  .festival-modal-card,
+  .owner-chat-card,
+  .modal-card,
+  .modal-sheet,
+  .fs-interactive-modal,
+  .minigame-sheet,
+  .unpack-modal-card,
+  .postcard-modal-card {
+    width: min(94%, 680px) !important;
+    max-height: 94dvh !important;
+    padding: 12px 14px !important;
+    border-radius: 18px !important;
+  }
+  .owner-chat-card {
+    height: 94dvh !important;
+  }
+}
