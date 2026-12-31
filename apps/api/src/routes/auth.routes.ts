@@ -212,7 +212,7 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
         await db.transaction(async (tx) => {
           await tx.query(
             `UPDATE users
-             SET workos_user_id = $1, auth_provider = $2, last_seen_at = NOW(), updated_at = NOW()
+             SET workos_user_id = $1, auth_provider = $2, last_seen_at = NOW()
              WHERE id = $3`,
             [authRes.workosUserId, nextProvider, userId],
           );
