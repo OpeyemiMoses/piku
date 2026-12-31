@@ -99,157 +99,176 @@ export const CatchUpModal: React.FC<CatchUpModalProps> = ({
           ✕
         </button>
 
-        <div className="catchup-pill" style={{ background: accentBg, color: accentText }}>
-          <span>✨</span>
-          <span>{formatAwayLabel(data.awayMinutes)}</span>
+        <div style={{ flexShrink: 0, paddingRight: 40 }}>
+          <div className="catchup-pill" style={{ background: accentBg, color: accentText }}>
+            <span>✨</span>
+            <span>{formatAwayLabel(data.awayMinutes)}</span>
+          </div>
+
+          <h2 className="section-heading" style={{ fontSize: 19, lineHeight: 1.25, margin: '8px 0 4px' }}>
+            Welcome back! {companionName} has been living its own life
+          </h2>
+          <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>
+            Currently feeling <b>{emotionLabel}</b>. Here is what {companionName} got up to while you were away.
+          </p>
         </div>
 
-        <h2 className="section-heading" style={{ fontSize: 23, margin: '8px 0 4px' }}>
-          Welcome back! {companionName} has been living its own life
-        </h2>
-        <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--muted)', fontWeight: 600 }}>
-          Currently feeling <b>{emotionLabel}</b>. Here is what {companionName} got up to while you were away.
-        </p>
-
-        {/* Autonomous Self-Care (Pantry Eating & Bed Naps!) */}
-        {data.selfCareActions && data.selfCareActions.length > 0 && (
-          <div
-            style={{
-              padding: '10px 13px',
-              borderRadius: 14,
-              background: '#F4F9F5',
-              border: '1px solid #CBE7D3',
-              marginBottom: 12,
-            }}
-          >
-            <div className="section-kicker" style={{ color: '#166534', marginBottom: 4 }}>
-              🍽️ Self-Care While You Were Away
-            </div>
-            <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5, color: '#1E293B', lineHeight: 1.5 }}>
-              {data.selfCareActions.slice(0, 3).map((act, idx) => (
-                <li key={idx}>{act}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Moody / Wants Comfort Note */}
-        {data.needsComfort && (
-          <div
-            style={{
-              padding: '10px 13px',
-              borderRadius: 14,
-              background: '#FFF7E8',
-              border: '1px solid #F4D59A',
-              marginBottom: 12,
-              fontSize: 12.5,
-              color: '#6B4206',
-              fontWeight: 600,
-            }}
-          >
-            💛 {companionName} felt a little quiet while you were away and would really love a quick cuddle or chat!
-          </div>
-        )}
-
-        {/* Self-written first-person diary postcard */}
-        {data.latestDiary && (
-          <div className="catchup-diary-card">
-            <div className="catchup-diary-head">
-              <strong>📖 {data.latestDiary.title}</strong>
-              <span className="catchup-diary-badge">
-                {data.latestDiary.connector_used ? '● Fly.io Sprite' : 'Self-written'}
-              </span>
-            </div>
-            <p className="catchup-diary-body">{data.latestDiary.body}</p>
-          </div>
-        )}
-
-        {/* Recent Treasures / Finds */}
-        {data.recentFinds.length > 0 && (
-          <div className="catchup-section">
-            <div className="section-kicker" style={{ marginBottom: 6 }}>
-              ✦ Treasures Discovered
-            </div>
-            <div className="catchup-chip-row">
-              {data.recentFinds.slice(0, 5).map((f) => (
-                <span key={f.id} className="catchup-chip">
-                  <span>{f.emoji}</span>
-                  <span>{f.itemName}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Friends Met */}
-        {data.friendsMet.length > 0 && (
-          <div className="catchup-section">
-            <div className="section-kicker" style={{ marginBottom: 6 }}>
-              🐾 Friends Encountered
-            </div>
-            <div className="catchup-list">
-              {data.friendsMet.slice(0, 3).map((fr) => (
-                <div key={fr.id} className="catchup-row">
-                  <strong>{fr.friendName}</strong>
-                  <span style={{ color: 'var(--muted)' }}>at {fr.destinationName}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Recent Autonomous Moments */}
-        {data.highlights.length > 0 && !data.latestDiary && (
-          <div className="catchup-section">
-            <div className="section-kicker" style={{ marginBottom: 6 }}>
-              🌿 Recent Moments
-            </div>
-            <div className="catchup-list">
-              {data.highlights.slice(0, 3).map((h) => (
-                <div key={h.id} className="catchup-row">
-                  <span>{h.summary}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: 10, marginTop: 18, flexWrap: 'wrap' }}>
-          {onListenRecap && (
-            <button
-              type="button"
-              className={isListeningRecap ? 'btn-black' : 'btn-mist'}
-              style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
-              onClick={() => {
-                if (isListeningRecap) {
-                  onStopRecap?.();
-                } else {
-                  onListenRecap(buildSpokenSummary());
-                }
+        <div className="catchup-scroll">
+          {/* Autonomous Self-Care (Pantry Eating & Bed Naps!) */}
+          {data.selfCareActions && data.selfCareActions.length > 0 && (
+            <div
+              style={{
+                padding: '10px 13px',
+                borderRadius: 14,
+                background: '#F4F9F5',
+                border: '1px solid #CBE7D3',
+                marginBottom: 10,
               }}
             >
-              {isListeningRecap ? <StopCircleIcon size={15} /> : <VolumeOnIcon size={15} />}
-              <span>{isListeningRecap ? 'Stop Audio Recap' : 'Listen to Recap'}</span>
-            </button>
+              <div className="section-kicker" style={{ color: '#166534', marginBottom: 4 }}>
+                🍽️ Self-Care While You Were Away
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 16, fontSize: 12.5, color: '#1E293B', lineHeight: 1.5 }}>
+                {data.selfCareActions.slice(0, 3).map((act, idx) => (
+                  <li key={idx}>{act}</li>
+                ))}
+              </ul>
+            </div>
           )}
-          {data.needsComfort && onComfortPet && (
-            <button
-              className="btn-mist"
-              style={{ flex: 1 }}
-              onClick={() => {
-                onDismiss();
-                onComfortPet();
+
+          {/* Moody / Wants Comfort Note */}
+          {data.needsComfort && (
+            <div
+              style={{
+                padding: '10px 13px',
+                borderRadius: 14,
+                background: '#FFF7E8',
+                border: '1px solid #F4D59A',
+                marginBottom: 10,
+                fontSize: 12.5,
+                color: '#6B4206',
+                fontWeight: 600,
               }}
             >
-              💛 Comfort {companionName}
-            </button>
+              💛 {companionName} felt a little quiet while you were away and would really love a quick cuddle or chat!
+            </div>
           )}
+
+          {/* Self-written first-person diary postcard */}
           {data.latestDiary && (
-            <button className="btn-mist" style={{ flex: 1 }} onClick={onOpenDiary}>
-              📖 Open Diary
-            </button>
+            <div className="catchup-diary-card">
+              <div className="catchup-diary-head">
+                <strong>📖 {data.latestDiary.title}</strong>
+                <span className="catchup-diary-badge">
+                  {data.latestDiary.connector_used ? '● Fly.io Sprite' : 'Self-written'}
+                </span>
+              </div>
+              <p className="catchup-diary-body">{data.latestDiary.body}</p>
+            </div>
           )}
-          <button className="btn-black" style={{ flex: 1.3 }} onClick={onDismiss}>
+
+          {/* Recent Treasures / Finds */}
+          {data.recentFinds.length > 0 && (
+            <div className="catchup-section">
+              <div className="section-kicker" style={{ marginBottom: 6 }}>
+                ✦ Treasures Discovered
+              </div>
+              <div className="catchup-chip-row">
+                {data.recentFinds.slice(0, 5).map((f) => (
+                  <span key={f.id} className="catchup-chip">
+                    <span>{f.emoji}</span>
+                    <span>{f.itemName}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Friends Met */}
+          {data.friendsMet.length > 0 && (
+            <div className="catchup-section">
+              <div className="section-kicker" style={{ marginBottom: 6 }}>
+                🐾 Friends Encountered
+              </div>
+              <div className="catchup-list">
+                {data.friendsMet.slice(0, 3).map((fr) => (
+                  <div key={fr.id} className="catchup-row">
+                    <strong>{fr.friendName}</strong>
+                    <span style={{ color: 'var(--muted)' }}>at {fr.destinationName}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Recent Autonomous Moments */}
+          {data.highlights.length > 0 && !data.latestDiary && (
+            <div className="catchup-section">
+              <div className="section-kicker" style={{ marginBottom: 6 }}>
+                🌿 Recent Moments
+              </div>
+              <div className="catchup-list">
+                {data.highlights.slice(0, 3).map((h) => (
+                  <div key={h.id} className="catchup-row">
+                    <span>{h.summary}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="catchup-footer">
+          {(onListenRecap || (data.needsComfort && onComfortPet) || data.latestDiary) && (
+            <div className="catchup-secondary-row">
+              {onListenRecap && (
+                <button
+                  type="button"
+                  className={isListeningRecap ? 'btn-black' : 'btn-mist'}
+                  style={{ width: '100%', whiteSpace: 'nowrap' }}
+                  onClick={() => {
+                    if (isListeningRecap) {
+                      onStopRecap?.();
+                    } else {
+                      onListenRecap(buildSpokenSummary());
+                    }
+                  }}
+                >
+                  {isListeningRecap ? <StopCircleIcon size={14} /> : <VolumeOnIcon size={14} />}
+                  <span>{isListeningRecap ? 'Stop Audio' : 'Listen Recap'}</span>
+                </button>
+              )}
+              {data.latestDiary && (
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ width: '100%', whiteSpace: 'nowrap' }}
+                  onClick={onOpenDiary}
+                >
+                  📖 Open Diary
+                </button>
+              )}
+              {data.needsComfort && onComfortPet && (
+                <button
+                  type="button"
+                  className="btn-mist"
+                  style={{ width: '100%', whiteSpace: 'nowrap' }}
+                  onClick={() => {
+                    onDismiss();
+                    onComfortPet();
+                  }}
+                >
+                  💛 Comfort {companionName}
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn-black"
+            style={{ width: '100%' }}
+            onClick={onDismiss}
+          >
             Back to {companionName} →
           </button>
         </div>

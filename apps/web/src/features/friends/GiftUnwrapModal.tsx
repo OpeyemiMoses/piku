@@ -119,12 +119,12 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button
             type="button"
             disabled={busy || !revealed}
             className={revealed ? 'btn-black' : 'btn-mist'}
-            style={{ flex: 1 }}
+            style={{ width: '100%' }}
             onClick={async () => {
               await onConfirmUnwrap(gift.id);
               onClose();
@@ -137,6 +137,7 @@ export const GiftUnwrapModal: React.FC<GiftUnwrapModalProps> = ({
               type="button"
               disabled={busy}
               className="btn-mist"
+              style={{ width: '100%' }}
               onClick={async () => {
                 await onConfirmUnwrap(gift.id);
                 onPlaceOnPedestal(gift.itemDefinitionId!);
