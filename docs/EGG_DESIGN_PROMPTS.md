@@ -1,11 +1,11 @@
 # PIKU - Copy-Paste 2.5D Concept Sheet Prompts (Eggs #3, #4 & #5)
 
-Attach [piku_egg_easter_v01_design_sheet.jpg](file:///Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_egg_easter_v01_design_sheet.jpg) and [piku_egg_diamond_v01_design_sheet.jpg](file:///Users/user/.gemini/antigravity/scratch/piku/assets/blender/previews/piku_egg_diamond_v01_design_sheet.jpg) as style/layout references when generating each sheet so all 5 eggs share identical proportions, warm cream backdrop (`#FAF4EA`), turnaround layout, and 2.5D stylised 3D polish.
+Attach `piku_egg_easter_v01_design_sheet.jpg` and `piku_egg_diamond_v01_design_sheet.jpg` as style/layout references when generating each sheet so all 5 eggs share identical proportions, warm cream backdrop (`#FAF4EA`), turnaround layout, and 2.5D stylised 3D polish.
 
 ---
 
 ## Egg #3 - Lava-Style Dragon Egg (`PIKU_EGG_DRAGON_V01`)
-*(Also attach [ref_03_flame_axe.jpg](file:///Users/user/.gemini/antigravity/scratch/piku/assets/blender/references/ref_03_flame_axe.jpg) for obsidian + molten ember shading.)*
+*(Also attach `ref_03_flame_axe.jpg` for obsidian + molten ember shading.)*
 
 ```text
 Create a professional 2.5D stylised 3D concept design sheet (16:9 horizontal) for ONE collectible egg asset titled "DRAGON EGG", matching the exact layout, upright egg proportions, soft studio lighting, warm neutral cream background (#FAF4EA), and handcrafted 2.5D stylised 3D aesthetic of the attached EASTER EGG and DIAMOND EGG reference sheets.
@@ -47,7 +47,7 @@ SHEET LAYOUT (EXACT MATCH TO REFERENCE SHEETS):
 ---
 
 ## Egg #5 - Yeti Egg (`PIKU_EGG_YETI_V01`)
-*(Attach `piku_egg_easter_v01_design_sheet.jpg`, `piku_egg_diamond_v01_design_sheet.jpg`, and [ref_02_ice_axe.jpg](file:///Users/user/.gemini/antigravity/scratch/piku/assets/blender/references/ref_02_ice_axe.jpg) for crisp frosted-ice highlights.)*
+*(Attach `piku_egg_easter_v01_design_sheet.jpg`, `piku_egg_diamond_v01_design_sheet.jpg`, and `ref_02_ice_axe.jpg` for crisp frosted-ice highlights.)*
 
 ```text
 Create a professional 2.5D stylised 3D concept design sheet (16:9 horizontal) for ONE collectible egg asset titled "YETI EGG", matching the exact layout, upright egg proportions, soft studio lighting, warm neutral cream background (#FAF4EA), and handcrafted 2.5D stylised 3D aesthetic of the attached EASTER EGG and DIAMOND EGG reference sheets.

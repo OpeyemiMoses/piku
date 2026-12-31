@@ -157,4 +157,4 @@ When `DATABASE_URL` is blank locally, `@piku/db` starts embedded PostgreSQL (PGl
 
 ## License
 
-Public hackathon submission (Fly.io Hack-mas 2026). All third-party real-world audio samples under `apps/web/public/audio/` are CC0 / Wikimedia public-domain or attribution-safe recordings.
+MIT License ([LICENSE](LICENSE)) - public hackathon submission for Fly.io Hack-mas 2026. All third-party real-world audio samples under `apps/web/public/audio/` are CC0 / Wikimedia public-domain or attribution-safe recordings.

@@ -89,3 +89,27 @@ npm run dev:web    # http://localhost:5173
 4. **Live Holiday Festivals & 3D Gift Unwrapping:** Open the active **Cozy Christmas Finale** / **Starlight New Year 2027** hub, claim your festive check-in, and unwrap a 3D gift box with confetti burst and 360-degree reward inspection.
 5. **Autonomous Offline Life & Hardcover Diary:** Trigger a simulation cycle (`POST /api/ops/simulate`) or leave idle >= 10 minutes, open the **Catch-Up** inbox for a 1-tap spoken recap, and flip through the wide 2-page Diary with pinned Polaroids.
 6. **Real-Player Multiplayer & `/trade` in Chat:** Sign in with a second account in an incognito tab, add by `@username`, open **Owner Chat**, type `/trade` to launch the in-chat trade modal and live inline accept/decline trade card, visit each other's online Home (test Host Kick-Out), and trade spare copies on the **Player Bazaar**.
+
+---
+
+## 5. Ready-to-Post Social Share Copy (Tagging `@flydotio`)
+
+### X / Bluesky (Short Launch Post with 2m 55s Motion Film)
+> Most virtual pets freeze the second you close the app. Not PIKU.
+>
+> Built in 4 days for @flydotio Hack-mas, PIKU gives every 3D companion its own always-on Fly.io Sprite with zero raw API keys:
+> - 12 sculpted 3D species & 12 open worlds
+> - Offline self-care, 3D photos & self-written diary (OpenRouter + Pinecone)
+> - Live two-way voice (Deepgram), permanent scrapbook & Shared Almanacs (Box), AuthKit (WorkOS)
+> - Real-player chat, `/trade`, Player Bazaar & live holiday events
+>
+> Try it live: https://piku-b64xe.sprites.app
+> Code: https://github.com/OpeyemiMoses/piku
+
+### LinkedIn / Reddit (Detailed Showcase Post)
+> For Fly.io Hack-mas 2026 (@flydotio), I built **PIKU: A little life of its own**, a 3D virtual companion hosted end-to-end on Fly.io Sprites with PostgreSQL 18, zero raw API keys inside companion VMs, and real-player multiplayer.
+>
+> When you close your phone or laptop, your companion wakes up inside its own isolated Fly.io Sprite, explores 12 3D worlds, snaps real 3D photos for its wall and Picture Book, and writes an event-verified diary powered by OpenRouter, Pinecone hybrid memory, Deepgram voice, Box cloud keepsakes, and WorkOS AuthKit.
+>
+> Try it live on mobile or desktop: https://piku-b64xe.sprites.app
+> Open-source repo: https://github.com/OpeyemiMoses/piku

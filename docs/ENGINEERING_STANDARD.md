@@ -10,7 +10,7 @@ This repository follows the Universal Codebase Structure Standard (saved globall
 | `packages/engine` | Pure deterministic simulation domain logic (needs, personality, emotions, memory, decision scoring, diary safety validator, social outcomes, world clock) with zero DB or UI dependencies |
 | `packages/db` | PostgreSQL / PGlite client adapter, versioned SQL migrations (`migrations/`), password hashing, and scoped Sprite token signing |
 | `apps/sprite-runtime` | Standalone per-companion Fly.io Sprite worker CLI + bundled `dist/bundle.mjs` + OpenRouter Connector gateway adapter with reply safety guards |
-| `apps/api` | Hono HTTP API: centralized typed env config (`src/config/env.ts`), request correlation & rate-limit middleware (`src/middleware/`), feature services (`src/services/`), and Fly.io Sprites control-plane adapter (`src/spritesClient.ts`) |
+| `apps/api` | Hono HTTP API: centralized typed env config (`src/config/env.ts`), request correlation & rate-limit middleware (`src/middleware/`), feature services (`src/services/`), and Fly.io Sprites control-plane adapter (`src/infrastructure/sprites.client.ts`) |
 | `apps/web` | React + Three.js 2.5D companion client, reusable interactive UI components (`src/components/`), and domain client libraries (`src/lib/`) |
 | `docs/` | Architecture, API, security, operations, and 3D asset pipeline documentation |
 | `scripts/` | Offline Blender 3D asset rigging/modeling and real-world audio mastering scripts |

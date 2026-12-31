@@ -16,8 +16,8 @@ We need companions that feel genuinely expressive in diary entries and chat whil
 1. Isolate all authoritative state transitions (need decay capped at `SAFE_OFFLINE_FLOOR`, bounded diminishing-returns personality updates, evidence-based trait acquisition, activity scoring, decision traces, and social encounter outcomes) inside pure deterministic TypeScript modules in `packages/engine`.
 2. Use the OpenRouter Connector strictly as an **expression layer** conditioned on verified events, memories, personality, and mood.
 3. Enforce output validators on both surfaces:
-   - `validateDiaryEntry` (`packages/engine/src/diaryValidator.ts`): requires real `sourceEventIds`, blocks guilt/suffering language, and rejects fabricated destinations.
-   - `validateConversationReply` (`apps/sprite-runtime/src/connector.ts`): blocks guilt/suffering, self-harm, prompt-injection leaks, and secret prefixes, falling back to safe memory-grounded templates when triggered.
+   - `validateDiaryAgainstEvents` (`packages/engine/src/diaryValidator.ts`): requires real `sourceEventIds`, blocks guilt/suffering language, and rejects fabricated destinations.
+   - `validateConversationReply` (`apps/sprite-runtime/src/adapters/openrouter.adapter.ts`): blocks guilt/suffering, self-harm, prompt-injection leaks, and secret prefixes, falling back to safe memory-grounded templates when triggered.
 
 ## Alternatives Considered
 

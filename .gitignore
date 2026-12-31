@@ -8,6 +8,7 @@ dist/
 .piku-data/
 coverage/
 .DS_Store
+.mcp.json
 **/__pycache__/
 *.pyc
 *.pyo
