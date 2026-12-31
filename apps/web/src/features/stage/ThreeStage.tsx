@@ -8702,7 +8702,7 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
   const realWallPhotos = wallPhotos.filter((p) => p.hung_on_wall !== false);
   const wallPhotosKey = realWallPhotos
     .slice(0, 6)
-    .map((p) => `${p.id}:${p.caption}:${p.hung_on_wall !== false ? '1' : '0'}`)
+    .map((p) => `${p.id}:${p.caption}:${p.hung_on_wall !== false ? '1' : '0'}:${p.image_data_url ? p.image_data_url.length : 0}`)
     .join('|');
 
   useEffect(() => {

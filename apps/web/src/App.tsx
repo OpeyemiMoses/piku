@@ -96,6 +96,7 @@ import { FantasyDiaryBook } from './features/diary/FantasyDiaryBook.tsx';
 import { PictureBookModal } from './features/diary/PictureBookModal.tsx';
 import { CollectionEncyclopedia, MASTER_COLLECTION } from './features/closet/CollectionEncyclopedia.tsx';
 import { getStorybookPhotoUrl, type CompanionPhotoRecord } from './shared/lib/photo-renderer.ts';
+import { captureAutonomousPetSnapshot } from './shared/lib/autonomous-photo-studio.ts';
 import {
   getAmbienceVolume,
   getSfxVolume,
@@ -482,6 +483,7 @@ export function App() {
   const [wallPhotos, setWallPhotos] = useState<CompanionPhotoRecord[]>([]);
   const [viewedWallPhoto, setViewedWallPhoto] = useState<CompanionPhotoRecord | null>(null);
   const [pictureBookOpen, setPictureBookOpen] = useState(false);
+  const snapshottedAutoPhotoIdsRef = useRef<Set<string>>(new Set());
   const [activeVehicle, setActiveVehicle] = useState<ActiveVehicleUiState | null>(null);
   const [vehicleAltDelta, setVehicleAltDelta] = useState(0);
   const [weatherMode, setWeatherMode] = useState<WeatherMode>('auto');
@@ -1287,6 +1289,58 @@ export function App() {
     },
     [showNotice],
   );
+
+  // Automatically capture REAL 3D WebGL snapshots of the user's actual pet (in their active outfit!)
+  // for any autonomous outing photos that arrived while away with image_data_url === null,
+  // and persist them back to PostgreSQL so the house wall & Picture Book show real 3D photographs!
+  useEffect(() => {
+    if (!token || !companion?.profile?.id || wallPhotos.length === 0) return;
+    const pending = wallPhotos.filter(
+      (p) =>
+        !p.image_data_url &&
+        (p.source === 'autonomous_solo' || p.source === 'autonomous_friend') &&
+        !snapshottedAutoPhotoIdsRef.current.has(p.id),
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    const petModelUrl = getOutfitOption(selectedSpecies, outfitState).modelUrl;
+
+    const processNext = async () => {
+      for (const pic of pending.slice(0, 6)) {
+        if (cancelled) return;
+        snapshottedAutoPhotoIdsRef.current.add(pic.id);
+        const friendModelUrl = pic.friend_species ? getOutfitOption(pic.friend_species, 'bare').modelUrl : null;
+        const dataUrl = await captureAutonomousPetSnapshot({
+          photo: pic,
+          petModelUrl,
+          friendModelUrl,
+        });
+        if (cancelled || !dataUrl) continue;
+
+        setWallPhotos((prev) =>
+          prev.map((item) => (item.id === pic.id ? { ...item, image_data_url: dataUrl } : item)),
+        );
+        setViewedWallPhoto((prev) =>
+          prev && prev.id === pic.id ? { ...prev, image_data_url: dataUrl } : prev,
+        );
+        try {
+          await apiFetch(`/api/photos/${encodeURIComponent(pic.id)}`, {
+            method: 'PATCH',
+            token,
+            body: { imageDataUrl: dataUrl },
+          });
+        } catch {
+          // non-blocking persistence; photo already shown live in state
+        }
+      }
+    };
+
+    void processNext();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, companion?.profile?.id, selectedSpecies, outfitState, wallPhotos]);
 
   const handleTogglePhotoWallPin = useCallback(
     async (photoId: string, nextPinned: boolean) => {

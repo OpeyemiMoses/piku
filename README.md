@@ -14,14 +14,6 @@
 
 ---
 
-## What PIKU Is (In Plain English)
-
-When you join PIKU, you receive a random mystery egg (equal 1-in-12 odds across 12 unique species), warm it until it hatches, and step straight into your companion's 3D Home Sanctuary. You can dress your pet, decorate its house, play fetch, talk to it aloud, explore 12 open worlds, visit real friends' houses, chat and `/trade` with other owners, and browse every memory in your pet's Diary and Picture Book.
-
-What makes PIKU different is what happens **when you close the app**: your companion keeps living inside its own isolated **Fly.io Sprite**. It eats snacks from its pantry, takes naps when tired, heads out to explore different worlds, snaps candid photos that hang on its house walls, and writes first-person diary entries grounded strictly in real events that actually happened.
-
----
-
 ## Meet the Partners (What Each One Does for Players)
 
 | Partner | What It Does in Plain English | Where You Experience It |
@@ -32,17 +24,6 @@ What makes PIKU different is what happens **when you close the app**: your compa
 | **Deepgram** | **Your pet's ears and voice.** Lets you speak hands-free commands ("feed my pet", "go to the forest", "go home") in multiple languages, hear your pet talk back in its own cute species voice, listen to Catch-Up recaps, and read Live Closed Captions. | Floating **Voice Mic** button + **Pet Chat** mic/listen buttons + **Deepgram Starlight Radio** in Starlight Arcade. |
 | **Box** | **Your pet's permanent cloud keepsake scrapbook & mailbox.** Safely saves your pet's diaries and photos into your own Box folders, reads personal notes you leave in its Reading Satchel, and lets two friends' pets co-write a Shared Friendship Almanac together. | **Archive to Box** in Diary + **Box Keepsake Post Office** in Bramble Market (*Express Parcel Sorter* & *Reading Satchel*). |
 | **WorkOS** | **Safe, one-tap sign-in and security lock.** Lets players sign in smoothly with **Continue with WorkOS** (automatically linking to the same account by email) while keeping a clean security record of every cloud action your pet takes on your behalf. | **Continue with WorkOS** on the launch login modal + **WorkOS Guardian Gatehouse** in Sunbeam Park (*Passport Check* game). |
-
----
-
-## Core Experience & Recent Highlights
-
-- **Always Starts at Home:** Logging in via email/password or WorkOS brings your companion straight into its Home Sanctuary room so you always greet it at home first.
-- **People & Friends `Chat` Tab + Fullscreen Pet Chat:** The bottom navigation **`Chat`** tab is dedicated to real-player **Direct Messages**, **World Chat**, and inline **`/trade`** offers with live unread badges. Talking with your pet sits directly on your pet's **Home 3D screen** and opens **fullscreen on both mobile and desktop** with Pinecone memory recall and Deepgram voice.
-- **Mobile Split Controls & Desktop Controls:** On mobile touchscreens, dragging anywhere on the **left half** of the 3D scene spawns a free-floating analog joystick to walk your pet, while dragging on the **right half** freely orbits and tilts the 3D camera around rooms and open worlds (plus 2-finger pinch-zoom and tap-to-interact). Desktop supports WASD/arrow keys, mouse orbit, and scroll zoom.
-- **Autonomous Pet Photography & Complete Picture Book:** When your pet explores alone or meets friends while you are away, it snaps candid outing photos and pins them straight onto its 3D house wall. Up to 6 pinned frames hang on the room walls, while **every photo ever taken** stays permanently saved and browsable in the **Picture Book** (accessible from Home, any tapped wall photo, and Diary) with category filters, PNG download, and 1-tap wall Pin/Unpin (`PATCH /api/photos/:id`).
-- **Truly Random 12-Species Starter Eggs:** Every new account draws a mystery egg with strictly uniform `1/12` probability (`crypto.randomInt(0, 12)`) across all 12 playable species, with unified procedural eyelid blinking, plush shading, and `48/48` rigged outfits.
-- **Clean Multiplayer & Player Bazaar:** Mandatory unique `@username` onboarding, online-only world peers with floating nameplates, mutual Home Visits with Host Kick-Out, collapsed dropdown modals for **Requests to Accept**, **Sent Requests** (with disabled `Request Sent` state until cancelled), **Real Players Nearby**, and **My Friendships**, plus a spare-only multi-quantity **Player Bazaar**, 3D Gift Unwrapping, live Holiday Festivals, and a founder-only Admin & Ops panel.
 
 ---
 

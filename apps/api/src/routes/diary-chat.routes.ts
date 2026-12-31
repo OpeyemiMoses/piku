@@ -773,16 +773,37 @@ export function registerDiaryChatRoutes(app: PikuApp, deps: RouteDeps): void {
     const compId = await getOwnedCompanionId(c.get('userId'));
     if (!compId) return c.json({ error: 'NO_COMPANION' }, 404);
     const photoId = c.req.param('id');
-    const body = (await c.req.json().catch(() => ({}))) as { hungOnWall?: boolean };
-    if (typeof body.hungOnWall !== 'boolean') {
-      return c.json({ error: 'VALIDATION_ERROR', message: 'hungOnWall boolean is required.' }, 400);
+    const body = (await c.req.json().catch(() => ({}))) as {
+      hungOnWall?: boolean;
+      imageDataUrl?: string;
+    };
+    const hasPin = typeof body.hungOnWall === 'boolean';
+    const validImg =
+      typeof body.imageDataUrl === 'string' && body.imageDataUrl.startsWith('data:image/')
+        ? body.imageDataUrl.slice(0, 2_500_000)
+        : null;
+    if (!hasPin && !validImg) {
+      return c.json({ error: 'VALIDATION_ERROR', message: 'Provide hungOnWall or a valid imageDataUrl.' }, 400);
     }
+
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (hasPin) {
+      params.push(body.hungOnWall);
+      sets.push(`hung_on_wall = $${params.length}`);
+    }
+    if (validImg) {
+      params.push(validImg);
+      sets.push(`image_data_url = COALESCE(image_data_url, $${params.length})`);
+    }
+    params.push(photoId, compId);
+
     const updated = await db.query(
       `UPDATE companion_photos
-       SET hung_on_wall = $1
-       WHERE id = $2 AND companion_id = $3
+       SET ${sets.join(', ')}
+       WHERE id = $${params.length - 1} AND companion_id = $${params.length}
        RETURNING *`,
-      [body.hungOnWall, photoId, compId],
+      params,
     );
     if (updated.rows.length === 0) {
       return c.json({ error: 'PHOTO_NOT_FOUND' }, 404);
