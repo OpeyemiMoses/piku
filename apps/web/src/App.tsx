@@ -309,16 +309,24 @@ export function App() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const wkToken = params.get('workos_token');
+    const wkError = params.get('workos_error');
     if (wkToken) {
       setStoredToken(wkToken);
       setToken(wkToken);
       setAuthModalOpen(false);
       setShowMeadowPreview(false);
       params.delete('workos_token');
+      params.delete('workos_error');
       const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
       window.history.replaceState({}, '', cleanUrl);
       showNotice('Signed in securely with WorkOS AuthKit!');
       return;
+    }
+    if (wkError) {
+      params.delete('workos_error');
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', cleanUrl);
+      showNotice('Sign-in link expired. Please tap Continue with WorkOS to try again.', true);
     }
     if (!token) {
       apiFetch('/api/auth/workos/config', { token: null })
@@ -427,6 +435,12 @@ export function App() {
   const [chatModalOpen, setChatModalOpen] = useState(false);
   const [collectionModalOpen, setCollectionModalOpen] = useState(false);
   const [closetSubTab, setClosetSubTab] = useState<ClosetSubTab>('wardrobe');
+
+  // Always start from the very top when switching pages/tabs or entering Egg/Sanctuary
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [tab, closetSubTab, Boolean(companion), Boolean(token)]);
   const [wishes, setWishes] = useState<DailyWishItem[]>([]);
   const [growth, setGrowth] = useState<GrowthInfo>({
     xp: 0,

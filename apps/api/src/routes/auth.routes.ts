@@ -12,6 +12,18 @@ import { cleanupUserSprites } from '../infrastructure/sprites.client.js';
 import { isAdminEmail, recordAuditLog } from '../services/admin-ops.service.js';
 import type { PikuApp, RouteDeps } from './context.js';
 
+// Short-lived deduplication cache for OAuth authorization codes so iOS Safari
+// pre-fetches / double-loads on /api/auth/workos/callback never fail with
+// "The code has already been exchanged".
+const workosCodeExchangeCache = new Map<string, { promise: Promise<string>; expiresAt: number }>();
+
+function pruneWorkosCodeCache(): void {
+  const now = Date.now();
+  for (const [k, entry] of workosCodeExchangeCache.entries()) {
+    if (entry.expiresAt <= now) workosCodeExchangeCache.delete(k);
+  }
+}
+
 export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
   const { db, requireAuth } = deps;
 
@@ -153,73 +165,97 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
     const cfg = loadWorkosConfigFromEnv();
     const code = String(c.req.query('code') || '').trim();
     if (!code) {
-      return c.json({ error: 'MISSING_CODE', message: 'WorkOS authorization code is missing.' }, 400);
-    }
-    const authRes = await exchangeWorkosAuthCode(cfg, code);
-    if (!authRes.ok || !authRes.workosUserId || !authRes.email) {
-      return c.json({ error: 'WORKOS_AUTH_FAILED', message: authRes.errorMessage || 'WorkOS AuthKit login failed.' }, 401);
+      return c.redirect(`${cfg.webOrigin}/?workos_error=missing_code`);
     }
 
-    const normalizedEmail = authRes.email.trim().toLowerCase();
-    const existing = await db.query<{ id: string; email: string; display_name: string; auth_provider: string | null }>(
-      'SELECT id, email, display_name, auth_provider FROM users WHERE (workos_user_id = $1 OR LOWER(email) = LOWER($2)) AND deleted_at IS NULL LIMIT 1',
-      [authRes.workosUserId, normalizedEmail],
-    );
+    pruneWorkosCodeCache();
+    const cached = workosCodeExchangeCache.get(code);
+    if (cached && cached.expiresAt > Date.now()) {
+      const redirectUrl = await cached.promise;
+      return c.redirect(redirectUrl);
+    }
 
-    let userId: string;
-    const token = generateSessionToken();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+    const exchangePromise = (async (): Promise<string> => {
+      const authRes = await exchangeWorkosAuthCode(cfg, code);
+      if (!authRes.ok || !authRes.workosUserId || !authRes.email) {
+        const msg = authRes.errorMessage || 'WorkOS AuthKit login failed.';
+        console.warn('[workos] callback exchange failed:', msg);
+        return `${cfg.webOrigin}/?workos_error=${encodeURIComponent(
+          msg.includes('already been exchanged') ? 'code_reused' : 'auth_failed',
+        )}`;
+      }
 
-    if (existing.rows.length > 0) {
-      userId = String(existing.rows[0].id);
-      const prevProvider = String(existing.rows[0].auth_provider || 'local');
-      // Preserve password-based login if user originally registered with email + password
-      const nextProvider =
-        prevProvider === 'local' || prevProvider === 'local+workos' ? 'local+workos' : 'workos_authkit';
-      await db.transaction(async (tx) => {
-        await tx.query(
-          `UPDATE users
-           SET workos_user_id = $1, auth_provider = $2, last_seen_at = NOW(), updated_at = NOW()
-           WHERE id = $3`,
-          [authRes.workosUserId, nextProvider, userId],
-        );
-        await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
-          token,
-          userId,
-          expiresAt,
-        ]);
+      const normalizedEmail = authRes.email.trim().toLowerCase();
+      const existing = await db.query<{ id: string; email: string; display_name: string; auth_provider: string | null }>(
+        'SELECT id, email, display_name, auth_provider FROM users WHERE (workos_user_id = $1 OR LOWER(email) = LOWER($2)) AND deleted_at IS NULL LIMIT 1',
+        [authRes.workosUserId, normalizedEmail],
+      );
+
+      let userId: string;
+      const token = generateSessionToken();
+      const expiresAt = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
+
+      if (existing.rows.length > 0) {
+        userId = String(existing.rows[0].id);
+        const prevProvider = String(existing.rows[0].auth_provider || 'local');
+        // Preserve password-based login if user originally registered with email + password
+        const nextProvider =
+          prevProvider === 'local' || prevProvider === 'local+workos' ? 'local+workos' : 'workos_authkit';
+        await db.transaction(async (tx) => {
+          await tx.query(
+            `UPDATE users
+             SET workos_user_id = $1, auth_provider = $2, last_seen_at = NOW(), updated_at = NOW()
+             WHERE id = $3`,
+            [authRes.workosUserId, nextProvider, userId],
+          );
+          await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
+            token,
+            userId,
+            expiresAt,
+          ]);
+        });
+      } else {
+        userId = generateId('usr');
+        await db.transaction(async (tx) => {
+          await tx.query(
+            `INSERT INTO users (id, email, password_hash, display_name, username, last_seen_at, accepted_privacy_terms, workos_user_id, auth_provider)
+             VALUES ($1, $2, $3, $4, NULL, NOW(), TRUE, $5, 'workos_authkit')`,
+            [userId, normalizedEmail, hashPassword(generateSessionToken()), authRes.displayName || 'Caretaker', authRes.workosUserId],
+          );
+          await tx.query('INSERT INTO user_settings (user_id) VALUES ($1)', [userId]);
+          await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
+            token,
+            userId,
+            expiresAt,
+          ]);
+        });
+        await getOrCreateEggForUser(db, userId);
+      }
+
+      const compId = await getCompanionIdForUser(db, userId);
+      await recordWorkosAuditEvent(db, {
+        userId,
+        userEmail: normalizedEmail,
+        companionId: compId,
+        action: 'caretaker.authenticated_workos',
+        actorType: 'caretaker',
+        targetType: 'session',
+        targetId: userId,
+        metadata: { workosUserId: authRes.workosUserId, authProvider: 'workos_authkit' },
       });
-    } else {
-      userId = generateId('usr');
-      await db.transaction(async (tx) => {
-        await tx.query(
-          `INSERT INTO users (id, email, password_hash, display_name, username, last_seen_at, accepted_privacy_terms, workos_user_id, auth_provider)
-           VALUES ($1, $2, $3, $4, NULL, NOW(), TRUE, $5, 'workos_authkit')`,
-          [userId, normalizedEmail, hashPassword(generateSessionToken()), authRes.displayName || 'Caretaker', authRes.workosUserId],
-        );
-        await tx.query('INSERT INTO user_settings (user_id) VALUES ($1)', [userId]);
-        await tx.query('INSERT INTO sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [
-          token,
-          userId,
-          expiresAt,
-        ]);
-      });
-      await getOrCreateEggForUser(db, userId);
+
+      return `${cfg.webOrigin}/?workos_token=${encodeURIComponent(token)}`;
+    })();
+
+    workosCodeExchangeCache.set(code, { promise: exchangePromise, expiresAt: Date.now() + 2 * 60_000 });
+    try {
+      const redirectUrl = await exchangePromise;
+      return c.redirect(redirectUrl);
+    } catch (err) {
+      workosCodeExchangeCache.delete(code);
+      console.error('[workos] callback unexpected error:', err);
+      return c.redirect(`${cfg.webOrigin}/?workos_error=auth_failed`);
     }
-
-    const compId = await getCompanionIdForUser(db, userId);
-    await recordWorkosAuditEvent(db, {
-      userId,
-      userEmail: authRes.email,
-      companionId: compId,
-      action: 'caretaker.authenticated_workos',
-      actorType: 'caretaker',
-      targetType: 'session',
-      targetId: userId,
-      metadata: { workosUserId: authRes.workosUserId, authProvider: 'workos_authkit' },
-    });
-
-    return c.redirect(`${cfg.webOrigin}/?workos_token=${encodeURIComponent(token)}`);
   });
 
   app.get('/api/security/workos/status', requireAuth, async (c) => {

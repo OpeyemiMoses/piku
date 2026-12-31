@@ -1991,6 +1991,8 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     });
     rendererRef.current = renderer;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileGpu ? 1.5 : 2));
+    renderer.setClearColor('#e8eff5', 1);
+    scene.background = new THREE.Color('#e8eff5');
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.94;
@@ -2747,10 +2749,17 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
     vfxGroupRef.current = vfxGroup;
     scene.add(vfxGroup);
 
+    let lastCamW = 0;
+    let lastCamH = 0;
     const updateCam = () => {
-      const w = container.clientWidth || 360;
-      const h = container.clientHeight || 360;
-      renderer.setSize(w, h);
+      const w = Math.max(1, Math.round(container.clientWidth || 360));
+      const h = Math.max(1, Math.round(container.clientHeight || 360));
+      const sizeChanged = Math.abs(w - lastCamW) >= 1 || Math.abs(h - lastCamH) >= 1;
+      if (sizeChanged) {
+        lastCamW = w;
+        lastCamH = h;
+        renderer.setSize(w, h);
+      }
       camera.aspect = w / h;
       const isEgg = modeRef.current === 'egg';
       const inRoom = !isEgg && destRef.current === 'home';
@@ -2764,6 +2773,10 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
         camera.fov = 45;
       }
       camera.updateProjectionMatrix();
+      // Render immediately after resize so WebGL backbuffer never flashes white on mobile pinch/orientation changes
+      if (sizeChanged) {
+        renderer.render(scene, camera);
+      }
     };
     updateCam();
     const ro = new ResizeObserver(updateCam);
@@ -3461,11 +3474,25 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       }
     };
 
+    // Block iOS Safari native pinch-zoom / double-tap-zoom inside the 3D canvas so 2-finger zoom
+    // stays 100% inside Three.js and never flashes the WebGL canvas white!
+    const onCanvasTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 && e.cancelable) {
+        e.preventDefault();
+      }
+    };
+    const onSafariGesture = (e: Event) => {
+      if (e.cancelable) e.preventDefault();
+    };
+
     renderer.domElement.addEventListener('pointerdown', onDown);
     renderer.domElement.addEventListener('pointermove', onMove);
     renderer.domElement.addEventListener('pointerup', onUp);
     renderer.domElement.addEventListener('pointercancel', onUp);
     renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+    renderer.domElement.addEventListener('touchmove', onCanvasTouchMove, { passive: false });
+    renderer.domElement.addEventListener('gesturestart', onSafariGesture, { passive: false } as AddEventListenerOptions);
+    renderer.domElement.addEventListener('gesturechange', onSafariGesture, { passive: false } as AddEventListenerOptions);
 
     const clock = new THREE.Clock();
     const desiredCamPos = new THREE.Vector3();
@@ -5949,6 +5976,9 @@ export const ThreeStage: React.FC<ThreeStageProps> = ({
       renderer.domElement.removeEventListener('pointerup', onUp);
       renderer.domElement.removeEventListener('pointercancel', onUp);
       renderer.domElement.removeEventListener('wheel', onWheel);
+      renderer.domElement.removeEventListener('touchmove', onCanvasTouchMove);
+      renderer.domElement.removeEventListener('gesturestart', onSafariGesture);
+      renderer.domElement.removeEventListener('gesturechange', onSafariGesture);
       disposeStudioEnv();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

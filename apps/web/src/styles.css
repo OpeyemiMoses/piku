@@ -1686,8 +1686,16 @@ select {
   position: relative;
   width: 100%;
   overflow: hidden;
-  touch-action: pan-y;
+  background: #e8eff5;
+  touch-action: none;
   cursor: grab;
+}
+
+.three-stage-canvas,
+.three-stage-canvas canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .three-stage-wrap:active {
