@@ -24,6 +24,47 @@ function pruneWorkosCodeCache(): void {
   }
 }
 
+async function returnCompanionHomeOnLogin(db: RouteDeps['db'], userId: string): Promise<void> {
+  const compId = await getCompanionIdForUser(db, userId);
+  if (!compId) return;
+  await db.transaction(async (tx) => {
+    await tx.query(
+      `UPDATE companions SET home_zone = 'room' WHERE id = $1 AND home_zone != 'room'`,
+      [compId],
+    );
+    await tx.query(
+      `UPDATE companion_state_snapshots
+       SET current_destination = 'home', current_activity_id = NULL, updated_at = NOW()
+       WHERE companion_id = $1 AND (current_destination != 'home' OR current_activity_id IS NOT NULL)`,
+      [compId],
+    );
+    await tx.query(
+      `UPDATE companion_presence
+       SET destination_id = 'home', activity_id = NULL, updated_at = NOW()
+       WHERE companion_id = $1 AND (destination_id != 'home' OR activity_id IS NOT NULL)`,
+      [compId],
+    );
+    await tx.query(
+      `UPDATE world_live_presence
+       SET destination_id = 'home', x = 0, z = 0, yaw = 0, animation_clip = 'idle', is_online = TRUE, updated_at = NOW()
+       WHERE companion_id = $1`,
+      [compId],
+    );
+    await tx.query(
+      `UPDATE active_home_visits
+       SET status = 'LEFT', ended_at = NOW()
+       WHERE status = 'ACTIVE' AND visitor_user_id = $1`,
+      [userId],
+    );
+    await tx.query(
+      `UPDATE adventures
+       SET status = 'CANCELLED', completed_at = NOW()
+       WHERE companion_id = $1 AND status IN ('PLANNED', 'PREPARING', 'IN_PROGRESS', 'RESOLVING')`,
+      [compId],
+    );
+  });
+}
+
 export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
   const { db, requireAuth } = deps;
 
@@ -129,6 +170,7 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       expiresAt,
     ]);
     await db.query('UPDATE users SET last_seen_at = NOW() WHERE id = $1', [String(user.id)]);
+    await returnCompanionHomeOnLogin(db, String(user.id));
 
     return c.json({
       token,
@@ -222,6 +264,7 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
             expiresAt,
           ]);
         });
+        await returnCompanionHomeOnLogin(db, userId);
       } else {
         userId = generateId('usr');
         await db.transaction(async (tx) => {

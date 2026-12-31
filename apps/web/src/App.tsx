@@ -328,6 +328,15 @@ export function App() {
     if (wkToken) {
       setStoredToken(wkToken);
       setToken(wkToken);
+      setTab('home');
+      setStageDestOverride('home');
+      setHomeZone('room');
+      setVisitingHome(null);
+      setStageFullscreen(false);
+      setAutoExplore(false);
+      setOwnerChatOpen(false);
+      setNotifOpen(false);
+      setDpadVec({ x: 0, y: 0 });
       setAuthModalOpen(false);
       setShowMeadowPreview(false);
       params.delete('workos_token');
@@ -391,7 +400,7 @@ export function App() {
   const lastRestApiSyncRef = useRef<number>(0);
 
   const [advDest, setAdvDest] = useState('forest');
-  const [stageDestOverride, setStageDestOverride] = useState<string | null>(null);
+  const [stageDestOverride, setStageDestOverride] = useState<string | null>('home');
   const [stageFullscreen, setStageFullscreen] = useState(false);
   useElasticBottomOverscroll(elasticContentRef, Boolean(token && companion && !stageFullscreen));
 
@@ -1797,6 +1806,15 @@ export function App() {
       setAuthError(null);
       setStoredToken(res.token);
       setToken(res.token);
+      setTab('home');
+      setStageDestOverride('home');
+      setHomeZone('room');
+      setVisitingHome(null);
+      setStageFullscreen(false);
+      setAutoExplore(false);
+      setOwnerChatOpen(false);
+      setNotifOpen(false);
+      setDpadVec({ x: 0, y: 0 });
       setAuthModalOpen(false);
       setShowMeadowPreview(false);
       showNotice(
@@ -1843,6 +1861,15 @@ export function App() {
     setToken(null);
     setEgg(null);
     setCompanion(null);
+    setTab('home');
+    setStageDestOverride('home');
+    setHomeZone('room');
+    setVisitingHome(null);
+    setStageFullscreen(false);
+    setAutoExplore(false);
+    setOwnerChatOpen(false);
+    setNotifOpen(false);
+    setDpadVec({ x: 0, y: 0 });
     setAuthModalOpen(false);
     setShowMeadowPreview(false);
   }
