@@ -805,6 +805,57 @@ select {
   box-shadow: 0 0 0 4px rgba(15, 58, 108, 0.12);
 }
 
+.piku-auth-field.has-error > span:first-child {
+  color: #dc2626;
+}
+
+.piku-auth-field.has-error input {
+  background: #fff5f5;
+  border-color: #dc2626;
+  color: #991b1b;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+}
+
+.piku-auth-field.has-error input:focus {
+  background: #fff8f8;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2);
+}
+
+.piku-auth-field-err {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #dc2626;
+  padding-left: 2px;
+  line-height: 1.35;
+}
+
+.piku-auth-dialog.is-shaking {
+  animation: pikuAuthShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both !important;
+}
+
+@keyframes pikuAuthShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-10px, 0, 0);
+  }
+  30% {
+    transform: translate3d(9px, 0, 0);
+  }
+  45% {
+    transform: translate3d(-7px, 0, 0);
+  }
+  60% {
+    transform: translate3d(5px, 0, 0);
+  }
+  75% {
+    transform: translate3d(-3px, 0, 0);
+  }
+}
+
 .piku-auth-password-wrap {
   position: relative;
   display: flex;

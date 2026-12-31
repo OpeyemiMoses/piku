@@ -1,6 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PikuLogoMark } from '../../shared/components/PikuLogoMark.tsx';
 import { pikuSfx } from '../../shared/lib/audio-engine.ts';
+import { triggerErrorHaptic } from '../../shared/lib/haptics.ts';
+
+export type AuthErrorField = 'displayName' | 'email' | 'password';
+
+export interface AuthFormErrorState {
+  message: string;
+  fields: AuthErrorField[];
+  shakeKey: number;
+}
 
 export interface AuthScreenProps {
   token: string | null;
@@ -11,6 +20,7 @@ export interface AuthScreenProps {
   email: string;
   password: string;
   busy: boolean;
+  authError?: AuthFormErrorState | null;
   workosAuthKitUrl?: string | null;
   onWorkosSignIn?: () => void;
   onShowNotice: (text: string, error?: boolean) => void;
@@ -36,6 +46,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   email,
   password,
   busy,
+  authError = null,
   onCloseMeadowPreview,
   onOpenAuthModal,
   onCloseAuthModal,
@@ -47,8 +58,28 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onWorkosSignIn,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const [ctaPressed, setCtaPressed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [shaking, setShaking] = useState(false);
+
+  // Trigger crisp error haptic + modal horizontal shake whenever auth mismatch occurs
+  useEffect(() => {
+    if (!authError?.shakeKey) return;
+    triggerErrorHaptic();
+    setShaking(false);
+    const raf = window.requestAnimationFrame(() => {
+      if (dialogRef.current) {
+        void dialogRef.current.offsetWidth;
+      }
+      setShaking(true);
+    });
+    const timer = window.setTimeout(() => setShaking(false), 480);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [authError?.shakeKey]);
 
   // Seamless intro -> alive loop (peek up once from 0.0s, then loop 1.27s..5.90s gently forever)
   useEffect(() => {
@@ -200,7 +231,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       {authModalOpen && !token && (
         <div className="piku-auth-backdrop" onClick={onCloseAuthModal}>
           <div
-            className="piku-auth-dialog"
+            ref={dialogRef}
+            className={`piku-auth-dialog ${shaking ? 'is-shaking' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="piku-auth-heading"
@@ -266,34 +298,42 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </button>
             </div>
 
-            <form onSubmit={onSubmitAuth} className="piku-auth-form">
+            <form onSubmit={onSubmitAuth} className="piku-auth-form" noValidate>
               {authMode === 'register' && (
-                <label className="piku-auth-field">
+                <label className={`piku-auth-field ${authError?.fields.includes('displayName') ? 'has-error' : ''}`}>
                   <span>Your name</span>
                   <input
                     type="text"
                     autoComplete="name"
                     placeholder="Alex"
                     value={displayName}
+                    aria-invalid={authError?.fields.includes('displayName') ? 'true' : undefined}
                     onChange={(e) => onChangeDisplayName(e.target.value)}
                     required
                   />
+                  {authError?.fields.includes('displayName') && (
+                    <span className="piku-auth-field-err" role="alert">{authError.message}</span>
+                  )}
                 </label>
               )}
 
-              <label className="piku-auth-field">
+              <label className={`piku-auth-field ${authError?.fields.includes('email') ? 'has-error' : ''}`}>
                 <span>Email address</span>
                 <input
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
                   value={email}
+                  aria-invalid={authError?.fields.includes('email') ? 'true' : undefined}
                   onChange={(e) => onChangeEmail(e.target.value)}
                   required
                 />
+                {authError?.fields.includes('email') && (
+                  <span className="piku-auth-field-err" role="alert">{authError.message}</span>
+                )}
               </label>
 
-              <label className="piku-auth-field">
+              <label className={`piku-auth-field ${authError?.fields.includes('password') ? 'has-error' : ''}`}>
                 <span>Password</span>
                 <div className="piku-auth-password-wrap">
                   <input
@@ -301,6 +341,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
                     placeholder="At least 8 characters"
                     value={password}
+                    aria-invalid={authError?.fields.includes('password') ? 'true' : undefined}
                     onChange={(e) => onChangePassword(e.target.value)}
                     minLength={8}
                     required
@@ -325,6 +366,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     )}
                   </button>
                 </div>
+                {authError?.fields.includes('password') && (
+                  <span className="piku-auth-field-err" role="alert">{authError.message}</span>
+                )}
               </label>
 
               <button type="submit" className="piku-auth-submit" disabled={busy}>

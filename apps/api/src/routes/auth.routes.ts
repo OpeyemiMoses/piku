@@ -41,6 +41,7 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       return c.json(
         {
           error: 'EMAIL_TAKEN',
+          field: 'email',
           message: isWorkosOnly
             ? 'An account with this email already exists via WorkOS. Use "Continue with WorkOS" to access your account.'
             : 'An account with this email already exists.',
@@ -97,19 +98,26 @@ export function registerAuthRoutes(app: PikuApp, deps: RouteDeps): void {
       [email],
     );
     if (res.rows.length === 0) {
-      return c.json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401);
+      return c.json(
+        { error: 'INVALID_CREDENTIALS', field: 'email', message: 'No account found with this email.' },
+        401,
+      );
     }
     if (!verifyPassword(parsed.data.password, String(res.rows[0].password_hash))) {
       if (String(res.rows[0].auth_provider || '') === 'workos_authkit') {
         return c.json(
           {
             error: 'USE_WORKOS_LOGIN',
+            field: 'email',
             message: 'This email signed up with WorkOS. Tap "Continue with WorkOS" to open your account.',
           },
           401,
         );
       }
-      return c.json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401);
+      return c.json(
+        { error: 'INVALID_CREDENTIALS', field: 'password', message: 'Incorrect password. Please try again.' },
+        401,
+      );
     }
 
     const user = res.rows[0];

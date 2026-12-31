@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { apiFetch, getStoredToken, setStoredToken } from './shared/lib/api-client.ts';
+import { ApiError, apiFetch, getStoredToken, setStoredToken } from './shared/lib/api-client.ts';
 import { getModalPortalRoot } from './shared/lib/portal-root.ts';
 import { useElasticBottomOverscroll } from './shared/hooks/useElasticBottomOverscroll.ts';
-import { AuthScreen } from './features/auth/AuthScreen.tsx';
+import { AuthScreen, type AuthErrorField, type AuthFormErrorState } from './features/auth/AuthScreen.tsx';
 import { UsernameSetupModal } from './features/auth/UsernameSetupModal.tsx';
 import { EggIncubatorScreen } from './features/egg/EggIncubatorScreen.tsx';
 import { NotificationDrawerModal } from './features/notifications/NotificationDrawerModal.tsx';
@@ -139,6 +139,7 @@ export function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
   const [showMeadowPreview, setShowMeadowPreview] = useState(false);
+  const [authError, setAuthError] = useState<AuthFormErrorState | null>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -1662,6 +1663,30 @@ export function App() {
 
   async function handleAuth(e: React.FormEvent) {
     e.preventDefault();
+    const triggerAuthFail = (message: string, fields: AuthErrorField[]) => {
+      setAuthError((prev) => ({
+        message,
+        fields,
+        shakeKey: (prev?.shakeKey ?? 0) + 1,
+      }));
+      showNotice(message, true);
+    };
+
+    const trimmedEmail = email.trim();
+    if (authMode === 'register' && !displayName.trim()) {
+      triggerAuthFail('Please enter your name.', ['displayName']);
+      return;
+    }
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      triggerAuthFail('Please enter a valid email address.', ['email']);
+      return;
+    }
+    if (password.length < 8) {
+      triggerAuthFail('Password must be at least 8 characters.', ['password']);
+      return;
+    }
+
+    setAuthError(null);
     setBusy(true);
     try {
       const res =
@@ -1669,13 +1694,14 @@ export function App() {
           ? await apiFetch('/api/auth/register', {
               method: 'POST',
               token: null,
-              body: { email, password, displayName: displayName || 'Caretaker', acceptedPrivacyTerms: true },
+              body: { email: trimmedEmail, password, displayName: displayName.trim() || 'Caretaker', acceptedPrivacyTerms: true },
             })
           : await apiFetch('/api/auth/login', {
               method: 'POST',
               token: null,
-              body: { email, password },
+              body: { email: trimmedEmail, password },
             });
+      setAuthError(null);
       setStoredToken(res.token);
       setToken(res.token);
       setAuthModalOpen(false);
@@ -1686,7 +1712,29 @@ export function App() {
           : 'Welcome back to your Sanctuary!',
       );
     } catch (err) {
-      showNotice(err instanceof Error ? err.message : 'Auth failed', true);
+      const msg = err instanceof Error ? err.message : 'Auth failed';
+      const fields: AuthErrorField[] = [];
+      if (err instanceof ApiError) {
+        if (err.field === 'email' || err.field === 'password' || err.field === 'displayName') {
+          fields.push(err.field);
+        } else if (err.code === 'EMAIL_TAKEN' || err.code === 'USE_WORKOS_LOGIN') {
+          fields.push('email');
+        } else if (err.code === 'VALIDATION_ERROR' && err.details) {
+          const fieldErrors = (err.details as { fieldErrors?: Record<string, unknown> }).fieldErrors;
+          if (fieldErrors) {
+            if (fieldErrors.displayName) fields.push('displayName');
+            if (fieldErrors.email) fields.push('email');
+            if (fieldErrors.password) fields.push('password');
+          }
+        }
+      }
+      if (fields.length === 0) {
+        const lower = msg.toLowerCase();
+        if (lower.includes('password')) fields.push('password');
+        else if (lower.includes('email')) fields.push('email');
+        else fields.push('email', 'password');
+      }
+      triggerAuthFail(msg, fields);
     } finally {
       setBusy(false);
     }
@@ -1735,6 +1783,7 @@ export function App() {
         email={email}
         password={password}
         busy={busy}
+        authError={authError}
         workosAuthKitUrl={workosAuthKitUrl}
         onWorkosSignIn={() => {
           if (workosAuthKitUrl) {
@@ -1747,13 +1796,29 @@ export function App() {
         onCloseMeadowPreview={() => setShowMeadowPreview(false)}
         onOpenAuthModal={(mode) => {
           setAuthMode(mode);
+          setAuthError(null);
           setAuthModalOpen(true);
         }}
-        onCloseAuthModal={() => setAuthModalOpen(false)}
-        onChangeAuthMode={setAuthMode}
-        onChangeDisplayName={setDisplayName}
-        onChangeEmail={setEmail}
-        onChangePassword={setPassword}
+        onCloseAuthModal={() => {
+          setAuthError(null);
+          setAuthModalOpen(false);
+        }}
+        onChangeAuthMode={(mode) => {
+          setAuthMode(mode);
+          setAuthError(null);
+        }}
+        onChangeDisplayName={(val) => {
+          setDisplayName(val);
+          setAuthError((prev) => (prev?.fields.includes('displayName') ? null : prev));
+        }}
+        onChangeEmail={(val) => {
+          setEmail(val);
+          setAuthError((prev) => (prev?.fields.includes('email') ? null : prev));
+        }}
+        onChangePassword={(val) => {
+          setPassword(val);
+          setAuthError((prev) => (prev?.fields.includes('password') ? null : prev));
+        }}
         onSubmitAuth={handleAuth}
       />
     );

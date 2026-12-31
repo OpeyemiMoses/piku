@@ -1,5 +1,24 @@
 const TOKEN_KEY = 'piku_session_token';
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  field?: string;
+  details?: Record<string, unknown>;
+
+  constructor(
+    message: string,
+    opts: { status: number; code?: string; field?: string; details?: Record<string, unknown> },
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = opts.status;
+    this.code = opts.code;
+    this.field = opts.field;
+    this.details = opts.details;
+  }
+}
+
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -49,7 +68,12 @@ export async function apiFetch<T = any>(
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.message || data.error || `HTTP ${res.status}`);
+    throw new ApiError(data.message || data.error || `HTTP ${res.status}`, {
+      status: res.status,
+      code: typeof data.error === 'string' ? data.error : undefined,
+      field: typeof data.field === 'string' ? data.field : undefined,
+      details: data.details && typeof data.details === 'object' ? data.details : undefined,
+    });
   }
   return data as T;
 }
