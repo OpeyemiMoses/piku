@@ -85,13 +85,42 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
+    vid.defaultMuted = true;
+    vid.muted = true;
+
+    const tryPlay = () => {
+      if (document.visibilityState === 'hidden') return;
+      if (vid.paused) {
+        const p = vid.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // Browser may defer until first interaction (e.g. iOS Low Power Mode)
+          });
+        }
+      }
+    };
+
     vid.currentTime = 0;
-    const playPromise = vid.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        // Fallback poster remains crisp if browser defers autoplay
-      });
-    }
+    tryPlay();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') tryPlay();
+    };
+    const onFirstGesture = () => {
+      tryPlay();
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', tryPlay);
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('touchstart', onFirstGesture, { passive: true });
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', tryPlay);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('touchstart', onFirstGesture);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,9 +134,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   const handleVideoTimeUpdate = () => {
     const vid = videoRef.current;
-    if (!vid) return;
+    if (!vid || vid.seeking) return;
     if (vid.currentTime >= LOOP_END_SEC) {
       vid.currentTime = LOOP_START_SEC;
+      if (vid.paused) {
+        void vid.play().catch(() => {});
+      }
+    }
+  };
+
+  const handleVideoSeeked = () => {
+    const vid = videoRef.current;
+    if (!vid || document.visibilityState === 'hidden') return;
+    if (vid.paused) {
       void vid.play().catch(() => {});
     }
   };
@@ -178,9 +217,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             src="/brand/piku-launch-yeti.mp4"
             poster="/brand/piku-launch-yeti-poster.jpg"
             autoPlay
+            loop
             muted
             playsInline
             preload="auto"
+            onLoadedData={handleVideoSeeked}
+            onCanPlay={handleVideoSeeked}
+            onSeeked={handleVideoSeeked}
             onTimeUpdate={handleVideoTimeUpdate}
             onEnded={handleVideoEnded}
           />
