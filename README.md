@@ -8,75 +8,42 @@
 
 # PIKU
 
-**A cozy 3D companion with a little life of its own, running inside its own isolated Fly.io Sprite with zero raw provider keys.**
+**You close your phone. Your companion stays awake.**
 
-Most virtual pets freeze the moment you close your phone. When you hatch a mystery egg in PIKU, [`provisionCompanionSprite`](apps/api/src/infrastructure/sprites.client.ts#L161) gives your companion its own private Fly.io Sprite. While you are at work or asleep, [`runAutonomousCycleIfEligible`](apps/api/src/services/autonomous-scheduler.service.ts#L213) wakes that Sprite so your pet can feed itself from the pantry, nap, wander open 3D worlds, snap a real 3D photo for its wall, and write a diary entry about what actually happened. If an AI model is offline or tries to invent a trip that never happened, [`validateDiaryAgainstEvents`](packages/engine/src/diaryValidator.ts#L26) and [`validateConversationReply`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L534) reject the drift and fall back to event-verified writing.
+**Hatch a mystery egg, decorate its room, and come back later to new 3D photos on the wall, a diary it wrote itself, and stories about the real friends it met while you were away.**
 
-App: **https://piku-b64xe.sprites.app** (works on mobile and desktop with email sign-in or WorkOS AuthKit; no local setup needed)
-Launch Demo Post (X): **https://x.com/yemigraffix/status/2138646116103012607**
-
-- **Live production host:** Single-origin Fly.io Sprite `piku` running PostgreSQL 18, the Hono API, and the 3D React/Three.js app.
-- **Per-companion Sprites:** Isolated Node 24 Sprites (`piku-*` prefix) running a self-contained runtime bundle (`dist/bundle.mjs`) with zero raw API keys inside the VM.
-- **Zero-key Sprites Connectors:** OpenRouter (personality & diaries), Pinecone (long-term memory & Kindred Spirits), Deepgram (hands-free voice & captions), and Box OAuth (cloud scrapbook, reading satchel & shared almanacs).
-- **Identity & multiplayer:** WorkOS AuthKit sign-in + delegation audit trail, real-player Friends & Chat (separated into `Friends` and `Other Chats` with inline `/trade`), online-only Home Visits, and a Player Bazaar.
-
-What PIKU makes live and verifiable:
-
-1. **Always-on production Sprite:** `GET https://piku-b64xe.sprites.app/health` returns live PostgreSQL 18 status (`dbDriver: "pg"`).
-2. **Real zero-key Sprite execution:** `./scripts/verify-live-sprite.sh piku-dev` runs inside Fly.io Sprite `piku-dev` and completes a live OpenRouter call through Fly.io's Sprites Connector gateway with zero raw secrets in the VM.
-3. **Consumer-first partner landmarks:** Every partner appears inside the 3D world as an interactive pavilion with a mini-game, a first-visit keepsake, and progressive riddle/cipher puzzles in [`partner-vault.service.ts`](apps/api/src/services/partner-vault.service.ts#L273).
-4. **Full automated verification:** `npm run check` builds all 6 workspaces, passes TypeScript typechecking with zero errors, and passes `37/37` Vitest tests (`@piku/db` 2, `@piku/engine` 9, `@piku/sprite-runtime` 7, `@piku/api` 19).
-
----
-
-## Inside PIKU
+**[Open it live](https://piku-b64xe.sprites.app)**, on mobile or desktop. **[Watch the film](https://x.com/yemigraffix/status/2138646116103012607)**, 2 minutes.
 
 | Launch Screen | 3D Home Sanctuary & Care |
 | --- | --- |
 | ![PIKU Launch Screen](docs/screenshots/launch-screen.jpg) | ![PIKU 3D Home Sanctuary](docs/screenshots/home-sanctuary.jpg) |
 
-| Closet, Bazaar & Room Styles (with Wall Photo) | Fantasy Diary Book & Picture Book |
-| --- | --- |
-| ![PIKU Closet and Wardrobe UI](docs/screenshots/ui-closet-wardrobe.jpg) | ![PIKU Fantasy Diary UI](docs/screenshots/ui-fantasy-diary.jpg) |
+- **It lives while you are gone.** After you step away for 10 minutes, its Fly.io Sprite wakes under a database lease, eats from its pantry, explores 12 open 3D worlds, snaps a real photo for its wall, and writes down what happened.
+- **You can trust what it writes.** Plain code checks every diary entry and chat reply against real logged events. If a model tries to make up a trip, claim an unowned item, guilt-trip you, or leak a secret, code rejects it.
+- **You can talk and hear it talk back.** Tap Voice, speak in any language, and your pet acts in the 3D world and answers in its own consistent species voice with live captions.
+- **Every friend is a real person.** No fake bots fill your chat, home visits, or marketplace. Friends connect by unique `@username`, chat and `/trade` inline, visit online homes, and trade spare items on the Bazaar.
 
-| Friends, Owner Meetups & Live Presence | Partner Play Room (Pinecone Memory Jar & Kindred Spirits) |
-| --- | --- |
-| ![PIKU Friends UI](docs/screenshots/ui-friends-social.jpg) | ![PIKU Partner Play Room UI](docs/screenshots/ui-partner-playroom.jpg) |
+A 3D companion on two Fly.io Sprites: `piku` hosts the live app and PostgreSQL 18, and `piku-dev` runs the isolated zero-key companion runtime. Start with one tap: **Get Started**.
 
----
+You close your phone and head into your day.
+Most virtual pets just freeze in place until you come back.
+Yours grabs a honey apple from the pantry, takes a walk through Mosslight Forest, pins a fresh Polaroid on its wall, and leaves a page open in its diary for you.
 
-## Core Modes
+**Getting in is easy:** sign up with email, or tap **Continue with WorkOS** (AuthKit).
 
-| Mode | When it runs | How it behaves | Code |
-| --- | --- | --- | --- |
-| **Active Play** | While you are on screen at Home or exploring any of the 12 open 3D worlds | Instant 3D care, toys, wardrobe, fullscreen Pet Chat, voice commands, and seasonal gift unwrapping. Never writes offline diaries while you are actively watching. | [`App.tsx`](apps/web/src/App.tsx), [`companion.routes.ts`](apps/api/src/routes/companion.routes.ts) |
-| **Offline Sprite Life** | After you step away for 10+ minutes (`PIKU_AUTONOMOUS_IDLE_MINUTES`) | Wakes the companion's Fly.io Sprite under an exclusive DB lease, cares for itself from the pantry, explores, pins a real 3D outing photo to its wall, and prepares a diary + Catch-Up recap. | [`autonomous-scheduler.service.ts`](apps/api/src/services/autonomous-scheduler.service.ts#L213), [`cycle.ts`](apps/sprite-runtime/src/cycle.ts#L83) |
-| **Shared World & Bazaar** | Live across real online players (90-second presence window, zero fake bots) | Friends-only or opened-chat DMs with inline `/trade`, online-only Home Visits with Host Kick-Out, gifted keepsakes, and spare-only Player Bazaar listings for Star Coins. | [`multiplayer.service.ts`](apps/api/src/services/multiplayer.service.ts#L34), [`bazaar.service.ts`](apps/api/src/services/bazaar.service.ts#L138) |
+## Judges start here
 
-Every care action, outing, photo, and Star Coin movement is validated server-side against deterministic simulation rules in [`packages/engine/src/`](packages/engine/src/index.ts), so your companion grows steadily from Baby to Sprout, Grown, and Radiant without punitive pet death.
+Everything runs live at **[piku-b64xe.sprites.app](https://piku-b64xe.sprites.app)** on mobile or desktop, with no local install needed.
 
----
-
-## The Limits Are Live and Enforced
-
-| Rule / Limit | Enforced in code | Code |
+| Try this | What you will see | Time |
 | --- | --- | --- |
-| **Zero raw keys inside Sprites** | All 4 Sprite adapters route strictly through `https://api.sprites.dev/v1/gateway/<provider>/<connectionId>/...`; raw keys never enter Sprite env or disk. | [`openrouter.adapter.ts`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L46), [`box.adapter.ts`](apps/sprite-runtime/src/adapters/box.adapter.ts#L70) |
-| **Isolated companion memory** | Pinecone vectors partition strictly into per-pet `comp_<companionId>` slices; shared discoveries go only to `world_collective`. | [`pinecone.adapter.ts`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L44) |
-| **Event-grounded writing & safe chat** | Rejects made-up places, unowned items, guilt phrases, prompt injection, and secret leaks before saving or returning text. | [`diaryValidator.ts`](packages/engine/src/diaryValidator.ts#L26), [`openrouter.adapter.ts`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L534) |
-| **Anti-coin-farming cooldown** | Open-world landmarks and mini-games award Star Coins at most once every 10 minutes (`COOLDOWN_MS = 600000`). | [`world.routes.ts`](apps/api/src/routes/world.routes.ts#L194) |
-| **Spare-only Bazaar listings** | You must keep at least 1 copy of an item before selling extras; listing your only copy returns HTTP `400` (`NO_SPARE_COPIES`). | [`bazaar.service.ts`](apps/api/src/services/bazaar.service.ts#L182) |
-| **Coin-gated camera & baby-only rename** | Taking photos deducts Star Coins (rejects with `400` if short); renaming locks once your pet grows past Baby (`403` `RENAME_LOCKED`). | [`diary-chat.routes.ts`](apps/api/src/routes/diary-chat.routes.ts#L848), [`companion.routes.ts`](apps/api/src/routes/companion.routes.ts#L90) |
-| **Online-only Home Visits + Kick-Out** | Visiting an offline player returns `409` (`HOST_OFFLINE`); a host kicking a guest immediately flips the guest's session to `KICKED`. | [`social.service.ts`](apps/api/src/services/social.service.ts#L550), [`multiplayer.service.ts`](apps/api/src/services/multiplayer.service.ts#L1163) |
-| **Confirmed account & Sprite cleanup** | Deleting an account requires `{ confirm: "delete" }`, wipes user data, and sends cleanup requests for provisioned `piku-*` Sprites. | [`sprites.client.ts`](apps/api/src/infrastructure/sprites.client.ts#L137) |
-
----
-
-## Autonomous Sprite Engine & 10-Second Checks
-
-When a player closes the app and stays away, PIKU's scheduler acquires a bounded lease in PostgreSQL, wakes the pet's isolated Fly.io Sprite with a short-lived HMAC-signed job token scoped strictly to that companion, runs a deterministic life cycle via [`enqueueAndRunSimulation`](apps/api/src/services/simulation.service.ts#L66), and commits verified memories, treasures, photos, and diary prose back to PostgreSQL.
-
-Run these read-only checks from any terminal with zero keys or setup:
+| Tap **Get Started**, sign up (or tap **Continue with WorkOS**), and pick a `@username` | A random mystery egg arrives. Warm it, sing it a lullaby, and watch one of 12 rigged 3D species hatch into its own furnished sanctuary | 30 seconds |
+| Feed your pet, toss the 3D ball, or open fullscreen **Chat** on Home | Instant 3D care animations, cozy room styling, and memory-grounded replies in your companion's own species voice | 30 seconds |
+| Tap **Voice** and say `"Go explore Mosslight Forest"` or `"Go back home"` | Deepgram Nova-3 hears your command over the zero-key connector, your pet answers with Aura-2 audio and live captions, and the 3D world travels right away | 15 seconds |
+| Walk into **Pinecone Wishing Library** (Mosslight Forest) or **Box Keepsake Post Office** (Bramble Market) | A first-visit 3D souvenir, a playable partner mini-game, and progressive partner riddles and ciphers in the **Emblem Vault** that unlock a sculpted 3D Partner Emblem | 1 minute |
+| Open **Photos** on Home or flip through **Diary** | Your companion's hardcover two-page diary and 3D Picture Book, where you can pin or unpin snapshots onto its sanctuary wall and listen to spoken Catch-Up recaps | 30 seconds |
+| Open a second tab with another account, add each other in **Friends**, and open **Chat** | Separate `Friends` and `Other Chats` lists, live inline `/trade` cards, online-only Home Visits with Host Kick-Out, 3D gift unwrapping, and spare-only Player Bazaar listings | 1 minute |
+| Run the read-only terminal checks below (`curl`) | Live PostgreSQL 18 health, live WorkOS AuthKit config, and HTTP 206 streaming of the launch video and 3D `.glb` models straight from Sprite `piku` | 10 seconds |
 
 ```bash
 # 1. Live Fly.io Sprite production server + PostgreSQL 18 driver
@@ -90,28 +57,61 @@ curl -sSI -H "Range: bytes=0-1023" https://piku-b64xe.sprites.app/brand/piku-lau
 curl -sSI -H "Range: bytes=0-15" https://piku-b64xe.sprites.app/models/PIKU_COMP_YETI_SNOW_V01.glb | head -n 6
 ```
 
-To verify the live companion Sprite (`piku-dev`) calling OpenRouter through the zero-key Sprites Connector (requires `sprite` CLI signed into org `opeyemi-moses`):
+## What it does
 
-```bash
-./scripts/verify-live-sprite.sh piku-dev
+1. **You hatch a companion.** Every new caretaker gets a random mystery egg (12 sculpted 3D species), picks a unique `@username`, and brings their baby companion home.
+2. **You care, dress, and explore together.** Feed warm honey apples, bounce the 3D ball, swap furniture and outfits, unwrap seasonal Christmas and Starlight New Year 3D gifts, or step out into 12 open 3D worlds.
+3. **You put your phone away.** Once you have been away for 10+ minutes, the scheduler claims an exclusive lease and wakes the companion's Fly.io Sprite so it can care for itself, roam new worlds, discover treasures, snap a real 3D photo, and write an event-verified diary page.
+4. **You talk and remember.** Ask your pet about its day in fullscreen Chat or out loud by voice. Pinecone recalls past outings and matches Kindred Spirits; Box archives diaries, photos, reading notes, and shared friendship almanacs.
+5. **You play with real friends.** Connect by `@username`, message friends, trade keepsakes inline with `/trade`, visit each other's online homes (with Host Kick-Out), and sell spare copies on the Player Bazaar.
+
+| Closet, Bazaar & Room Styles (with Wall Photo) | Fantasy Diary Book & Picture Book |
+| --- | --- |
+| ![PIKU Closet and Wardrobe UI](docs/screenshots/ui-closet-wardrobe.jpg) | ![PIKU Fantasy Diary UI](docs/screenshots/ui-fantasy-diary.jpg) |
+
+| Friends, Owner Meetups & Live Presence | Partner Play Room (Pinecone Memory Jar & Kindred Spirits) |
+| --- | --- |
+| ![PIKU Friends UI](docs/screenshots/ui-friends-social.jpg) | ![PIKU Partner Play Room UI](docs/screenshots/ui-partner-playroom.jpg) |
+
+## Why this needs Sprites
+
+| Part of Sprites | What it does for your companion |
+| --- | --- |
+| A persistent host Sprite, `piku` | Runs PostgreSQL 18, the Hono API, the 90-second autonomous scheduler, and the built 3D React/Three.js app at one public HTTPS URL |
+| Companion runtime Sprite, `piku-dev` (`piku-*` prefix) | Runs the self-contained 418.9 KB [`dist/bundle.mjs`](apps/sprite-runtime/src/cli.ts) in isolation and talks to all four partner gateways with zero raw keys on disk |
+| Per-companion provisioning ([`provisionCompanionSprite`](apps/api/src/infrastructure/sprites.client.ts#L161)) | Gives each companion its own scoped Sprite identity and cleans up provisioned `piku-*` Sprites on confirmed account deletion ([`cleanupUserSprites`](apps/api/src/infrastructure/sprites.client.ts#L137)) |
+| Exclusive simulation leases ([`enqueueAndRunSimulation`](apps/api/src/services/simulation.service.ts#L66)) | Keeps two offline cycles from ever overlapping or double-writing a diary, and recovers expired leases cleanly on restart |
+| Zero-key Sprites Connectors (`access_policy: {"name_prefix": "piku-"}`) | Injects OpenRouter, Pinecone, Deepgram, and Box OAuth credentials strictly at `api.sprites.dev/v1/gateway`, so no provider secret ever touches a Sprite or git |
+| Live verification script ([`verify-live-sprite.sh`](scripts/verify-live-sprite.sh)) | Builds, uploads, and runs a live zero-key OpenRouter call inside `piku-dev` in one command |
+
+What we learned building on Sprites:
+
+- **Prefix access policies really enforce isolation.** Our connectors require `name_prefix: "piku-"`, so calls from `piku` directly returned `403` while calls from `piku-dev` returned `200`. Keeping connector execution inside `piku-dev` verified the boundary end to end.
+- **Free-tier reasoning models can burn their token budget thinking.** Passing `reasoning: { effort: "none" }` in [`openrouter.adapter.ts`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L106) stopped empty diary responses and kept latency under 1.5 seconds.
+- **An offline agent must respect when you are watching.** Early on, the background loop wrote an "while you were away" diary while the player was actively on screen. Checking live presence timestamps in [`runAutonomousCycleIfEligible`](apps/api/src/services/autonomous-scheduler.service.ts#L213) fixed it cleanly.
+
+## What happens while you are away
+
+```mermaid
+flowchart TB
+  A["You close the app (10+ min away)"] --> S["90s Scheduler checks active presence"]
+  S --> L["Exclusive PostgreSQL lease + short HMAC job token"]
+  L --> SP["Isolated Fly.io Sprite (piku-dev / piku-*)"]
+  SP --> E["Deterministic engine: self-care, wanderlust, 3D outing photo"]
+  E --> C["Zero-key Sprites Connectors: OpenRouter, Pinecone, Box, Deepgram"]
+  C --> G{"Plain-code guards"}
+  G -- "invented place, unowned item, or unsafe text" --> F["Verified local fallback"]
+  G -- "matches real logged events" --> D["Saved diary, memory, Polaroid & Catch-Up recap"]
+  F --> D
+  D --> U["You return: read diary, listen to recap, pin wall photo"]
 ```
 
----
+## Inside the 3D worlds
 
-## Partners & Shared World
+Instead of putting developer dashboards on screen, every partner lives inside the 3D open worlds as a sculpted pavilion with three tabs (**Play Room**, **Emblem Vault**, **Stories**):
 
-Every partner shows up naturally for players rather than as developer panels:
-
-- **Fly.io Sprites:** Gives each companion its own always-on cloud home while you are offline, hosts the live app and database, and appears in-world at **Fly.io Skyport** (*Global Edge Balloon Dispatch*).
-- **OpenRouter:** Powers your companion's personality, fullscreen Pet Chat replies, and self-written diary pages grounded in real events.
-- **Pinecone:** Gives your pet long-term memory across weeks of outings and powers **Kindred Spirits** matching plus **Pinecone Wishing Library** (*Semantic Hot-or-Cold Memory Jar*).
-- **Deepgram:** Lets you talk hands-free to your pet in multiple languages, hear it speak back in its own cute voice, listen to Catch-Up recaps with Live Closed Captions, and play at **Deepgram Starlight Radio**.
-- **Box:** Saves diaries and photos to your Box scrapbook, reads notes you drop into its Reading Satchel, lets two friends co-write a Shared Friendship Almanac, and hosts **Box Keepsake Post Office**.
-- **WorkOS:** Handles one-tap **Continue with WorkOS** sign-in (AuthKit), records a scoped cloud delegation audit log, and appears at **WorkOS Guardian Gatehouse**.
-
-On the social side, players connect by unique `@username`, chat in separate `Friends` and `Other Chats` sections, swap items inline using `/trade`, visit each other's online 3D homes, and trade spare furniture or rare Partner Emblems on the Player Bazaar.
-
-### Partner Houses Across the 3D Explore Worlds
+- First visit gives you a 3D souvenir right away.
+- The sculpted 3D Partner Emblem is never handed out on the ground. You earn it by cracking randomized, partner-specific riddles and ciphers (Caesar, Atbash, A1Z26, Reversed) in [`solvePartnerVaultChallenge`](apps/api/src/services/partner-vault.service.ts#L273). Each solve teaches a real fact about that partner and raises the tier when you come back for a spare to trade.
 
 | Fly.io Skyport (Lantern Plaza) | Box Post Office (Bramble Market) |
 | --- | --- |
@@ -125,75 +125,96 @@ On the social side, players connect by unique `@username`, chat in separate `Fri
 | --- | --- |
 | ![WorkOS Sanctuary Gatehouse Pavilion](docs/screenshots/partner-workos-gatehouse.jpg) | ![Partner Emblem Vault UI](docs/screenshots/ui-partner-emblem-vault.jpg) |
 
----
+## Why code decides
 
-## Try It in 2 Minutes
+A companion should feel alive without ever lying about what happened, guilt-tripping you, or letting anyone break the world economy. So models write the voice and story, and plain code decides every rule:
 
-> Open **https://piku-b64xe.sprites.app** on mobile or desktop. No install or API keys required.
+1. **Diaries must match real events:** [`validateDiaryAgainstEvents`](packages/engine/src/diaryValidator.ts#L26) rejects fabricated destinations, unowned items, or drift before a page is saved.
+2. **Replies stay warm and safe:** [`validateConversationReply`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L535) blocks guilt phrases, self-harm, prompt injection, and secret/token prefixes, swapping in a grounded fallback when triggered.
+3. **No punitive pet death:** [`packages/engine/src/`](packages/engine/src/index.ts) bounds offline need decay at a safe floor so stepping away never punishes you.
+4. **No coin farming:** Open-world landmarks and mini-games enforce a 10-minute cooldown (`COOLDOWN_MS = 600000`) in [`world.routes.ts`](apps/api/src/routes/world.routes.ts#L194).
+5. **Spares only on the Bazaar:** You always keep at least 1 copy of an item; listing your only copy returns HTTP `400` (`NO_SPARE_COPIES`) in [`bazaar.service.ts`](apps/api/src/services/bazaar.service.ts#L182).
+6. **Coin-gated camera and baby-only rename:** Taking a photo checks and deducts Star Coins in [`diary-chat.routes.ts`](apps/api/src/routes/diary-chat.routes.ts#L866); renaming locks once your companion grows past Baby (`403` `RENAME_LOCKED`) in [`companion.routes.ts`](apps/api/src/routes/companion.routes.ts#L90).
+7. **Online-only Home Visits with Kick-Out:** Visiting an offline host returns `409` (`HOST_OFFLINE`) in [`social.service.ts`](apps/api/src/services/social.service.ts#L550), and a host kicking a guest flips their session to `KICKED` right away in [`multiplayer.service.ts`](apps/api/src/services/multiplayer.service.ts#L1163).
+8. **Confirmed deletion cleans up Sprites:** Account deletion requires `{ confirm: "delete" }`, wipes account records, and triggers Sprite cleanup in [`cleanupUserSprites`](apps/api/src/infrastructure/sprites.client.ts#L137).
 
-1. Tap **Get Started**, sign up with email or **Continue with WorkOS**, pick your unique `@username`, warm your mystery egg, and hatch your 3D companion.
-2. At Home, feed your pet, toss the 3D ball, open fullscreen **Chat** to talk with your pet, or tap **Voice** and say `"Go explore Mosslight Forest"` or `"Go back home"`.
-3. Walk into **Pinecone Wishing Library** (Mosslight Forest) or **Box Keepsake Post Office** (Bramble Market) to play the mini-game and solve a riddle or cipher in the **Emblem Vault** for a sculpted 3D Partner Emblem.
-4. Open **Photos** on Home (or the **Diary** tab) to browse your pet's 3D Picture Book and pin or unpin photos on its sanctuary wall.
-5. Open a second tab with another account, add each other in **Friends**, message each other in **Chat**, try `/trade` inline, or list spare items in the **Player Bazaar**.
+## Measured, not guessed
 
----
+| What we measured | Result |
+| --- | --- |
+| Automated test suite (`npm run check`, zero external keys needed) | **37 of 37** Vitest tests passing (`@piku/db` 2, `@piku/engine` 9, `@piku/sprite-runtime` 7, `@piku/api` 19) |
+| Workspace builds & TypeScript checks (`npm run build && npm run typecheck`) | **6 of 6** workspaces clean, **0** TypeScript errors |
+| Live zero-key Sprites Connectors verified `HTTP 200` from `piku` -> `piku-dev` | **4 of 4** (OpenRouter, Pinecone, Deepgram, Box OAuth) + live WorkOS AuthKit (`configured: true`) |
+| Observed live production connector latencies in PostgreSQL | Pinecone **360 to 582 ms**, OpenRouter **1.47 s**, Box vault sync **3.15 to 3.39 s**, Deepgram Aura-2 **8,208 B** MP3 (`HTTP 200`) |
+| Self-contained Sprite runtime bundle (`apps/sprite-runtime/dist/bundle.mjs`) | **418.9 KB** single ESM file deployed to `/home/sprite/piku-runtime` |
+| 3D world & audio library shipped in app | **246** `.glb` models (**12** rigged species, **48/48** rigged wardrobe pieces, **12** open worlds, **5** Partner Houses) and **68** `.m4a` foley/biome sounds |
+| PostgreSQL schema migrations | **16** idempotent SQL migrations running on PostgreSQL 18 (prod) and PGlite (local) |
+| Raw provider API keys in git, `.env.example`, DB, or Sprite filesystems | **0** |
 
-## Live Sprite & Connector Registry
+More evidence in [`HACKATHON_COMPLIANCE.md`](HACKATHON_COMPLIANCE.md) and [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md).
 
-All live gateway credentials sit strictly in Fly.io's Sprites control plane (never in git or inside companion VMs). Environment validation lives in [`apps/api/src/config/env.ts`](apps/api/src/config/env.ts).
+## The connectors & sign-in
 
-| Component | Live Host / Connector | Adapter / Service |
+| Service | Its real job | Live host / connector |
 | --- | --- | --- |
-| **Production App Sprite** | `https://piku-b64xe.sprites.app` (`piku`, PostgreSQL 18 + Node 24) | [`scripts/deploy-sprite-prod.sh`](scripts/deploy-sprite-prod.sh) |
-| **Companion Runtime Sprite** | `piku-dev` + per-companion `piku-*` (`opeyemi-moses`) | [`sprites.client.ts`](apps/api/src/infrastructure/sprites.client.ts#L161) |
-| **OpenRouter Connector** | `https://api.sprites.dev/v1/gateway/openrouter/YoCAhuABdLD-hGLCLZnEMQ` | [`openrouter.adapter.ts`](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L46) |
-| **Pinecone Connector** | `https://api.sprites.dev/v1/gateway/pinecone/GHKqAignZSpvDZGqz3pxDg` | [`pinecone.adapter.ts`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L49) |
-| **Deepgram Connector** | `https://api.sprites.dev/v1/gateway/deepgram/ddISNitvg57U-ICa8Hkm2g` | [`deepgram.adapter.ts`](apps/sprite-runtime/src/adapters/deepgram.adapter.ts#L242) |
-| **Box OAuth Connector** | `https://api.sprites.dev/v1/gateway/box/QuHBLTSAC8MFR-Lz3wuJzg` | [`box.adapter.ts`](apps/sprite-runtime/src/adapters/box.adapter.ts#L70) |
-| **WorkOS AuthKit** | `https://piku-b64xe.sprites.app/api/auth/workos/callback` | [`workos.service.ts`](apps/api/src/services/workos.service.ts#L244) |
+| [OpenRouter](apps/sprite-runtime/src/adapters/openrouter.adapter.ts#L46) | Gives your companion a warm personality for fullscreen Pet Chat and event-verified diary pages | `https://api.sprites.dev/v1/gateway/openrouter/YoCAhuABdLD-hGLCLZnEMQ` |
+| [Pinecone](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L49) | Keeps isolated per-pet memory (`comp_<id>`), runs `2026-10` hybrid search for the Memory Jar, and matches Kindred Spirits across real players | `https://api.sprites.dev/v1/gateway/pinecone/GHKqAignZSpvDZGqz3pxDg` |
+| [Deepgram](apps/sprite-runtime/src/adapters/deepgram.adapter.ts#L242) | Hears multilingual hands-free voice commands (`nova-3`), speaks back in 12 consistent species voices (`aura-2`) with live captions, and powers Starlight Radio | `https://api.sprites.dev/v1/gateway/deepgram/ddISNitvg57U-ICa8Hkm2g` |
+| [Box OAuth](apps/sprite-runtime/src/adapters/box.adapter.ts#L70) | Saves diaries and photos to your Box scrapbook, reads notes from the Reading Satchel, and presses Solo Field Reports and Shared Friendship Almanacs | `https://api.sprites.dev/v1/gateway/box/QuHBLTSAC8MFR-Lz3wuJzg` |
+| [WorkOS AuthKit](apps/api/src/services/workos.service.ts#L244) | Handles one-tap **Continue with WorkOS** sign-in and records a scoped delegation audit trail for your companion Sprite | `https://piku-b64xe.sprites.app/api/auth/workos/callback` |
 
----
+When any connector ID is omitted locally, PIKU falls back cleanly to deterministic local simulation and browser speech so every test and local run still works offline.
 
-## How It Runs (Code Map)
+## Safe by design
+
+- **Zero provider keys inside any Sprite.** The Sprites gateway attaches OpenRouter, Pinecone, Deepgram, and Box credentials on the way out.
+- **Per-companion memory isolation.** Pinecone vectors stay separated in [`comp_<companionId>`](apps/sprite-runtime/src/adapters/pinecone.adapter.ts#L44); only shared public discoveries enter `world_collective`.
+- **No bots pretending to be people.** Friends, Chat (`Friends` vs `Other Chats`), `/trade`, Home Visits, and Bazaar listings only ever connect real accounts with unique `@username` handles (brand/system handles like `@piku` are reserved).
+- **No guilt or secret leaks.** Every generated diary and chat line is screened by plain code before storage or display.
+- **Confirmed deletion wipes cleanly.** Deleting your account requires typing `delete`, removes account rows, and sends Sprite deletion requests.
+
+More detail in [`docs/security/SECURITY.md`](docs/security/SECURITY.md).
+
+## Code map
 
 | Part | Where |
 | --- | --- |
 | **Shared Types & Catalogues** | [`packages/shared/src/`](packages/shared/src/index.ts) |
-| **Deterministic Simulation & Diary Guard** | [`packages/engine/src/`](packages/engine/src/index.ts) (`needs.ts`, `personality.ts`, `emotion.ts`, `memory.ts`, `decision.ts`, `diaryValidator.ts`, `social.ts`) |
-| **Database Client, Auth & 16 SQL Migrations** | [`packages/db/src/`](packages/db/src/index.ts) (`client.ts`, `auth.ts`, `migrate.ts`, `migrations/001`..`016`) |
-| **Isolated Sprite Runtime & Partner Adapters** | [`apps/sprite-runtime/src/`](apps/sprite-runtime/src/index.ts) (`cli.ts`, `cycle.ts`, `adapters/{openrouter,pinecone,deepgram,box}.adapter.ts`) |
-| **HTTP API, Services & Production Static Host** | [`apps/api/src/`](apps/api/src/app.ts) (`config/`, `infrastructure/`, `middleware/`, `routes/`, `services/`) |
-| **3D Web App & Feature Modules** | [`apps/web/src/App.tsx`](apps/web/src/App.tsx) & `apps/web/src/features/` (including `partners/games/*`, `diary/PictureBookModal.tsx`, `friends/OwnerChatModal.tsx`) |
-| **Deploy & Live Verification Scripts** | [`scripts/deploy-sprite-prod.sh`](scripts/deploy-sprite-prod.sh), [`scripts/verify-live-sprite.sh`](scripts/verify-live-sprite.sh) |
-| **Compliance & Deeper Docs** | [`HACKATHON_COMPLIANCE.md`](HACKATHON_COMPLIANCE.md), [`docs/JUDGES_SUBMISSION_PACK.md`](docs/JUDGES_SUBMISSION_PACK.md), [`docs/architecture/partner-integrations.md`](docs/architecture/partner-integrations.md), [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [`docs/api/API.md`](docs/api/API.md), [`docs/security/SECURITY.md`](docs/security/SECURITY.md), [`docs/operations/OPERATIONS.md`](docs/operations/OPERATIONS.md) |
+| **Deterministic Engine & Diary Guard** | [`packages/engine/src/`](packages/engine/src/index.ts) (`needs.ts`, `personality.ts`, `emotion.ts`, `memory.ts`, `decision.ts`, `diaryValidator.ts`, `social.ts`) |
+| **Database Client, Auth & 16 Migrations** | [`packages/db/src/`](packages/db/src/index.ts) (`client.ts`, `auth.ts`, `migrate.ts`, `migrations/001`..`016`) |
+| **Isolated Sprite Runtime & Adapters** | [`apps/sprite-runtime/src/`](apps/sprite-runtime/src/index.ts) (`cli.ts`, `cycle.ts`, `adapters/{openrouter,pinecone,deepgram,box}.adapter.ts`) |
+| **API, Services & Static Host** | [`apps/api/src/`](apps/api/src/app.ts) (`config/env.ts`, `infrastructure/`, `middleware/`, `routes/`, `services/`) |
+| **3D Web App & Features** | [`apps/web/src/App.tsx`](apps/web/src/App.tsx) & `apps/web/src/features/` (`partners/games/*`, `diary/PictureBookModal.tsx`, `friends/OwnerChatModal.tsx`) |
+| **Deploy & Live Sprite Scripts** | [`scripts/deploy-sprite-prod.sh`](scripts/deploy-sprite-prod.sh), [`scripts/verify-live-sprite.sh`](scripts/verify-live-sprite.sh) |
+| **Architecture, API & Ops Docs** | [`docs/architecture/ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md), [`docs/architecture/partner-integrations.md`](docs/architecture/partner-integrations.md), [`docs/api/API.md`](docs/api/API.md), [`docs/operations/OPERATIONS.md`](docs/operations/OPERATIONS.md) |
 
----
-
-## Develop
+## Run it
 
 ```bash
-git clone https://github.com/OpeyemiMoses/piku.git
-cd piku
+git clone https://github.com/OpeyemiMoses/piku.git && cd piku
 npm install
 cp .env.example .env
-
-# Build all 6 workspaces, typecheck, and run all 37 observed Vitest tests
-# (@piku/db: 2, @piku/engine: 9, @piku/sprite-runtime: 7, @piku/api: 19)
-npm run check
-
-# Run local API (http://localhost:4000) and Web (http://localhost:5173)
-npm run dev:api
-npm run dev:web
-
-# Deploy full stack (PostgreSQL 18 + API + Web SPA) to a Fly.io Sprite
-./scripts/deploy-sprite-prod.sh piku
+npm run check      # builds all 6 workspaces, typechecks all 6, runs 37/37 Vitest tests
+npm run dev:api    # http://localhost:4000 (embedded PGlite + all 16 SQL migrations)
+npm run dev:web    # http://localhost:5173
 ```
 
-**Notes:** Requires Node 24+. When `DATABASE_URL` is left blank locally, `@piku/db` starts embedded PostgreSQL (PGlite) at `.piku-data/pg` and runs all 16 SQL migrations automatically; when partner connector IDs are omitted locally, PIKU falls back cleanly to deterministic local simulation and browser speech so anyone can test locally with zero paid accounts. This is a hackathon release built for Fly.io Hack-mas 2026; see [`docs/security/SECURITY.md`](docs/security/SECURITY.md) for the security model and guardrails.
+Node 24+. Leave `DATABASE_URL` blank locally to run on embedded PostgreSQL (PGlite) at `.piku-data/pg` with zero external services required.
 
----
+To deploy the full stack onto your own Fly.io Sprite, or verify a live companion Sprite calling OpenRouter through the zero-key gateway:
 
-## License
+```bash
+./scripts/deploy-sprite-prod.sh piku
+./scripts/verify-live-sprite.sh piku-dev
+```
 
-MIT ([LICENSE](LICENSE))
+## Limits
+
+- Offline diaries only trigger after you have been away for at least 10 minutes (`PIKU_AUTONOMOUS_IDLE_MINUTES`) so your companion never writes "while you were away" while you are actively watching.
+- Hands-free voice commands need browser microphone permission; when microphone capture is unavailable, the browser falls back to Web Speech or text chat.
+- Companion renaming is locked once your pet grows past Baby so its identity stays steady across diaries and friends' memories.
+- Home Visits work only when the host player is currently online, and a host can end a visit at any time.
+- Running locally without Fly.io Sprites connector IDs uses deterministic local simulation and browser speech instead of live partner APIs.
+- Built in four days for Fly.io Hack-mas 2026; treat it as a live hackathon release rather than a finished commercial service.
+
+[MIT license](LICENSE).
